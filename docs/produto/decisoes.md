@@ -839,3 +839,43 @@ Alternativas descartadas: ler o identificador da memória do Kaiser → acopla a
 Consequências: a conferência com os serviços reais depende do token do Eduardo e fica como lacuna declarada até ele informá-lo no Mimic; a regra de rede (RG-1) passa a ter destino nomeado.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-085 — Arquitetura da inteligência de linguagem depois da caça de gaps
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps HQ-1 a HQ-14, HQ-23 a HQ-25, HS-1, HS-3, HS-5 a HS-8, HS-16, HS-17, HT-02, HT-03. O arquiteto leu o código do `@codemirror/lsp-client` 6.3.0 e do `typescript-language-server` 6.0.3: o servidor de TypeScript cria o tsserver com `fork`, que usaria o executável do Mimic; o cliente recusa todo pedido vindo do servidor, aceita um cliente por editor e pula em silêncio arquivos sem editor ao renomear.
+Decisão: ajusta a D-083. (1) Os servidores em Node rodam num `node.exe` oficial embutido, com hash conferido; a trava RunAsNode do executável continua desligada para uso como Node (D-051 intacta). (2) Uma camada do Mimic no processo principal fica entre a interface e os servidores: responde aos pedidos dos servidores (configuração por lista fechada, registro, progresso), reúne vários servidores do mesmo arquivo, guarda os problemas por projeto e valida o canal de linguagem (lista fechada de métodos, todo endereço conferido contra o projeto, limite de tamanho); o `@codemirror/lsp-client` cobre só o lado editor para servidor. (3) Um aplicador único de edições em vários arquivos, tudo ou nada, com conferência prévia e sem criar, renomear ou apagar arquivo. (4) Modo restrito como lista de vetores fechados, cada um com canário; servidor por caminho absoluto, pasta neutra e ambiente limpo; nenhuma configuração lida de arquivo da pasta; rede desligada por servidor. (5) Inventário de servidores com origem, versão, licença e hash; JSON, CSS e HTML por um servidor próprio pequeno sobre as bibliotecas de linguagem do VS Code, num processo compartilhado com YAML; ESLint por um servidor próprio mínimo que chama o ESLint do projeto confiável; PowerShellEditorServices baixado no preparo, com endereço fixo e hash; TypeScript 6 e 7 embutidos. (6) Ciclo de vida: ociosidade por linguagem e por projeto inativo, teto de memória pela árvore de processos, encerramento de árvore da D-046. (7) A supervisão começa no processo principal; se a medição mostrar atraso, passa a um processo utilitário próprio. (8) Plano de prova próprio antes de qualquer tela do editor.
+Alternativas descartadas: rodar os servidores com o executável do Mimic → exige religar a trava e não resolve o `fork` interno; repassar o protocolo sem validar → a interface leria qualquer arquivo do disco; gravar direto em arquivos sem aba → sem desfazer e com corrida contra agentes.
+Consequências: cerca de 80 MB a mais por cópia de uso diário; a RG-2, a D-049 e a D-051 passam a ter a exceção nomeada da confiança; se a prova falhar em qualidade, a troca para Monaco volta ao Eduardo.
+Custo de reverter: médio.
+Status: vigente
+
+## D-086 — Segurança do painel de contexto: destino fixo, `gh` endurecido e guarda do token
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps HS-2, HS-4, HS-9 a HS-15, HS-18 a HS-20, HQ-15 a HQ-20. A D-084 dizia "cofre de credenciais pela API de armazenamento seguro do Electron", que são mecanismos diferentes.
+Decisão: ajusta a D-079 e a D-084. Token cifrado pela proteção de dados do Windows (armazenamento seguro do Electron), num arquivo próprio só de segredo, sem cópia `.bak`, um por ambiente, atrás da interface de segredos da D-055, com chave por conta; passa uma única vez pela interface, por canal só de escrita. Rede por um módulo único no processo principal, pela pilha do Node, com destino constante no código, só GET por operações nomeadas, sem seguir redirecionamento, certificado sempre validado, sem reutilizar conexão; o substituto de teste entra pela interface do cliente e não existe na cópia de uso diário; a política de conteúdo e o filtro da interface não mudam. `gh` por caminho absoluto, sem shell, pasta neutra, ambiente limpo, repositório explícito, subcomandos de lista fechada, tempo limite e saída validada. Conteúdo de fora no perfil "externo" do renderizador, só em memória, com tetos e paginação; nunca enviado a terminal ou agente. Para a escrita futura: vínculo com origem marcada (descoberto ou confirmado), escrita só em vínculo confirmado, por gesto do usuário, com confirmação do texto exato.
+Alternativas descartadas: Gerenciador de Credenciais do Windows → exige mais um módulo nativo sob o Smart App Control, e também é legível por processos do usuário; pilha de rede do navegador embutido → usa o proxy do sistema e misturaria a exceção com a interface.
+Consequências: o token é legível por qualquer processo do usuário, inclusive agentes (risco aceito escrito na spec); o TLS com os dois antivírus ligados é provado na fundação.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-087 — Layout de visões: mínimos, barra de título, sinais do lado escondido e contraste do tema escuro
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps HF-1, HF-2, HF-4, HF-20, HF-22, HF-24, HF-32 a HF-35, HQ-21, HQ-22, HT-01. O agente de telas renderizou o mockup e mediu: a barra de título do exemplo soma 799,9 px; árvore, Dividir e painel pedem 1.081 px; o anel de foco tem de 1,58 a 2,26 sobre as cores de projeto; bordas e divisórias ficam entre 1,03 e 1,46.
+Decisão: ordem de quem cede em janela estreita e regra de encolhimento da barra de título (propostas ao Eduardo); indicadores no seletor de visão para o lado escondido; foco sempre na visão que aparece; anel de foco duplo; bordas, alças e chip com 3:1; tom fraco reforçado; tokens e tabela de estados ampliados para os componentes novos, registrados em `tokens.md` antes da primeira tela.
+Alternativas descartadas: manter as bordas do mockup → divisória e campos quase invisíveis no tema novo.
+Consequências: o visual aprovado na D-080 muda em detalhe (bordas e alças mais claras, indicadores no seletor); o mockup é atualizado e mostrado a ele.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-088 — Telas da inteligência de linguagem e do painel: estados, textos e atalhos
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps HF-5 a HF-19, HF-21, HF-23, HF-25 a HF-31, HF-36 a HF-42, HT-13 a HT-54.
+Decisão: registrados na spec (R-15.16 a R-15.21, R-16.9, R-16.11 a R-16.13): estados e textos de sugestões, informação, ajuda de parâmetros, renomear, correções, referências e problemas; atalhos de F-15 só com o foco no editor; menu de contexto ampliado; cursor múltiplo fora da v1; estados e textos do painel, do chip, do diálogo do token e da seção ClickUp; formatos de data. O mockup ganha as telas que faltam (sugestões, erro sublinhado, problemas, estados não felizes do painel, diálogo do token, janela em 800 px) antes dos planos de tela.
+Alternativas descartadas: deixar para cada plano decidir → comportamentos diferentes entre fatias.
+Consequências: as escolhas que mudam o que ele pode fazer foram para a rodada 9.
+Custo de reverter: baixo.
+Status: vigente
