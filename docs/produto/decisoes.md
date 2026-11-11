@@ -909,3 +909,13 @@ Alternativas descartadas: reescrever as decisões antigas → o arquivo de decis
 Consequências: spec na versão 3.3. Os indicadores no seletor de visão (D-087) mudam o visual aprovado na D-080 e precisam do aceite do Eduardo no mockup atualizado.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-092 — Ajustes da reconferência de testes e telas da spec v3.2
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: reconferência de testes e telas (produto-qa, 2026-11-11): nenhum bloqueante sem tratamento; os três bloqueantes de teste parciais; 5 importantes não cobertos; critérios antigos incoerentes com as regras novas e regras novas sem critério.
+Decisão: critérios antigos corrigidos (medição de troca de projeto por visão; critérios por linguagem com confiança; tempos com percentil e definição de "pronto" pelo estado da barra; ações de erro do painel); critérios complementares CA-D.1 a CA-D.24; valores fixados: barra de projetos 54 px, reinícios em 1, 5 e 15 segundos, tempos limite dos servidores (10 s para iniciar, 5 s por pedido, 30 s para renomear e referências), 10 s por pedido ao ClickUp, 6 pedidos por atualização. Tempos longos (ociosidade, atualização do painel, teto de memória) são reduzidos por configuração só de teste. Os dados do substituto do ClickUp vêm de respostas reais gravadas e anonimizadas. Renomear que atingiria mais de 100 arquivos não é aplicado pelo Mimic. As configurações do projeto ganham "Task na branch" e "Confiar nesta pasta".
+Alternativas descartadas: deixar os números para cada plano → critérios não objetivos.
+Consequências: spec na versão 3.4. `tokens.md` (tabela de estados e de combinações em 800 px) continua a ser criado na fundação, antes da primeira tela. A versão 3.4 não passou por nova conferência por agente; os planos são auditados contra ela.
+Custo de reverter: baixo.
+Status: vigente
