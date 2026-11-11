@@ -269,3 +269,23 @@ Alternativas descartadas: nenhuma.
 Consequências: em aberto o que ele chama de "specs" (documentos de spec em Markdown ou outro formato, como OpenAPI).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-028 — Extras do Orca que entram: coordenador, navegador embutido, tarefas agendadas e uso dos limites
+Data: 2026-11-11
+Decidido por: Eduardo ("todos os 4")
+Contexto: rodada 4, Q7: quais extras do Orca ele realmente quer. A sessão recomendou só o uso dos limites; ele quis os quatro.
+Decisão: a IDE terá agente coordenador que distribui trabalho para outros agentes, navegador embutido, tarefas agendadas e uso dos limites da assinatura na barra de status.
+Alternativas descartadas: só o uso dos limites → não é o que ele quer.
+Consequências: são quatro frentes grandes, cada uma com entrega e grill próprios, depois da integração de agentes; a relação do coordenador com o Kaiser está em aberto.
+Custo de reverter: baixo — nada construído ainda.
+Status: vigente
+
+## D-029 — Várias contas dos agentes, com troca sem perda de contexto
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: rodada 4, Q6, em palavras dele: "permita o uso e troca de contas sem perda de contexto também".
+Decisão: a IDE permite usar mais de uma conta dos agentes e trocar de conta sem perder o contexto do trabalho.
+Alternativas descartadas: conta única → não atende.
+Consequências: em aberto quantas contas e de quais serviços, se a troca é por projeto, por sessão ou no meio de uma conversa, e o motivo principal (limite estourado ou separação trabalho/pessoal). HIPÓTESE a verificar antes da spec: se os programas oficiais permitem continuar a mesma conversa depois de trocar de conta, e o que os termos de uso permitem; a IDE não pode guardar nem intermediar credenciais de assinatura (ver `visao.md`).
+Custo de reverter: baixo.
+Status: vigente
