@@ -129,3 +129,33 @@ Alternativas descartadas: codar direto e ajustar depois → mais caro de errar.
 Consequências: a spec só fecha a direção visual depois da escolha.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-014 — Direção visual C: cor por projeto
+Data: 2026-11-11
+Decidido por: Eduardo ("opção C")
+Contexto: três direções apresentadas em mockup (`docs/produto/mockups/direcoes-visuais.html`).
+Decisão: direção C — cada projeto tem uma cor; os projetos ficam num trilho estreito de ícones e a cor do projeto ativo tinge a moldura, as abas e os destaques; fundo neutro escuro.
+Alternativas descartadas: A Grafite e B Tinta → não escolhidas.
+Consequências: a cor do projeto é dado do produto (persistida por projeto); todo destaque de interface deriva dela, então cada cor da paleta precisa de contraste legível sobre o fundo.
+Custo de reverter: baixo — os tokens de cor ficam centralizados.
+Status: vigente
+
+## D-015 — Limites da primeira entrega: 5 projetos × 3 terminais; arquivo acima de 5 MB somente leitura
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: D-012 define travar com projeto grande como fracasso; o Orca congela com cerca de 5 terminais no Windows (issue #11363). Proposto ao Eduardo na rodada 2 (Q3), sem resposta específica; é detalhe técnico de critério de aceite.
+Decisão: a IDE deve operar com 5 projetos abertos e 3 terminais em cada sem travar; arquivo acima de 5 MB abre somente leitura com aviso; arquivo binário não abre no editor.
+Alternativas descartadas: sem limite declarado → critério de "não travar" ficaria sem teste; limite maior de arquivo → risco de travar o editor sem ganho para o uso descrito.
+Consequências: há teste automatizado de carga de terminais e de abertura de arquivo grande.
+Custo de reverter: baixo — são constantes.
+Status: vigente
+
+## D-016 — Cor do projeto atribuída automaticamente
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: a direção C exige uma cor por projeto; escolher a cor à mão não está no recorte (D-007).
+Decisão: ao abrir um projeto, a IDE atribui a próxima cor livre de uma paleta fixa de 8 cores; a cor fica gravada com o projeto. Trocar a cor à mão fica para depois.
+Alternativas descartadas: seletor de cor já na primeira entrega → aumenta o escopo; cor derivada do nome → colisões entre projetos abertos.
+Consequências: com mais de 8 projetos abertos as cores se repetem.
+Custo de reverter: baixo.
+Status: vigente
