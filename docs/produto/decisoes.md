@@ -429,3 +429,123 @@ Alternativas descartadas: incluir na v1 -> aumenta o escopo que ele pediu pequen
 Consequências: a v1 precisa garantir que os terminais herdam o ambiente do Windows (KAISER_HOME, pwsh 7 no PATH); a ordem das entregas seguintes (Kaiser na interface, aba de git, várias pastas e contexto) é revista no grill delas.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-044 — Versões fixas e só binários pré-compilados; nada é compilado na máquina
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-1, GI-1, GI-2, GI-3. A máquina não tem Build Tools nem Windows SDK e o Smart App Control está ligado. A prova técnica de 2026-11-11 (em `auditorias/2026-11-11-gaps-spec-v1.md`) mostrou Electron 45.3.0 carregando node-pty 1.1.0 e @parcel/watcher 2.6.0 pré-compilados e abrindo o PowerShell 7 da Store, com o Smart App Control ligado e nenhum bloqueio no log.
+Decisão: Electron 45.3.0; Node 24.22.x no desenvolvimento; npm com `package-lock.json`, `npm ci` e versões exatas; electron-vite; node-pty 1.1.0; @parcel/watcher 2.6.0; Vitest; Playwright. Só binários pré-compilados: build de origem e rebuild automático ficam proibidos, e a verificação falha se o node-gyp for acionado. A premissa da D-025 de que o node-pty exige ferramentas de build não vale para esta versão.
+Alternativas descartadas: instalar Visual Studio Build Tools e SDK → vários GB e binário local sem reputação no Smart App Control; pnpm → restringe scripts de instalação e complica módulo nativo no empacotamento; desligar o Smart App Control → irreversível sem reinstalar o Windows e nunca é recomendação da sessão.
+Consequências: o npm 11 não roda scripts de instalação sozinho: o binário do Electron precisa de passo explícito no preparo do projeto; atualizar Electron ou node-pty exige repetir a prova do Smart App Control.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-045 — Modelo de processos: principal, processo utilitário de terminais e interface isolada
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-2, GQ-3, GQ-6, GQ-20, GS-9, GA-17. A spec citava "processo separado de terminais" sem definir tipo, supervisão nem queda.
+Decisão: três processos. (1) Principal: janela, estado gravado, arquivos, observador, git, regras. (2) Terminais: um processo utilitário do Electron, filho do principal, não daemon; mantém uma máquina de estados por terminal (criando, vivo, encerrando, encerrado), recusa escrita e redimensionamento fora de "vivo" e serializa criação e encerramento. (3) Interface: isolada, sem acesso ao sistema. A saída dos terminais vai por canal direto entre o processo de terminais e a interface, sem passar pelo principal, em lotes e com controle de fluxo. Cada terminal tem uma instância de xterm.js mantida viva na interface; renderização por GPU só nos terminais visíveis; redimensionamento só de terminal visível; a janela não reduz temporizadores em segundo plano. Queda do processo de terminais: todas as abas passam a "encerrado" com a saída preservada e mensagem própria, os processos filhos são encerrados e o processo reinicia.
+Alternativas descartadas: daemon destacado como o do Orca → é a origem do defeito de sessões caindo com a janela em segundo plano (#16797) e a v1 não restaura terminais; um processo por projeto → isola melhor mas custa supervisão, reavaliar só se a queda for frequente; emulador de terminal sem tela no processo de terminais → só necessário para sobreviver à recarga da interface.
+Consequências: a regra "falha em um terminal não derruba os outros" é reescrita para o que o desenho entrega; encerramento de árvore de processos (D-046) e carga de 15 terminais precisam ser provados na fundação.
+Custo de reverter: alto.
+Status: vigente
+
+## D-046 — Encerrar terminal encerra toda a árvore de processos, inclusive em queda do Mimic
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-2, GT-06, GI-14. No Windows não há grupo de processos; netos (npm → cmd → node) ficam órfãos segurando portas.
+Decisão: os processos de cada terminal ficam num Job Object do Windows que encerra tudo ao ser fechado: um para o processo de terminais e um por terminal. Critério: em até 3 segundos não existe nenhum descendente do shell, inclusive netos, ao fechar aba, projeto ou IDE, e também quando o Mimic é encerrado à força. Se a prova na fundação mostrar que o Job Object não é viável com binários aceitos pelo Smart App Control, a alternativa é `taskkill /T /F` com varredura de descendentes, e o caso "Mimic encerrado à força" vai ao Eduardo como risco a aceitar.
+Alternativas descartadas: confiar no encerramento do node-pty → issue #437 aberta desde 2020.
+Consequências: processos lançados destacados de propósito pelo usuário ficam fora da garantia; o terminal segura a pasta do projeto enquanto vive (limitação conhecida do Windows).
+Custo de reverter: médio.
+Status: vigente
+
+## D-047 — "Em execução" na v1 significa: o shell do terminal tem processo descendente vivo
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-5, GT-05, GA-13. Quatro critérios dependiam de "comando em execução" sem definição.
+Decisão: um terminal está "em execução" quando o shell tem pelo menos um descendente vivo, conferido a cada 1 segundo; o indicador aparece e some em até 2 segundos. A spec usa um termo só. O estado fino do agente (trabalhando, esperando) é da entrega de agentes (D-033), quando entram as marcas de integração de shell.
+Alternativas descartadas: integração de shell com marcas OSC 133 já na v1 → mais precisa e base da D-033, mas mexe no prompt do perfil do usuário; fica para a entrega de agentes; atividade de saída → errado para o critério.
+Consequências: um agente aberto e parado conta como "em execução": o indicador fica aceso e fechar pede confirmação. Efeito visível levado ao Eduardo na rodada 7.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-048 — Gravação de arquivos do usuário: versão-base por aba, conferência no momento de gravar, fila por arquivo, substituição atômica
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GD-1, GD-2, GD-3, GQ-4, GQ-10, GT-01, GT-09, GA-9. Sem isso o salvamento automático sobrescreve o que um agente gravou ou acusa conflito falso com a própria gravação.
+Decisão: cada aba guarda a base do disco (tamanho, data e hash do último conteúdo lido ou gravado). Toda gravação, manual ou automática, confere o disco imediatamente antes de escrever, sem depender do observador; se diferir, não grava e a aba entra em conflito. Evento do observador cujo conteúdo bate com a base é ignorado. Uma fila por arquivo, uma gravação por vez; o marcador de não salvo só some se a versão gravada é a atual. Mecanismo: temporário na mesma pasta com nome reservado e aleatório, criação exclusiva, descarga em disco e renomeação por cima; o padrão de nome não aparece na árvore nem no observador; órfãos são limpos ao abrir o projeto; arquivo que é link é gravado no alvo, dentro do projeto; o atributo somente leitura é conferido antes; bloqueio passageiro (arquivo em uso) tem até 3 tentativas em cerca de 1 segundo. Fins de linha: preservados por linha, inclusive em arquivo misto; a IDE nunca altera quebra final nem espaços. Leitura em UTF-8 estrito; BOM guardado como atributo da aba.
+Alternativas descartadas: gravar no lugar sem atomicidade → afrouxaria R-03.4; depender só do observador → corrida de até 2 segundos.
+Consequências: limitações declaradas: janela residual de milissegundos entre conferir e renomear; a substituição troca a identidade do arquivo (hardlink e fluxos alternativos de dados se perdem); observadores de terceiros veem apagar e criar. A preservação por linha no CodeMirror 6 precisa ser confirmada na fatia do editor; se não for viável, volta ao Eduardo.
+Custo de reverter: médio.
+Status: vigente
+
+## D-049 — Estado do Mimic em JSON por domínio, versionado, com identidade estável de projeto e pasta de dados por ambiente
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GD-4 a GD-9, GD-17 a GD-21, GQ-9, GI-6 a GI-8, GS-13, GA-23. A spec atribuía à D-025 escolhas que ela não continha.
+Decisão: pasta `%APPDATA%\Mimic\dados\` com `projetos.json` (projetos, projeto ativo), `configuracoes.json` (salvamento automático, ícones) e `janela.json` (janela, painéis), cada um com `versaoEsquema`. Projeto: `id` UUID imutável, nome de exibição, cor como chave da paleta, `pastas` como lista de objetos. Só o processo principal lê e grava; gravação com atraso curto que funde alterações, por temporário e renomeação, com descarga ao sair. Leitura validada por esquema: arquivo ausente = primeira execução; erro de leitura = nova tentativa e nunca é tratado como corrupção; JSON inválido = restaura a última cópia boa (`.bak`); campo inválido = volta ao padrão sem derrubar o resto. Migrações sequenciais testadas; versão mais nova que a conhecida não é sobrescrita. Nada de estado em armazenamento da interface. Nenhum campo causa execução nem guarda segredo. Pasta de dados e trava de instância separadas para uso diário (`Mimic`), desenvolvimento (`Mimic-dev`) e cada execução de teste (temporária). Dado que só cresce vai em arquivo de acréscimo com rotação. Log em `%APPDATA%\Mimic\logs\mimic.log`, JSON por linha, 5 MB com 3 arquivos, sem conteúdo de arquivo, entrada ou saída de terminal, área de transferência nem variáveis de ambiente.
+Alternativas descartadas: SQLite → mais um módulo nativo sem ganho para poucos KB com um só escritor; arquivo único → uma corrupção levaria projetos e configurações juntos.
+Consequências: backup é copiar a pasta de dados com o Mimic fechado; sem portabilidade entre máquinas. Reavaliar SQLite quando houver consulta sobre histórico ou mais de um processo escrevendo.
+Custo de reverter: médio.
+Status: vigente
+
+## D-050 — Contrato entre processos, confinamento de caminhos e identidade de pasta
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-7, GQ-8, GS-3, GS-4, GD-12 a GD-15, GT-44, GA-24, GA-26.
+Decisão: inventário fechado de canais com esquema de entrada e saída, validado no processo que executa, com rejeição de campo desconhecido e limite de tamanho; erro único com código estável e mensagem em pt-BR; um teste falha se existir canal fora do inventário. A interface nunca envia caminho absoluto: envia id do projeto, id da pasta e caminho relativo. Projeto só entra pelo diálogo nativo aberto pelo principal ou pelo arquivo de estado validado. Confinamento sobre o caminho real resolvido, por componente, refeito na abertura; recusados antes de tocar o disco: UNC e prefixos de dispositivo vindos da interface, `:` no nome, nomes reservados, final em ponto ou espaço, caractere de controle. Identidade de pasta pela chave canônica do caminho real, usada na regra de "mesma pasta" e no confinamento, com uma função única testada por tabela. Link ou junção: aparece na árvore com marca; alvo dentro do projeto é seguido e a aba é identificada pelo caminho real; alvo fora não é seguido e mostra mensagem; o observador não segue links. Regra de negócio em serviços do principal, independentes do transporte.
+Alternativas descartadas: comparação textual de caminho → junção, nome curto, unidade mapeada e prefixos enganam.
+Consequências: hardlink para fora do projeto não é detectável: risco aceito e declarado.
+Custo de reverter: alto.
+Status: vigente
+
+## D-051 — Segurança do aplicativo: configuração do Electron, conteúdo não confiável e execução
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GS-1, GS-2, GS-5 a GS-8, GS-10 a GS-12, GS-14 a GS-20, GS-22 a GS-24, GQ-14, GQ-16.
+Decisão: janela com isolamento de contexto, sandbox, sem integração com Node, sem `webview`; preload com funções nomeadas; fuses do executável restritos; interface servida por esquema próprio, nunca `file://`; arquivos do projeto exibidos por outro esquema e outra origem; política de conteúdo restrita por cabeçalho, sem script inline; navegação, novas janelas e pedidos de permissão sempre negados; sem menu padrão; recarga e ferramentas de desenvolvedor só em desenvolvimento. Rede: os processos do Mimic não fazem conexão nem escutam porta; os programas dos terminais ficam fora dessa regra. Links: um ponto único no principal abre só `http` e `https`. Markdown: HTML embutido aparece como texto; lista fechada de elementos; imagem só relativa, dentro do projeto, de tipos fechados. Terminal: área de transferência por sequência de escape desligada; link embutido passa pelo ponto único; título do programa tratado como texto. Abrir ou exibir uma pasta nunca executa nada que venha dela: a leitura de branch não usa `git status`, roda sem shell, por caminho absoluto do `git.exe` resolvido pelo PATH do sistema (ignorando entradas dentro de projeto), com monitor de arquivos e hooks desligados, sem travas opcionais, com tempo limite; `pwsh.exe` e `powershell.exe` também por caminho absoluto, detectados por resolução no PATH e execução (o pwsh desta máquina é alias da Store). Ambiente do terminal: o do processo do Mimic no momento em que ele abriu, sem as variáveis do Electron, do Node e do modo de desenvolvimento; a interface não envia variável nenhuma; segredo nunca entra em variável de ambiente. Ícones SVG de terceiros copiados em versão fixa, verificados no build e exibidos como imagem. Dependências: instalação reprodutível, scripts de instalação só os nomeados, `npm audit` sem alta ou crítica como portão, licenças conferidas. Linha de comando ignorada na v1; sem protocolo próprio nem associação de arquivo. Os critérios de segurança são testes automatizados permanentes (corpus de Markdown, corpus de nomes, matriz de canais, canários de git e de executável, filtro de rede).
+Alternativas descartadas: HTML do Markdown limpo por lista de tags → mais bonito em READMEs, mais superfície de ataque na página que tem o canal do terminal; levado ao Eduardo na rodada 7.
+Consequências: riscos aceitos e declarados: sem assinatura, um processo do próprio usuário (inclusive um agente) pode alterar o código do Mimic; nenhuma regra da v1 protege o Mimic do que roda no terminal. A `KAISER_HOME` não é variável do Windows: é injetada pelo Claude Code a partir do `settings.json` dele; o critério da D-043 passa a ser "o Claude Code sobe e os ganchos do Kaiser rodam".
+Custo de reverter: médio.
+Status: vigente
+
+## D-052 — Observador de arquivos e leitura de git atrás de interfaces próprias
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-13, GQ-14, GA-26, GA-28, GD-14.
+Decisão: observador atrás de uma interface com substituto para teste; um observador por pasta de projeto; o principal mantém as assinaturas (pastas abertas na árvore, arquivos em aba, pasta do git) e repassa à interface "pasta mudou" agrupado em janelas de 100 a 300 ms; a interface relista a pasta. Em estouro ou erro: relistar e reconferir abas; em falha permanente: aviso "A árvore pode estar desatualizada" com a ação "Atualizar", que também existe como comando permanente. Pasta do projeto que some com o Mimic aberto: o projeto passa a indisponível, as abas mantêm o texto e os terminais seguem até encerrar. Verificação de cada projeto no arranque é assíncrona, independente e com limite de 2 segundos. Git: leitor atrás de interface, assíncrono, uma execução por repositório por vez; observa a pasta do git resolvida mesmo fora da raiz do projeto (worktree, subpasta de repositório); "só local" = branch sem upstream configurado; estados extras: sem commits, HEAD destacado, upstream apagado, rebase ou merge em andamento, git indisponível.
+Alternativas descartadas: `fs.watch` recursivo do Node → fica como reserva se o @parcel/watcher der problema.
+Consequências: disco local NTFS é o alvo; pasta em rede ou removível abre com aviso de que a atualização automática pode falhar.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-053 — Estratégia de teste e verificação única local
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-18, GT-03, GT-04, GT-07, GT-08, GI-5, GI-12, GI-16, GD-20.
+Decisão: unitário (Vitest) para regra pura e máquinas de estado, com relógio falso para limites inferiores de tempo; integração em Node com recursos reais em pasta temporária (arquivos, observador, repositórios git, processo de terminais com pwsh real, PID e porta); ponta a ponta com Playwright contra o build de produção desempacotado, com pasta de dados temporária por teste. Confirmações e avisos são desenhados na interface, nunca diálogos nativos; um módulo único embrulha escolher pasta, abrir no Explorer e abrir link, substituível só em teste; ponte de teste (texto do buffer do terminal, marcas de desempenho) ativa só com variável de teste, com um teste que prova que ela não existe no build normal. Esperas por condição com teto, nunca pausa fixa. A suíte roda com salvamento automático desligado por padrão, exceto os testes de F-08. Desempenho: medido no build de produção, na tomada, com os antivírus ligados, em série, com marcas gravadas pelo aplicativo; máquina de referência registrada em cada evidência (notebook i5-1334U, 15,7 GB). Dados de teste gerados por script (lista na Parte 4 do relatório integral de QA); `.gitattributes` desde o primeiro commit de código, porque `core.autocrlf=true` converteria os arquivos de fim de linha. Portão: um comando local único (lint, tipos, unitários, integração, build, ponta a ponta, auditoria de dependências); cada critério de aceite mapeado para um teste nomeado, e um teste falha se houver critério sem teste. Não automatizável nesta máquina (suspender e retomar, segundo monitor, desligamento do Windows, teclado físico): roteiro manual executado pela sessão quando possível, ou lacuna declarada.
+Alternativas descartadas: testar contra o modo de desenvolvimento → números e comportamento diferentes do que o Eduardo usa.
+Consequências: a tradução dos itens da `verificacao-entrega.md` e do `padrao-front.md` que não se aplicam a aplicativo desktop depende de aprovação do Eduardo (rodada 7).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-054 — Uso diário por cópia versionada fora do repositório
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GI-4, GI-9, GA-32, GA-33, GQ-1. O Eduardo vai desenvolver o Mimic dentro do Mimic; rodar da árvore de trabalho quebraria a IDE em uso.
+Decisão: a cópia de uso diário fica em `%LOCALAPPDATA%\Programs\Mimic\versoes\<versão>`, gerada por um comando que só roda com a verificação verde; mantém as 2 anteriores; a nova vale na próxima abertura; voltar é reapontar o atalho. Atalho no Menu Iniciar. Sem instalador, sem atualizador. Formato do executável: decidido na fundação pela prova com o Smart App Control: `Mimic.exe` empacotado se for aceito; senão, o `electron.exe` original intacto apontando para a pasta do aplicativo, com o ícone (D-042) no atalho e na janela.
+Alternativas descartadas: rodar sempre em modo de desenvolvimento → lento e instável para uso diário.
+Consequências: se o executável com ícone próprio for bloqueado, o ícone na barra de tarefas pode ser o do Electron; isso vai ao Eduardo quando a prova for feita.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-055 — Pontos de extensão da v1 para as entregas já decididas
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GQ-19, GS-21. A D-006 pede que a base deixe lugar para o que vem depois.
+Decisão: sem implementar nada das entregas seguintes, a v1 nasce com: endereçamento por projeto, pasta e caminho relativo (D-023); observador e leitor de git por pasta; entidade terminal com tipo, comando, ambiente adicional e metadados, e lista de terminais do projeto como dado (D-031 a D-033); o processo de terminais aceita escrita vinda do principal (D-035); ambiente do terminal resolvido no principal a partir da configuração do projeto (D-036); comandos como serviços independentes do transporte (D-037); painel lateral como lista de vistas com uma registrada e área principal aceitando tipos de aba além de arquivo (aba de git, D-040); a camada de terminal não descarta campainha nem sequências de status dos agentes. Regras permanentes: rede futura só pelo processo principal, por lista de destinos por integração; segredos atrás de uma interface própria no cofre do Windows, nunca na interface, no estado, no log ou no ambiente dos terminais; conteúdo web de terceiros em área própria, sem preload; dado vindo de agente é entrada não confiável.
+Alternativas descartadas: sistema de extensões, barramento de eventos genérico ou camada de provedores → excesso para o que foi decidido.
+Consequências: os planos são conferidos contra esta lista.
+Custo de reverter: médio.
+Status: vigente

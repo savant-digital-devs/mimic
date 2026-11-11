@@ -1,10 +1,10 @@
 # Estado do produto — Mimic
-Fase atual: 3 — Planejamento com gaps cobertos, interrompida (ver abaixo); grill das entregas seguintes ainda aberto
+Fase atual: 3 — Planejamento com gaps cobertos (caça de gaps concluída; tratamento em andamento)
 Fatia em andamento: nenhuma
-Feito: `visao.md` (domínio, Orca, stack, contas); decisões D-001 a D-043 (D-041: o produto se chama Mimic; a pasta continua `projetos\ide`: a renomeação para `projetos\mimic` falhou com a sessão aberta e fica para ser feita com ela fechada); direção visual C com ícones; mockups em `docs/produto/mockups/direcoes-visuais.html` (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL); rascunho da `spec.md` da entrega 1 com F-01 a F-11 (não aprovado)
-Em 2026-11-11 o Eduardo disse "pode seguir pra escrita de planos, essa vai ser a v1" e pediu ideias de nome. Leitura da sessão, dita a ele: v1 = entrega 1 da spec. Isso não dispensa a caça de gaps nem a aprovação da spec.
-Os 7 agentes de gaps foram despachados e PARADOS pela interrupção dele (sem resultado). Em 2026-11-11 ele respondeu "pode seguir" (Kaiser na interface depois da v1, D-043) e os 7 agentes foram retomados.
-Pedido novo: Kaiser inteiro integrado à IDE (D-040). Mapeamento da estrutura atual do Kaiser concluído e gravado na `visao.md`.
-Próximo passo: com a resposta sobre o Kaiser entrar ou não na v1, despachar de novo os 7 agentes de gaps; tratar os gaps; levar a spec à aprovação; só então escrever os planos (fase 4)
-Perguntas abertas ao Eduardo: (1) rodada 6, Q1 a Q10 — aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único; (2) quantas contas de Claude e de ChatGPT, de trabalho e pessoais
-Última auditoria: nenhuma
+Pasta do projeto: `C:\Users\hiper\Desktop\projetos\mimic` (renomeada de `ide` em 2026-11-11)
+Feito: `visao.md`; decisões D-001 a D-055; direção visual C com ícones; mockup em `docs/produto/mockups/direcoes-visuais.html` (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL; ao republicar, passar essa URL, porque o caminho do arquivo mudou); rascunho da `spec.md` da v1 (F-01 a F-11), reprovado pelos sete agentes de gaps; relatórios em `auditorias/2026-11-11-gaps-spec-v1.md` e `...-qa-integral.md`; prova técnica do Smart App Control aprovada em modo de desenvolvimento
+Decisões técnicas dos gaps já registradas pela sessão: D-044 a D-055
+Próximo passo: com as respostas da rodada 7, registrar as decisões do dono, reescrever a `spec.md` inteira cobrindo os gaps, estender o mockup com as telas novas e as 8 cores, conferir que nenhum gap bloqueante ou importante ficou sem tratamento (consolidação no arquivo de auditoria), levar a spec à aprovação do Eduardo; só então fase 4 (planos)
+Perguntas abertas ao Eduardo: rodada 7 (decisões do dono vindas dos gaps), enviada em 2026-11-11 — 16 itens: conflito com o agente; arquivo apagado; fechamento; recuperação de texto após queda; atalhos no terminal e Claude Code; indicador em execução; ícones (duas opções por tipo); cor do projeto no código; nome e cor ao reabrir e pastas recusadas; limite 5×3 e terminal automático; Markdown com HTML como texto; maximizar terminal e esconder árvore; pequenos acréscimos; uso diário e Smart App Control; verificação adaptada a desktop; abrir arquivo pelo nome na v1
+Pendentes de rodadas anteriores (entregas seguintes, não travam a v1): rodada 6 Q1 a Q10 (aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único); quantas contas de Claude e de ChatGPT
+Última auditoria: `auditorias/2026-11-11-gaps-spec-v1.md` — sete vereditos "reprovado" sobre o rascunho da spec
