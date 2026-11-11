@@ -389,3 +389,13 @@ Alternativas descartadas: serviço em segundo plano no Windows → fica para dep
 Consequências: tarefa cujo horário passou com a IDE fechada precisa de regra (rodar ao abrir ou pular).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-040 — O Kaiser inteiro integrado à IDE
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "hoje eu tenho o Kaiser aqui, que serve como assistente e tem um painel, quero que essa IDE, já que vai ser de uso pessoal, tenha todo o contexto/regras/skills/equipe que temos hoje aqui, integrado e à disposição dessa IDE".
+Decisão: a IDE incorpora o Kaiser atual: contexto, regras, skills, equipe de personas e o painel ficam integrados e disponíveis dentro dela.
+Alternativas descartadas: Kaiser só como plugin dentro das sessões de terminal, sem presença na interface → não é o que ele quer.
+Consequências: reforça D-018 (Ask Kaiser) e D-037 (Kaiser coordenador). Em aberto: em qual entrega entra, o que significa "integrado" em cada parte (painel dentro da IDE, tasks e estado visíveis, equipe e regras consultáveis, memória), e se o Kaiser continua existindo também fora da IDE. A estrutura atual do Kaiser está sendo mapeada pela sessão antes das perguntas.
+Custo de reverter: baixo — nada construído ainda.
+Status: vigente

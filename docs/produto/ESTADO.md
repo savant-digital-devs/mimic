@@ -1,9 +1,10 @@
 # Estado do produto
-Fase atual: 2 — Grill (levantamento de requisitos de todas as entregas; rodada 4, sobre desenvolvimento com IA, enviada)
+Fase atual: 3 — Planejamento com gaps cobertos, interrompida (ver abaixo); grill das entregas seguintes ainda aberto
 Fatia em andamento: nenhuma
-Feito: fase 1 concluída (`visao.md`); decisões D-001 a D-039 registradas; direção visual C com ícones; mockups em `docs/produto/mockups/direcoes-visuais.html` (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL); rascunho da `spec.md` da entrega 1 com F-01 a F-11 (não aprovado, gaps não caçados)
-Observação: as nove recomendações da rodada 3 foram registradas como aceitas a partir da resposta "coisa linda" (com a dos ícones alterada por ele, D-026); isso foi dito a ele para corrigir se não era a intenção
-Próximo passo: receber as respostas da rodada 4 e registrar os requisitos de agentes; quando ele der o levantamento por completo, despachar os 7 agentes de gaps sobre a spec da entrega 1
-Perguntas abertas ao Eduardo: rodada 6, enviada em 2026-11-11 — Q1 escopo da aba de git; Q2 credenciais do git; Q3 ClickUp: o que a IDE faz com as tasks; Q4 o que os modos Profissional e Pessoal separam; Q5 separação dos modos é organização, não isolamento; Q6 Ask Kaiser: como funciona; Q7 lista da entrega 1 fechada para ir à caça de gaps. Pendentes: quantas contas e de quais serviços (D-036); nome do produto
-Pesquisa de contas concluída e gravada na `visao.md` (2026-11-11); gerou as perguntas Q8 a Q10 da rodada 6: troca de conta manual com retomada, uso dos limites só de contas com sessão ativa, histórico único entre contas
+Feito: `visao.md` (domínio, Orca, stack, contas); decisões D-001 a D-040; direção visual C com ícones; mockups em `docs/produto/mockups/direcoes-visuais.html` (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL); rascunho da `spec.md` da entrega 1 com F-01 a F-11 (não aprovado)
+Em 2026-11-11 o Eduardo disse "pode seguir pra escrita de planos, essa vai ser a v1" e pediu ideias de nome. Leitura da sessão, dita a ele: v1 = entrega 1 da spec. Isso não dispensa a caça de gaps nem a aprovação da spec.
+Os 7 agentes de gaps foram despachados e PARADOS pela interrupção dele (sem resultado). Precisam ser despachados de novo depois da resposta sobre o Kaiser na v1.
+Pedido novo: Kaiser inteiro integrado à IDE (D-040). Mapeamento da estrutura atual do Kaiser em andamento (agente Explore).
+Próximo passo: com a resposta sobre o Kaiser entrar ou não na v1, despachar de novo os 7 agentes de gaps; tratar os gaps; levar a spec à aprovação; só então escrever os planos (fase 4)
+Perguntas abertas ao Eduardo: (1) o Kaiser integrado entra na v1 ou depois dela; (2) nome do produto (ideias enviadas); (3) rodada 6, Q1 a Q10 — aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único; (4) quantas contas de Claude e de ChatGPT, de trabalho e pessoais
 Última auditoria: nenhuma
