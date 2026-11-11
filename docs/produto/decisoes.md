@@ -899,3 +899,13 @@ Alternativas descartadas: expressão regular livre digitada pelo usuário → ri
 Consequências: projetos pessoais sem ClickUp simplesmente não casam e mostram "Vincular task".
 Custo de reverter: baixo.
 Status: vigente
+
+## D-091 — Ajustes da reconferência da spec v3.2 e notas de leitura das decisões anteriores
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: reconferência de arquitetura e segurança (produto-arquiteto, 2026-11-11): nenhum gap sem tratamento, 6 parciais e 14 contradições de texto.
+Decisão: (1) No canal de linguagem a interface usa id do projeto, id da pasta e caminho relativo; o processo principal traduz para o endereço do protocolo; bibliotecas do Mimic são pasta virtual somente leitura. (2) Alterações em vários arquivos: diálogo sempre que atingir mais de um arquivo; depois de aplicar, vale o caminho normal de salvar; falha na gravação não reverte as já gravadas e é listada. (3) TypeScript do projeto: faixa 6.x e 7.x; anterior usa o 6 embutido com aviso. (4) Verificação automática proíbe cliente HTTP fora do módulo de rede; o monitor de conexões por processo roda na suíte inteira. (5) Notas de leitura, sem mudar o status das decisões: a D-051 ("abrir uma pasta nunca executa nada", "não fazem conexão") vale com as exceções da confiança (D-085) e do painel (D-079, D-086); a D-055 e o título da D-079 ("cofre do Windows") leem-se como "segredo cifrado pela proteção de dados do Windows" (D-086); na D-083, "Node do próprio Electron" foi trocado por `node.exe` embutido (D-085), o servidor de Markdown saiu (D-089) e a confiança deixou de estar pendente (D-089); na D-085, "trava RunAsNode" quer dizer que o executável do Mimic não roda como Node; a D-067 vale só para esconder a árvore, o resto foi substituído pela D-074.
+Alternativas descartadas: reescrever as decisões antigas → o arquivo de decisões nunca é apagado nem reescrito.
+Consequências: spec na versão 3.3. Os indicadores no seletor de visão (D-087) mudam o visual aprovado na D-080 e precisam do aceite do Eduardo no mockup atualizado.
+Custo de reverter: baixo.
+Status: vigente
