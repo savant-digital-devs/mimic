@@ -1,8 +1,8 @@
 # Spec — primeira entrega
 
-Estado: RASCUNHO. Não aprovada. Pendências: confirmação da stack (rodada 2, Q2), nome do produto (D-011), caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
+Estado: RASCUNHO. Não aprovada. Pendências: nome do produto (D-011), o que são "specs" no preview (D-027), caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
 
-Escopo: D-007. Usuário único (D-001), sem papéis: tudo abaixo é feito pelo dono da máquina. Windows 11, local (D-009).
+Escopo: D-007, ampliado por D-019 (salvamento automático, branch atual, ações na barra de projetos, configuração de ícones, preview de Markdown). Usuário único (D-001), sem papéis: tudo abaixo é feito pelo dono da máquina. Windows 11, local (D-009).
 
 Vocabulário: **projeto** é uma pasta do disco aberta na IDE. **Projeto ativo** é o que está visível. **Aba** é um arquivo aberto no editor. **Arquivo sujo** é aba com alteração não salva.
 
@@ -34,7 +34,7 @@ Critérios de aceite:
 - CA-01.7 Dado um projeto em segundo plano com um comando em execução no terminal, então o ícone dele no trilho mostra o indicador; quando o comando termina, o indicador some.
 - CA-01.8 Dado um projeto com terminais em execução, quando o fecho, então os processos desses terminais deixam de existir no sistema.
 
-Fora de escopo: várias janelas; várias pastas num mesmo projeto; trocar cor ou ordem à mão; projetos recentes.
+Fora de escopo: várias janelas; interface para várias pastas num mesmo projeto (entrega 3; o projeto já é gravado como lista de pastas, D-023); reordenar à mão; projetos recentes.
 
 Decisões relacionadas: D-007, D-014, D-016.
 
@@ -102,7 +102,7 @@ Critérios de aceite:
 - CA-03.12 Dada uma aba com edições, quando troco de projeto, volto e pressiono Ctrl+Z, então a última edição é desfeita.
 - CA-03.13 Dado um arquivo em ISO-8859-1 com acentos, quando o abro, então ele abre somente leitura com o aviso de codificação.
 
-Fora de escopo: autocompletar por linguagem, ir para definição, erros de linguagem, formatação, multi-cursor como requisito, dividir editor, reordenar abas, salvar automático, "Salvar como", criar arquivo novo pela IDE, minimapa, restaurar abas ao reabrir.
+Fora de escopo: autocompletar por linguagem, ir para definição, erros de linguagem, formatação, multi-cursor como requisito, dividir editor, reordenar abas, "Salvar como", criar arquivo novo pela IDE, minimapa, restaurar abas ao reabrir.
 
 Decisões relacionadas: D-007, D-012, D-015.
 
@@ -176,9 +176,99 @@ Critérios de aceite:
 - CA-06.4 Para cada uma das 8 cores de projeto, o texto e os ícones sobre superfícies tingidas atingem contraste de 4,5:1.
 - CA-06.5 Cada atalho de R-06.5 executa a ação descrita; dentro do terminal, Ctrl+S, Ctrl+W e Ctrl+F vão para o programa do terminal, e não para a IDE.
 
-Fora de escopo: tema claro; temas personalizados; tela de configurações; reorganizar painéis; modos Profissional e Pessoal.
+Fora de escopo: tema claro; temas personalizados; reorganizar painéis; modos Profissional e Pessoal.
 
 Decisões relacionadas: D-013, D-014.
+
+## F-07 — Barra de projetos: ações e configurações do projeto
+
+Regras:
+- R-07.1 A barra de projetos tem a ação "Adicionar projeto" sempre visível.
+- R-07.2 Cada projeto tem um menu (botão direito ou tecla de menu) com: Configurações do projeto, Abrir pasta no Explorer, Fechar projeto.
+- R-07.3 Configurações do projeto: nome de exibição (padrão: nome da pasta; de 1 a 40 caracteres; não pode ficar vazio) e cor (uma das 8 da paleta). As iniciais do ícone seguem o nome de exibição.
+- R-07.4 As alterações valem na hora e são gravadas.
+
+Erros: nome vazio ou só com espaços → "Informe um nome para o projeto", e o nome anterior é mantido.
+
+Critérios de aceite:
+- CA-07.1 Quando troco o nome de exibição para "Loja", então o ícone mostra "LO", a barra de título mostra "Loja" e, ao reabrir a IDE, o nome continua.
+- CA-07.2 Quando troco a cor do projeto ativo, então barra de título, aba ativa e destaques mudam na hora.
+- CA-07.3 Quando apago o nome e confirmo, então vejo a mensagem de erro e o nome anterior continua.
+- CA-07.4 Quando escolho "Abrir pasta no Explorer", então o Explorer do Windows abre na pasta do projeto.
+
+Fora de escopo: pastas do projeto, repositório e contexto nas configurações (entregas 2 e 3).
+
+Decisões relacionadas: D-021, D-023.
+
+## F-08 — Salvamento automático e configurações da IDE
+
+Regras:
+- R-08.1 Com o salvamento automático ligado (padrão), a aba suja é gravada 1 segundo depois da última tecla e imediatamente ao trocar de aba, trocar de projeto ou a janela perder o foco.
+- R-08.2 O salvamento automático não grava por cima de um arquivo que mudou no disco enquanto a aba estava suja: vale o aviso de R-03.7.
+- R-08.3 Falha no salvamento automático segue o erro de F-03 e a aba continua suja; a IDE não repete a tentativa em laço.
+- R-08.4 Desligado, vale Ctrl+S e as confirmações de R-03.6.
+- R-08.5 A tela de configurações da IDE (Ctrl+,) tem: salvamento automático (ligado/desligado) e ícones por tipo de arquivo (F-09). As alterações valem na hora e são gravadas.
+
+Critérios de aceite:
+- CA-08.1 Com o salvamento automático ligado, quando digito e paro por 1 segundo, então o conteúdo está no disco e o marcador de sujo some.
+- CA-08.2 Com ele ligado, quando digito e troco de aba em menos de 1 segundo, então o arquivo já está gravado.
+- CA-08.3 Com ele ligado, dada uma aba suja cujo arquivo foi alterado por outro programa, então nada é gravado sozinho e aparece o aviso de R-03.7.
+- CA-08.4 Quando desligo o salvamento automático, então digitar não grava nada e o marcador de sujo permanece até Ctrl+S; a escolha continua ao reabrir a IDE.
+- CA-08.5 Com ele ligado e um arquivo somente leitura, então vejo o erro uma vez, a aba continua suja e a IDE continua respondendo.
+
+Decisões relacionadas: D-020.
+
+## F-09 — Ícones por tipo de arquivo configuráveis
+
+Regras:
+- R-09.1 A IDE traz duas famílias de ícones, Symbols e Material. O padrão é Symbols para todos os tipos.
+- R-09.2 Nas configurações, a lista de tipos de arquivo (os de R-02.7) mostra o ícone atual de cada um; para cada tipo o usuário escolhe o ícone de qualquer das duas famílias. É possível aplicar uma família inteira de uma vez e restaurar o padrão.
+- R-09.3 A escolha vale na hora na árvore e nas abas, para todos os projetos, e é gravada.
+
+Critérios de aceite:
+- CA-09.1 Quando escolho o ícone Material para `.ts` e mantenho Symbols para o resto, então arquivos `.ts` mostram o ícone Material e os demais continuam Symbols, na árvore e nas abas.
+- CA-09.2 Quando aplico "Material para todos" e depois "Restaurar padrão", então todos os tipos voltam a Symbols.
+- CA-09.3 Ao reabrir a IDE, o mapeamento escolhido continua.
+
+Fora de escopo: ícones enviados pelo usuário; criar tipos de arquivo novos; ícones por nome de pasta.
+
+Decisões relacionadas: D-017, D-026.
+
+## F-10 — Branch atual do projeto
+
+Regras:
+- R-10.1 Se a pasta do projeto está num repositório git, a barra de status mostra o nome da branch atual; em HEAD destacado, mostra o hash curto do commit.
+- R-10.2 Ao lado da branch: "só local" quando ela não tem correspondente no remoto; quando tem, a quantidade de commits a enviar e a puxar, segundo o último fetch.
+- R-10.3 Pasta sem repositório mostra "sem git". Git não instalado mostra "git não encontrado".
+- R-10.4 A informação se atualiza sozinha em até 2 segundos quando a branch muda por fora (terminal, agente).
+- R-10.5 A IDE só lê: não faz fetch, não altera o repositório e não usa credenciais.
+
+Critérios de aceite:
+- CA-10.1 Dado um projeto na branch `main` publicada e em dia, então a barra mostra `main` sem pendências.
+- CA-10.2 Dada uma branch criada agora no terminal e nunca enviada, então a barra mostra o nome dela e "só local" em até 2 segundos.
+- CA-10.3 Dados 2 commits locais não enviados numa branch publicada, então a barra mostra 2 a enviar.
+- CA-10.4 Dada uma pasta sem repositório, então a barra mostra "sem git".
+- CA-10.5 Dados dois projetos em branches diferentes, quando alterno entre eles, então a barra mostra a branch do projeto ativo.
+
+Fora de escopo: trocar de branch, commit, enviar, puxar e fetch pela IDE (entrega 2).
+
+Decisões relacionadas: D-022.
+
+## F-11 — Preview de Markdown
+
+Regras:
+- R-11.1 Abas de arquivos `.md` têm um botão para alternar entre código e visualização renderizada (títulos, listas, tabelas, blocos de código com realce, links, imagens locais do projeto, caixas de tarefa).
+- R-11.2 A visualização acompanha o conteúdo da aba, inclusive alterações não salvas e alterações feitas por outro programa.
+- R-11.3 HTML e scripts dentro do Markdown não são executados; links externos abrem no navegador padrão; imagens de fora das pastas do projeto e da internet não são carregadas (RG-1, RG-2).
+
+Critérios de aceite:
+- CA-11.1 Dado um `.md` com título, lista, tabela e bloco de código, quando alterno para a visualização, então cada elemento aparece formatado.
+- CA-11.2 Dada a visualização aberta, quando um agente altera o arquivo no disco, então a visualização mostra o conteúdo novo em até 2 segundos.
+- CA-11.3 Dado um `.md` com `<script>` e com imagem de um endereço da internet, então nenhum script roda e nenhuma requisição de rede sai.
+
+Fora de escopo: editor e visualização lado a lado; exportar; diagramas; outros formatos de "spec" até o Eduardo dizer quais (D-027).
+
+Decisões relacionadas: D-027.
 
 ## Requisitos gerais
 
@@ -195,9 +285,9 @@ Critérios de aceite:
 - CA-G.4 Com 3 projetos gravados, a IDE fica utilizável em menos de 3 segundos.
 - CA-G.5 Com a IDE aberta, executá-la de novo não cria segunda janela.
 
-## Arquitetura (pendente da confirmação da stack, Q2)
+## Arquitetura
 
-Proposta: Electron + React + TypeScript; CodeMirror 6 no editor; xterm.js + node-pty no terminal; @parcel/watcher para observar arquivos. Três camadas: processo principal (janela, estado gravado, arquivos, observador), um processo separado só para os terminais (para que falha de terminal não derrube a IDE) e a interface, isolada, falando com as outras duas por um conjunto fechado de mensagens validadas. Estado gravado em JSON na pasta de dados do usuário.
+Stack decidida em D-025: Electron + React + TypeScript; CodeMirror 6 no editor; xterm.js + node-pty no terminal; @parcel/watcher para observar arquivos. Três camadas: processo principal (janela, estado gravado, arquivos, observador), um processo separado só para os terminais (para que falha de terminal não derrube a IDE) e a interface, isolada, falando com as outras duas por um conjunto fechado de mensagens validadas. Estado gravado em JSON na pasta de dados do usuário.
 
 ## Fora de escopo desta entrega
 

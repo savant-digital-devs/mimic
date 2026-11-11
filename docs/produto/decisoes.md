@@ -179,3 +179,93 @@ Alternativas descartadas: nenhuma discutida.
 Consequências: fica fora da primeira entrega; depende da estrutura do Kaiser e da integração de agentes (D-002). Em aberto para o grill dessa entrega: onde aparece na tela, que contexto recebe (projeto ativo, arquivo aberto, contexto do projeto), se só responde ou também age, e a relação com o Kaiser que hoje roda no Claude Code.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-019 — Sequência das entregas
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; respondeu "coisa linda" à lista das nove recomendações da rodada 3, alterando só a dos ícones)
+Contexto: os pedidos novos (git, várias pastas, contexto, Ask Kaiser) não cabem no escopo pequeno da primeira entrega.
+Decisão: entrega 1 — base (D-007) mais salvamento automático, branch atual, ações na barra de projetos, configuração de ícones e preview de Markdown; entrega 2 — aba de git completa; entrega 3 — projeto com várias pastas e contexto do projeto; depois — agentes, Ask Kaiser, ClickUp, modos.
+Alternativas descartadas: tudo numa entrega só → deixa de ser escopo pequeno e atrasa o uso diário.
+Consequências: o levantamento de requisitos cobre todas as entregas; spec e planos são escritos por entrega.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-020 — Salvamento automático ligado por padrão
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação)
+Contexto: pedido dele de ter opção de salvamento automático.
+Decisão: grava 1 segundo depois de parar de digitar e ao trocar de aba ou de projeto; pode ser desligado nas configurações da IDE; desligado, vale Ctrl+S com aviso de não salvo.
+Alternativas descartadas: desligado por padrão → com agentes editando os mesmos arquivos, texto não salvo gera conflito.
+Consequências: a primeira entrega passa a ter uma tela de configurações da IDE.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-021 — Ações na barra de projetos e configurações do projeto
+Data: 2026-11-11
+Decidido por: Eduardo (pediu as ações; aceitou a recomendação do conteúdo)
+Contexto: "essa barra onde ficam os projetos tem que ter ações, como configurações de projeto, permitir adicionar novo projeto".
+Decisão: a barra tem "adicionar projeto" e um menu por projeto com nome de exibição, cor, abrir a pasta no Explorer e fechar o projeto. Pastas do projeto, repositório e contexto entram nesse mesmo lugar nas entregas seguintes. O ícone do projeto continua sendo as iniciais com a cor.
+Alternativas descartadas: símbolo de tecnologia no ícone do projeto → a cor é a identidade do projeto.
+Consequências: substitui em parte a D-016: a cor inicial continua automática, mas pode ser trocada à mão.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-022 — Branch atual visível, com indicação de local ou publicada
+Data: 2026-11-11
+Decidido por: Eduardo (pediu; aceitou a interpretação)
+Contexto: "ver qual a branch atual daquele projeto em caso de repo conectado e ver se a branch é local ou remota".
+Decisão: a barra de status mostra a branch e se ela existe só na máquina ("só local") ou está publicada no remoto, com commits a enviar e a puxar; pasta sem repositório mostra "sem git". Na entrega 1 a IDE só lê, e a contagem reflete o último fetch feito pelo usuário.
+Alternativas descartadas: fetch automático pela IDE na entrega 1 → rede e credenciais ficam para a entrega de git.
+Consequências: a entrega 1 depende do git instalado na máquina para essa leitura.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-023 — Projeto pode ter várias pastas
+Data: 2026-11-11
+Decidido por: Eduardo (pediu; aceitou a recomendação)
+Contexto: "talvez tenhamos projetos compartilhados que sejam duas pastas diferentes".
+Decisão: o projeto é um nome e uma cor com uma ou mais pastas (por exemplo backend e frontend); cada pasta é raiz na árvore, com git e branch próprios. A interface para várias pastas vem na entrega 3; o modelo de dados já nasce como lista de pastas na entrega 1.
+Alternativas descartadas: um projeto por pasta para sempre → não atende sistemas divididos em repositórios.
+Consequências: toda regra da entrega 1 que fala em "pasta do projeto" vale para a primeira pasta de uma lista.
+Custo de reverter: médio.
+Status: vigente
+
+## D-024 — Contexto do projeto mantido pela IDE
+Data: 2026-11-11
+Decidido por: Eduardo (pediu; aceitou a leitura da sessão)
+Contexto: "a própria IDE tem que ter um contexto do projeto" e "compartilhar contexto".
+Decisão: cada projeto tem um documento de contexto mantido pela IDE, editável nela, guardado fora dos repositórios, válido para todas as pastas do projeto e entregue aos agentes quando eles entrarem. Entrega 3.
+Alternativas descartadas: nenhuma discutida.
+Consequências: formato, local e forma de entrega aos agentes ficam para o grill da entrega 3.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-025 — Stack: Electron + React + TypeScript, CodeMirror 6, xterm.js + node-pty
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação)
+Contexto: escolha de stack com base na comparação da `visao.md`.
+Decisão: Electron + React + TypeScript; CodeMirror 6 no editor; xterm.js + node-pty no terminal.
+Alternativas descartadas: Tauri → backend em Rust e fora do caminho trilhado pela categoria; Monaco → mais rígido para o visual próprio e mais pesado.
+Consequências: app de 100 MB ou mais; diff e inteligência de linguagem serão pacotes à parte; compilar node-pty exige ferramentas de build no Windows.
+Custo de reverter: alto.
+Status: vigente
+
+## D-026 — Ícone por tipo de arquivo escolhido pelo usuário, misturando famílias
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: "me permita decidir qual tipo de arquivo vai ter determinado ícone independente de ser Symbols ou Material. Posso usar só uma família ou outra ou posso mesclar".
+Decisão: a IDE traz as duas famílias (Symbols e Material) e, nas configurações, o usuário escolhe o ícone de cada tipo de arquivo, de qualquer das duas. Padrão inicial: Symbols.
+Alternativas descartadas: uma família fixa → não é o que ele quer.
+Consequências: conferir a licença do Material antes de incluí-lo; o mapeamento tipo → ícone é dado gravado da IDE.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-027 — Preview de Markdown
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: "também quero um preview de md e specs".
+Decisão: arquivos Markdown têm visualização renderizada na IDE. Entra na entrega 1.
+Alternativas descartadas: nenhuma.
+Consequências: em aberto o que ele chama de "specs" (documentos de spec em Markdown ou outro formato, como OpenAPI).
+Custo de reverter: baixo.
+Status: vigente
