@@ -299,3 +299,93 @@ Alternativas descartadas: visualizador de outro formato (por exemplo OpenAPI) �
 Consequências: quando o contexto do projeto (D-024) e os agentes entrarem, vale perguntar se as specs ganham lugar próprio na IDE (lista por projeto, entrega ao agente).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-031 — Agente roda como programa oficial num terminal da IDE
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: como integrar Claude Code, Codex e outros (D-002).
+Decisão: o agente é o programa oficial rodando num terminal da IDE, reconhecido por ela como sessão de agente. Chat próprio da IDE fica para depois.
+Alternativas descartadas: chat próprio sobre SDK já de início → uso com assinatura é zona cinzenta nos termos da Anthropic e quebra mais a cada versão dos programas.
+Consequências: funciona com qualquer agente; Kaiser e plugins continuam funcionando; a IDE só enxerga a estrutura da conversa pelo que os programas expõem (hooks, arquivos de sessão).
+Custo de reverter: médio.
+Status: vigente
+
+## D-032 — Claude Code e Codex com botão próprio; outros agentes por comando cadastrado
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: quais agentes no primeiro dia da integração.
+Decisão: Claude Code e Codex têm ação pronta para abrir sessão; qualquer outro agente entra por um comando que o usuário cadastra.
+Alternativas descartadas: lista fixa de agentes → não cobre "e por aí vai".
+Consequências: estado da sessão (D-033) pode ser menos preciso para agentes cadastrados por comando.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-033 — Estado por sessão de agente, com notificação
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: tocar vários agentes em vários projetos sem conferir um por um.
+Decisão: cada sessão mostra se o agente está trabalhando, esperando o usuário ou terminou; o estado aparece no ícone do projeto e numa lista de sessões; notificação do Windows quando o agente precisa do usuário.
+Alternativas descartadas: sem estado → é o que diferencia de um terminal comum.
+Consequências: depende dos hooks de cada programa; precisa de regra para não virar enxurrada de notificações.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-034 — Cópia separada do repositório (worktree) opcional por sessão
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: isolamento do trabalho de agentes em paralelo.
+Decisão: por padrão o agente trabalha na pasta do projeto; ao abrir a sessão o usuário pode escolher cópia separada, e a IDE cria branch e git worktree para a tarefa.
+Alternativas descartadas: worktree obrigatório para tudo, como no Orca → muda o jeito atual de trabalhar sem necessidade.
+Consequências: a IDE precisa cuidar de criar, listar e remover worktrees e de levar arquivos ignorados (como `.env`) para a cópia.
+Custo de reverter: médio.
+Status: vigente
+
+## D-035 — Revisão das alterações do agente com comentário por linha devolvido a ele
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: revisar o que o agente fez.
+Decisão: tela de alterações com antes e depois por arquivo; comentário numa linha vira pedido de ajuste para o agente. Entra depois da aba de git.
+Alternativas descartadas: revisar só pelo terminal → perde o principal ganho da categoria.
+Consequências: exige componente de diff e um canal para enviar texto à sessão do agente.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-036 — Contas: conta certa por projeto e continuar em outra conta ao bater o limite
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: detalhamento da D-029.
+Decisão: cada projeto usa a conta definida para ele (trabalho ou pessoal); quando uma conta bate o limite no meio de uma tarefa, o usuário passa para outra e segue do ponto em que parou.
+Alternativas descartadas: conta global, como no Orca → sessão roda na conta errada.
+Consequências: depende da pesquisa de viabilidade e de termos em andamento (D-029); em aberto quantas contas e de quais serviços.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-037 — O coordenador de agentes é o Kaiser
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: D-028 incluiu um agente coordenador.
+Decisão: o coordenador é o próprio Kaiser, com a estrutura construída à parte; a IDE dá a ele os meios de abrir sessões de outros agentes e acompanhar o estado delas.
+Alternativas descartadas: coordenador novo só para a IDE → duplicaria o Kaiser.
+Consequências: a IDE precisa expor comandos para um agente dirigir o ambiente.
+Custo de reverter: médio.
+Status: vigente
+
+## D-038 — Navegador embutido só para o sistema em desenvolvimento
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: D-028 incluiu navegador embutido.
+Decisão: serve para ver o sistema rodando (localhost do projeto) ao lado do código e para o agente enxergar a tela; não é navegador de uso geral.
+Alternativas descartadas: navegador de uso geral → escopo e risco de segurança maiores.
+Consequências: sem favoritos, extensões ou contas; endereços fora do desenvolvimento abrem no navegador padrão.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-039 — Tarefas agendadas valem com a IDE aberta
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à lista de nove itens das rodadas 4 e 5)
+Contexto: D-028 incluiu tarefas agendadas.
+Decisão: pedido a um agente em horário marcado ou em intervalo, por projeto, executado só com a IDE aberta.
+Alternativas descartadas: serviço em segundo plano no Windows → fica para depois.
+Consequências: tarefa cujo horário passou com a IDE fechada precisa de regra (rodar ao abrir ou pular).
+Custo de reverter: baixo.
+Status: vigente
