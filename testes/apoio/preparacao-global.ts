@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { ARQUIVO_BARRADAS, ARQUIVO_PROCESSOS } from './abrir-mimic';
+import { ARQUIVO_BARRADAS, ARQUIVO_PROCESSOS, ARQUIVO_VIOLACOES } from './abrir-mimic';
 
 type Fotografia = Record<string, string>;
 
@@ -70,6 +70,7 @@ export default async function preparacaoGlobal(): Promise<() => Promise<void>> {
   mkdirSync(join('saida', 'relatorios'), { recursive: true });
   rmSync(ARQUIVO_BARRADAS, { force: true });
   rmSync(ARQUIVO_PROCESSOS, { force: true });
+  rmSync(ARQUIVO_VIOLACOES, { force: true });
 
   const antes = new Map(pastasProtegidas().map((pasta) => [pasta, fotografar(pasta)]));
 
@@ -83,6 +84,9 @@ export default async function preparacaoGlobal(): Promise<() => Promise<void>> {
 
     const barradas = lerLinhas(ARQUIVO_BARRADAS);
     if (barradas.length > 0) falhas.push(`Houve requisições barradas: ${JSON.stringify(barradas)}`);
+
+    const violacoes = lerLinhas(ARQUIVO_VIOLACOES);
+    if (violacoes.length > 0) falhas.push(`Houve violações da política de conteúdo: ${JSON.stringify(violacoes)}`);
 
     const vivos = (lerLinhas(ARQUIVO_PROCESSOS) as { pid: number }[]).filter(({ pid }) => processoVivo(pid));
     if (vivos.length > 0) falhas.push(`Sobraram processos principais do Mimic: ${vivos.map(({ pid }) => pid).join(', ')}`);

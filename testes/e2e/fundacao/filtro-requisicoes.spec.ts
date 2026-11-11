@@ -1,28 +1,22 @@
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
+import { servidorContador } from '../../apoio/servidor-contador';
 
 test('o filtro cancela e registra requisição externa sem que ela chegue ao destino', async () => {
-  let pedidos = 0;
-  const servidor = createServer((_requisicao, resposta) => {
-    pedidos += 1;
-    resposta.end('ok');
-  });
-  await new Promise<void>((pronto) => servidor.listen(0, '127.0.0.1', pronto));
-  const alvo = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}/externo`;
-
-  const mimic = await abrirMimic({ barradasEsperadas: [alvo] });
+  const destino = await servidorContador();
+  const mimic = await abrirMimic({ barradasEsperadas: [destino.url] });
   try {
-    const resultado = await mimic.janela.evaluate(
-      (url) => fetch(url).then(() => 'chegou', () => 'cancelada'),
-      alvo,
+    // A página não alcança a rede (a política de conteúdo tem connect-src 'none'); o pedido sai do processo
+    // principal, que é onde o filtro da sessão precisa valer.
+    const resultado = await mimic.app.evaluate(
+      ({ net }, url) => net.fetch(url).then(() => 'chegou', () => 'cancelada'),
+      destino.url,
     );
-    await expect.poll(() => mimic.requisicoesBarradas()).toEqual([alvo]);
+    await expect.poll(() => mimic.requisicoesBarradas()).toEqual([destino.url]);
     expect(resultado).toBe('cancelada');
-    expect(pedidos).toBe(0);
+    expect(destino.pedidos()).toBe(0);
   } finally {
     await mimic.fechar();
-    await new Promise((pronto) => servidor.close(pronto));
+    await destino.fechar();
   }
 });

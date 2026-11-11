@@ -1,44 +1,23 @@
 import { join } from 'node:path';
-import { app, BrowserWindow } from 'electron';
+import { app } from 'electron';
+import { instalarBloqueios } from './janela/bloqueios';
+import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
+import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
 
 // Pasta de dados redirecionada antes do `ready`. O redirecionamento completo por ambiente é da tarefa 10;
-// aqui só vale a variável MIMIC_PASTA_DADOS, usada pelos testes.
-const pastaDados = process.env.MIMIC_PASTA_DADOS;
+// aqui: MIMIC_PASTA_DADOS (testes) e, em desenvolvimento, %APPDATA%\Mimic-dev (a pasta do uso diário é outra).
+const pastaDados = process.env.MIMIC_PASTA_DADOS ?? (app.isPackaged ? undefined : join(app.getPath('appData'), 'Mimic-dev'));
 if (pastaDados) {
   app.setPath('userData', pastaDados);
   app.setPath('sessionData', join(pastaDados, 'sessao'));
   app.setPath('crashDumps', join(pastaDados, 'quedas'));
 }
 
-// Em desenvolvimento o electron-vite serve a interface por esta variável; num build empacotado ela é ignorada.
-const enderecoDesenvolvimento = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
-
-function criarJanela(): BrowserWindow {
-  const janela = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 800,
-    minHeight: 500,
-    title: 'Mimic',
-    show: false,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
-  });
-  janela.once('ready-to-show', () => janela.show());
-
-  if (enderecoDesenvolvimento) {
-    void janela.loadURL(enderecoDesenvolvimento);
-  } else {
-    void janela.loadFile(join(__dirname, '../interface/index.html'));
-  }
-  return janela;
-}
+declararEsquemaApp();
+instalarBloqueios();
 
 void app.whenReady().then(() => {
+  registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela();
 });
 

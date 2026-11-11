@@ -20,11 +20,15 @@ export interface MimicAberto {
   janela: Page;
   pastaDados: string;
   requisicoesBarradas(): string[];
+  /** Mensagens de violação da política de conteúdo vistas no console da página. */
+  violacoesDePolitica(): string[];
   fechar(): Promise<void>;
 }
 
 /** Arquivo onde cada `fechar()` deixa as requisições barradas; a preparação global confere no fim da suíte. */
 export const ARQUIVO_BARRADAS = resolve('saida', 'relatorios', 'requisicoes-barradas.jsonl');
+/** Arquivo onde cada `fechar()` deixa as violações de política de conteúdo; a preparação global confere no fim. */
+export const ARQUIVO_VIOLACOES = resolve('saida', 'relatorios', 'violacoes-politica.jsonl');
 /** Arquivo com os processos principais abertos; a preparação global confere se algum sobrou. */
 export const ARQUIVO_PROCESSOS = resolve('saida', 'relatorios', 'processos-abertos.jsonl');
 
@@ -59,6 +63,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   });
 
   const barradas: string[] = [];
+  const violacoes: string[] = [];
   const apagarPasta = () => {
     if (criouPasta) rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
@@ -73,30 +78,30 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
     mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
     appendFileSync(ARQUIVO_PROCESSOS, `${JSON.stringify({ pid: app.process().pid, pastaDados })}\n`);
 
+    // Só o esquema da própria interface passa. Não há endereço interno do DevTools nem do Playwright que
+    // seja indispensável: os testes não abrem o DevTools e o Playwright fala com o Electron por outro canal.
     await app.evaluate(
-      ({ session }, { pastaInterface, prefixo }) => {
-        const normalizar = (caminho: string) => caminho.replace(/\\/g, '/').toLowerCase();
-        const interna = normalizar(pastaInterface);
+      ({ session }, { prefixo }) => {
         session.defaultSession.webRequest.onBeforeRequest((detalhes, responder) => {
-          const url = detalhes.url;
-          let permitida = url.startsWith('app://');
-          if (!permitida && url.startsWith('file:')) {
-            const caminho = normalizar(decodeURIComponent(new URL(url).pathname.replace(/^\//, '')));
-            permitida = caminho.startsWith(`${interna}/`);
-          }
-          if (permitida) {
+          if (detalhes.url.startsWith('app://')) {
             responder({});
           } else {
-            console.log(`${prefixo}${url}`);
+            console.log(`${prefixo}${detalhes.url}`);
             responder({ cancel: true });
           }
         });
       },
-      { pastaInterface: join(pastaBuild, 'interface'), prefixo: PREFIXO_REGISTRO },
+      { prefixo: PREFIXO_REGISTRO },
     );
 
     janela = await app.firstWindow();
-    // A janela pode ter começado a carregar antes do filtro existir: recarrega para que tudo passe por ele.
+    // O Playwright só se conecta depois de o Electron iniciar e a janela pode já ter começado a carregar:
+    // não há como instalar o filtro antes do primeiro carregamento sem pôr gancho de teste no principal.
+    // Recarrega, com o coletor de violações ligado, para que a página testada passe toda pelo filtro.
+    janela.on('console', (mensagem) => {
+      const texto = mensagem.text();
+      if (/Content Security Policy|Refused to /.test(texto)) violacoes.push(texto);
+    });
     await janela.reload();
     await janela.waitForLoadState('load');
   } catch (erro) {
@@ -111,10 +116,14 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
     janela,
     pastaDados,
     requisicoesBarradas: () => [...barradas],
+    violacoesDePolitica: () => [...violacoes],
     async fechar() {
       try {
         await app.close();
       } finally {
+        if (violacoes.length > 0) {
+          appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes })}\n`);
+        }
         const esperadas = opcoes.barradasEsperadas ?? [];
         const inesperadas = barradas.filter((url) => !esperadas.some((prefixo) => url.startsWith(prefixo)));
         if (inesperadas.length > 0) {
