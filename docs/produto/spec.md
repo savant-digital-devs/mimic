@@ -47,6 +47,9 @@ Regras:
 - R-02.4 Mudanças feitas fora da IDE (arquivo criado, apagado ou renomeado por terminal, agente ou outro programa) aparecem na árvore sem ação do usuário, em até 2 segundos.
 - R-02.5 O estado aberto/fechado das pastas é mantido ao trocar de projeto e voltar.
 - R-02.6 O arquivo da aba ativa fica destacado na árvore.
+- R-02.7 Cada arquivo tem um ícone que identifica a linguagem ou tecnologia, como é padrão nas IDEs, na árvore e na aba do editor. O ícone é escolhido pelo nome e pela extensão: `.jsx` usa o símbolo do React em azul-claro e `.tsx` o mesmo símbolo em azul-escuro; TypeScript, JavaScript, JSON, HTML, CSS, Markdown, SQL, YAML, Python, shell e PowerShell têm ícone próprio, assim como arquivos conhecidos pelo nome (`package.json`, `vite.config.*`, `tsconfig.json`, `.gitignore`, `.env`, `Dockerfile`, `README.md`). Tipo desconhecido usa um ícone genérico de arquivo.
+- R-02.8 Pastas usam ícone de pasta fechada e de pasta aberta, conforme o estado.
+- R-02.9 Os ícones vêm de um conjunto de código aberto cuja licença permita o uso; a licença é conferida antes de entrar no repositório.
 
 Erros: pasta sem permissão de leitura → aparece na árvore e, ao abrir, mostra "Acesso negado" no lugar do conteúdo.
 
@@ -57,9 +60,12 @@ Critérios de aceite:
 - CA-02.4 Dada uma pasta `node_modules` com mais de 10 mil entradas, quando a abro, então a IDE continua respondendo (rolagem e cliques em menos de 100 ms) e a pasta é listada.
 - CA-02.5 Dado um `npm install` rodando no terminal do projeto, então a interface continua respondendo durante a instalação.
 
-Fora de escopo: criar, renomear, mover e excluir pela árvore; arrastar; busca na árvore; ícones por tipo de arquivo; marcas de git.
+- CA-02.6 Dados os arquivos `App.jsx`, `App.tsx`, `server.ts`, `main.js`, `package.json`, `vite.config.ts` e `notas.xyz`, então cada um mostra o ícone da sua tecnologia na árvore e na aba (React azul-claro, React azul-escuro, TypeScript, JavaScript, npm, Vite) e `notas.xyz` mostra o ícone genérico.
+- CA-02.7 Dada uma pasta fechada, então ela mostra o ícone de pasta fechada; ao abri-la, o de pasta aberta; ao fechá-la, volta.
 
-Decisões relacionadas: D-007.
+Fora de escopo: criar, renomear, mover e excluir pela árvore; arrastar; busca na árvore; ícone próprio por nome de pasta (`src`, `test`); ícone de tecnologia no trilho de projetos; marcas de git.
+
+Decisões relacionadas: D-007, D-017.
 
 ## F-03 — Editor e abas
 

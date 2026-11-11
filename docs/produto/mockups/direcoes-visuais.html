@@ -52,7 +52,10 @@ h1{font-size:26px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balan
 .node{display:flex;gap:7px;align-items:center;padding:3px 8px;border-radius:var(--ri);color:var(--mute);white-space:nowrap}
 .node.file{cursor:pointer}.node.file:hover{background:var(--hover);color:var(--fg)}
 .node.open{color:var(--fg);background:var(--sel)}
-.node .ic{width:12px;color:var(--mute);font-family:var(--mono);font-size:11px}
+.ic{width:16px;height:16px;flex:none;display:grid;place-items:center}
+.ic svg{width:16px;height:16px;display:block}
+.ic.t{font:600 8px/1 var(--mono);border-radius:3px;letter-spacing:-.02em}
+.node.dir{cursor:pointer}.node.dir:hover{color:var(--fg)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;background:transparent;gap:var(--gap)}
 .editor,.term{background:var(--panel);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
 .editor{flex:1.55}.term{flex:1;border-top:var(--sep)}
@@ -113,7 +116,7 @@ pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65}
   <dl class="about" id="about"></dl>
 
   <div class="stage">
-    <div class="win" id="win" data-dir="a">
+    <div class="win" id="win" data-dir="c">
       <div class="titlebar"><span class="brand">ide</span><span class="crumb" id="crumb"></span>
         <span class="wc" aria-hidden="true"><span>—</span><span>☐</span><span>✕</span></span></div>
       <div class="body">
@@ -138,7 +141,7 @@ const ABOUT={
 };
 const P=[
  {id:"ordena",name:"ordena",c:"#e58f6a",live:true,lang:"TypeScript",
-  tree:[["d","src"],["d"," pedidos"],["f","  pedido.service.ts"],["f","  pedido.routes.ts"],["d"," estoque"],["f","  reserva.ts"],["f"," server.ts"],["d","test"],["f","package.json"],["f","README.md"]],
+  tree:[["d","src"],["d"," pedidos"],["f","  pedido.service.ts"],["f","  pedido.routes.ts"],["d"," estoque"],["f","  reserva.ts"],["f"," server.ts"],["d","web"],["f"," App.tsx"],["f"," Pedidos.tsx"],["dc","test"],["f","package.json"],["f","README.md"]],
   tabs:[{n:"pedido.service.ts",dirty:true,cur:6,code:`import { db } from '../db'
 import { reservar } from '../estoque/reserva'
 
@@ -161,7 +164,7 @@ export async function confirmarPedido(id: string) {
   terms:["pwsh · dev","pwsh 2"],
   out:[["p","PS ~\\projetos\\ordena> "],["","npm run dev\n"],["d","> ordena@0.1.0 dev\n> tsx watch src/server.ts\n\n"],["g","API em http://localhost:3333\n"],["d","[12:41:07] POST /pedidos/42/confirmar 200 18ms\n"]]},
  {id:"portfolio",name:"portfolio-motion",c:"#6fb7d9",live:true,lang:"JavaScript",
-  tree:[["d","src"],["f"," main.js"],["f"," cursor.js"],["f"," scroll.js"],["d","public"],["f","index.html"],["f","vite.config.js"],["f","package.json"]],
+  tree:[["d","src"],["f"," main.js"],["f"," cursor.js"],["f"," scroll.js"],["f"," Hero.jsx"],["dc","public"],["f","index.html"],["f","vite.config.js"],["f","package.json"]],
   tabs:[{n:"cursor.js",cur:4,code:`const cursor = document.querySelector('.cursor')
 let x = 0, y = 0
 
@@ -198,8 +201,26 @@ function hl(src){
     return code+(com?`<span class="c">${com}</span>`:"");
   });
 }
+const atom=c=>`<span class="ic"><svg viewBox="-11 -11 22 22"><circle r="2" fill="${c}"/><g fill="none" stroke="${c}" stroke-width="1.1"><ellipse rx="10" ry="4"/><ellipse rx="10" ry="4" transform="rotate(60)"/><ellipse rx="10" ry="4" transform="rotate(120)"/></g></svg></span>`;
+const tag=(t,bg,fg)=>`<span class="ic t" style="background:${bg};color:${fg}">${t}</span>`;
+const glyph=(t,c)=>`<span class="ic t" style="color:${c};font-size:10px">${t}</span>`;
+function icon(kind,name){
+  if(kind==="d")return `<span class="ic"><svg viewBox="0 0 16 16"><path d="M1.5 12.5v-9h4.2l1.5 1.7h6.3v2" fill="none" stroke="var(--pc)" stroke-width="1.2" stroke-linejoin="round"/><path d="M1.2 13.2l2.1-5.7h11.5l-2.1 5.7z" fill="var(--pc)"/></svg></span>`;
+  if(kind==="dc")return `<span class="ic"><svg viewBox="0 0 16 16"><path d="M1.5 3.5h4.2l1.5 1.7h7.3v8.3h-13z" fill="var(--pc)" opacity=".75"/></svg></span>`;
+  const e=name.split(".").pop();
+  if(e==="jsx")return atom("#61dafb");
+  if(e==="tsx")return atom("#3178c6");
+  if(e==="ts")return tag("TS","#3178c6","#fff");
+  if(e==="js")return tag("JS","#f0db4f","#222");
+  if(e==="json")return glyph("{}","#f0c05a");
+  if(e==="html")return glyph("&lt;&gt;","#e5693a");
+  if(e==="sql")return tag("SQL","#b9a3ee","#1b1530");
+  if(e==="md")return glyph("M↓","#8ab4f8");
+  return `<span class="ic"><svg viewBox="0 0 16 16"><path d="M4 1.8h5.2l3 3v9.4H4z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></span>`;
+}
 const $=id=>document.getElementById(id), win=$("win");
-let cur=0, tabIx=[0,0,0], dir="a";
+let cur=0, tabIx=[0,0,0], dir="c";
+document.querySelectorAll(".picker button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d==="c"));
 function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
 function render(){
   const p=P[cur], t=p.tabs[tabIx[cur]];
@@ -211,10 +232,10 @@ function render(){
   rail.append(el("button","add","+ Abrir projeto"));
   const tree=$("tree");tree.innerHTML="";tree.append(el("div","label",p.name));
   p.tree.forEach(([k,n])=>{const name=n.trim(),depth=n.length-name.length;const ti=p.tabs.findIndex(x=>x.n===name);
-    const d=el("div","node"+(k==="f"?" file":"")+(name===t.n?" open":""),`<span class="ic">${k==="d"?"▾":"·"}</span>${name}`);
+    const d=el("div","node"+(k==="f"?" file":" dir")+(name===t.n?" open":""),icon(k,name)+name);
     d.style.paddingLeft=(8+depth*14)+"px";if(ti>=0)d.onclick=()=>{tabIx[cur]=ti;render()};tree.append(d)});
   const tabs=$("tabs");tabs.innerHTML="";
-  p.tabs.forEach((x,i)=>{const b=el("button","tab",`${x.n}${x.dirty?'<span class="dirty" title="Não salvo"></span>':""}`);b.setAttribute("aria-selected",i===tabIx[cur]);b.onclick=()=>{tabIx[cur]=i;render()};tabs.append(b)});
+  p.tabs.forEach((x,i)=>{const b=el("button","tab",`${icon("f",x.n)}${x.n}${x.dirty?'<span class="dirty" title="Não salvo"></span>':""}`);b.setAttribute("aria-selected",i===tabIx[cur]);b.onclick=()=>{tabIx[cur]=i;render()};tabs.append(b)});
   tabs.append(el("span","find",`Localizar <kbd>Ctrl F</kbd>`));
   $("code").innerHTML=hl(t.code).map((l,i)=>`<span class="ln${i+1===t.cur?" cur":""}">${l||" "}</span>`).join("");
   const tt=$("ttabs");tt.innerHTML="";

@@ -159,3 +159,13 @@ Alternativas descartadas: seletor de cor já na primeira entrega → aumenta o e
 Consequências: com mais de 8 projetos abertos as cores se repetem.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-017 — Ícones por linguagem/tecnologia e de pasta aberta/fechada
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: ao aprovar a direção C, ele pediu, em palavras dele: "quero ícones identificando cada linguagem/tecnologia [...] projeto react js símbolo azul do react, se for com typescript daí vai ser azul escuro [...] pastas com ícones de pasta aberta e fechada, bem como é padrão nas IDEs".
+Decisão: árvore e abas mostram ícone por tipo de arquivo (React azul-claro para `.jsx`, azul-escuro para `.tsx`, e os demais por extensão e por nome conhecido); pastas têm ícone de fechada e aberta. Entra na primeira entrega, substituindo o item "ícones por tipo de arquivo" que estava fora de escopo no rascunho da spec.
+Alternativas descartadas: árvore só com texto → não é o que ele quer.
+Consequências: usar um conjunto de ícones de código aberto com licença conferida (decisão técnica da sessão, a registrar na fase 3); logotipos de tecnologias são marcas dos respectivos donos, usados só para identificar o tipo de arquivo. Interpretação da sessão, a confirmar: o pedido é sobre arquivos e pastas; o ícone do projeto no trilho continua sendo as iniciais com a cor.
+Custo de reverter: baixo.
+Status: vigente
