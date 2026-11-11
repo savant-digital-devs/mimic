@@ -169,3 +169,13 @@ Alternativas descartadas: árvore só com texto → não é o que ele quer.
 Consequências: usar um conjunto de ícones de código aberto com licença conferida (decisão técnica da sessão, a registrar na fase 3); logotipos de tecnologias são marcas dos respectivos donos, usados só para identificar o tipo de arquivo. Interpretação da sessão, a confirmar: o pedido é sobre arquivos e pastas; o ícone do projeto no trilho continua sendo as iniciais com a cor.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-018 — Recurso "Ask Kaiser": perguntas rápidas ao agente da IDE
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: pedido dele durante o levantamento de requisitos: "fazer perguntas rápidas para o agente da IDE que seria o Kaiser, a estrutura dele vamos construir à parte".
+Decisão: a IDE terá um recurso de perguntas rápidas ao agente próprio da IDE, chamado Kaiser. Nome do recurso: "Ask Kaiser" (forma correta em inglês; "ask for Kaiser" significaria pedir pelo Kaiser). A estrutura do Kaiser dentro da IDE é um trabalho separado.
+Alternativas descartadas: nenhuma discutida.
+Consequências: fica fora da primeira entrega; depende da estrutura do Kaiser e da integração de agentes (D-002). Em aberto para o grill dessa entrega: onde aparece na tela, que contexto recebe (projeto ativo, arquivo aberto, contexto do projeto), se só responde ou também age, e a relação com o Kaiser que hoje roda no Claude Code.
+Custo de reverter: baixo.
+Status: vigente

@@ -96,6 +96,15 @@ Stack dos concorrentes, lida nos manifestos: Orca, Paradev, T3 Code e Nimbalyst 
 
 Consequência para a spec: encerramento de terminal, redimensionamento e redesenho ao trocar de projeto ou aba são os pontos de maior risco da primeira entrega e precisam de critério de aceite e teste próprios.
 
+## Requisitos levantados e sequência proposta
+
+Levantamento em andamento; a sequência abaixo é proposta da sessão e depende da resposta do Eduardo (rodada 3 do grill).
+
+- Entrega 1 (spec em rascunho): vários projetos numa janela, árvore com ícones, editor, localizar, terminal, direção visual C. Proposto acrescentar: salvamento automático, branch atual com indicação de local ou publicada, ações na barra de projetos (adicionar projeto, menu com configurações do projeto).
+- Entrega 2 (proposta): aba de git — iniciar ou conectar repositório, alterações, commit, enviar, puxar, branches.
+- Entrega 3 (proposta): projeto formado por várias pastas; contexto do projeto mantido pela IDE e compartilhado entre as pastas.
+- Depois: agentes integrados (D-002), Ask Kaiser (D-018), ClickUp (D-004), modos Profissional e Pessoal (D-003).
+
 ## Não verificado
 
 Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.
