@@ -419,3 +419,13 @@ Alternativas descartadas: nenhuma discutida.
 Consequências: a sessão desenha um ícone original inspirado na ideia, sem copiar o arquivo de arte do jogo, que é propriedade da FromSoftware/Bandai Namco. Se ele quiser a imagem exata na própria máquina, ele mesmo fornece o arquivo.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-043 — Kaiser na interface entra depois da v1
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; respondeu "pode seguir")
+Contexto: a D-040 pede o Kaiser inteiro integrado ao Mimic; faltava decidir em qual entrega.
+Decisão: a v1 fica como está na spec; nela o Kaiser já funciona completo pelo terminal do Mimic. Painel, tasks, estado, equipe e regras na interface entram na entrega seguinte à v1.
+Alternativas descartadas: incluir na v1 -> aumenta o escopo que ele pediu pequeno e atrasa o uso diário.
+Consequências: a v1 precisa garantir que os terminais herdam o ambiente do Windows (KAISER_HOME, pwsh 7 no PATH); a ordem das entregas seguintes (Kaiser na interface, aba de git, várias pastas e contexto) é revista no grill delas.
+Custo de reverter: baixo.
+Status: vigente
