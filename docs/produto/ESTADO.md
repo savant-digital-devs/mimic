@@ -1,5 +1,5 @@
 # Estado do produto — Mimic
-Fase atual: 4 — Planos de desenvolvimento (spec v3.4 aprovada em 2026-11-11, D-093)
+Fase atual: 4 — Planos de desenvolvimento (índice e planos 01 e 02 escritos; auditoria dos planos em andamento)
 Fatia em andamento: nenhuma
 Pasta do projeto: `C:\Users\hiper\Desktop\projetos\mimic`
 Feito: `visao.md`; decisões D-001 a D-093 (D-044 a D-055 técnicas dos gaps; D-056 a D-070 do Eduardo na rodada 7; D-071 paleta e preferências do editor); `spec.md` versão 3.4 (F-01 a F-16, requisitos gerais, critérios complementares), não aprovada; relatórios de gaps em `auditorias/`; prova técnica do Smart App Control aprovada em modo de desenvolvimento; mockups: direções visuais (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL, arquivo `mockups/direcoes-visuais.html`, republicar passando a URL) e telas da v1 com as 8 cores e o ícone (https://claude.ai/artifact/1tWZJVvzRq6wzjnFGu86B7, arquivo `mockups/telas-v1.html`)
@@ -10,7 +10,9 @@ Pesquisa de IntelliSense concluída e resumida na `visao.md`; editor mantido em 
 Caça de gaps da versão 3 concluída (quatro vereditos "reprovado"), tratada na spec v3.1 e nas D-085 a D-088; resumo e tratamento em `auditorias/2026-11-11-gaps-spec-v3.md`
 Rodada 9 respondida ("sim pra tudo", D-089); modelo da branch resolvido por fato (D-090); spec na versão 3.2, sem propostas pendentes
 Reconferência da v3.2 concluída e tratada (versões 3.3 e 3.4, D-091 e D-092); mockup `mockups/telas-v1.html` atualizado em disco com as telas de F-15 e bordas reforçadas (o link publicado antigo foi apagado; não republicado, aguardando o Eduardo dizer se quer link novo)
-Próximo passo: com a aprovação da spec, fase 4: planos por fatia com `superpowers:writing-plans`, na ordem: 1 fundação (com as provas técnicas e `tokens.md`), 2 prova da inteligência de linguagem, depois as fatias verticais por risco (terminal antes do editor); auditoria dos planos por produto-arquiteto e produto-qa
+Planos: `planos/00-indice.md` (os 218 critérios atribuídos a 12 fatias, conferido por script), `planos/01-fundacao.md`, `planos/02-prova-inteligencia.md`. Os planos 03 a 12 são detalhados quando a fatia anterior fechar, porque dependem das provas.
+Os dois links publicados dos mockups foram apagados (não pela sessão); os arquivos seguem em `mockups/`; não republicar sem pedido do Eduardo.
+Próximo passo: tratar a auditoria dos planos (produto-arquiteto e produto-qa); ele rever os planos; então fase 5, plano 01, com `superpowers:subagent-driven-development`
 Perguntas abertas ao Eduardo: citação nominal da "Verificação adaptada a aplicativo desktop" (ele respondeu "aprovo vamo aí" ao pedido conjunto, sem citar o item; fechar antes da primeira auditoria de entrega); se quer link novo do mockup
 Pendentes de rodadas anteriores (entregas seguintes, não travam a v1): rodada 6 Q1 a Q10 (aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único); quantas contas de Claude e de ChatGPT
 Última auditoria: `auditorias/2026-11-11-gaps-spec-v1.md` — sete vereditos "reprovado" sobre o rascunho; conferência da versão 2 concluída e tratada
