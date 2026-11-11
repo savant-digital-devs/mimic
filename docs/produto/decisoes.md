@@ -719,3 +719,73 @@ Alternativas descartadas: manter o histórico do terminal só na interface → r
 Consequências: 30 MiB de memória a mais com 15 terminais, incluídos no teto medido; a spec passa à versão 2.2.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-073 — Ícone do Mimic refeito a partir da imagem do Mimic Tear (a forma de slime)
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: ao ver o mockup das telas ele disse "odiei o icon atual" e enviou a imagem do item do jogo: "como pode ver ele parece um slime, então nós vamos utilizar isso como base para poder criar um ícone bonito".
+Decisão: o ícone do aplicativo é redesenhado com base na forma da imagem enviada: um slime translúcido prateado-azulado, com brilho, diante de uma lápide em arco. Substitui o desenho de gota da primeira versão.
+Alternativas descartadas: a gota prateada do primeiro mockup → rejeitada por ele.
+Consequências: continua valendo a D-042: desenho original inspirado na imagem, sem copiar o arquivo de arte do jogo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-074 — Área principal mostra editor ou terminal; os dois juntos só dividindo a tela por escolha
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "a visualização deve ser ou terminal ou editor de código, se quiser os dois precisamos escolher dividir a tela".
+Decisão: a área principal mostra uma coisa por vez, editor ou terminal, ocupando todo o espaço. Para ver os dois, o usuário escolhe dividir a tela.
+Alternativas descartadas: editor em cima e terminal embaixo sempre visíveis (rascunhos e spec v2.2) → rejeitado por ele.
+Consequências: substitui o layout de R-06.5 e a D-067 no que diz respeito a maximizar o terminal; a spec e o mockup são refeitos nesse ponto. Em aberto: orientação da divisão.
+Custo de reverter: médio.
+Status: vigente
+
+## D-075 — Tema mais escuro e tela mais bem preenchida
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "sobre cores queria ela mais dark" e "quero espaço de tela mais bem preenchido".
+Decisão: o fundo e os painéis ficam mais escuros que no mockup de 2026-11-11, e o layout reduz áreas vazias.
+Alternativas descartadas: nenhuma.
+Consequências: os tokens de cor e o contraste (CA-06.4) são recalculados sobre o fundo novo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-076 — A barra de título mostra sempre o nome Mimic, além do projeto e do arquivo
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "legal mostrar o nome do projeto/arquivo, mas continue mostrando o nome mimic".
+Decisão: a barra de título mostra o ícone, o nome "Mimic" e, em seguida, projeto e arquivo.
+Alternativas descartadas: só projeto e arquivo → rejeitado por ele.
+Consequências: ajusta R-06.4.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-077 — O máximo de IntelliSense possível
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "quero o máximo de intellisense possível nesses projetos". Reverte o corte da D-007 (autocompletar por linguagem, ir para definição e erros estavam fora).
+Decisão: o Mimic terá inteligência de linguagem no editor: autocompletar, ir para definição, erros, informação ao passar o mouse e o que mais for viável.
+Alternativas descartadas: editor sem inteligência de linguagem → era o corte da D-007.
+Consequências: em aberto: em qual entrega entra (na v1 ou logo depois), quais linguagens são prioridade, e se a escolha de editor da D-025 (CodeMirror 6 em vez de Monaco) continua a melhor com esse requisito; pesquisa em andamento antes da pergunta.
+Custo de reverter: alto — pode mudar o editor.
+Status: vigente
+
+## D-078 — Painel de contexto à direita com a task do ClickUp e a PR da sessão
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "se aquele projeto ou aquela sessão estiver falando sobre uma task/PR específica, ou seja um incident como é nosso caso aqui, mostre em algum lugar e daí abra um canvas à direita, mostrando task do ClickUp completinha [...] já na PR a mesma coisa". Ele deixou a forma de integração para a sessão decidir (iframe, API, token ou MCP).
+Decisão: quando o projeto ou a sessão trata de uma task ou PR, o Mimic indica isso e permite abrir um painel à direita com a task do ClickUp completa e com a PR.
+Alternativas descartadas: nenhuma.
+Consequências: antecipa parte da D-004 (ClickUp) e da D-040 (Kaiser na interface). Em aberto: em qual entrega entra e como o Mimic sabe qual task ou PR está em pauta.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-079 — Integração do painel de contexto: API do ClickUp com token no cofre do Windows, e PR pelo `gh`
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: a D-078 deixou a forma de integração para a sessão. Fatos da `visao.md`: o ClickUp recomenda token pessoal para uso pessoal; o MCP do ClickUp é só OAuth e pensado para assistentes; o Kaiser já lê o ClickUp pela API com `CLICKUP_API_TOKEN` e lê PRs pelo `gh`, que já está autenticado na máquina.
+Decisão: ClickUp: o processo principal chama a API do ClickUp com o token pessoal do Eduardo, guardado no cofre de credenciais do Windows e pedido a ele uma vez; os dados são desenhados no visual do Mimic. PR: o processo principal usa o `gh` já instalado e autenticado, sem guardar token. Na primeira versão do painel, só leitura. A task ou PR em pauta é descoberta pelo identificador no nome da branch e pela PR aberta da branch, com escolha manual quando não houver.
+Alternativas descartadas: iframe do ClickUp ou do GitHub → exige login dentro do Mimic, pode ser bloqueado pelos sites e traria conteúdo web de terceiros para dentro da janela; MCP → é interface para agentes, com limite diário e OAuth, e o Mimic não precisa de um modelo para ler uma task; reaproveitar o painel web do Kaiser → fica para a integração do Kaiser (D-040).
+Consequências: é a primeira rede feita pelo próprio Mimic: a regra "sem rede" (RG-1) passa a ter uma exceção nomeada (ClickUp e GitHub, só pelo processo principal, D-055). HIPÓTESE a verificar na entrega: limites de taxa do plano do workspace e campos disponíveis na API.
+Custo de reverter: baixo.
+Status: vigente
