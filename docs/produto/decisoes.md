@@ -879,3 +879,23 @@ Alternativas descartadas: deixar para cada plano decidir → comportamentos dife
 Consequências: as escolhas que mudam o que ele pode fazer foram para a rodada 9.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-089 — Respostas da rodada 9 (decisões do dono sobre a spec v3.1)
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou as recomendações; "sim pra tudo, só manda ver aí")
+Contexto: doze itens vindos da caça de gaps da versão 3, marcados PROPOSTA na spec.
+Decisão: (1) confiança na pasta por faixa não bloqueante, sem pergunta ao abrir; projeto abre em modo restrito; (2) renomear em vários arquivos abre os arquivos fechados em abas, com Ctrl+Z, e pergunta acima de 20 arquivos; (3) Enter e Tab aceitam a sugestão com a lista aberta; (4) definição em biblioteca abre em aba somente leitura, e entram voltar e avançar (Alt+seta); (5) em projeto com Prettier o Mimic não formata e avisa; (6) mensagens dos servidores em inglês, como vêm; (7) Markdown e SQL sem inteligência na v1; (8) servidores de projeto inativo há 30 minutos encerram; em pasta não confiável, PowerShell só com realce e Python sem os pacotes do projeto; (9) consulta automática ao GitHub ao ativar o projeto e ao trocar de branch, só `github.com`, PR mesclada continua visível; (11) ordem de quem cede em janela estreita e na barra de título; (12) riscos aceitos: em pasta confiável o que mudar depois executa sem nova pergunta; token do ClickUp legível por programas do usuário, inclusive agentes; manutenção de cerca de dez servidores de linguagem.
+Alternativas descartadas: as opostas a cada recomendação, descritas na rodada 9.
+Consequências: as marcas PROPOSTA saem da spec. O item 10 (formato das branches) não teve resposta dele e foi resolvido por fato, na D-090. A aprovação nominal da verificação adaptada continua pendente: o "sim pra tudo" não cita o item.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-090 — Modelo do identificador da task na branch: o que o Kaiser já usa
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: o item 10 da rodada 9 perguntava o formato das branches; em vez de esperar, a sessão conferiu. Nos `project.json` da memória do Kaiser, o campo `regex_task` começa por `^(?:feature|feat|fix|hotfix)/(?<taskId>[a-z0-9]{9...` (um projeto inclui também `incident`), e as branches remotas do geopay-back seguem `feature/86ajvrv2w` e `fix/17ttbukxq02`.
+Decisão: o modelo padrão do Mimic é "tipo/identificador": depois de `feature/`, `feat/`, `fix/`, `hotfix/` ou `incident/`, o identificador é a sequência inicial de letras minúsculas e dígitos, de 7 a 12 caracteres, seguida do fim do nome ou de um hífen. Vale para todo projeto sem configuração; o segundo modelo pronto é "nenhum" (só vínculo manual).
+Alternativas descartadas: expressão regular livre digitada pelo usuário → risco de travar o processo principal (HS-13).
+Consequências: projetos pessoais sem ClickUp simplesmente não casam e mostram "Vincular task".
+Custo de reverter: baixo.
+Status: vigente
