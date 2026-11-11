@@ -289,3 +289,13 @@ Alternativas descartadas: conta única → não atende.
 Consequências: em aberto quantas contas e de quais serviços, se a troca é por projeto, por sessão ou no meio de uma conversa, e o motivo principal (limite estourado ou separação trabalho/pessoal). HIPÓTESE a verificar antes da spec: se os programas oficiais permitem continuar a mesma conversa depois de trocar de conta, e o que os termos de uso permitem; a IDE não pode guardar nem intermediar credenciais de assinatura (ver `visao.md`).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-030 — "Specs" são documentos escritos para a IA; o preview de Markdown os cobre
+Data: 2026-11-11
+Decidido por: Eduardo (explicou o termo) | Claude (conclusão sobre o formato)
+Contexto: a D-027 deixou em aberto o que ele chama de "specs". Resposta dele: "as specs geralmente são criadas para a IA saber o que ela tem que fazer no desenvolvimento ou determinada situação específica, é meio que um documento".
+Decisão: specs são documentos de instrução para os agentes. Na entrega 1 são tratados como arquivos Markdown e atendidos pelo preview de F-11; não há formato próprio.
+Alternativas descartadas: visualizador de outro formato (por exemplo OpenAPI) → não é o que ele descreveu.
+Consequências: quando o contexto do projeto (D-024) e os agentes entrarem, vale perguntar se as specs ganham lugar próprio na IDE (lista por projeto, entrega ao agente).
+Custo de reverter: baixo.
+Status: vigente

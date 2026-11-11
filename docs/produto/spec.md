@@ -1,6 +1,6 @@
 # Spec — primeira entrega
 
-Estado: RASCUNHO. Não aprovada. Pendências: nome do produto (D-011), o que são "specs" no preview (D-027), caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
+Estado: RASCUNHO. Não aprovada. Pendências: nome do produto (D-011), caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
 
 Escopo: D-007, ampliado por D-019 (salvamento automático, branch atual, ações na barra de projetos, configuração de ícones, preview de Markdown). Usuário único (D-001), sem papéis: tudo abaixo é feito pelo dono da máquina. Windows 11, local (D-009).
 
@@ -266,9 +266,9 @@ Critérios de aceite:
 - CA-11.2 Dada a visualização aberta, quando um agente altera o arquivo no disco, então a visualização mostra o conteúdo novo em até 2 segundos.
 - CA-11.3 Dado um `.md` com `<script>` e com imagem de um endereço da internet, então nenhum script roda e nenhuma requisição de rede sai.
 
-Fora de escopo: editor e visualização lado a lado; exportar; diagramas; outros formatos de "spec" até o Eduardo dizer quais (D-027).
+Fora de escopo: editor e visualização lado a lado; exportar; diagramas. Specs são documentos Markdown e usam este mesmo preview (D-030).
 
-Decisões relacionadas: D-027.
+Decisões relacionadas: D-027, D-030.
 
 ## Requisitos gerais
 
