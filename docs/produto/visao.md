@@ -105,6 +105,29 @@ Levantamento em andamento; a sequência abaixo é proposta da sessão e depende 
 - Entrega 3 (proposta): projeto formado por várias pastas; contexto do projeto mantido pela IDE e compartilhado entre as pastas.
 - Depois: agentes integrados (D-002), Ask Kaiser (D-018), ClickUp (D-004), modos Profissional e Pessoal (D-003).
 
+## Várias contas e troca sem perda de contexto (pesquisa do analista, 2026-11-11)
+
+Fonte: docs oficiais do Claude Code e do Codex, código-fonte e issues do Orca, termos da Anthropic. Não reconferido pela sessão principal; nenhum teste com duas contas foi feito.
+
+FATO:
+- Várias contas ao mesmo tempo é caminho oficial no Claude Code: um diretório de configuração por conta, via `CLAUDE_CONFIG_DIR` ("To stay signed in to multiple accounts at once, such as work and personal accounts, give each account its own configuration directory"). https://code.claude.com/docs/en/authentication
+- No Codex, o diretório é `CODEX_HOME`, com credenciais em `auth.json` ou no cofre do sistema. https://learn.chatgpt.com/docs/auth
+- A conta é escolhida ao iniciar o processo, pela variável de ambiente; não existe forma suportada de trocar a conta de um processo em execução. No Orca, sessões em andamento ficam na conta antiga até reiniciar.
+- As conversas do Claude Code são arquivos locais por diretório de configuração; existe retomada por caminho do arquivo (`claude --resume <caminho>`).
+- O Orca compartilha o histórico entre contas ligando as pastas (junction no Windows para o Claude; hardlink dos arquivos de sessão para o Codex), e é assim que retoma a mesma conversa em outra conta.
+- No Orca a conta ativa é global, e essa é a principal queixa (#9496, #23227, #11557); a tentativa de trocar a conta de sessões abertas virou regressão (#29870).
+- Limites de uso: o Claude Code entrega o percentual de 5 horas e semanal ao script de status line, só para sessão ativa e depois da primeira resposta; o Codex tem consulta oficial pelo app-server (`account/rateLimits/read`), que funciona sem conversa aberta.
+- O Orca lê os limites do Claude por um endereço não documentado usando o token da assinatura; os termos da Anthropic vedam a terceiros coletar, guardar ou intermediar esses tokens.
+- Termos da Anthropic: limites dos planos "assume ordinary, individual usage"; vedado compartilhar conta; vedado contornar restrições dos produtos. Quantas contas uma pessoa pode ter e alternar de conta ao bater o limite: não consta de forma expressa.
+
+HIPÓTESE:
+- Retomar no Claude Code, logado na conta B, uma conversa criada na conta A funciona (há relato de usuário e o desenho do Orca; não testado).
+- O Codex só retoma sessão que esteja dentro do `CODEX_HOME` em uso; exige ligar ou copiar o arquivo antes (lido no código do Orca).
+- Termos da OpenAI vedam contornar limites de uso (trecho obtido de resumo de busca; a página oficial não abriu).
+- Retomar conversa longa em outra conta reprocessa o contexto inteiro e consome limite da conta nova.
+
+Consequência para o produto: "troca sem perda de contexto" é viável como encerrar a sessão e retomar a mesma conversa na outra conta, com ação explícita do usuário. Troca automática ao bater o limite é o ponto de maior risco nos termos. A barra de limites do Claude, pelo caminho documentado, só cobre contas com sessão ativa.
+
 ## Não verificado
 
 Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.
