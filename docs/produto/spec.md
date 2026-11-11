@@ -1,6 +1,6 @@
 # Mimic — spec da v1
 
-Estado: VERSÃO 3.4, de 2026-11-11. Incorpora as mudanças pedidas pelo Eduardo ao rever o mockup (D-073 a D-082) e o tratamento da caça de gaps sobre elas (`auditorias/2026-11-11-gaps-spec-v3.md`, D-085 a D-088). Não aprovada. As propostas da rodada 9 foram aceitas (D-089). Reconferida por dois agentes em 2026-11-11, com os ajustes nas versões 3.3 e 3.4 (D-091, D-092). Pendências: aprovação nominal da "Verificação adaptada"; aprovação da spec inteira.
+Estado: VERSÃO 3.4, APROVADA pelo Eduardo em 2026-11-11 (D-093). Pendência: a seção "Verificação adaptada a aplicativo desktop" aguarda a citação nominal dele antes da primeira auditoria de entrega.
 
 Escopo: D-007 e D-019, com os acréscimos de D-059, D-067, D-068, D-070 e D-081 (inteligência de linguagem e painel de contexto). Usuário único (D-001), sem papéis. Windows 11, local (D-009). Stack: D-025 e D-044.
 

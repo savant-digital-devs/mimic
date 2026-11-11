@@ -919,3 +919,13 @@ Alternativas descartadas: deixar os números para cada plano → critérios não
 Consequências: spec na versão 3.4. `tokens.md` (tabela de estados e de combinações em 800 px) continua a ser criado na fundação, antes da primeira tela. A versão 3.4 não passou por nova conferência por agente; os planos são auditados contra ela.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-093 — Spec da v1 aprovada (versão 3.4) e indicadores do seletor aceitos
+Data: 2026-11-11
+Decidido por: Eduardo ("aprovo vamo aí", em resposta ao pedido de três aprovações: spec da v1, verificação adaptada e indicadores no seletor de visão)
+Contexto: fim da fase 3 da construir-produto. Spec v3.4 com 16 funcionalidades e 218 critérios de aceite, reconferida por agentes.
+Decisão: a spec da v1 está aprovada e os indicadores no seletor de visão (D-087) estão aceitos. Segue a fase 4 (planos).
+Alternativas descartadas: nenhuma.
+Consequências: a resposta não cita por nome a "Verificação adaptada a aplicativo desktop". Pela regra da skill, dispensa de item do padrão exige que ele nomeie o item; a sessão registra a resposta literal e mantém a citação como pendência a fechar antes da primeira auditoria de entrega (fase 6), que é onde a adaptação é usada. Os planos não dependem dela.
+Custo de reverter: baixo.
+Status: vigente
