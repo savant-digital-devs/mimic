@@ -789,3 +789,33 @@ Alternativas descartadas: iframe do ClickUp ou do GitHub → exige login dentro 
 Consequências: é a primeira rede feita pelo próprio Mimic: a regra "sem rede" (RG-1) passa a ter uma exceção nomeada (ClickUp e GitHub, só pelo processo principal, D-055). HIPÓTESE a verificar na entrega: limites de taxa do plano do workspace e campos disponíveis na API.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-080 — Mockup da segunda versão aprovado: ícone, tema, layout e painel de contexto
+Data: 2026-11-11
+Decidido por: Eduardo ("esses ajustes de agora ficaram perfeitos [...] ficou tudo muito bom mesmo")
+Contexto: mockup `mockups/telas-v1.html`, versão 2 (https://claude.ai/artifact/1tWZJVvzRq6wzjnFGu86B7), feito a partir das D-073 a D-078.
+Decisão: valem como referência visual da v1: o ícone do slime diante da lápide em arco; o tema bem escuro; a barra de título com "Mimic", projeto e arquivo, o seletor de visão (Editor, Terminal, Dividir) e o chip de contexto; a área principal com uma visão por vez; a divisão lado a lado com divisória arrastável; o painel de contexto à direita com as abas Task e PR; a paleta de 8 cores da D-071.
+Alternativas descartadas: o mockup da primeira versão (gota prateada, editor em cima e terminal embaixo).
+Consequências: fecha os gaps GF-9 e GF-57 no que depende do aceite visual; os tokens de cor são tirados deste mockup e o contraste é reconferido por teste.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-081 — IntelliSense e painel de contexto entram na v1
+Data: 2026-11-11
+Decidido por: Eduardo ("tudo isso entra na v1")
+Contexto: a sessão recomendou deixar o IntelliSense (D-077) e o painel de task e PR (D-078) para a entrega seguinte à v1; ele decidiu que entram na v1.
+Decisão: a v1 inclui a inteligência de linguagem no editor e o painel de contexto com a task do ClickUp e a PR.
+Alternativas descartadas: entrega seguinte à v1 → recomendação da sessão, não aceita.
+Consequências: a v1 fica maior e o primeiro uso diário mais distante; a regra "sem rede" (RG-1) ganha a exceção nomeada do painel (D-079); a spec volta a ser ampliada e os pontos novos passam por caça de gaps antes da aprovação; substitui a D-019 e a D-043 no que diz respeito ao conteúdo da v1.
+Custo de reverter: médio.
+Status: vigente
+
+## D-082 — IntelliSense: o Mimic identifica o tipo do arquivo e liga a inteligência sozinho; a forma técnica fica com a sessão
+Data: 2026-11-11
+Decidido por: Eduardo
+Contexto: em palavras dele: "sobre a intellisense, você vai ter que caprichar nisso aí. Entender o tipo do arquivo e mandar ver".
+Decisão: a inteligência de linguagem é automática: ao abrir um arquivo, o Mimic reconhece o tipo e ativa o que houver para ele, sem configuração do usuário. A qualidade desse recurso é prioridade da v1. A escolha técnica (editor, cliente e servidores de linguagem) foi delegada à sessão.
+Alternativas descartadas: nenhuma.
+Consequências: a sessão decide, com base na pesquisa em andamento, se o editor continua CodeMirror 6 ou passa a Monaco (D-025), e registra a decisão com alternativa e custo de reverter.
+Custo de reverter: baixo.
+Status: vigente
