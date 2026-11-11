@@ -1,0 +1,48 @@
+import js from '@eslint/js';
+import globals from 'globals';
+import playwright from 'eslint-plugin-playwright';
+import tseslint from 'typescript-eslint';
+import vitest from '@vitest/eslint-plugin';
+
+export default tseslint.config(
+  { ignores: ['saida/**', 'node_modules/**', 'test-results/**', 'docs/**', '.superpowers/**'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ['**/*.mjs', 'scripts/**'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['src/principal/**', 'src/preload/**', '*.ts', 'testes/**'],
+    languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly' } },
+  },
+  {
+    files: ['src/interface/**'],
+    languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly' } },
+  },
+  {
+    // Só o módulo de arquivos importa fs (D-050); testes e scripts ficam de fora.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/principal/arquivos/**', 'src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/ pode importar fs.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.test.ts', 'testes/integracao/**/*.ts', 'testes/artefato-diario/**/*.ts'],
+    plugins: { vitest },
+    rules: { 'vitest/expect-expect': 'error' },
+  },
+  {
+    files: ['testes/e2e/**/*.ts', 'testes/desempenho/**/*.ts'],
+    ...playwright.configs['flat/recommended'],
+    rules: { ...playwright.configs['flat/recommended'].rules, 'playwright/expect-expect': 'error' },
+  },
+);

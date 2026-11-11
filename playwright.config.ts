@@ -1,0 +1,18 @@
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'testes',
+  retries: 0,
+  forbidOnly: true,
+  fullyParallel: false,
+  workers: 1,
+  timeout: 60_000,
+  outputDir: 'saida/playwright-resultados',
+  reporter: [['list'], ['json', { outputFile: 'saida/relatorios/playwright.json' }]],
+  globalSetup: './testes/apoio/preparacao-global.ts',
+  projects: [
+    { name: 'e2e', testDir: 'testes/e2e' },
+    // Medições de desempenho rodam com um trabalhador só, para não competirem entre si.
+    { name: 'desempenho', testDir: 'testes/desempenho', workers: 1 },
+  ],
+});

@@ -1,1 +1,8 @@
+node_modules/
+saida/
+test-results/
+playwright-report/
+.env
+.env.*
+*.log
 .superpowers/

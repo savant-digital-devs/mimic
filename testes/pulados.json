@@ -1,0 +1,4 @@
+{
+  "descricao": "Testes que podem aparecer como pulados na verificação. Cada item é o caminho do arquivo seguido de ' > ' e do título completo do teste.",
+  "pulados": []
+}

@@ -1,0 +1,39 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'electron-vite';
+
+// Dois artefatos por constante de build: `teste` (ponte de teste e substitutos) e `diario` (sem nada disso).
+// O artefato vem de MIMIC_ARTEFATO (scripts/build.mjs); sem a variável, o padrão é o de teste.
+const artefato = process.env.MIMIC_ARTEFATO === 'diario' ? 'diario' : 'teste';
+const saida = resolve(process.cwd(), 'saida', `build-${artefato}`);
+// Principal e preload saem em CommonJS (.cjs): o preload com sandbox não pode ser módulo ES.
+const saidaCjs = { format: 'cjs' as const, entryFileNames: 'index.cjs' };
+const define = { __MIMIC_TESTE__: JSON.stringify(artefato === 'teste') };
+
+export default defineConfig({
+  main: {
+    define,
+    build: {
+      outDir: resolve(saida, 'principal'),
+      emptyOutDir: true,
+      rollupOptions: { input: resolve('src/principal/index.ts'), output: saidaCjs },
+    },
+  },
+  preload: {
+    define,
+    build: {
+      outDir: resolve(saida, 'preload'),
+      emptyOutDir: true,
+      rollupOptions: { input: resolve('src/preload/index.ts'), output: saidaCjs },
+    },
+  },
+  renderer: {
+    root: resolve('src/interface'),
+    base: './',
+    define,
+    build: {
+      outDir: resolve(saida, 'interface'),
+      emptyOutDir: true,
+      rollupOptions: { input: resolve('src/interface/index.html') },
+    },
+  },
+});

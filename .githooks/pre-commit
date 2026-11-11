@@ -1,0 +1,6 @@
+#!/bin/sh
+# Gancho de pré-commit do Mimic: lint, tipos e testes unitários.
+set -e
+npm run lint
+npm run tipos
+npm run unitario
