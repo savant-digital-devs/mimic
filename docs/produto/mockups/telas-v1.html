@@ -110,6 +110,28 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid #2a2a31;border-radiu
 .icons{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap}.icons figure{margin:0;display:flex;flex-direction:column;gap:8px;align-items:center;color:var(--page-mute);font-size:12px}
 .tile{background:#0e0e11;border:1px solid var(--page-line);border-radius:14px;display:grid;place-items:center}
 .tile.light{background:#e9e9ee}
+/* reforços de contraste (D-087) e componentes da inteligência de linguagem */
+:root{--faint:#8b8e97;--edge:#5d606b}
+.inp{border-color:var(--edge)}.btn{border-color:#4a4d57}
+.chip{border-color:color-mix(in srgb,var(--pc) 65%,var(--line))}
+.seg{border-color:var(--edge)}
+.col+.col{border-left:3px solid #33353d}
+.focus{outline:2px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 2px #08080a}
+.seg span i{display:inline-block;margin-left:6px;vertical-align:1px}
+.seg .tri{width:0;height:0;border-left:7px solid var(--ok);border-top:4px solid transparent;border-bottom:4px solid transparent}
+.seg .ex{width:13px;height:13px;border-radius:50%;background:var(--warn);color:#111;font:700 10px/13px var(--ui);text-align:center;font-style:normal}
+.seg span.on .tri{border-left-color:#0b0b0c}
+.sq{text-decoration:underline wavy var(--err);text-underline-offset:3px}
+.sqw{text-decoration:underline dashed var(--warn);text-underline-offset:3px}
+.sug{position:absolute;left:330px;top:286px;width:380px;background:#111115;border:1px solid var(--edge);border-radius:8px;padding:4px;box-shadow:0 14px 40px rgba(0,0,0,.6);font-family:var(--mono);font-size:12px}
+.sug .it{padding:3px 8px}.sug .it b{color:var(--t);font-weight:500;width:14px}
+.hov{position:absolute;left:300px;top:118px;width:400px;background:#111115;border:1px solid var(--edge);border-radius:8px;padding:9px 11px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.hov code{font-family:var(--mono);font-size:12px}
+.pr{display:flex;gap:10px;align-items:center;padding:5px 14px;border-bottom:1px solid var(--line)}
+.pr .e{width:14px;height:14px;border-radius:50%;background:var(--err);color:#111;font-weight:700;font-size:10px;display:grid;place-items:center;flex:none}
+.pr .w{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid var(--warn);flex:none}
+.pr em{font-style:normal;color:var(--mute);margin-left:auto;white-space:nowrap}
+.bandr{background:#12161f}.sk{height:10px;border-radius:5px;background:var(--raise)}
 </style>
 
 <div class="wrap">
@@ -179,7 +201,7 @@ export async function cancelarPedido(id: string): Promise<Pedido> {
 }`;
 const CODE=hl(SRC,15), CODE_S=hl(SRC.split("\n").slice(0,24).join("\n"),15);
 const tb=(o)=>`<div class="tb${o.neutral?" neutral":""}">${slime(20)}<span class="brand">Mimic</span>${o.t?`<span class="sep"></span><span class="crumb">${o.t}</span>`:""}
- ${o.noSeg?'<span style="margin-left:auto"></span>':`<span class="seg" title="Visão"><span class="${o.view==="e"?"on":""}">Editor</span><span class="${o.view==="t"?"on":""}">Terminal</span><span class="${o.view==="d"?"on":""}">Dividir</span></span>`}
+ ${o.noSeg?'<span style="margin-left:auto"></span>':`<span class="seg" title="Visão"><span class="${o.view==="e"?"on":""}">Editor${o.edAlert?'<i class="ex" title="aba em conflito">!</i>':""}</span><span class="${o.view==="t"?"on":""}">Terminal<i class="tri" title="terminal em execução"></i></span><span class="${o.view==="d"?"on":""}">Dividir</span></span>`}
  ${o.chip===false||o.noSeg?"":`<span class="chip" title="Task e PR desta sessão"><i></i>CU-86abc · PR #412</span>`}<span class="wc" aria-hidden="true"><span>—</span><span>☐</span><span>✕</span></span></div>`;
 const rail=(o={})=>`<nav class="rail">${o.empty?"":`<span class="pj on" style="--c:var(--pc)" title="ordena · Ctrl+1">OR</span><span class="pj off" style="--c:#6FB7D9" title="portfolio-motion · Ctrl+2">PO<i class="run" title="terminal em execução"></i></span><span class="pj off" style="--c:#B9A3EE" title="erp-vertical · Ctrl+3">ER${o.alert?'<i class="al">!</i>':""}</span><span class="pj off" style="--c:#6FCFA5" title="geopay-back · Ctrl+4">GE<i class="run"></i></span>`}<span class="foot"><span class="ib" title="Abrir projeto (Ctrl+O)">+</span><span class="ib" title="Configurações (Ctrl+,)">⚙</span></span></nav>`;
 const T=(pad,k,n,sel)=>`<div class="nd${sel?" sel":""}" style="padding-left:${8+pad*14}px">${I(k)}${n}</div>`;
@@ -227,6 +249,14 @@ const S=[
  shell(ed("",CODE_S)+term(),{view:"d",noTree:1})],
 ["Painel de contexto: PR","A outra aba do painel mostra a PR ligada à branch: revisão, verificações, arquivos e comentários.",
  shell(term(),{view:"t",ctx:"p",noTree:1,stR:"<span>Terminal · claude</span>",t:"<b>ordena</b> / claude"})],
+["Sugestões, erro sublinhado e informação","A inteligência liga sozinha pelo tipo do arquivo. Erro tem sublinhado ondulado e aviso tracejado; a barra de baixo conta os problemas e mostra o estado do servidor.",
+ shell(ed("",CODE_S.replace('reservar</span>(item.produtoId','reservar</span>(<span class="sq">item.produtoId</span>').replace('reservados.push','<span class="sqw">reservados</span>.push')),{stL:'<b>fix/86abc-reserva</b> ↑2 ↓0 &nbsp; <b style="color:var(--err)">● 1 erro</b> <b style="color:var(--warn)">▲ 1 aviso</b>',over:`<div class="hov"><code>(parameter) produtoId: number</code><div style="color:var(--err);margin-top:6px">Argument of type 'number' is not assignable to parameter of type 'string'. <span style="color:var(--mute)">ts(2345)</span></div><div style="color:var(--mute);margin-top:6px">Correção rápida <kbd>Ctrl .</kbd></div></div><div class="sug"><div class="it on"><b>ƒ</b>liberar<em>(itens: ItemPedido[]) => Promise</em></div><div class="it"><b>ƒ</b>liberarReserva<em>importar de '../estoque/saldo'</em></div><div class="it"><b>◇</b>limiteDeItens<em>number</em></div><div class="it"><b>T</b>Liberacao<em>importar de './tipos'</em></div></div>`})],
+["Problemas","Lista dos problemas dos arquivos abertos, com a origem de cada um. Clicar leva à linha.",
+ shell(`<div class="col"><div class="tabs"><span class="tab">${I("ts")}pedido.service.ts <span class="x">×</span></span><span class="tab on">Problemas (3) <span class="x">×</span></span></div><div style="padding:8px 14px;color:var(--mute)">Problemas dos arquivos abertos</div><div class="pr"><span class="e">!</span><span>Argument of type 'number' is not assignable to parameter of type 'string'.</span><em>TypeScript · pedido.service.ts · linha 15</em></div><div class="pr"><span class="e">!</span><span>Property 'saldoDe' does not exist on type 'Estoque'.</span><em>TypeScript · reserva.ts · linha 8</em></div><div class="pr"><span class="w"></span><span>'reservados' is never reassigned. Use 'const' instead.</span><em>ESLint · pedido.service.ts · linha 13</em></div></div>`,{t:"<b>ordena</b> / Problemas",stL:'<b>fix/86abc-reserva</b> ↑2 ↓0 &nbsp; <b style="color:var(--err)">● 2 erros</b> <b style="color:var(--warn)">▲ 1 aviso</b>'})],
+["Modo restrito","Um projeto novo abre sem executar nada da pasta. Quando há algo que depende disso, a faixa oferece confiar. A exclamação em Editor mostra que há uma aba pedindo atenção mesmo com outra visão aberta.",
+ shell(ed(`<div class="band bandr"><span class="mark" style="background:var(--focus)">i</span><span><b>Modo restrito:</b> ESLint e Tailwind desta pasta estão desligados porque executam código do projeto.</span><span class="g"><span class="btn">Confiar nesta pasta</span><span class="btn">Manter restrito</span></span></div>`,CODE_S),{edAlert:1,stR:"<span>modo restrito</span><span>Lin 15, Col 28</span><span>TypeScript</span>"})],
+["Painel sem conexão e pedido do token","Se a atualização falha, o que já estava na tela continua, com o aviso. O token do ClickUp é pedido uma vez, num diálogo do próprio Mimic.",
+ shell(ed("",CODE_S),{ctx:"t",over:`<div class="veil" style="background:rgba(0,0,0,.45)"><div class="dlg"><h3>Token do ClickUp</h3><div class="fld"><label>Token pessoal do ClickUp *</label><span class="inp focus"><span>••••••••••••••••••••••••</span></span><span style="color:var(--mute);font-size:11.5px">No ClickUp: Configurações, Apps, API Token. Começa com pk_. Fica guardado cifrado neste computador.</span></div><div class="acts"><span class="btn">Cancelar</span><span class="btn pri">Salvar</span></div></div></div>`})],
 ["Tela inicial, sem projeto","O que aparece na primeira abertura. Sem projeto, o destaque é neutro.",
  shell(`<div class="center">${slime(72)}<h3>Abra uma pasta para começar</h3><div class="row"><span class="btn pri">Abrir projeto</span><kbd>Ctrl O</kbd></div></div>`,{empty:1,noTree:1,noSt:1,neutral:1,t:"",noSeg:1})],
 ["Conflito com o agente","Você tinha texto não salvo e o agente alterou o mesmo arquivo. O salvamento automático para nessa aba e nenhuma das duas ações grava sozinha.",
