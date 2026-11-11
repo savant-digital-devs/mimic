@@ -1,0 +1,233 @@
+<title>Direções visuais da IDE</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Figtree:wght@400;500;600;700&family=Sora:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: cabeçalho curto com o seletor de direção; abaixo, uma janela da IDE em tamanho real que troca de pele e de estrutura conforme a direção. Página só em tema escuro, de propósito (D-013). */
+:root{
+  color-scheme:dark;
+  --page:#101216; --page-fg:#e6e8ec; --page-mute:#9299a6; --page-line:#262a32; --page-panel:#171a20; --page-accent:#8fb4ff;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --text:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+}
+html,body{background:var(--page);color:var(--page-fg)}
+body{font-family:var(--text);font-size:15px;line-height:1.5;padding-block:28px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-size:26px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:0;color:var(--page-mute);max-width:65ch}
+.picker{display:flex;flex-wrap:wrap;gap:8px}
+.picker button{font:inherit;font-weight:500;color:var(--page-mute);background:var(--page-panel);border:1px solid var(--page-line);
+  padding:9px 16px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.picker button:hover{color:var(--page-fg)}
+.picker button[aria-pressed="true"]{color:var(--page-fg);border-color:var(--page-accent);background:#1b2130}
+.picker button:focus-visible,.win button:focus-visible{outline:2px solid var(--page-accent);outline-offset:2px}
+.swatch{display:flex;gap:3px}.swatch i{width:10px;height:10px;border-radius:50%;display:block}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 28px;border-top:1px solid var(--page-line);padding-top:16px}
+.about div{min-width:0}
+.about dt{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--page-mute);margin-bottom:4px}
+.about dd{margin:0}
+.stage{overflow-x:auto;border-radius:12px}
+.hint{font-size:13px;color:var(--page-mute);margin:0}
+
+/* ---------- janela da IDE ---------- */
+.win{min-width:940px;height:580px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);
+  font-family:var(--ui);font-size:13px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.win button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.titlebar{height:38px;flex:none;display:flex;align-items:center;gap:12px;padding:0 6px 0 14px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.brand{font-weight:600;letter-spacing:.02em}
+.crumb{color:var(--mute)}.crumb b{color:var(--fg);font-weight:500}
+.wc{margin-left:auto;display:flex}.wc span{width:42px;height:38px;display:grid;place-items:center;color:var(--mute);font-size:12px}
+.body{flex:1;min-height:0;display:flex;gap:var(--gap);padding:var(--gap);background:var(--gutter)}
+.rail,.tree,.main{background:var(--panel);border-radius:var(--r);min-height:0}
+.rail{width:176px;flex:none;display:flex;flex-direction:column;padding:10px 8px;gap:2px;border-right:var(--sep)}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);padding:4px 8px 8px}
+.proj{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:var(--ri);color:var(--mute);width:100%}
+.proj:hover{background:var(--hover);color:var(--fg)}
+.proj[aria-current="true"]{background:var(--sel);color:var(--fg)}
+.badge{width:24px;height:24px;flex:none;border-radius:var(--ri);display:grid;place-items:center;font-size:11px;font-weight:600;color:#0d0f12;background:var(--c)}
+.pname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.add{margin-top:auto;color:var(--mute);padding:7px 8px;border-radius:var(--ri);border:1px dashed var(--line);text-align:center}
+.tree{width:210px;flex:none;padding:10px 6px;overflow:auto;border-right:var(--sep)}
+.node{display:flex;gap:7px;align-items:center;padding:3px 8px;border-radius:var(--ri);color:var(--mute);white-space:nowrap}
+.node.file{cursor:pointer}.node.file:hover{background:var(--hover);color:var(--fg)}
+.node.open{color:var(--fg);background:var(--sel)}
+.node .ic{width:12px;color:var(--mute);font-family:var(--mono);font-size:11px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:transparent;gap:var(--gap)}
+.editor,.term{background:var(--panel);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
+.editor{flex:1.55}.term{flex:1;border-top:var(--sep)}
+.tabs{display:flex;align-items:stretch;height:34px;flex:none;border-bottom:1px solid var(--line);padding:0 var(--tabpad)}
+.tab{display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);background:var(--tabsel)}
+.dirty{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.tabs .plus{color:var(--mute);padding:0 10px;display:grid;place-items:center}
+.find{margin-left:auto;align-self:center;display:flex;gap:8px;align-items:center;color:var(--mute);border:1px solid var(--line);border-radius:var(--ri);padding:3px 10px;font-size:12px}
+.find kbd{font-family:var(--mono);font-size:11px}
+pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.65}
+.code{flex:1;overflow:auto;padding:12px 0;counter-reset:l}
+.code .ln{display:block;padding:0 16px 0 0;white-space:pre}
+.code .ln::before{counter-increment:l;content:counter(l);display:inline-block;width:44px;text-align:right;margin-right:18px;color:var(--faint)}
+.code .ln.cur{background:var(--hover)}
+.k{color:var(--k)}.s{color:var(--s)}.c{color:var(--cm);font-style:italic}.n{color:var(--n)}
+.out{flex:1;overflow:auto;padding:10px 16px;color:var(--fg)}
+.out .p{color:var(--accent)}.out .d{color:var(--mute)}.out .g{color:var(--ok)}
+.caret{display:inline-block;width:7px;height:14px;background:var(--fg);vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+.status{height:26px;flex:none;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:12px;color:var(--mute);background:var(--chrome);border-top:1px solid var(--line)}
+.status .r{margin-left:auto;display:flex;gap:18px}
+.status .w{color:var(--warn)}
+
+/* Direção A — Grafite: painéis colados, linhas finas, densa */
+.win[data-dir="a"]{--ui:"IBM Plex Sans",system-ui,sans-serif;--bg:#16181c;--gutter:#16181c;--panel:#16181c;--chrome:#1b1e23;--line:#2a2e36;--sep:1px solid #2a2e36;
+  --fg:#d9dde4;--mute:#8b93a1;--faint:#4a505c;--hover:#1f232a;--sel:#252a33;--tabsel:transparent;--accent:#7aa7e8;--ok:#7fc79a;--warn:#e0b060;
+  --k:#8fb1ea;--s:#a5c9a0;--cm:#636b79;--n:#d6a36c;--r:0px;--ri:4px;--gap:0px;--tabpad:0px}
+/* Direção B — Tinta: painéis soltos sobre fundo profundo, cantos largos, respiro */
+.win[data-dir="b"]{--ui:"Figtree",system-ui,sans-serif;--bg:#0c1022;--gutter:#0c1022;--panel:#151a33;--chrome:#0c1022;--line:#242b4d;--sep:0;
+  --fg:#e7e9f7;--mute:#8e95bd;--faint:#454c78;--hover:#1c2242;--sel:#252c55;--tabsel:transparent;--accent:#f2b266;--ok:#74d6b4;--warn:#f2b266;
+  --k:#b79cf5;--s:#f2b266;--cm:#5f679a;--n:#74d6b4;--r:14px;--ri:9px;--gap:8px;--tabpad:8px;font-size:13.5px}
+.win[data-dir="b"] .titlebar,.win[data-dir="b"] .status{border-color:transparent}
+/* Direção C — Cor por projeto: trilho de ícones, a cor do projeto ativo tinge a moldura */
+.win[data-dir="c"]{--ui:"Sora",system-ui,sans-serif;--bg:#131313;--gutter:#131313;--panel:#131313;--line:#2b2b2b;--sep:1px solid #2b2b2b;
+  --chrome:color-mix(in srgb,var(--pc) 16%,#131313);
+  --fg:#ececec;--mute:#949494;--faint:#4d4d4d;--hover:#1d1d1d;--sel:color-mix(in srgb,var(--pc) 20%,#131313);--tabsel:color-mix(in srgb,var(--pc) 9%,#131313);
+  --accent:var(--pc);--ok:#8bd17c;--warn:#f0c05a;--k:var(--pc);--s:#c9c9a0;--cm:#666;--n:#e8e8e8;--r:0px;--ri:6px;--gap:0px;--tabpad:0px;font-size:12.5px}
+.win[data-dir="c"] .rail{width:56px;padding:10px 0;align-items:center;gap:8px}
+.win[data-dir="c"] .label,.win[data-dir="c"] .pname{display:none}
+.win[data-dir="c"] .proj{width:40px;height:40px;padding:0;justify-content:center;position:relative;background:none}
+.win[data-dir="c"] .badge{width:34px;height:34px;font-size:12px;border-radius:10px;opacity:.5}
+.win[data-dir="c"] .proj[aria-current="true"] .badge{opacity:1;box-shadow:0 0 0 2px #131313,0 0 0 4px var(--c)}
+.win[data-dir="c"] .live{position:absolute;right:0;bottom:0;box-shadow:0 0 0 2px #131313}
+.win[data-dir="c"] .add{width:34px;padding:6px 0;font-size:0}.win[data-dir="c"] .add::before{content:"+";font-size:15px}
+.win[data-dir="c"] .brand{color:var(--pc)}
+</style>
+
+<div class="wrap">
+  <h1>Três direções visuais para a IDE</h1>
+  <p class="lede">A mesma tela nas três: projetos abertos, árvore de arquivos, editor com abas e terminal. Troque a direção, clique nos projetos e nas abas para sentir cada uma. O conteúdo é de exemplo.</p>
+  <div class="picker" role="group" aria-label="Direção visual">
+    <button id="dir-a" data-d="a" aria-pressed="true"><span class="swatch"><i style="background:#16181c;border:1px solid #444"></i><i style="background:#7aa7e8"></i></span>A · Grafite</button>
+    <button id="dir-b" data-d="b" aria-pressed="false"><span class="swatch"><i style="background:#151a33;border:1px solid #444"></i><i style="background:#f2b266"></i></span>B · Tinta</button>
+    <button id="dir-c" data-d="c" aria-pressed="false"><span class="swatch"><i style="background:#e58f6a"></i><i style="background:#6fb7d9"></i><i style="background:#b9a3ee"></i></span>C · Cor por projeto</button>
+  </div>
+  <dl class="about" id="about"></dl>
+
+  <div class="stage">
+    <div class="win" id="win" data-dir="a">
+      <div class="titlebar"><span class="brand">ide</span><span class="crumb" id="crumb"></span>
+        <span class="wc" aria-hidden="true"><span>—</span><span>☐</span><span>✕</span></span></div>
+      <div class="body">
+        <nav class="rail" id="rail" aria-label="Projetos abertos"></nav>
+        <div class="tree" id="tree"></div>
+        <div class="main">
+          <section class="editor"><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></section>
+          <section class="term"><div class="tabs" id="ttabs"></div><pre class="out" id="out"></pre></section>
+        </div>
+      </div>
+      <div class="status"><span id="st-l"></span><span class="w" id="st-w"></span><span class="r"><span id="st-pos"></span><span>UTF-8</span><span id="st-lang"></span></span></div>
+    </div>
+  </div>
+  <p class="hint">A bolinha verde ao lado de um projeto indica terminal rodando em segundo plano. A bolinha amarela na aba indica arquivo não salvo.</p>
+</div>
+
+<script>
+const ABOUT={
+ a:["Grafite","Painéis colados, separados por linhas finas. Densa e discreta: cabe muito código e nada chama mais atenção que o texto.","Quem passa o dia inteiro na tela e quer que a ferramenta suma."],
+ b:["Tinta","Painéis soltos sobre um fundo azul profundo, cantos largos e mais respiro. Âmbar marca o que está ativo.","Quem quer uma ferramenta com cara própria, mais calma e menos técnica."],
+ c:["Cor por projeto","Cada projeto tem uma cor. Os projetos viram ícones num trilho estreito e a cor do projeto ativo tinge a moldura, as abas e o código.","Quem alterna muito entre projetos e quer saber onde está sem ler nada. A cor também pode separar Profissional de Pessoal depois."]
+};
+const P=[
+ {id:"ordena",name:"ordena",c:"#e58f6a",live:true,lang:"TypeScript",
+  tree:[["d","src"],["d"," pedidos"],["f","  pedido.service.ts"],["f","  pedido.routes.ts"],["d"," estoque"],["f","  reserva.ts"],["f"," server.ts"],["d","test"],["f","package.json"],["f","README.md"]],
+  tabs:[{n:"pedido.service.ts",dirty:true,cur:6,code:`import { db } from '../db'
+import { reservar } from '../estoque/reserva'
+
+// Um pedido só é confirmado se todo o estoque for reservado
+export async function confirmarPedido(id: string) {
+  const pedido = await db.pedido.findUniqueOrThrow({ where: { id } })
+  if (pedido.status !== 'rascunho') {
+    throw new Error('Pedido já confirmado')
+  }
+  await reservar(pedido.itens)
+  return db.pedido.update({ where: { id }, data: { status: 'confirmado' } })
+}`},{n:"reserva.ts",code:`export async function reservar(itens: Item[]) {
+  for (const item of itens) {
+    const saldo = await saldoDe(item.produtoId)
+    if (saldo < item.quantidade) {
+      throw new Error('Estoque insuficiente')
+    }
+  }
+}`}],
+  terms:["pwsh · dev","pwsh 2"],
+  out:[["p","PS ~\\projetos\\ordena> "],["","npm run dev\n"],["d","> ordena@0.1.0 dev\n> tsx watch src/server.ts\n\n"],["g","API em http://localhost:3333\n"],["d","[12:41:07] POST /pedidos/42/confirmar 200 18ms\n"]]},
+ {id:"portfolio",name:"portfolio-motion",c:"#6fb7d9",live:true,lang:"JavaScript",
+  tree:[["d","src"],["f"," main.js"],["f"," cursor.js"],["f"," scroll.js"],["d","public"],["f","index.html"],["f","vite.config.js"],["f","package.json"]],
+  tabs:[{n:"cursor.js",cur:4,code:`const cursor = document.querySelector('.cursor')
+let x = 0, y = 0
+
+// Suaviza o movimento: o cursor persegue o mouse
+function seguir(alvoX, alvoY) {
+  x += (alvoX - x) * 0.15
+  y += (alvoY - y) * 0.15
+  cursor.style.transform = \`translate(\${x}px, \${y}px)\`
+}`},{n:"index.html",code:`<main class="hero">
+  <h1>Portfolio</h1>
+  <div class="cursor"></div>
+</main>`}],
+  terms:["pwsh · vite"],
+  out:[["p","PS ~\\projetos\\portfolio-motion> "],["","npm run dev\n\n"],["g","  VITE pronto em 412 ms\n"],["d","  Local: http://localhost:5180/\n"]]},
+ {id:"erp",name:"erp-vertical",c:"#b9a3ee",live:false,lang:"SQL",
+  tree:[["d","migrations"],["f"," 001_clientes.sql"],["f"," 002_notas.sql"],["d","src"],["f","README.md"]],
+  tabs:[{n:"002_notas.sql",cur:2,code:`-- Notas fiscais emitidas por cliente
+create table notas (
+  id         uuid primary key,
+  cliente_id uuid not null references clientes(id),
+  total      numeric(12, 2) not null check (total >= 0),
+  emitida_em timestamptz not null default now()
+);`}],
+  terms:["pwsh 1"],
+  out:[["p","PS ~\\projetos\\erp-vertical> "]]}
+];
+const KW=/\b(import|from|export|async|await|function|const|let|if|throw|new|return|for|of|create|table|primary|key|not|null|references|check|default)\b/g;
+function hl(src){
+  const esc=src.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  return esc.split("\n").map(line=>{
+    const m=line.match(/^(.*?)((?:\/\/|--\s).*)$/);
+    let code=m?m[1]:line, com=m?m[2]:"";
+    code=code.replace(/('[^']*'|`[^`]*`|"[^"]*")|\b(\d+(?:\.\d+)?)\b|\b([a-z]+)\b/g,(t,s,n,w)=>s?`<span class="s">${s}</span>`:n?`<span class="n">${n}</span>`:(KW.lastIndex=0,KW.test(w))?`<span class="k">${w}</span>`:t);
+    return code+(com?`<span class="c">${com}</span>`:"");
+  });
+}
+const $=id=>document.getElementById(id), win=$("win");
+let cur=0, tabIx=[0,0,0], dir="a";
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+function render(){
+  const p=P[cur], t=p.tabs[tabIx[cur]];
+  win.style.setProperty("--pc",p.c);
+  $("crumb").innerHTML=`<b>${p.name}</b> / ${t.n}`;
+  const rail=$("rail");rail.innerHTML="";rail.append(el("div","label","Projetos"));
+  P.forEach((q,i)=>{const b=el("button","proj",`<span class="badge">${q.name.slice(0,2).toUpperCase()}</span><span class="pname">${q.name}</span>${q.live&&i!==cur?'<span class="live" title="Terminal rodando"></span>':""}`);
+    b.style.setProperty("--c",q.c);b.setAttribute("aria-current",i===cur);b.title=q.name;b.onclick=()=>{cur=i;render()};rail.append(b)});
+  rail.append(el("button","add","+ Abrir projeto"));
+  const tree=$("tree");tree.innerHTML="";tree.append(el("div","label",p.name));
+  p.tree.forEach(([k,n])=>{const name=n.trim(),depth=n.length-name.length;const ti=p.tabs.findIndex(x=>x.n===name);
+    const d=el("div","node"+(k==="f"?" file":"")+(name===t.n?" open":""),`<span class="ic">${k==="d"?"▾":"·"}</span>${name}`);
+    d.style.paddingLeft=(8+depth*14)+"px";if(ti>=0)d.onclick=()=>{tabIx[cur]=ti;render()};tree.append(d)});
+  const tabs=$("tabs");tabs.innerHTML="";
+  p.tabs.forEach((x,i)=>{const b=el("button","tab",`${x.n}${x.dirty?'<span class="dirty" title="Não salvo"></span>':""}`);b.setAttribute("aria-selected",i===tabIx[cur]);b.onclick=()=>{tabIx[cur]=i;render()};tabs.append(b)});
+  tabs.append(el("span","find",`Localizar <kbd>Ctrl F</kbd>`));
+  $("code").innerHTML=hl(t.code).map((l,i)=>`<span class="ln${i+1===t.cur?" cur":""}">${l||" "}</span>`).join("");
+  const tt=$("ttabs");tt.innerHTML="";
+  p.terms.forEach((n,i)=>{const b=el("button","tab",n);b.setAttribute("aria-selected",i===0);tt.append(b)});
+  tt.append(el("button","plus","+"));
+  $("out").innerHTML=p.out.map(([c,s])=>`<span class="${c}">${s.replace(/</g,"&lt;")}</span>`).join("")+(p.out.length===1?'<span class="caret"></span>':"");
+  $("st-l").textContent=`${P.length} projetos abertos`;
+  $("st-w").textContent=p.tabs.some(x=>x.dirty)?"1 arquivo não salvo":"";
+  $("st-pos").textContent=`Ln ${t.cur||1}, Col 1`;$("st-lang").textContent=t.n.endsWith(".html")?"HTML":p.lang;
+  const a=ABOUT[dir];
+  $("about").innerHTML=`<div><dt>Direção</dt><dd>${a[0]}</dd></div><div><dt>Como é</dt><dd>${a[1]}</dd></div><div><dt>Combina com</dt><dd>${a[2]}</dd></div>`;
+}
+document.querySelectorAll(".picker button").forEach(b=>b.onclick=()=>{dir=b.dataset.d;win.dataset.dir=dir;
+  document.querySelectorAll(".picker button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
+render();
+</script>

@@ -1,0 +1,101 @@
+# Visão do produto
+
+Fonte: relatório do produto-analista de 2026-11-11 (documentação oficial, repositórios e issues; nada foi executado) e leitura do site do Orca no mesmo dia. Conferido pela sessão principal em 2026-11-11: qual Orca está instalado (`C:\Users\hiper\AppData\Local\Programs\orca\resources\app-update.yml`: `owner: stablyai`, `repo: orca`), licença, data de criação, estrelas e último release pela API do GitHub, e as dependências no `package.json` do repositório. O restante é FATO segundo a fonte citada pelo analista, não reconferido. HIPÓTESE está marcada.
+
+## O que o produto é
+
+Ambiente de desenvolvimento pessoal do Eduardo, no Windows 11, para trabalhar em vários projetos ao mesmo tempo conduzindo agentes de código (Claude Code, Codex e outros), com git, ClickUp e separação entre contexto Profissional e Pessoal. Referência de funcionamento: Orca. Primeira entrega (D-006): IDE simples com editor, vários projetos e terminal.
+
+## Referência: Orca (stablyai/orca)
+
+FATO conferido: licença MIT; criado em 2026-03-17; cerca de 122 mil estrelas; último release v1.4.256 em 2026-11-10; 8.381 itens abertos entre issues e PRs. Stack no `package.json`: Electron 43, electron-vite, React 19, Tailwind 4, Monaco, xterm.js com addon WebGL, node-pty, `@anthropic-ai/claude-agent-sdk`, posthog-node, electron-updater.
+
+FATO segundo site e docs (https://www.onorca.dev/, /docs):
+- Cada tarefa roda em um git worktree próprio, com branch e terminais próprios; `.worktreeinclude` copia arquivos ignorados e `orca.yaml` compartilha diretórios como `node_modules`.
+- Agente em chat estruturado (Claude, Codex e alguns outros) ou em terminal (qualquer CLI); orquestração com agente coordenador e trabalhadores.
+- Diff com comentários por linha devolvidos ao agente; rascunho de commit e PR; checks de CI.
+- Fontes de tarefa: GitHub, GitLab, Linear, Jira.
+- Editor Monaco com autosave, visualizadores de imagem/PDF/Markdown, navegador embutido, automações, plugins, SSH, app mobile, uso de limites por conta.
+- Telemetria PostHog ligada por padrão, com opt-out.
+
+O que falta nele, pelas issues abertas (https://github.com/stablyai/orca/issues):
+- ClickUp não é suportado (#14622, aberta desde 2026-08-14).
+- Conta de agente por projeto não existe; a troca é global. A #23227 descreve o caso trabalho/pessoal: sessão roda e cobra na conta errada quando a pessoa esquece de trocar.
+- Multi-repo numa mesma tarefa é o pedido mais votado (#1099); múltiplas janelas (#6074); sem LSP no editor (#961).
+- No Windows: daemon de terminal morre com a janela em segundo plano e mata as sessões (#16797); TUI do Claude Code embaralhada ao trocar de aba (#7240); falhas de worktree (#12901); bloqueio pelo Smart App Control (#6487); consumo alto de RAM/CPU (#10928).
+- Reclamação de estética: nenhuma issue representativa. "Mais bonito" é critério do Eduardo, a definir por mockup.
+
+## A categoria: ambientes orientados a agentes
+
+- Conductor: agentes em paralelo com workspace por tarefa; só Mac.
+- Paradev (ex-Superset): Electron, MIT; sem Windows. Avisa que worktree separa arquivos mas não é sandbox.
+- emdash: Apache-2.0, tem Windows; envia tickets de Linear, GitHub, Jira e outros; sem ClickUp.
+- T3 Code: MIT, Electron, tem Windows, muito inicial.
+- Vibe Kanban: a empresa encerrou em 2026-04-10; projeto comunitário.
+- Crystal: descontinuado em fev/2026, virou Nimbalyst.
+- Claude Squad: TUI com tmux; Windows não documentado.
+- Sculptor: sem Windows; container experimental.
+- Warp, Cursor (agentes em nuvem), app desktop do Claude Code, app do Codex, Zed (agentes por ACP), JetBrains Air.
+
+Padrões: isolamento por git worktree em quase todos; o usuário traz a própria assinatura; stack dominante Electron + xterm.js + node-pty + Monaco; tracker mais comum é o Linear e nenhum tem ClickUp nativo; Windows é o ponto fraco da categoria.
+
+## Mapa de funcionalidades do domínio
+
+Base de IDE (primeira entrega cobre parte): árvore de arquivos, editor com abas e realce, localizar, busca no projeto (ripgrep), terminal integrado, vários projetos, restauração de sessão, temas e atalhos.
+Fluxo de agentes (entregas seguintes): sessão de agente por tarefa, worktree por tarefa, chat ou terminal, permissões do agente, histórico de sessões, uso e limites, orquestração, notificações.
+Revisão: diff, comentário por linha devolvido ao agente, commit, push, PR, checks de CI.
+Tarefas: ClickUp como fonte (tarefa vira branch/worktree, status, comentários, vínculo com PR).
+Contexto: modos Profissional e Pessoal (contas dos agentes, identidade git, GitHub, ClickUp, repositórios visíveis, tema); contexto compartilhado entre projetos.
+IDE avançada (fora do horizonte atual): LSP, depurador, extensões.
+
+## Como embutir os agentes (para as entregas seguintes)
+
+- CLI oficial num terminal (PTY): serve a qualquer agente, usa o binário sem modificação e o login do próprio usuário; o app não enxerga a estrutura da conversa, salvo por hooks ou transcripts.
+- Claude Code headless (`claude -p --output-format stream-json`) e Claude Agent SDK: eventos estruturados, permissões por callback, sessões.
+- Codex app-server (JSON-RPC por stdio) e Codex SDK.
+- ACP (Agent Client Protocol): uma integração para muitos agentes; Claude e Codex entram por adaptador.
+- Separar contas por contexto: `CLAUDE_CONFIG_DIR` e `CODEX_HOME`; identidade git por `includeIf`.
+
+## Exigências legais e de licença
+
+- Termos da Anthropic (https://code.claude.com/docs/en/legal-and-compliance): terceiros não podem oferecer login Claude.ai no próprio app nem intermediar credenciais de assinatura; é expressamente permitido o usuário logar no binário oficial não modificado com a própria assinatura. Rodar o CLI oficial num terminal está no caminho permitido.
+- HIPÓTESE: uso pessoal do Agent SDK autenticado pela assinatura do próprio dono é zona cinzenta; não depender disso sem confirmar.
+- Marca: não usar "Claude Code" como nome nem imitar o visual dele; não copiar nome, marca ou identidade do Orca.
+- ClickUp: token pessoal (`pk_`) é o indicado para uso pessoal; limite de 100 requisições por minuto nos planos Free, Unlimited e Business; webhook exige URL pública. HIPÓTESE: app local usa polling.
+- Licenças das peças: Monaco MIT, CodeMirror 6 MIT, xterm.js e node-pty MIT, Electron MIT.
+- Distribuição: para uso pessoal com build local, assinatura de código não é exigência. HIPÓTESE: o Smart App Control, se ativo, pode bloquear binário não assinado.
+
+## Caminhos de construção
+
+- Do zero em Electron + React + TypeScript + Monaco + xterm.js + node-pty: a stack do Orca, Paradev, emdash e T3 Code.
+- Fork do Orca (MIT): herda tudo, inclusive a base grande, o ritmo de release diário e a telemetria.
+- Tauri: alternativa mais leve. HIPÓTESE: terminal (PTY) e WebView2 no Windows não verificados.
+- Fork do VS Code ou Theia: custo alto de acompanhar o upstream; Void (fork do VS Code) foi arquivado em 2026-06-02.
+
+## Riscos
+
+- Camada de terminal no Windows é fonte recorrente de bug (node-pty/ConPTY); compilar node-pty exige Python, compilador C++ e Windows SDK.
+- Worktree não é sandbox: agente roda com as permissões do usuário.
+- Os CLIs dos agentes mudam toda semana; integração estruturada quebra mais que terminal cru.
+- Manutenção: produtos da categoria morreram por falta de quem mantivesse; aqui o mantenedor é o próprio Eduardo com a sessão.
+- Editor: performance com arquivo grande e perda de texto não salvo.
+
+## Peças da base no Windows (complemento do analista, 2026-11-11)
+
+Stack dos concorrentes, lida nos manifestos: Orca, Paradev, T3 Code e Nimbalyst usam Electron; Vibe Kanban usa Tauri. Editor: Monaco no Orca e no Nimbalyst, CodeMirror 6 no Paradev. Terminal: xterm.js + node-pty em todos os verificados. Observador de arquivos: @parcel/watcher no Orca e no Paradev.
+
+- Electron: empacota Chromium e Node; app de 100 MB ou mais; roda os módulos nativos de Node (node-pty, @parcel/watcher); backend em TypeScript. https://www.electronjs.org/docs/latest/why-electron
+- Tauri: usa o WebView2 do Windows, binário pequeno, backend em Rust; a linha estável é a 2.x. HIPÓTESE: node-pty e @parcel/watcher precisariam de equivalentes em Rust ou de um processo Node auxiliar.
+- Monaco (MIT): vem com experiência de IDE pronta (diff, multi-cursor, localizar); não usa variáveis CSS para cores, configuração de linguagem é global, atalhos padrão difíceis de desligar, 2,4 MB (relato do Sourcegraph ao migrar).
+- CodeMirror 6 (MIT): modular, cada instância independente, mais fácil de estilizar com o design do app; diff e LSP são pacotes à parte.
+- xterm.js (MIT): renderização por GPU com o addon WebGL; estável 6.0.0.
+- node-pty: usa ConPTY; compilar no Windows exige Python, compilador C++, Windows SDK e bibliotecas com mitigação Spectre. Issues abertas relevantes: não conseguir matar o processo (#437), spawn trava o diretório de trabalho (#647), escrever em pty morto derruba o processo hospedeiro (#976, #960), crash com spawn/kill concorrentes (#1007).
+- No Orca, vários terminais em vários projetos é o cenário dos bugs de Windows: interface congela com cerca de 5 terminais (#11363), sessões caem com a janela em segundo plano (#16797), tela embaralhada ao voltar para a aba (#7240).
+- Busca: @vscode/ripgrep traz o binário no pacote npm. Fica para depois da primeira entrega (D-007).
+- Observador: @parcel/watcher agrupa rajadas de eventos e é o usado pelo VS Code; chokidar acabou de ser reescrito (v6, out/2026).
+
+Consequência para a spec: encerramento de terminal, redimensionamento e redesenho ao trocar de projeto ou aba são os pontos de maior risco da primeira entrega e precisam de critério de aceite e teste próprios.
+
+## Não verificado
+
+Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.
