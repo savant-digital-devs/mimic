@@ -709,3 +709,13 @@ Alternativas descartadas: gravar a cor em hexadecimal → envelhece quando a pal
 Consequências: os valores são mostrados ao Eduardo no mockup estendido antes da aprovação da spec; contraste verificado por teste.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-072 — Ajustes técnicos da conferência de cobertura da spec
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: a conferência da spec v2 (dois agentes, 2026-11-11) apontou contradições entre as decisões D-045, D-047, D-051, D-053 e a spec.
+Decisão: (1) Saída do terminal: o processo de terminais guarda, por terminal, um buffer circular dos bytes mais recentes (2 MiB) e o reenvia quando a interface é anexada de novo, seguido de um redimensionamento para forçar o redesenho; ajusta a D-045, que mantinha o histórico só na interface. (2) Travas do executável (fuses): entram nas provas da fundação junto com o Smart App Control e o Playwright; o artefato de teste difere do de uso diário só na trava de depuração; se o executável original do Electron precisar ficar intacto, as travas não se aplicam e isso entra nos riscos aceitos. (3) Detecção de "em execução" (D-047): o mecanismo é provado na fundação com o custo medido para 15 terminais; primeiro caminho a provar, um único processo auxiliar persistente que responde pelos descendentes de todos os terminais numa consulta por segundo. (4) Árvore de processos (D-046): antes de adotar dependência para Job Object, medir se fechar o terminal já derruba npm → cmd → node. (5) Portão: os testes de longa duração (minimizado por 30 minutos, sessão de 8 horas) formam um grupo à parte, rodado só na verificação de entrega; o comando único de cada fatia não os inclui. (6) Barreira de commit: ganchos versionados do git com lint, tipos e unitários; os ganchos do Kaiser são do Claude Code e continuam valendo por cima. (7) Volta de versão: cópia dos dados antes de cada migração; a versão antiga carrega a cópia que conhece e não grava por cima de dados mais novos. (8) Abertura de arquivo: o tamanho é conferido antes de ler, com teto de 50 MiB.
+Alternativas descartadas: manter o histórico do terminal só na interface → recarregar a interface apagaria a saída e quebraria a tela de um agente aberto; emulador de terminal completo no processo de terminais → mais código do que o buffer de bytes resolve.
+Consequências: 30 MiB de memória a mais com 15 terminais, incluídos no teto medido; a spec passa à versão 2.2.
+Custo de reverter: baixo.
+Status: vigente
