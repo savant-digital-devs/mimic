@@ -819,3 +819,23 @@ Alternativas descartadas: nenhuma.
 Consequências: a sessão decide, com base na pesquisa em andamento, se o editor continua CodeMirror 6 ou passa a Monaco (D-025), e registra a decisão com alternativa e custo de reverter.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-083 — Inteligência de linguagem: CodeMirror 6 continua, com cliente LSP e servidores embutidos
+Data: 2026-11-11
+Decidido por: Claude (delegado pelo Eduardo na D-082)
+Contexto: a D-077 e a D-081 puseram o máximo de IntelliSense na v1 e isso reabria a escolha de editor da D-025. Pesquisa do produto-analista de 2026-11-11 (resumo na `visao.md`): o Monaco sozinho não entende projeto (o Orca usa Monaco e tem quatro issues abertas pedindo isso); o caminho completo com Monaco puxa o `@codingame/monaco-vscode-api`, preso a uma versão exata do VS Code, com quebra frequente e o visual do VS Code; o cliente oficial `@codemirror/lsp-client` 6.3.0 (MIT, mantido) cobre sugestões, hover, ajuda de parâmetros, erros, definição, tipo, implementação, referências, renomear e formatar, e não cobre correções rápidas, dicas embutidas, realce semântico nem símbolos.
+Decisão: o editor continua CodeMirror 6 (mantém a D-025). A inteligência usa o protocolo de servidores de linguagem, com `@codemirror/lsp-client` como base e uma implementação própria do espaço de trabalho (abrir e alterar arquivo sem aba, vários arquivos); as correções rápidas, ausentes do cliente oficial, são construídas por cima da extensão do cliente ou com o cliente do marimo (`@marimo-team/codemirror-languageserver`), o que a prova da fundação indicar. Os servidores vêm com o Mimic em versão fixa, sem compilar nada, e rodam como processos filhos do principal, com o Node do próprio Electron quando forem em Node: TypeScript e JavaScript (`typescript-language-server` com TypeScript até a versão 6; o servidor nativo do TypeScript 7 quando o projeto usa essa versão), JSON, CSS e HTML (bibliotecas de linguagem do VS Code), YAML (`yaml-language-server`), Markdown, Python (`basedpyright`), PowerShell (PowerShellEditorServices, com o PowerShell 7 da máquina), Tailwind e ESLint. A camada de servidores e de transporte é independente do editor.
+Alternativas descartadas: Monaco com o cliente em modo estendido → entrega quase a experiência do VS Code, ao custo do visual próprio (aprovado na D-080) e de uma dependência pesada e instável para um produto de uma pessoa; Monaco em modo clássico → desaconselhado pelo próprio fornecedor e com o mesmo trabalho de servidores; inteligência só em memória sem servidor → serve para playground, não para projeto com `node_modules`.
+Consequências: ficam fora da v1, por não existirem no cliente: dicas embutidas, realce semântico, estrutura do arquivo e busca de símbolo. Provas obrigatórias na fundação, com retorno ao Eduardo se falharem: o cliente no editor com um projeto real dele; o servidor rodando com o Node do Electron (a trava RunAsNode dos fuses pode impedir); o comando do servidor do TypeScript 7; quais servidores exigem recursos que o cliente não traz. Parte dos servidores executa código da pasta (ESLint, Tailwind, extensões e versão do TypeScript do projeto): a spec propõe um passo de confiança por pasta, pendente de resposta do Eduardo. Se a prova mostrar que o cliente não sustenta a qualidade pedida, a troca para Monaco volta ao Eduardo antes de qualquer tela do editor ser feita.
+Custo de reverter: médio antes de o editor ser implementado, alto depois.
+Status: vigente
+
+## D-084 — Painel de contexto: descoberta da task, atualização e guarda do token
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: detalhamento da D-078 e da D-079 para a spec.
+Decisão: a task é descoberta por um padrão de identificador no nome da branch, configurado por projeto, com vínculo manual lembrado por branch quando não houver correspondência; a PR é a aberta para a branch atual. Atualização ao abrir, ao trocar de branch, a pedido e a cada 2 minutos com o painel aberto. Token guardado no cofre de credenciais do Windows pela API de armazenamento seguro do Electron, pedido num diálogo do próprio Mimic. Conteúdo vindo do ClickUp e do GitHub é tratado como não confiável e segue as regras do preview de Markdown. Os testes usam substitutos do ClickUp e do `gh`.
+Alternativas descartadas: ler o identificador da memória do Kaiser → acopla a v1 ao Kaiser, que entra na interface só depois (D-043); atualização por webhook → exige endereço público.
+Consequências: a conferência com os serviços reais depende do token do Eduardo e fica como lacuna declarada até ele informá-lo no Mimic; a regra de rede (RG-1) passa a ter destino nomeado.
+Custo de reverter: baixo.
+Status: vigente

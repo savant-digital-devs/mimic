@@ -149,6 +149,22 @@ Consequência para o Mimic:
 - Os hooks do Orca e a barra de status do Orca no `settings.json` rodam também nos terminais do Mimic; quando o Mimic tiver os seus, isso precisa ser decidido.
 - O `cswap` mostra que a troca de conta ao bater o limite já é prática dele hoje; pesa na pergunta sobre troca manual ou automática.
 
+## Inteligência de linguagem (pesquisa do analista, 2026-11-11)
+
+Fonte: registro npm, tipos e código do `@codemirror/lsp-client` 6.3.0, documentação dos projetos, issues do Orca. Não reconferido pela sessão principal; nenhum protótipo foi rodado. Falas de terceiros são paráfrases.
+
+FATO:
+- `@codemirror/lsp-client` 6.3.0 (2026-09-17, MIT, mantido): cobre sugestões, hover, ajuda de parâmetros, erros, ir para definição, declaração, tipo e implementação, referências, renomear e formatar documento. Não cobre correções rápidas, dicas embutidas, realce semântico nem símbolos de documento e de projeto. O espaço de trabalho padrão só conhece arquivos com editor aberto; para projeto real é preciso implementar o próprio.
+- `@marimo-team/codemirror-languageserver` 2.0.1 (2026-10-16): cliente da comunidade com correções rápidas.
+- Monaco sozinho não fala o protocolo nem entende projeto. O Orca usa Monaco e, pela issue #14872, o hover mostra `any`, ir para definição não sai do arquivo e os erros semânticos foram desligados; os mantenedores reconhecem a lacuna (#961) e não têm prazo.
+- `monaco-languageclient` 11.0.3 depende do `@codingame/monaco-vscode-api` 37.6.0, preso ao VS Code 1.138.0; o monaco-vscode-api já está em 39.0.4.
+- TypeScript 7.0.2 (2026-07-08) é binário nativo com servidor próprio e sem API; o `typescript-language-server` 6.0.3 serve ao TypeScript 6.
+- Servidores sem compilação e com licença permissiva: `typescript-language-server` (Apache-2.0), `yaml-language-server` (MIT), `pyright` e `basedpyright` (MIT), `@tailwindcss/language-server` (MIT), `vscode-markdown-languageserver` (MIT). PowerShellEditorServices (MIT) roda no PowerShell 7. `vscode-langservers-extracted` está parado desde 2024. `sql-language-server` tem dependência nativa e está parado.
+- O Electron 45.3.0 traz Node 24.22.2, que atende aos servidores em Node.
+- VS Code e Zed não iniciam servidores de linguagem em pasta não confiável.
+
+HIPÓTESE: rodar os servidores com o Node do próprio Electron; o comando do servidor do TypeScript 7; quais servidores exigem recursos que o cliente oficial não traz; consumo de memória por servidor (sem medição); o servidor de ESLint executa a configuração e os plugins do projeto, e o de Tailwind a configuração.
+
 ## Não verificado
 
 Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.

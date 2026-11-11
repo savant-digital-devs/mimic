@@ -1,15 +1,16 @@
 # Mimic — spec da v1
 
-Estado: VERSÃO 2.2, reescrita em 2026-11-11 depois da caça de gaps e ajustada pela conferência de cobertura (`auditorias/2026-11-11-gaps-spec-v1.md`). Não aprovada. Pendências: aprovação nominal do Eduardo para a adaptação dos padrões a aplicativo desktop (seção "Verificação adaptada"); escolha visual no mockup estendido; aprovação da spec inteira.
+Estado: VERSÃO 3, de 2026-11-11. A versão 2.2 cobriu a caça de gaps do rascunho; a versão 3 incorpora as mudanças pedidas pelo Eduardo ao rever o mockup (D-073 a D-082): layout de visão única com divisão, tema e ícone novos, inteligência de linguagem (F-15) e painel de contexto (F-16). Não aprovada. Pendências: caça de gaps sobre o que mudou; respostas do Eduardo às perguntas de F-15 (confiança na pasta, SQL); aprovação nominal da "Verificação adaptada"; aprovação da spec inteira.
 
-Escopo: D-007 e D-019, com os acréscimos de D-059, D-067, D-068 e D-070. Usuário único (D-001), sem papéis. Windows 11, local (D-009). Stack: D-025 e D-044.
+Escopo: D-007 e D-019, com os acréscimos de D-059, D-067, D-068, D-070 e D-081 (inteligência de linguagem e painel de contexto). Usuário único (D-001), sem papéis. Windows 11, local (D-009). Stack: D-025 e D-044.
 
 ## Vocabulário e estados
 
 - **Projeto**: um nome, uma cor e uma lista de pastas (na v1, uma pasta). **Projeto ativo**: o que está visível.
 - **Aba**: um arquivo aberto no editor. **Terminal**: um shell aberto numa aba do painel inferior.
 - **Em execução** (terminal): o shell tem pelo menos um processo descendente vivo (D-047). Um agente aberto e parado conta (D-061).
-- **Regiões** da janela, nesta ordem de foco: barra de projetos, árvore, abas do editor, editor, terminal, barra de status.
+- **Visão**: o que a área principal mostra: Editor, Terminal ou Dividir (os dois lado a lado) (D-074).
+- **Regiões** da janela, nesta ordem de foco: barra de projetos, árvore, abas do editor, editor, abas do terminal, terminal, painel de contexto, barra de status; regiões que a visão atual não mostra são puladas.
 
 Estados da aba (um por vez, mais o modificador "suja"):
 - **limpa**: igual ao disco. **suja**: tem alteração não gravada.
@@ -145,7 +146,7 @@ Critérios de aceite (salvo indicação, com o salvamento automático desligado)
 - CA-03.19 Com 30 abas, a ativa fica visível, as demais rolam, e dois `index.ts` de pastas diferentes mostram a pasta no nome.
 - CA-03.20 Ctrl+= aumenta a fonte do editor e do terminal; fechar e reabrir o Mimic mantém o tamanho.
 
-Fora de escopo: autocompletar por linguagem, ir para definição, erros de linguagem, formatação, dividir editor, reordenar abas, "Salvar como", criar arquivo novo, minimapa, restaurar abas ao reabrir (salvo F-13), ver diferença no conflito, arquivos fora de UTF-8 editáveis.
+Fora de escopo: dividir o editor em dois editores, reordenar abas, "Salvar como", criar arquivo novo, minimapa, restaurar abas ao reabrir (salvo F-13), ver diferença no conflito, arquivos fora de UTF-8 editáveis.
 
 Decisões relacionadas: D-012, D-015, D-048, D-056, D-057, D-063, D-068, D-071.
 
@@ -171,11 +172,11 @@ Fora de escopo: substituir; expressão regular; busca no conteúdo do projeto.
 ## F-05 — Terminal
 
 Regras:
-- R-05.1 Cada projeto tem os próprios terminais, em abas no painel inferior, criados com Ctrl+Shift+' ou pelo botão "+". Nenhum é criado sozinho; sem terminal, o painel mostra "Novo terminal (Ctrl+Shift+')" (D-065). Terminal novo abre na pasta do projeto e recebe o foco.
+- R-05.1 Cada projeto tem os próprios terminais, em abas na visão Terminal, criados com Ctrl+Shift+' ou pelo botão "+". Nenhum é criado sozinho; sem terminal, a visão Terminal mostra "Novo terminal (Ctrl+Shift+')" (D-065). Terminal novo abre na pasta do projeto e recebe o foco.
 - R-05.2 Shell: PowerShell 7 quando encontrado no PATH e executável (inclusive o da Microsoft Store), senão Windows PowerShell; iniciado por caminho absoluto resolvido fora das pastas de projeto. O perfil do usuário é carregado. Ambiente: o do Mimic no momento em que abriu, sem as variáveis do Electron, do Node e do modo de desenvolvimento (D-051); mudar o PATH do Windows exige reabrir o Mimic.
 - R-05.3 Terminais continuam rodando com o projeto em segundo plano, a janela minimizada ou sem foco, a tela bloqueada, e por um dia de trabalho; a saída do período está lá ao voltar. Depois de suspender e retomar o Windows, os terminais continuam vivos; o que não sobreviver fica "encerrado" com a saída preservada.
-- R-05.4 Programas de tela cheia desenham corretamente depois de trocar de aba, de projeto, redimensionar, maximizar e restaurar o painel.
-- R-05.5 O terminal acompanha o tamanho do painel. Altura ajustável de 80 px até deixar 120 px de editor. O painel pode ser maximizado e restaurado (Ctrl+Shift+J ou botão) (D-067).
+- R-05.4 Programas de tela cheia desenham corretamente depois de trocar de aba, de projeto, de visão e de redimensionar a janela ou a divisória.
+- R-05.5 O terminal acompanha o tamanho da área que ocupa. Na visão Dividir, a divisória é ajustável e deixa no mínimo 320 px para cada lado.
 - R-05.6 Copiar e colar: Ctrl+C com seleção copia e limpa a seleção, sem seleção interrompe; Ctrl+Shift+C copia; Ctrl+V e Ctrl+Shift+V colam texto; botão direito cola (ou copia, se houver seleção); Shift+arrastar seleciona mesmo com o programa capturando o mouse. Colagem delimitada ligada; caracteres de controle são removidos, exceto tabulação e quebra; texto de várias linhas colado num programa sem colagem delimitada pede confirmação mostrando o texto.
 - R-05.7 Links `http` e `https` na saída abrem no navegador padrão com Ctrl+clique, com o destino real visível ao passar o mouse; qualquer outro esquema é bloqueado com o aviso "Link bloqueado: <esquema>".
 - R-05.8 Sequências de escape (D-051): acesso à área de transferência desligado; título do programa aparece na aba como texto puro truncado; campainha e sequências de status dos agentes não são descartadas (D-055).
@@ -184,7 +185,7 @@ Regras:
 - R-05.11 Shell que termina sozinho: a aba fica "encerrado", com a saída preservada, o código de saída e a linha "Processo encerrado. Feche a aba ou abra um novo terminal"; digitar nela não faz nada; ação "Reiniciar".
 - R-05.12 Fechar o Mimic encerra todos os terminais e suas árvores de processos, também quando o Mimic é encerrado à força (D-046).
 - R-05.13 Rolagem de 10 mil linhas por terminal. Paleta das 16 cores do terminal própria, com contraste mínimo de 4,5:1 sobre o fundo.
-- R-05.14 Atalhos com o foco no terminal (D-060): o Mimic captura só Ctrl+', Ctrl+Shift+', Ctrl+Shift+W, Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+V, Ctrl+C com seleção, Ctrl+PageUp e Ctrl+PageDown (aba de terminal anterior e próxima), Ctrl+1 a Ctrl+9, Ctrl+vírgula, Ctrl+Shift+E, Ctrl+Shift+B, Ctrl+Shift+J, F6 e Shift+F6. Todo o resto vai para o programa, inclusive Ctrl+O, Ctrl+P, Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+Tab, Shift+Tab, Alt+V, Ctrl+R, Ctrl+G, Esc, Ctrl+=, Ctrl+- e Ctrl+0 (o tamanho da fonte muda nas configurações ou com o foco fora do terminal). Shift+Enter envia nova linha ao programa.
+- R-05.14 Atalhos com o foco no terminal (D-060): o Mimic captura só Ctrl+', Ctrl+Shift+', Ctrl+Shift+W, Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+V, Ctrl+C com seleção, Ctrl+PageUp e Ctrl+PageDown (aba de terminal anterior e próxima), Ctrl+1 a Ctrl+9, Ctrl+vírgula, Ctrl+Shift+E, Ctrl+Shift+B, Ctrl+Shift+J, Ctrl+Shift+K, F6 e Shift+F6. Todo o resto vai para o programa, inclusive Ctrl+O, Ctrl+P, Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+Tab, Shift+Tab, Alt+V, Ctrl+R, Ctrl+G, Esc, Ctrl+=, Ctrl+- e Ctrl+0 (o tamanho da fonte muda nas configurações ou com o foco fora do terminal). Shift+Enter envia nova linha ao programa.
 - R-05.15 Criar terminal recebe só o projeto; shell, argumentos, pasta e ambiente são definidos fora da interface (D-051).
 
 Erros:
@@ -195,7 +196,7 @@ Critérios de aceite:
 - CA-05.1 Terminal novo mostra o prompt na pasta do projeto, inclusive em pasta com espaço, acento e `[ ]` no nome, e reporta PowerShell 7.x.
 - CA-05.2 Com um terminal imprimindo uma linha numerada por segundo em X, 10 segundos em Y e de volta: as linhas do intervalo estão na saída, sem lacuna.
 - CA-05.3 Com o Mimic minimizado por 30 minutos, o terminal continua vivo com a saída do período (grupo de longa duração, rodado na verificação de entrega). Tela bloqueada por 10 minutos: roteiro manual.
-- CA-05.4 Com o programa de teste de tela cheia aberto, depois de trocar de aba, de projeto, redimensionar a janela, maximizar e restaurar o painel, o conteúdo do buffer é igual ao que o programa desenhou para o tamanho atual.
+- CA-05.4 Com o programa de teste de tela cheia aberto, depois de trocar de aba, de projeto, redimensionar a janela, passar pelas três visões e mover a divisória, o conteúdo do buffer é igual ao que o programa desenhou para o tamanho atual.
 - CA-05.5 Com um servidor iniciado por `npm` num terminal, fechar a aba e confirmar: em até 3 segundos nenhum descendente existe e a porta está livre.
 - CA-05.6 Com programas em execução em dois projetos, fechar o Mimic e confirmar, e em outro teste encerrar o processo principal à força: em até 3 segundos nenhum descendente dos shells existe.
 - CA-05.7 `exit` deixa a aba "encerrado" com a saída e o código; digitar não gera erro; "Reiniciar" abre um shell novo na mesma aba.
@@ -217,14 +218,14 @@ Decisões relacionadas: D-015, D-043, D-045, D-046, D-047, D-051, D-055, D-060, 
 ## F-06 — Janela, aparência e teclado
 
 Regras:
-- R-06.1 Direção visual C (D-014), só tema escuro, fundo neutro. A cor do projeto ativo tinge: barra de título, aba ativa (editor e terminal), seleção na árvore, cursor do editor, botão primário e links do preview. O código não é tingido (D-063). Sem projeto, o destaque é neutro. Referência: mockups em `docs/produto/mockups/`.
+- R-06.1 Direção visual C (D-014) na versão aprovada em D-080: só tema escuro, com fundo e painéis quase pretos (D-075); os tokens saem do mockup `mockups/telas-v1.html`. A cor do projeto ativo tinge: barra de título, aba ativa (editor e terminal), seleção na árvore, cursor do editor, botão primário, a visão escolhida no seletor, o chip de contexto e links do preview. O código não é tingido (D-063). Sem projeto, o destaque é neutro. Referência: mockups em `docs/produto/mockups/`.
 - R-06.2 Contraste: texto 4,5:1; ícones de interface e indicadores 3:1; logotipos dos ícones de arquivo ficam isentos e sempre sobre superfície neutra. Projeto inativo não usa transparência no texto. Todo estado selecionado tem um segundo sinal além da cor. Indicadores têm forma própria: não salvo (ponto), em execução (triângulo), alerta (exclamação).
 - R-06.3 Foco: anel de 2 px em cor clara neutra com 3:1 contra todas as superfícies; a região focada é identificável (cursor aceso, cabeçalho marcado); cursor do terminal vazado sem foco.
-- R-06.4 Barra de título própria, com os controles de janela do sistema (minimizar, maximizar, fechar, encaixe do Windows 11): ícone do Mimic (D-042), nome do projeto e arquivo ativo. Título da janela: "<arquivo> — <projeto> — Mimic". Sem barra de menus; recarregar e ferramentas de desenvolvedor só em desenvolvimento.
-- R-06.5 Layout: barra de projetos, árvore, área principal com editor em cima e terminal embaixo, barra de status. Divisórias ajustáveis por arrasto e por teclado (setas, Home, End; duplo clique restaura), com limites; tamanhos, janela (posição e tamanho do estado normal, e se estava maximizada) gravados. Se o retângulo gravado não aparecer em nenhum monitor, a janela abre centralizada no principal. Janela mínima: 800 por 500. Ao encolher: a árvore cede até o mínimo, depois as abas rolam, depois a barra de status oculta itens por prioridade.
+- R-06.4 Barra de título própria, com os controles de janela do sistema (minimizar, maximizar, fechar, encaixe do Windows 11): ícone do Mimic (D-073), o nome "Mimic" sempre visível (D-076), nome do projeto e arquivo ou terminal ativo, o seletor de visão (Editor, Terminal, Dividir) e o chip de contexto (F-16). Título da janela: "<arquivo> — <projeto> — Mimic". Sem barra de menus; recarregar e ferramentas de desenvolvedor só em desenvolvimento.
+- R-06.5 Layout: barra de projetos, árvore, área principal, painel de contexto (F-16, quando aberto) e barra de status. A área principal mostra uma visão por vez (D-074): Editor ou Terminal, cada um ocupando a área inteira, ou Dividir, com o editor à esquerda e o terminal à direita. A visão é escolhida no seletor da barra de título ou por atalho, é guardada por projeto e mantida ao trocar de projeto. Abrir um arquivo estando na visão Terminal muda para Editor; criar um terminal estando na visão Editor muda para Terminal; em Dividir nada muda. Divisórias ajustáveis por arrasto e por teclado (setas, Home, End; duplo clique restaura), com limites; tamanhos, janela (posição e tamanho do estado normal, e se estava maximizada) gravados. Se o retângulo gravado não aparecer em nenhum monitor, a janela abre centralizada no principal. Janela mínima: 800 por 500. Ao encolher: a árvore cede até o mínimo, depois as abas rolam, depois a barra de status oculta itens por prioridade.
 - R-06.6 Texto de interface em pt-BR. Fontes embutidas no aplicativo, com licença conferida: Sora na interface e JetBrains Mono no código e no terminal. Antes da primeira tela, a fundação registra em `docs/produto/tokens.md` os tokens de cor (todos os derivados da cor do projeto saem de uma variável), tipografia e espaçamento, e a tabela de estados por componente (repouso, sobre, foco, pressionado, selecionado, desabilitado, carregando) para ícone de projeto, linha da árvore, aba, botão, item de menu, opção de cor, interruptor e divisória; a verificação percorre esses estados. Tooltips próprios, que abrem com o mouse e com o foco, mostrando o atalho da ação. Papéis para leitor de tela em árvore, abas, menus, diálogos, divisórias e barra de status; anúncio de "n de total", "salvo" e mudança de branch; movimento reduzido respeitado. Limitação conhecida: o que o xterm.js não expõe a leitor de tela.
 - R-06.7 Toda ação de mouse tem equivalente de teclado. Atalho com Ctrl nunca dispara com Alt ou AltGr pressionado. Ctrl+' usa a posição física da tecla à esquerda do 1.
-- R-06.8 Atalhos globais: Ctrl+O abrir projeto; Ctrl+P abrir arquivo pelo nome; Ctrl+vírgula configurações; Ctrl+1 a 9 ativar projeto pela posição (indisponíveis ocupam posição; do décimo em diante não há atalho); F6 e Shift+F6 percorrem as regiões; Ctrl+Shift+E foca a árvore; Ctrl+Shift+B mostra ou esconde a árvore; Ctrl+' alterna editor e terminal (sem terminal, cria um); Ctrl+Shift+' novo terminal; Ctrl+Shift+J maximiza ou restaura o terminal. Editor: Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+G, Ctrl+/, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Shift+M (preview de Markdown), Ctrl+=, Ctrl+-, Ctrl+0. Terminal: R-05.14.
+- R-06.8 Atalhos globais: Ctrl+O abrir projeto; Ctrl+P abrir arquivo pelo nome; Ctrl+vírgula configurações; Ctrl+1 a 9 ativar projeto pela posição (indisponíveis ocupam posição; do décimo em diante não há atalho); F6 e Shift+F6 percorrem as regiões; Ctrl+Shift+E foca a árvore; Ctrl+Shift+B mostra ou esconde a árvore; Ctrl+' alterna entre editor e terminal: troca a visão ou, em Dividir, o foco (sem terminal, cria um); Ctrl+Shift+' novo terminal; Ctrl+Shift+J liga e desliga a visão Dividir; Ctrl+Shift+K abre e fecha o painel de contexto. Editor: Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+G, Ctrl+/, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Shift+M (preview de Markdown), Ctrl+=, Ctrl+-, Ctrl+0. Terminal: R-05.14.
 - R-06.9 Foco depois de cada ação: abrir projeto foca a árvore; trocar de projeto volta à região e ao elemento em que aquele projeto estava; fechar a última aba foca a árvore; terminal novo recebe o foco; diálogos e menus devolvem o foco à origem.
 - R-06.10 Ações assíncronas: indicador na própria linha, aba ou botão depois de 200 ms; o botão fica bloqueado enquanto a ação corre; um só seletor de pasta por vez.
 - R-06.11 Erro inesperado da interface: tela "Algo deu errado" com "Recarregar a interface" e "Abrir pasta de logs". Depois de recarregar, o texto não salvo é oferecido pelo diálogo de F-13 (até 5 segundos de digitação podem se perder); os terminais seguem vivos e voltam com a saída recente, reenviada pelo processo de terminais, e um programa de tela cheia é redesenhado (D-072).
@@ -238,8 +239,10 @@ Critérios de aceite:
 - CA-06.6 Em 800, 1280 e 1920 de largura e em escala do Windows de 100, 125 e 150 por cento, não há rolagem horizontal da janela nem texto cortado; a janela não encolhe abaixo de 800 por 500.
 - CA-06.7 Verificação automática de acessibilidade sem violação em cada tela e estado do roteiro.
 - CA-06.8 Minimizar, maximizar, restaurar, arrastar pela barra de título e duplo clique nela funcionam.
+- CA-06.9 O seletor troca entre Editor, Terminal e Dividir; em Editor e em Terminal a área principal mostra só um deles; em Dividir os dois aparecem lado a lado e a divisória se move por arrasto e por teclado; trocar de projeto e voltar mantém a visão de cada um; abrir um arquivo pela árvore estando em Terminal muda para Editor.
+- CA-06.10 A barra de título mostra "Mimic", o projeto e o arquivo ativo em todas as visões.
 
-Fora de escopo: tema claro; temas personalizados; reorganizar painéis além de esconder a árvore e maximizar o terminal; tela de atalhos.
+Fora de escopo: tema claro; temas personalizados; reorganizar painéis além de esconder a árvore, das três visões e do painel de contexto; dividir em cima e embaixo; tela de atalhos.
 
 Decisões relacionadas: D-013, D-014, D-042, D-063, D-067, D-071.
 
@@ -398,9 +401,78 @@ Critérios de aceite:
 
 Decisões relacionadas: D-046, D-058, D-061.
 
+## F-15 — Inteligência de linguagem
+
+Decisão técnica: D-083. O editor continua CodeMirror 6; a inteligência vem de servidores de linguagem que acompanham o Mimic.
+
+Regras:
+- R-15.1 Automática (D-082): ao abrir um arquivo, o Mimic reconhece o tipo e liga o que houver para ele. Não há nada para o usuário instalar ou configurar.
+- R-15.2 Recursos: sugestões ao digitar, com importação automática quando houver; erros e avisos sublinhados no editor e contados na barra de status ("N erros, M avisos"), que abre a lista "Problemas" numa aba, com arquivo e linha, e clicar leva ao ponto; informação ao passar o mouse; ajuda de parâmetros; ir para definição (F12 ou Ctrl+clique), para o tipo e para a implementação; localizar referências (Shift+F12); renomear símbolo (F2) em todos os arquivos do projeto, abertos ou não; formatar documento (Shift+Alt+F); correções rápidas (Ctrl+ponto), inclusive adicionar importação e organizar importações.
+- R-15.3 Linguagens da v1: TypeScript e JavaScript (com TSX e JSX); JSON (com os esquemas de `package.json` e `tsconfig.json`); CSS e SCSS; HTML; YAML; Markdown; Python; PowerShell; Tailwind, quando o projeto usa; ESLint, quando o projeto tem configuração. SQL fica só com realce na v1, até o Eduardo dizer qual banco.
+- R-15.4 Os servidores vêm com o Mimic, em versão fixa, e rodam como processos filhos do processo principal, nunca na interface e nunca a partir de executável indicado por arquivo do projeto. Cada projeto tem os seus. Um servidor inicia quando o primeiro arquivo daquela linguagem é aberto no projeto e encerra 10 minutos depois de não haver aba daquela linguagem, ou quando o projeto fecha.
+- R-15.5 Queda de servidor: reinício automático, até 3 vezes com espera crescente; depois fica em "erro" com a ação "Reiniciar". Servidor que passa do teto de memória (medido e registrado na fundação) é reiniciado com aviso. Nada disso afeta a edição.
+- R-15.6 Estado visível: a barra de status mostra a linguagem e o estado do servidor (iniciando, pronto, reiniciando, parado, erro, modo restrito), com explicação ao passar o mouse.
+- R-15.7 Digitar nunca espera o servidor: pedidos são cancelados quando o texto muda e têm tempo limite.
+- R-15.8 Confiança na pasta (PENDENTE de resposta do Eduardo): parte da inteligência executa código da própria pasta (a configuração do ESLint e do Tailwind, extensões do TypeScript e o TypeScript instalado no projeto). Ao abrir um projeto pela primeira vez, o Mimic pergunta "Você confia nos autores desta pasta?", com "Confiar" e "Não confiar", e lembra a resposta por projeto (muda nas configurações do projeto). Sem confiança, o projeto fica em modo restrito: só a inteligência que não executa nada da pasta (TypeScript e JavaScript com o TypeScript que vem com o Mimic, JSON, CSS, HTML, YAML, Markdown, Python, PowerShell).
+- R-15.9 TypeScript: em projeto confiável, usa o TypeScript instalado no projeto; senão, o que vem com o Mimic. A aquisição automática de tipos pela internet fica desligada.
+- R-15.10 Texto vindo dos servidores (documentação das sugestões e do passar o mouse) é tratado como texto e Markdown de F-11, nunca como HTML ativo.
+- R-15.11 Arquivo somente leitura por tamanho ou codificação (R-03.5) não tem inteligência.
+- R-15.12 As alterações que a inteligência faz em arquivos (renomear, correção rápida, formatar, organizar importações) entram no histórico de desfazer das abas abertas e, em arquivo sem aba, são gravadas pela mesma gravação de R-03.6; o Mimic mostra antes quantos arquivos serão alterados quando houver arquivo sem aba.
+
+Critérios de aceite (projetos de teste gerados por script, com `node_modules`):
+- CA-15.1 Em projeto TypeScript com dois arquivos, digitar `pedido.` mostra os membros do tipo; com o servidor pronto, a lista aparece em até 1 segundo; do primeiro arquivo aberto até a primeira sugestão, até 15 segundos.
+- CA-15.2 Um erro de tipo digitado aparece sublinhado em até 2 segundos, entra na contagem da barra de status e na lista "Problemas"; clicar no item leva à linha; corrigido, some.
+- CA-15.3 F12 num símbolo importado abre o arquivo da definição na linha certa; Shift+F12 lista as referências em dois arquivos.
+- CA-15.4 F2 renomeia um símbolo usado em um arquivo aberto e em um fechado: o Mimic informa que 1 arquivo sem aba será alterado, e depois os dois estão corretos em disco; Ctrl+Z na aba aberta desfaz a parte dela.
+- CA-15.5 Num uso de símbolo sem importação, Ctrl+ponto oferece adicionar a importação e a aplica.
+- CA-15.6 Um caso por linguagem: valor inválido em `package.json` é marcado; propriedade CSS é sugerida; etiqueta HTML é sugerida; indentação errada em YAML é marcada; variável indefinida em Python é marcada; comando do PowerShell é sugerido; em projeto confiável com Tailwind, classe é sugerida; em projeto confiável com ESLint, a regra violada é marcada.
+- CA-15.7 Projeto de teste cuja configuração do ESLint criaria um arquivo-canário: aberto sem confiar, o canário não existe e a barra mostra "modo restrito"; depois de "Confiar", os avisos do ESLint aparecem.
+- CA-15.8 Encerrar à força o servidor de TypeScript: a barra mostra "reiniciando" e as sugestões voltam em até 15 segundos; na quarta queda seguida, mostra "erro" com "Reiniciar"; durante tudo isso a digitação segue normal.
+- CA-15.9 Com 5 projetos TypeScript abertos, os servidores dos projetos sem aba aberta encerram depois do tempo ocioso; a memória total fica dentro do teto registrado; com um servidor ocupado, a digitação mantém atraso de até 50 ms no percentil 95.
+- CA-15.10 Um servidor de teste que devolve HTML e script na documentação: aparece como texto e nada executa.
+- CA-15.11 Abrir um arquivo de cada tipo de R-15.3 liga a inteligência sem nenhuma ação do usuário; um arquivo `.xyz` mostra "Texto simples" e nenhum servidor inicia.
+
+Fora de escopo: dicas embutidas no código (inlay hints); realce semântico; estrutura do arquivo (outline) e trilha de navegação; busca de símbolo no projeto; SQL com conexão ao banco; depurador; extensões; servidores instalados pelo usuário.
+
+Decisões relacionadas: D-077, D-081, D-082, D-083.
+
+## F-16 — Painel de contexto: task e PR
+
+Decisões: D-078, D-079, D-084. Só leitura na v1.
+
+Regras:
+- R-16.1 Cada projeto pode ter uma task do ClickUp e uma PR em pauta. PR: a PR aberta da branch atual, descoberta pelo `gh`. Task: descoberta pelo identificador no nome da branch, segundo um padrão definido nas configurações do projeto; sem padrão ou sem correspondência, o usuário vincula colando o endereço ou o identificador da task, e o vínculo é lembrado por branch.
+- R-16.2 A barra de título mostra o chip de contexto com o identificador da task e o número da PR quando existem; sem nenhum, mostra "Vincular task". Clicar no chip ou Ctrl+Shift+K abre e fecha o painel, à direita, com as abas "Task" e "PR". Largura ajustável de 280 a 520 px; aberto ou fechado é lembrado por projeto.
+- R-16.3 Aba Task: estado, identificador, prioridade, título, responsáveis, datas, lista e sprint, descrição, listas de verificação, subtarefas, campos personalizados, anexos (nome e tamanho) e todos os comentários, do mais recente ao mais antigo; e "Abrir no ClickUp", que abre o navegador padrão.
+- R-16.4 Aba PR: estado, título, branches, autor, revisores e estado da revisão, verificações com o estado de cada uma, arquivos alterados (clicar abre o arquivo local, se existir) e comentários de revisão com arquivo e linha; e "Abrir no GitHub".
+- R-16.5 Atualização: ao abrir o painel, ao trocar de branch, pelo botão "Atualizar" e a cada 2 minutos com o painel aberto. Mostra "atualizado há X". Com o limite de pedidos do ClickUp atingido, espera o tempo indicado e avisa.
+- R-16.6 Token do ClickUp: pedido uma vez num diálogo do Mimic, em campo protegido, validado na hora e guardado no cofre de credenciais do Windows. Nunca vai para arquivo de dados, log, interface (depois de salvo), variável de ambiente ou terminal. As configurações do Mimic têm "Trocar token" e "Remover token".
+- R-16.7 GitHub: o Mimic usa o `gh` instalado e autenticado na máquina, sem guardar credencial. Sem `gh` ou sem login, a aba PR mostra "Instale e autentique o GitHub CLI (`gh auth login`) para ver a PR".
+- R-16.8 Segurança: a rede sai só do processo principal, só para a API do ClickUp e pelo `gh`. Tudo que vem de fora é conteúdo não confiável: texto e Markdown seguem F-11 (HTML como texto, links só `http` e `https` pelo navegador padrão); imagens e anexos não são carregados dentro do Mimic.
+- R-16.9 Estados de cada aba: sem vínculo; sem token; carregando; erro com o motivo (sem conexão, token inválido, task ou PR não encontrada, limite de pedidos, tempo esgotado) e "Tentar de novo"; conteúdo.
+- R-16.10 O painel funciona nas três visões e não tira o foco do editor nem do terminal ao atualizar.
+
+Critérios de aceite (ClickUp substituído por um servidor de teste e `gh` por um substituto; ver a lacuna abaixo):
+- CA-16.1 Numa branch `fix/86abc-reserva` com o padrão do projeto configurado, o chip mostra a task `86abc`; com uma PR aberta para a branch, mostra também o número dela.
+- CA-16.2 Clicar no chip abre o painel com a task completa: cada campo de R-16.3 aparece, a descrição em Markdown é formatada e um HTML na descrição aparece como texto.
+- CA-16.3 A aba PR mostra cada campo de R-16.4; clicar num arquivo alterado abre a aba dele no editor.
+- CA-16.4 Sem token, a aba Task pede o token; um token inválido é recusado com mensagem; um válido é guardado, e depois disso o texto do token não aparece em nenhum arquivo da pasta de dados nem no log, e não volta a ser exibido.
+- CA-16.5 Com o servidor de teste respondendo sem conexão, 401, 404 e 429: cada caso mostra o motivo em pt-BR e "Tentar de novo"; em 429 o Mimic não repete o pedido antes do tempo indicado.
+- CA-16.6 Trocar de branch pelo terminal atualiza o chip e o painel em até 5 segundos.
+- CA-16.7 Sem `gh` no PATH (simulado), a aba PR mostra a instrução; a aba Task continua funcionando.
+- CA-16.8 Sem padrão configurado, "Vincular task" aceita um endereço do ClickUp e um identificador; o vínculo continua depois de reabrir o Mimic.
+- CA-16.9 Com o painel aberto e o foco no terminal, a atualização automática não tira o foco nem interrompe a digitação.
+- CA-16.10 Durante o uso do painel, as únicas conexões dos processos do Mimic são para o destino do ClickUp e as feitas pelo `gh`.
+
+Lacuna declarada: os testes automatizados usam substitutos. A conferência com o ClickUp e o GitHub reais depende do token do Eduardo, que ele informa no próprio Mimic; até isso acontecer, o painel não é chamado de pronto. Limites de pedidos do plano do workspace e campos disponíveis são conferidos nesse momento.
+
+Fora de escopo: mudar estado, comentar, lançar horas ou qualquer escrita no ClickUp; comentar, aprovar ou mesclar a PR; ver as diferenças da PR; várias tasks por branch; outros gerenciadores de tarefas; o painel do Kaiser.
+
+Decisões relacionadas: D-004, D-078, D-079, D-081, D-084.
+
 ## Requisitos gerais
 
-- RG-1 Sem rede: os processos do Mimic (principal, interface, auxiliares e o de terminais) não fazem conexão de saída nem escutam porta, inclusive local. Sem telemetria, relatório de falha, corretor ortográfico online, atualização automática ou recurso carregado por endereço. Ficam fora da regra os programas que rodam nos terminais e o navegador aberto por ação do usuário. Exceções só fora do uso diário: a instalação de dependências usa rede; o modo de desenvolvimento e os testes abrem portas locais (servidor de desenvolvimento e depuração usada pelo Playwright). A cópia de uso diário não tem exceção.
+- RG-1 Rede só com destino nomeado: a única rede feita pelo Mimic é a do painel de contexto (F-16): a API do ClickUp, pelo processo principal, e o GitHub, pelo `gh`. Fora isso, os processos do Mimic (principal, interface, auxiliares e o de terminais) não fazem conexão de saída nem escutam porta, inclusive local. Sem telemetria, relatório de falha, corretor ortográfico online, atualização automática ou recurso carregado por endereço. Ficam fora da regra os programas que rodam nos terminais e o navegador aberto por ação do usuário. Exceções só fora do uso diário: a instalação de dependências usa rede; o modo de desenvolvimento e os testes abrem portas locais (servidor de desenvolvimento e depuração usada pelo Playwright). A cópia de uso diário não tem exceção.
 - RG-2 Segurança (D-050, D-051): a interface não tem acesso direto ao sistema; toda mensagem entre processos é validada; leitura e escrita só dentro das pastas dos projetos abertos, pelo caminho real; conteúdo de arquivo, nomes e saída de terminal nunca são interpretados como HTML ou código da interface; abrir ou exibir uma pasta nunca executa nada que venha dela; fechar um projeto revoga o acesso às pastas dele.
 - RG-3 Desempenho de partida: com 3 projetos gravados, o Mimic fica utilizável (árvore do projeto ativo desenhada e editor aceitando foco) em menos de 3 segundos.
 - RG-4 Robustez: falha num projeto, arquivo ou terminal não derruba o Mimic. Erro inesperado mostra mensagem e vai para o log local (D-049), que nunca contém conteúdo de arquivo, entrada ou saída de terminal, área de transferência nem variáveis de ambiente.
@@ -410,7 +482,7 @@ Decisões relacionadas: D-046, D-058, D-061.
 - RG-8 Dependências (D-044, D-051): instalação reprodutível, só binários pré-compilados, auditoria sem vulnerabilidade alta ou crítica, licenças conferidas.
 
 Critérios de aceite:
-- CA-G.1 Nenhuma conexão: (a) a suíte ponta a ponta inteira roda com um filtro que cancela e conta toda requisição que não seja do próprio aplicativo, e a contagem é zero; (b) durante o roteiro de aceite, os processos do Mimic não têm conexão aberta nem porta em escuta.
+- CA-G.1 Rede só para o destino nomeado: (a) a suíte ponta a ponta inteira roda com um filtro que cancela e conta toda requisição que não seja do próprio aplicativo nem dos destinos de F-16 (substituídos por um servidor de teste), e a contagem é zero; os servidores de linguagem (F-15) não abrem conexão; (b) durante o roteiro de aceite, os processos do Mimic não têm conexão aberta nem porta em escuta.
 - CA-G.2 Um teste por canal entre processos: sucesso, entrada inválida, campo desconhecido, projeto inexistente ou fechado, caminho fora do projeto, recurso inexistente. Um teste falha se existir canal fora do inventário. Pedidos forjados com `..`, junção para fora, caminho de rede, prefixo de dispositivo, nome reservado, fluxo alternativo, nome curto, prefixo parecido e troca por junção entre validação e abertura são recusados sem acesso de rede.
 - CA-G.3 O corpus de nomes hostis (CA-02.7), o conteúdo com HTML e a saída de terminal com HTML aparecem como texto em árvore, aba, tooltip, barra de título, barra de status e mensagens de erro.
 - CA-G.4 Partida: do início do processo à marca "pronto", 10 execuções quentes, percentil 90 abaixo de 3 segundos; a partida fria é registrada à parte.
@@ -444,11 +516,11 @@ Critérios complementares (regras já escritas que não tinham critério):
 
 ## Arquitetura
 
-Decisões: D-072 (ajustes da conferência), D-044 (versões e binários), D-045 (processos), D-046 (árvore de processos), D-048 (gravação), D-049 (dados), D-050 (contrato e caminhos), D-051 (segurança), D-052 (observador e git), D-053 (testes), D-054 (uso diário), D-055 (pontos de extensão).
+Decisões: D-083 (inteligência de linguagem), D-084 (painel de contexto), D-072 (ajustes da conferência), D-044 (versões e binários), D-045 (processos), D-046 (árvore de processos), D-048 (gravação), D-049 (dados), D-050 (contrato e caminhos), D-051 (segurança), D-052 (observador e git), D-053 (testes), D-054 (uso diário), D-055 (pontos de extensão).
 
 Resumo: Electron 45 + React + TypeScript; CodeMirror 6; xterm.js + node-pty; @parcel/watcher. Processo principal (janela, dados, arquivos, observador, git, regras), processo utilitário de terminais e interface isolada. Dados em JSON versionado em `%APPDATA%\Mimic`.
 
-A fundação (primeiro plano) prova, com resultado registrado em `decisoes.md`, o que a prova de 2026-11-11 não cobriu: node-pty dentro do processo utilitário; encerramento de árvore por Job Object; carga de 15 terminais com o teto de memória; programa de tela cheia; executável empacotado com ícone próprio sob o Smart App Control; Playwright abrindo o aplicativo; preservação de fim de linha por linha no editor; travas do executável junto com o Smart App Control e o Playwright; detecção de processos descendentes com o custo medido para 15 terminais; se fechar o terminal já derruba a árvore npm → cmd → node sem Job Object. Resultado negativo em qualquer item volta ao Eduardo antes de seguir.
+A fundação (primeiro plano) prova, com resultado registrado em `decisoes.md`, o que a prova de 2026-11-11 não cobriu: node-pty dentro do processo utilitário; encerramento de árvore por Job Object; carga de 15 terminais com o teto de memória; programa de tela cheia; executável empacotado com ícone próprio sob o Smart App Control; Playwright abrindo o aplicativo; preservação de fim de linha por linha no editor; travas do executável junto com o Smart App Control e o Playwright; detecção de processos descendentes com o custo medido para 15 terminais; se fechar o terminal já derruba a árvore npm → cmd → node sem Job Object; a inteligência de linguagem ponta a ponta (cliente no editor, servidor de TypeScript rodando com o Node do Electron, tempo até a primeira sugestão e memória, num projeto real do Eduardo), incluindo renomear em arquivo fechado e correções rápidas; o servidor do TypeScript 7 quando o projeto usa essa versão; o cofre de credenciais do Windows para o token. Resultado negativo em qualquer item volta ao Eduardo antes de seguir.
 
 O primeiro plano também registra em `decisoes.md`, com alternativa e custo de reverter: empacotador do executável, onde mora cada estado da interface, renderizador de Markdown, biblioteca de validação, abordagem de estilo e registro de atalhos por contexto. E cria: `README.md` com pré-requisitos e versões, preparo do zero com um comando e script de checagem do ambiente; `.gitattributes`, `.gitignore` e `.editorconfig`; e a barreira local de commit (lint, tipos e unitários) em ganchos versionados do git.
 
@@ -481,4 +553,4 @@ Os padrões da skill foram escritos para sistemas web. Proposta de equivalência
 
 ## Fora de escopo da v1
 
-Agentes integrados, Ask Kaiser, Kaiser na interface, ClickUp, aba de git, modos Profissional e Pessoal, várias pastas por projeto, contexto do projeto, contas, navegador embutido, tarefas agendadas (entregas seguintes); busca no conteúdo do projeto, operações de arquivo pela árvore, Git Bash, restauração de abas e terminais; LSP, depurador, extensões; instalador, assinatura de código e atualização automática; linha de comando `mimic <pasta>`; visualizador de imagem.
+Agentes integrados, Ask Kaiser, Kaiser na interface, escrita no ClickUp e no GitHub (o painel de F-16 é só leitura), aba de git, modos Profissional e Pessoal, várias pastas por projeto, contexto do projeto, contas, navegador embutido, tarefas agendadas (entregas seguintes); busca no conteúdo do projeto, operações de arquivo pela árvore, Git Bash, restauração de abas e terminais; depurador, extensões; instalador, assinatura de código e atualização automática; linha de comando `mimic <pasta>`; visualizador de imagem.
