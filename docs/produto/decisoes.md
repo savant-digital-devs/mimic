@@ -108,7 +108,7 @@ Decisão: segue `ide` na pasta; ele batiza antes da aprovação da spec.
 Alternativas descartadas: nenhuma.
 Consequências: nome de janela, pacote e instalador ficam parametrizados.
 Custo de reverter: baixo.
-Status: vigente
+Status: substituída por D-041
 
 ## D-012 — Critério de sucesso da primeira entrega
 Data: 2026-11-11
@@ -398,4 +398,24 @@ Decisão: a IDE incorpora o Kaiser atual: contexto, regras, skills, equipe de pe
 Alternativas descartadas: Kaiser só como plugin dentro das sessões de terminal, sem presença na interface → não é o que ele quer.
 Consequências: reforça D-018 (Ask Kaiser) e D-037 (Kaiser coordenador). Em aberto: em qual entrega entra, o que significa "integrado" em cada parte (painel dentro da IDE, tasks e estado visíveis, equipe e regras consultáveis, memória), e se o Kaiser continua existindo também fora da IDE. A estrutura atual do Kaiser está sendo mapeada pela sessão antes das perguntas.
 Custo de reverter: baixo — nada construído ainda.
+Status: vigente
+
+## D-041 — O produto se chama Mimic
+Data: 2026-11-11
+Decidido por: Eduardo ("Mimic, esse vai ser o nome do nosso editor")
+Contexto: a D-011 deixou o nome provisório `ide`; ele pediu ideias, depois nomes de Elden Ring, e escolheu a partir de "Mimic Tear".
+Decisão: o nome do produto é Mimic. A pasta do projeto passa a ser `C:\Users\hiper\Desktop\projetos\mimic`.
+Alternativas descartadas: Drakkar, Roundtable, Grace e outros → não escolhidos.
+Consequências: nome de janela, pacote e pasta de dados do aplicativo usam "Mimic"/"mimic". "Mimic Tear" é nome de propriedade da FromSoftware/Bandai Namco; "Mimic" sozinho é palavra comum, mas a disponibilidade como nome de produto não foi verificada e só importa se um dia for publicado (D-001: uso pessoal).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-042 — Ícone do Mimic inspirado no item Mimic Tear
+Data: 2026-11-11
+Decidido por: Eduardo ("o ícone do projeto vai ser igual ao item de feitiço")
+Contexto: escolhido o nome Mimic, ele definiu o ícone. Leitura da sessão, dita a ele: é o ícone do aplicativo (janela, barra de tarefas), não os ícones dos projetos na barra lateral.
+Decisão: o ícone do aplicativo remete ao item Mimic Tear de Elden Ring (a lágrima prateada).
+Alternativas descartadas: nenhuma discutida.
+Consequências: a sessão desenha um ícone original inspirado na ideia, sem copiar o arquivo de arte do jogo, que é propriedade da FromSoftware/Bandai Namco. Se ele quiser a imagem exata na própria máquina, ele mesmo fornece o arquivo.
+Custo de reverter: baixo.
 Status: vigente

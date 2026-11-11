@@ -1,6 +1,6 @@
-# Spec — primeira entrega
+# Mimic — spec da v1 (primeira entrega)
 
-Estado: RASCUNHO. Não aprovada. Pendências: nome do produto (D-011), caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
+Estado: RASCUNHO. Não aprovada. Pendências: caça de gaps pelos agentes (fase 3) e aprovação do Eduardo.
 
 Escopo: D-007, ampliado por D-019 (salvamento automático, branch atual, ações na barra de projetos, configuração de ícones, preview de Markdown). Usuário único (D-001), sem papéis: tudo abaixo é feito pelo dono da máquina. Windows 11, local (D-009).
 
