@@ -1,6 +1,6 @@
 # Mimic — spec da v1
 
-Estado: VERSÃO 2, reescrita em 2026-11-11 depois da caça de gaps (`auditorias/2026-11-11-gaps-spec-v1.md`). Não aprovada. Pendências: aprovação nominal do Eduardo para a adaptação dos padrões a aplicativo desktop (seção "Verificação adaptada"); escolha visual no mockup estendido; aprovação da spec inteira.
+Estado: VERSÃO 2.1, reescrita em 2026-11-11 depois da caça de gaps e ajustada pela conferência de cobertura (`auditorias/2026-11-11-gaps-spec-v1.md`). Não aprovada. Pendências: aprovação nominal do Eduardo para a adaptação dos padrões a aplicativo desktop (seção "Verificação adaptada"); escolha visual no mockup estendido; aprovação da spec inteira.
 
 Escopo: D-007 e D-019, com os acréscimos de D-059, D-067, D-068 e D-070. Usuário único (D-001), sem papéis. Windows 11, local (D-009). Stack: D-025 e D-044.
 
@@ -31,14 +31,14 @@ Regras:
 - R-01.2 Trocar o projeto ativo troca árvore, abas e terminais visíveis. Nada do projeto anterior é fechado: abas, texto, cursor, rolagem, histórico de desfazer, pastas abertas da árvore, modo do preview, região focada e terminais continuam como estavam. Ao trocar, as abas sujas do projeto que sai são gravadas se o salvamento automático estiver ligado (R-08.1).
 - R-01.3 A mesma pasta não abre duas vezes: a comparação usa o caminho real resolvido (caixa, barra, `..`, nome curto, junção e unidade mapeada apontam para a mesma pasta). Abrir pasta já aberta ativa o projeto existente.
 - R-01.4 Pastas recusadas (D-064): raiz de disco; pasta dentro de um projeto aberto ou que contenha um projeto aberto; a pasta de dados do Mimic. Pasta de rede ou removível abre com o aviso "Pasta em rede ou removível: a atualização automática pode falhar".
-- R-01.5 Cada projeto tem um ícone com as iniciais do nome de exibição (os dois primeiros caracteres alfanuméricos, em maiúsculas; se houver só um, um) sobre a cor do projeto. Passar o mouse ou focar mostra nome, caminho e atalho.
-- R-01.6 Cor: ao abrir, a menor chave da paleta (D-071) não usada entre os projetos abertos; com as 8 em uso, a menos usada.
+- R-01.5 Cada projeto tem um ícone com as iniciais do nome de exibição (os dois primeiros caracteres alfanuméricos, em maiúsculas; se houver só um, um; se não houver nenhum, os dois primeiros caracteres visíveis) sobre a cor do projeto. Dois projetos podem ficar com as mesmas iniciais e, acima de 8, com a mesma cor: distinguem-se pelo nome ao passar o mouse ou focar e pela posição (limitação aceita). Passar o mouse ou focar mostra nome, caminho e atalho.
+- R-01.6 Cor: ao abrir, a menor chave da paleta (D-071) não usada entre os projetos abertos; com as 8 em uso, a menos usada e, em empate, a de menor chave.
 - R-01.7 São gravados a cada mudança: a lista de projetos, a ordem, o projeto ativo, nome de exibição e cor. Ao reabrir o Mimic, volta o último ativo ou, se indisponível, o primeiro disponível. Abas e terminais não voltam (D-007), salvo a recuperação de F-13.
 - R-01.8 Fechar um projeto encerra os terminais dele, fecha as abas e tira o projeto da barra. Nome e cor ficam guardados por pasta e voltam se a mesma pasta for aberta de novo (D-064). Passa pela regra de fechamento de F-14.
 - R-01.9 Projeto que não é o ativo e tem terminal em execução mostra um indicador no ícone, com forma própria (triângulo) e texto alternativo "terminal em execução". O indicador aparece e some em até 2 segundos da mudança.
 - R-01.10 Ao abrir o Mimic, cada projeto é verificado de forma independente, com limite de 2 segundos; enquanto isso aparece como "verificando". Um projeto lento ou indisponível não atrasa os outros.
 - R-01.11 Projeto indisponível (pasta não encontrada, virou arquivo, sem acesso, tempo esgotado) tem selo de alerta com forma própria no ícone, pode ser ativado, e a área principal mostra "A pasta <caminho> não está disponível: <motivo>" com "Tentar de novo", "Localizar pasta" (escolhe o novo caminho e preserva nome e cor) e "Remover da lista". Nunca é removido sozinho.
-- R-01.12 Se a pasta some com o projeto aberto (apagada, renomeada, unidade removida), o projeto passa a indisponível na hora; as abas mantêm o texto (estado "apagada no disco") e os terminais seguem até encerrar.
+- R-01.12 Se a pasta fica inacessível com o projeto aberto (unidade removida, permissão retirada; ou apagada ou renomeada, o que o Windows só permite quando nenhum terminal do projeto está vivo), o projeto passa a indisponível na hora; as abas mantêm o texto (estado "apagada no disco") e os terminais seguem até encerrar.
 - R-01.13 A barra de projetos rola quando não cabem todos; "Abrir projeto" e "Configurações" ficam fixos no pé.
 
 Sem projeto aberto (tela inicial): ícone do Mimic, a frase "Abra uma pasta para começar", o botão "Abrir projeto" com o atalho Ctrl+O, e a barra de projetos só com os botões do pé. Árvore, editor, terminal e barra de status ficam ocultos. Cancelar o seletor de pasta não muda nada.
@@ -60,7 +60,7 @@ Critérios de aceite:
 - CA-01.8 Dado um projeto com um servidor iniciado por `npm` (npm → cmd → node), quando fecho o projeto e confirmo, então em até 3 segundos nenhum descendente do shell existe (conferido por PID e data de criação) e a porta está livre.
 - CA-01.9 Quando tento abrir `C:\`, uma subpasta de um projeto aberto e a pasta-mãe de um projeto aberto, então cada uma é recusada com a mensagem e o motivo.
 - CA-01.10 Dado um projeto com nome "Loja" e cor Menta, quando o fecho e abro a mesma pasta de novo, então ele volta com "Loja" e Menta.
-- CA-01.11 Dado um projeto aberto com duas abas e um terminal, quando a pasta é renomeada por fora, então o projeto fica indisponível, as abas mantêm o texto e o terminal continua vivo.
+- CA-01.11 Dado um projeto aberto com duas abas e sem terminal, quando a pasta é renomeada por fora, então o projeto fica indisponível e as abas mantêm o texto; dado um projeto com um terminal vivo, quando a leitura da pasta é negada por fora, então o projeto fica indisponível, as abas mantêm o texto e o terminal continua vivo.
 - CA-01.12 Dados 9 projetos abertos, então a nona cor repete a menos usada e a barra rola mantendo "Abrir projeto" visível.
 
 Fora de escopo: várias janelas; interface para várias pastas num projeto (entrega 3; o projeto já é gravado como lista de pastas, D-023); reordenar à mão; lista de projetos recentes; projetos aninhados.
@@ -93,7 +93,7 @@ Critérios de aceite:
 - CA-02.5 Durante a criação e remoção de 20.000 arquivos numa pasta do projeto (gerador de rajada), a digitação no editor mantém atraso de até 50 ms no percentil 95, e ao fim a árvore está correta.
 - CA-02.6 Dados `App.jsx`, `App.tsx`, `server.ts`, `main.js`, `package.json`, `vite.config.ts`, `README.md` e `notas.xyz`, então cada um mostra o ícone do seu tipo na árvore e na aba, e `notas.xyz` o genérico.
 - CA-02.7 Dado o projeto "hostil" de teste (nomes com espaço, acento, `#`, `%`, `&`, `[ ]`, aspas, emoji, texto parecido com HTML e caractere de inversão de direção), então todos aparecem como texto, com o marcador no caractere de inversão, e abrem e salvam normalmente.
-- CA-02.8 Dadas uma junção para dentro do projeto, uma para fora e uma em ciclo, então a de dentro abre o arquivo real numa aba só, a de fora mostra "Fora do projeto", e a em ciclo não trava o Mimic.
+- CA-02.8 Dadas uma junção para dentro do projeto, uma para fora e uma em ciclo, então a de dentro abre o arquivo real numa aba só, a de fora mostra "Fora do projeto", e com a em ciclo aberta a árvore responde a um clique em até 100 ms.
 - CA-02.9 Quando escolho "Copiar caminho relativo" num arquivo, então a área de transferência contém o caminho relativo à pasta do projeto.
 - CA-02.10 Com o observador substituído por um que falha, então aparece o aviso com "Atualizar", e "Atualizar" corrige a árvore.
 - CA-02.11 Quando ativo uma aba cujo arquivo está em pasta fechada, então as pastas-mãe abrem e a linha fica visível e destacada.
@@ -111,14 +111,15 @@ Regras:
 - R-03.3 Edição (D-071): indentação detectada pelo arquivo (tabulação ou N espaços), padrão de 2 espaços; indentação automática; fechamento de pares; comentar linha (Ctrl+/); ir para linha (Ctrl+G); sem quebra visual de linha, exceto em Markdown; numeração de linha; desfazer e refazer por aba (Ctrl+Z, Ctrl+Y), mantidos ao trocar de aba e de projeto; menu de contexto com recortar, copiar, colar e selecionar tudo; caracteres de controle, de largura zero e de inversão de direção com marcador visível.
 - R-03.4 Tamanho da fonte do editor e do terminal: de 10 a 24, padrão 13; Ctrl+= aumenta, Ctrl+- diminui, Ctrl+0 volta ao padrão; gravado (D-068).
 - R-03.5 Abrir: leitura em UTF-8 estrito. BOM é guardado como atributo da aba. Ordem de decisão: marca de UTF-16 ou UTF-32 → somente leitura "Codificação não suportada: aberto somente para leitura"; byte nulo nos primeiros 8 KB → não exibível "Arquivo binário: não é possível exibir", com a ação "Mostrar no Explorer"; byte inválido em UTF-8 → a mesma faixa de codificação; acima de 5 MiB em disco → somente leitura "Arquivo grande: aberto somente para leitura". Digitar em aba somente leitura não altera o texto e destaca a faixa.
+  Linha única acima de 1 MiB → somente leitura "Arquivo com linha muito longa: aberto somente para leitura". Estas regras são reaplicadas quando uma aba aberta é recarregada (R-03.8) ou o arquivo reaparece (R-03.9): a aba pode passar a somente leitura ou a não exibível, com a faixa.
 - R-03.6 Salvar (Ctrl+S grava a aba ativa) segue a D-048: confere o disco no momento de gravar; substituição atômica; preserva codificação, BOM, atributos e o fim de linha de cada linha não editada (linhas novas usam o fim de linha dominante; arquivo sem quebra usa LF); nunca altera quebra final nem espaços; uma gravação por vez por arquivo; o marcador de não salvo só some se o que foi gravado é o texto atual.
 - R-03.7 Aba suja mostra o marcador de não salvo (ponto) e o rótulo acessível "<arquivo>, não salvo". A barra de status mostra "N arquivos não salvos" do projeto ativo (oculto em zero). Aba em conflito, apagada ou com falha mostra a marca mesmo inativa, e o ícone do projeto ganha o selo de alerta.
-- R-03.8 Alteração externa (D-056): aba limpa recarrega sozinha em até 2 segundos, mantendo cursor e rolagem quando possível, e a recarga vira um passo do histórico de desfazer; desfazê-la deixa a aba suja e sem salvamento automático até Ctrl+S, com a faixa "Você desfez uma alteração feita fora do Mimic". Aba suja entra em conflito: faixa "Este arquivo mudou no disco" com "Recarregar do disco" e "Manter minha versão"; o salvamento automático para na aba; nenhuma das ações grava; "Manter minha versão" fecha a faixa e mantém a aba suja e sem salvamento automático; Ctrl+S então abre o diálogo "O arquivo mudou no disco. Sobrescrever com a sua versão?" (Sobrescrever / Cancelar); "Recarregar do disco" entra no histórico de desfazer; nova alteração externa reabre a faixa. Mudança só de data, com conteúdo igual, não gera nada. A gravação do próprio Mimic nunca gera recarga nem conflito.
-- R-03.9 Arquivo apagado no disco (D-057): a aba mantém o texto, o nome fica riscado e aparece a faixa "Este arquivo foi apagado no disco" com "Salvar para recriar" e "Fechar aba". O salvamento automático nunca recria; Ctrl+S pergunta "Recriar o arquivo?" e recria também as pastas-mãe que faltarem, dentro do projeto. Se o arquivo reaparece, a aba volta ao normal aplicando R-03.8. A exclusão só é declarada depois de 300 ms, para absorver gravações por renomeação de outros programas.
+- R-03.8 Alteração externa (D-056): aba limpa recarrega sozinha em até 2 segundos, mantendo cursor e rolagem quando possível, e a recarga vira um passo do histórico de desfazer; desfazê-la deixa a aba suja e sem salvamento automático até Ctrl+S, com a faixa "Você desfez uma alteração feita fora do Mimic". Aba suja entra em conflito: faixa "Este arquivo mudou no disco" com "Recarregar do disco" e "Manter minha versão"; o salvamento automático para na aba; nenhuma das ações grava; "Manter minha versão" mantém a aba em conflito, suja e sem salvamento automático, e troca a faixa por "Você manteve a sua versão. Ctrl+S sobrescreve o arquivo do disco", ainda com "Recarregar do disco"; Ctrl+S então abre o diálogo "O arquivo mudou no disco. Sobrescrever com a sua versão?" (Sobrescrever / Cancelar); "Recarregar do disco" entra no histórico de desfazer; nova alteração externa reabre a faixa. Mudança só de data, com conteúdo igual, não gera nada. A gravação do próprio Mimic nunca gera recarga nem conflito.
+- R-03.9 Arquivo apagado no disco (D-057): a aba mantém o texto, o nome fica riscado e aparece a faixa "Este arquivo foi apagado no disco" com "Salvar para recriar" e "Fechar aba". O salvamento automático nunca recria; Ctrl+S pergunta "Este arquivo foi apagado no disco. Recriar?" e recria também as pastas-mãe que faltarem, dentro do projeto. Se o arquivo reaparece, a aba volta ao normal aplicando R-03.8. A exclusão só é declarada depois de 300 ms, para absorver gravações por renomeação de outros programas.
 - R-03.10 Falha ao salvar: bloqueio passageiro tem até 3 tentativas em cerca de 1 segundo; persistindo, a aba fica em "falha ao salvar" com a faixa "Não foi possível salvar <arquivo>: <motivo>" e "Tentar de novo"; o texto fica na aba; nova tentativa só em Ctrl+S, "Tentar de novo" ou na próxima edição (com salvamento automático), sem empilhar avisos.
 - R-03.11 Abas: botão de fechar (no lugar do marcador ao passar o mouse), clique do meio e Ctrl+W fecham; Ctrl+W sem aba não faz nada. Muitas abas rolam na horizontal com a ativa sempre visível; nome longo usa reticências e mostra o caminho ao passar o mouse; nomes iguais ganham a pasta como sufixo. Ctrl+Tab e Ctrl+Shift+Tab seguem a ordem visual. Ao fechar, a vizinha da direita fica ativa. Menu da aba: "Fechar", "Fechar outras", "Fechar todas", "Copiar caminho", "Copiar caminho relativo".
 - R-03.12 Sem aba aberta, a área do editor mostra uma orientação curta com os atalhos principais (Ctrl+P, Ctrl+O, Ctrl+Shift+').
-- R-03.13 Barra de status com aba ativa: "Lin X, Col Y", indentação, fim de linha (LF, CRLF ou "misto"), codificação (UTF-8 ou UTF-8 com BOM), linguagem, e "Somente leitura" quando for o caso.
+- R-03.13 Barra de status. À esquerda: branch (F-10) e "N arquivos não salvos". À direita, com aba ativa: "Lin X, Col Y", indentação, fim de linha (LF, CRLF ou "misto"), codificação (UTF-8 ou UTF-8 com BOM), linguagem, e "Somente leitura" quando for o caso. Em janela estreita, somem nesta ordem: codificação, fim de linha, indentação, linguagem. Itens sem ação não têm aparência de clicável.
 
 Erros: falha ao abrir → aviso "Não foi possível abrir <arquivo>: <motivo>", sem aba vazia.
 
@@ -126,7 +127,7 @@ Critérios de aceite (salvo indicação, com o salvamento automático desligado)
 - CA-03.1 Dado um `.ts`, abrir pela árvore mostra realce; abrir de novo não cria aba nova.
 - CA-03.2 Quando digito, o marcador aparece e a barra de status mostra "1 arquivo não salvo"; Ctrl+S grava no disco e o marcador some.
 - CA-03.3 Para cada arquivo de teste (LF e CRLF, com e sem BOM, com e sem quebra final, e fins de linha mistos), editar uma linha e salvar altera só os bytes dessa linha; abrir e salvar sem editar não altera o hash do arquivo.
-- CA-03.4 Fechar aba suja abre o diálogo com "Salvar", "Não salvar" e "Cancelar": "Cancelar" mantém a aba e o texto, "Não salvar" fecha sem gravar, "Salvar" grava e fecha.
+- CA-03.4 Fechar uma aba suja abre a forma curta do diálogo de fechamento (R-14.6), com "Salvar", "Não salvar" e "Cancelar": "Cancelar" mantém a aba e o texto, "Não salvar" fecha sem gravar, "Salvar" grava e fecha.
 - CA-03.5 Aba limpa: quando outro programa altera o arquivo, o conteúdo novo aparece em até 2 segundos; Ctrl+Z devolve o texto anterior, a aba fica suja com a faixa e nada é gravado sozinho.
 - CA-03.6 Aba suja: quando outro programa altera o arquivo, aparece a faixa de conflito e meu texto continua; Ctrl+S abre o diálogo e "Cancelar" deixa o disco com o conteúdo externo; "Recarregar do disco" mostra o conteúdo externo e Ctrl+Z devolve meu texto.
 - CA-03.7 Com o observador desligado por injeção, altero o disco e peço a gravação de uma aba suja: o disco fica com o conteúdo externo e a aba entra em conflito.
@@ -137,7 +138,7 @@ Critérios de aceite (salvo indicação, com o salvamento automático desligado)
 - CA-03.12 Arquivo somente leitura no disco: salvar mostra a faixa de falha com o motivo "acesso negado", a aba continua suja com o texto, e o atributo do arquivo não mudou.
 - CA-03.13 Arquivo preso por outro processo por 300 ms: salvar conclui sem mensagem de erro; preso em definitivo: faixa com "arquivo em uso por outro programa".
 - CA-03.14 Arquivos de teste: 5 MiB exatos abre editável; 5 MiB + 1 byte e 6 MB abrem somente leitura com a faixa, do clique ao primeiro quadro com conteúdo em até 3 segundos, sem tarefa da interface acima de 200 ms; PNG e binário sem extensão mostram a mensagem de binário; ISO-8859-1, UTF-16 com BOM e UTF-8 com um byte inválido depois de 1 MB abrem somente leitura com a faixa de codificação; arquivo vazio abre editável.
-- CA-03.15 Arquivo de 4 MB em linha única abre e a digitação no começo do arquivo mantém atraso de até 100 ms no percentil 95, ou abre somente leitura com a faixa de arquivo grande; o comportamento escolhido fica registrado na evidência.
+- CA-03.15 Arquivo de 4 MB em linha única abre somente leitura com a faixa de linha muito longa, em até 3 segundos, sem tarefa da interface acima de 200 ms.
 - CA-03.16 Em YAML indentado com 4 espaços, Tab insere 4 espaços; em arquivo com tabulação, insere tabulação.
 - CA-03.17 Com edições numa aba, trocar de projeto, voltar e pressionar Ctrl+Z desfaz a última edição.
 - CA-03.18 Arquivo com U+202E e U+200B mostra os marcadores.
@@ -152,7 +153,7 @@ Decisões relacionadas: D-012, D-015, D-048, D-056, D-057, D-063, D-068, D-071.
 
 Regras:
 - R-04.1 Ctrl+F abre a barra no canto superior direito do editor, por aba, com o texto selecionado (de uma linha só) preenchido; com a barra aberta, Ctrl+F seleciona o campo. Esc fecha, tira os destaques e devolve o foco ao editor na ocorrência atual.
-- R-04.2 Enter ou F3 vai à próxima; Shift+Enter ou Shift+F3, à anterior; dá a volta.
+- R-04.2 A barra tem os botões "Anterior", "Próxima" e "Fechar", com tooltip e atalho. Enter ou F3 vai à próxima; Shift+Enter ou Shift+F3, à anterior; dá a volta.
 - R-04.3 Mostra "n de total" ou "Nenhum resultado"; consulta vazia não mostra contador; acima de 999 mostra "999+". O contador é anunciado a leitor de tela.
 - R-04.4 "Diferenciar maiúsculas" é um botão de alternância (Alt+C), desligado por padrão.
 - R-04.5 A ocorrência atual tem fundo cheio e as demais, contorno.
@@ -172,7 +173,7 @@ Fora de escopo: substituir; expressão regular; busca no conteúdo do projeto.
 Regras:
 - R-05.1 Cada projeto tem os próprios terminais, em abas no painel inferior, criados com Ctrl+Shift+' ou pelo botão "+". Nenhum é criado sozinho; sem terminal, o painel mostra "Novo terminal (Ctrl+Shift+')" (D-065). Terminal novo abre na pasta do projeto e recebe o foco.
 - R-05.2 Shell: PowerShell 7 quando encontrado no PATH e executável (inclusive o da Microsoft Store), senão Windows PowerShell; iniciado por caminho absoluto resolvido fora das pastas de projeto. O perfil do usuário é carregado. Ambiente: o do Mimic no momento em que abriu, sem as variáveis do Electron, do Node e do modo de desenvolvimento (D-051); mudar o PATH do Windows exige reabrir o Mimic.
-- R-05.3 Terminais continuam rodando com o projeto em segundo plano, a janela minimizada ou sem foco, a tela bloqueada, e por um dia de trabalho; a saída do período está lá ao voltar.
+- R-05.3 Terminais continuam rodando com o projeto em segundo plano, a janela minimizada ou sem foco, a tela bloqueada, e por um dia de trabalho; a saída do período está lá ao voltar. Depois de suspender e retomar o Windows, os terminais continuam vivos; o que não sobreviver fica "encerrado" com a saída preservada.
 - R-05.4 Programas de tela cheia desenham corretamente depois de trocar de aba, de projeto, redimensionar, maximizar e restaurar o painel.
 - R-05.5 O terminal acompanha o tamanho do painel. Altura ajustável de 80 px até deixar 120 px de editor. O painel pode ser maximizado e restaurado (Ctrl+Shift+J ou botão) (D-067).
 - R-05.6 Copiar e colar: Ctrl+C com seleção copia e limpa a seleção, sem seleção interrompe; Ctrl+Shift+C copia; Ctrl+V e Ctrl+Shift+V colam texto; botão direito cola (ou copia, se houver seleção); Shift+arrastar seleciona mesmo com o programa capturando o mouse. Colagem delimitada ligada; caracteres de controle são removidos, exceto tabulação e quebra; texto de várias linhas colado num programa sem colagem delimitada pede confirmação mostrando o texto.
@@ -183,7 +184,7 @@ Regras:
 - R-05.11 Shell que termina sozinho: a aba fica "encerrado", com a saída preservada, o código de saída e a linha "Processo encerrado. Feche a aba ou abra um novo terminal"; digitar nela não faz nada; ação "Reiniciar".
 - R-05.12 Fechar o Mimic encerra todos os terminais e suas árvores de processos, também quando o Mimic é encerrado à força (D-046).
 - R-05.13 Rolagem de 10 mil linhas por terminal. Paleta das 16 cores do terminal própria, com contraste mínimo de 4,5:1 sobre o fundo.
-- R-05.14 Atalhos com o foco no terminal (D-060): o Mimic captura só Ctrl+', Ctrl+Shift+', Ctrl+Shift+W, Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+V, Ctrl+C com seleção, Ctrl+PageUp e Ctrl+PageDown (aba de terminal anterior e próxima), Ctrl+1 a Ctrl+9, Ctrl+vírgula, Ctrl+Shift+E, Ctrl+Shift+B, Ctrl+Shift+J, F6 e Shift+F6. Todo o resto vai para o programa, inclusive Ctrl+O, Ctrl+P, Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+Tab, Shift+Tab, Alt+V, Ctrl+R, Ctrl+G, Esc. Shift+Enter envia nova linha ao programa.
+- R-05.14 Atalhos com o foco no terminal (D-060): o Mimic captura só Ctrl+', Ctrl+Shift+', Ctrl+Shift+W, Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+V, Ctrl+C com seleção, Ctrl+PageUp e Ctrl+PageDown (aba de terminal anterior e próxima), Ctrl+1 a Ctrl+9, Ctrl+vírgula, Ctrl+Shift+E, Ctrl+Shift+B, Ctrl+Shift+J, F6 e Shift+F6. Todo o resto vai para o programa, inclusive Ctrl+O, Ctrl+P, Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+Tab, Shift+Tab, Alt+V, Ctrl+R, Ctrl+G, Esc, Ctrl+=, Ctrl+- e Ctrl+0 (o tamanho da fonte muda nas configurações ou com o foco fora do terminal). Shift+Enter envia nova linha ao programa.
 - R-05.15 Criar terminal recebe só o projeto; shell, argumentos, pasta e ambiente são definidos fora da interface (D-051).
 
 Erros:
@@ -209,7 +210,7 @@ Critérios de aceite:
 - CA-05.16 Com um `git.exe` e um `pwsh.exe` falsos na raiz do projeto (que criariam um arquivo-canário), abrir o projeto e criar um terminal não cria o canário.
 - CA-05.17 Sessão de 8 horas com 5 projetos e o Claude Code aberto: roteiro manual com registro; se não for executado, é lacuna declarada na entrega.
 
-Fora de escopo: Git Bash, cmd e WSL; dividir terminal; renomear aba; restaurar terminais ao reabrir; busca na saída; clicar em caminho de arquivo na saída; estado do agente e notificações (entrega de agentes).
+Fora de escopo: Git Bash, cmd e WSL; dividir terminal; renomear aba; restaurar terminais ao reabrir; busca na saída; clicar em caminho de arquivo na saída; comando de limpar o terminal (vale o `cls` do shell); estado do agente e notificações (entrega de agentes).
 
 Decisões relacionadas: D-015, D-043, D-045, D-046, D-047, D-051, D-055, D-060, D-061, D-065, D-067.
 
@@ -221,18 +222,18 @@ Regras:
 - R-06.3 Foco: anel de 2 px em cor clara neutra com 3:1 contra todas as superfícies; a região focada é identificável (cursor aceso, cabeçalho marcado); cursor do terminal vazado sem foco.
 - R-06.4 Barra de título própria, com os controles de janela do sistema (minimizar, maximizar, fechar, encaixe do Windows 11): ícone do Mimic (D-042), nome do projeto e arquivo ativo. Título da janela: "<arquivo> — <projeto> — Mimic". Sem barra de menus; recarregar e ferramentas de desenvolvedor só em desenvolvimento.
 - R-06.5 Layout: barra de projetos, árvore, área principal com editor em cima e terminal embaixo, barra de status. Divisórias ajustáveis por arrasto e por teclado (setas, Home, End; duplo clique restaura), com limites; tamanhos, janela (posição e tamanho do estado normal, e se estava maximizada) gravados. Se o retângulo gravado não aparecer em nenhum monitor, a janela abre centralizada no principal. Janela mínima: 800 por 500. Ao encolher: a árvore cede até o mínimo, depois as abas rolam, depois a barra de status oculta itens por prioridade.
-- R-06.6 Texto de interface em pt-BR. Fontes embutidas no aplicativo, com licença conferida. Tooltips próprios, que abrem com o mouse e com o foco, mostrando o atalho da ação. Papéis para leitor de tela em árvore, abas, menus, diálogos, divisórias e barra de status; anúncio de "n de total", "salvo" e mudança de branch; movimento reduzido respeitado. Limitação conhecida: o que o xterm.js não expõe a leitor de tela.
+- R-06.6 Texto de interface em pt-BR. Fontes embutidas no aplicativo, com licença conferida: Sora na interface e JetBrains Mono no código e no terminal. Antes da primeira tela, a fundação registra em `docs/produto/tokens.md` os tokens de cor (todos os derivados da cor do projeto saem de uma variável), tipografia e espaçamento, e a tabela de estados por componente (repouso, sobre, foco, pressionado, selecionado, desabilitado, carregando) para ícone de projeto, linha da árvore, aba, botão, item de menu, opção de cor, interruptor e divisória; a verificação percorre esses estados. Tooltips próprios, que abrem com o mouse e com o foco, mostrando o atalho da ação. Papéis para leitor de tela em árvore, abas, menus, diálogos, divisórias e barra de status; anúncio de "n de total", "salvo" e mudança de branch; movimento reduzido respeitado. Limitação conhecida: o que o xterm.js não expõe a leitor de tela.
 - R-06.7 Toda ação de mouse tem equivalente de teclado. Atalho com Ctrl nunca dispara com Alt ou AltGr pressionado. Ctrl+' usa a posição física da tecla à esquerda do 1.
 - R-06.8 Atalhos globais: Ctrl+O abrir projeto; Ctrl+P abrir arquivo pelo nome; Ctrl+vírgula configurações; Ctrl+1 a 9 ativar projeto pela posição (indisponíveis ocupam posição; do décimo em diante não há atalho); F6 e Shift+F6 percorrem as regiões; Ctrl+Shift+E foca a árvore; Ctrl+Shift+B mostra ou esconde a árvore; Ctrl+' alterna editor e terminal (sem terminal, cria um); Ctrl+Shift+' novo terminal; Ctrl+Shift+J maximiza ou restaura o terminal. Editor: Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+G, Ctrl+/, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Shift+M (preview de Markdown), Ctrl+=, Ctrl+-, Ctrl+0. Terminal: R-05.14.
 - R-06.9 Foco depois de cada ação: abrir projeto foca a árvore; trocar de projeto volta à região e ao elemento em que aquele projeto estava; fechar a última aba foca a árvore; terminal novo recebe o foco; diálogos e menus devolvem o foco à origem.
 - R-06.10 Ações assíncronas: indicador na própria linha, aba ou botão depois de 200 ms; o botão fica bloqueado enquanto a ação corre; um só seletor de pasta por vez.
-- R-06.11 Erro inesperado da interface: tela "Algo deu errado" com "Recarregar a interface" e "Abrir pasta de logs"; o texto não salvo é recuperado por F-13; os terminais seguem vivos e são reanexados.
+- R-06.11 Erro inesperado da interface: tela "Algo deu errado" com "Recarregar a interface" e "Abrir pasta de logs". Depois de recarregar, o texto não salvo é oferecido pelo diálogo de F-13 (até 5 segundos de digitação podem se perder); os terminais seguem vivos e voltam a ser exibidos a partir desse momento, sem a saída anterior, e um programa de tela cheia é redesenhado no próximo redimensionamento (limitação aceita, D-045).
 
 Critérios de aceite:
 - CA-06.1 Com dois projetos de cores diferentes, alternar muda a cor de barra de título, aba ativa, seleção e cursor; o realce do código é idêntico nos dois.
 - CA-06.2 Arrastar as divisórias, fechar maximizado e reabrir: tamanhos mantidos e janela maximizada; com a janela gravada num monitor que não existe mais, ela abre visível no principal.
 - CA-06.3 Só com o teclado: abrir projeto, focar a árvore, abrir um arquivo, editar, salvar, localizar, abrir pelo nome, alternar o preview, criar terminal, trocar de aba de terminal, fechar o terminal, abrir o menu do projeto, mudar a cor, alternar de projeto e mover uma divisória; após cada passo o elemento ativo não é o corpo da página e tem o anel de foco.
-- CA-06.4 Para cada uma das 8 cores, calculado a partir dos tokens: texto sobre superfícies tingidas com 4,5:1; ícones de interface, indicadores e anel de foco com 3:1; texto do projeto inativo com 4,5:1.
+- CA-06.4 Calculado a partir dos tokens. Para cada uma das 8 cores: texto sobre superfícies tingidas com 4,5:1; ícones de interface, indicadores e anel de foco com 3:1; texto do projeto inativo com 4,5:1. Cores fixas: número de linha, comentário, cada cor do realce de sintaxe e cada uma das 16 cores do terminal com 4,5:1 sobre o fundo.
 - CA-06.5 Cada atalho de R-06.8 executa a ação; AltGr+W, AltGr+Q e AltGr+1 não disparam atalho e produzem o caractere; com o foco no terminal, Ctrl+S, Ctrl+W, Ctrl+F, Ctrl+O e Ctrl+P chegam ao programa (conferido por um programa que ecoa os bytes).
 - CA-06.6 Em 800, 1280 e 1920 de largura e em escala do Windows de 100, 125 e 150 por cento, não há rolagem horizontal da janela nem texto cortado; a janela não encolhe abaixo de 800 por 500.
 - CA-06.7 Verificação automática de acessibilidade sem violação em cada tela e estado do roteiro.
@@ -270,7 +271,7 @@ Regras:
 - R-08.2 O salvamento automático nunca grava aba em conflito, apagada no disco ou marcada por R-03.8 como "desfez alteração externa", e nunca recria arquivo.
 - R-08.3 Falha: R-03.10.
 - R-08.4 Desligado, só Ctrl+S grava, e fechar segue F-14.
-- R-08.5 Configurações do Mimic (Ctrl+vírgula ou o botão do pé da barra): abre como aba especial na área do editor, com: salvamento automático (interruptor, com o apoio "Grava 1 segundo depois de você parar de digitar e ao trocar de aba, de projeto ou de janela"); tamanho da fonte; ícones por tipo (F-09); e "Sobre" (versão, licenças de terceiros, "Abrir pasta de logs"). Valem na hora e são gravadas; falha ao gravar usa o aviso de F-01.
+- R-08.5 Configurações do Mimic (Ctrl+vírgula ou o botão do pé da barra): abre como aba especial na área do editor, com: salvamento automático (interruptor, com o apoio "Grava logo depois de você parar de digitar e ao trocar de aba, de projeto ou de janela"); tamanho da fonte; ícones por tipo (F-09); e "Sobre" (versão, licenças de terceiros, "Abrir pasta de logs"). Valem na hora e são gravadas; falha ao gravar usa o aviso de F-01.
 
 Critérios de aceite:
 - CA-08.1 Ligado: depois da última tecla, o conteúdo está no disco em até 2 segundos e o marcador some (teste ponta a ponta); com relógio falso, não grava antes de 1 segundo e cada tecla reinicia a contagem (teste unitário).
@@ -279,7 +280,7 @@ Critérios de aceite:
 - CA-08.4 Ligado: com a aba limpa, outro programa altera o arquivo e eu digito 200 ms depois, antes de o observador avisar: nada do programa é perdido (a aba entra em conflito ou recarrega antes de aceitar a tecla).
 - CA-08.5 Ligado: digitar numa aba apagada no disco não recria o arquivo.
 - CA-08.6 Desligar: digitar não grava e o marcador permanece até Ctrl+S; a escolha continua ao reabrir.
-- CA-08.7 Ligado, arquivo somente leitura: a faixa de falha aparece uma vez, a aba continua suja e o Mimic segue respondendo.
+- CA-08.7 Ligado, arquivo somente leitura: a faixa de falha aparece uma vez, a aba continua suja e a digitação mantém atraso de até 50 ms no percentil 95.
 - CA-08.8 Ligado: um observador externo conta uma gravação por pausa de digitação.
 
 Decisões relacionadas: D-020, D-048, D-056, D-057, D-058.
@@ -288,7 +289,7 @@ Decisões relacionadas: D-020, D-048, D-056, D-057, D-058.
 
 Regras:
 - R-09.1 Padrão: Symbols para todos os tipos.
-- R-09.2 Na aba de configurações, a lista dos tipos de R-02.7 (mais pasta fechada, pasta aberta e genérico), em ordem alfabética, com campo de filtro. Cada linha é um grupo de duas opções, com os dois ícones visíveis e rotulados: Symbols ou Material (D-062). Tipo sem ícone em uma família mostra essa opção desabilitada.
+- R-09.2 Na aba de configurações, a lista dos tipos de R-02.7 (mais pasta fechada, pasta aberta e genérico), em ordem alfabética, com campo de filtro. Cada linha é um grupo de duas opções, com os dois ícones visíveis e rotulados: Symbols ou Material (D-062). Tipo sem ícone em uma família mostra essa opção desabilitada e usa o ícone da outra, inclusive no padrão e nas ações em massa.
 - R-09.3 Ações em massa: "Symbols para todos" e "Material para todos", cada uma seguida de um aviso com "Desfazer".
 - R-09.4 Vale na hora na árvore e nas abas de todos os projetos. Grava-se só o que difere do padrão; chave ou valor desconhecido é ignorado.
 
@@ -363,7 +364,7 @@ Decisões relacionadas: D-070.
 
 Regras:
 - R-13.1 O texto de cada aba suja é copiado para a pasta de dados do Mimic a cada 5 segundos, com o projeto, o caminho e a base do disco. A cópia é apagada quando a aba é salva, fechada ou descartada.
-- R-13.2 Na abertura seguinte a um encerramento anormal (queda, encerramento forçado, desligamento do Windows), o Mimic mostra o diálogo "Há texto não salvo de N arquivos" com a lista e, por arquivo, "Recuperar" (reabre a aba, suja, com o texto; em conflito se o disco mudou) e "Descartar". Nada é gravado no arquivo original sem Ctrl+S.
+- R-13.2 Na abertura seguinte a um encerramento anormal (queda, encerramento forçado, desligamento do Windows), e depois de recarregar a interface (R-06.11), o Mimic mostra o diálogo "Há texto não salvo de N arquivos" com a lista e, por arquivo, "Recuperar" (reabre a aba, suja, com o texto; em conflito se o disco mudou) e "Descartar", que pede a confirmação "Descartar o texto não salvo de <arquivo>?". Nada é gravado no arquivo original sem Ctrl+S.
 - R-13.3 Ao encerrar a sessão do Windows, o Mimic grava as cópias antes de sair, sem diálogo.
 - R-13.4 As cópias ficam só na máquina e não entram no log.
 
@@ -380,11 +381,13 @@ Decisões relacionadas: D-012, D-059.
 ## F-14 — Fechamento
 
 Regras (D-058):
-- R-14.1 Fechar aba, projeto ou o Mimic com o salvamento automático ligado grava antes as abas sujas, em silêncio.
-- R-14.2 Um diálogo único aparece quando, depois disso, resta alguma pendência: aba que não pôde ser gravada (falha, conflito, apagada no disco), aba suja com o salvamento automático desligado, ou terminal em execução. Ele lista, por projeto, os arquivos e os terminais, com as ações "Salvar tudo e fechar" (quando há arquivo), "Fechar sem salvar" e "Cancelar"; só com terminais: "Encerrar e fechar" e "Cancelar". Foco inicial em "Cancelar".
+- R-14.1 Fechar aba, projeto ou o Mimic com o salvamento automático ligado grava antes, em silêncio, as abas sujas que ele pode gravar (R-08.2 lista as que ele nunca grava).
+- R-14.2 Um diálogo único aparece quando, depois disso, resta alguma pendência: aba que o salvamento automático não grava (falha, conflito, apagada no disco, ou marcada por R-03.8 como "desfez alteração externa"), aba suja com o salvamento automático desligado, ou terminal em execução. Ele lista, por projeto, os arquivos e os terminais, com as ações "Salvar tudo e fechar" (quando há arquivo), "Fechar sem salvar" e "Cancelar"; só com terminais: "Encerrar e fechar" e "Cancelar". Foco inicial em "Cancelar".
 - R-14.3 "Salvar tudo e fechar" grava todos; aba em conflito ou apagada só é gravada depois da confirmação própria; se qualquer gravação falhar, o fechamento é abortado e o diálogo mostra qual.
 - R-14.4 Sequência: coletar pendências, confirmar, salvar, encerrar terminais (prazo de 3 segundos, depois encerramento forçado), gravar os dados do Mimic, sair. Salvar vem antes de encerrar terminais.
 - R-14.5 Gravações em andamento são esperadas antes da decisão.
+- R-14.6 Fechar uma única aba usa a forma curta do mesmo diálogo, com o nome do arquivo e o motivo, e as ações "Salvar", "Não salvar" e "Cancelar".
+- R-14.7 "Remover da lista" de um projeto indisponível segue as mesmas regras de fechar projeto, inclusive este diálogo, e guarda nome e cor.
 
 Critérios de aceite:
 - CA-14.1 Desligado o salvamento automático, com abas sujas em dois projetos e um terminal em execução, fechar o Mimic mostra um diálogo só, com os arquivos e o terminal; "Cancelar" mantém tudo intacto.
@@ -403,7 +406,7 @@ Decisões relacionadas: D-046, D-058, D-061.
 - RG-4 Robustez: falha num projeto, arquivo ou terminal não derruba o Mimic. Erro inesperado mostra mensagem e vai para o log local (D-049), que nunca contém conteúdo de arquivo, entrada ou saída de terminal, área de transferência nem variáveis de ambiente.
 - RG-5 Uma só instância por pasta de dados: abrir de novo traz a janela para a frente. Argumentos de linha de comando são ignorados. Uso diário, desenvolvimento e testes têm pastas de dados e travas separadas (D-049).
 - RG-6 Dados do Mimic conforme D-049: versionados, migrados, com cópia boa anterior.
-- RG-7 Entrega (D-054): a v1 é uma cópia de uso diário fora da pasta de desenvolvimento, aberta por atalho, com o nome Mimic no título e o ícone da D-042 na janela e no atalho.
+- RG-7 Entrega (D-054): a v1 é uma cópia de uso diário fora da pasta de desenvolvimento, aberta por atalho, com o nome Mimic no título e o ícone da D-042 na janela e no atalho, nos tamanhos de 16, 32, 48 e 256 px.
 - RG-8 Dependências (D-044, D-051): instalação reprodutível, só binários pré-compilados, auditoria sem vulnerabilidade alta ou crítica, licenças conferidas.
 
 Critérios de aceite:
@@ -454,6 +457,7 @@ Os padrões da skill foram escritos para sistemas web. Proposta de equivalência
 - Caminhos acima de 260 caracteres dependem da configuração do Windows (hoje desligada).
 - Os ganchos e a barra de status do Orca na configuração do Claude Code rodam também nos terminais do Mimic.
 - Dois antivírus de terceiros estão ativos na máquina; os números de desempenho são medidos com eles ligados.
+- O "Acesso controlado a pastas" do Windows está desligado hoje; se for ligado, um aplicativo sem assinatura pode ser impedido de gravar na Área de Trabalho, onde ficam os projetos. É reconferido antes da entrega.
 
 ## Fora de escopo da v1
 
