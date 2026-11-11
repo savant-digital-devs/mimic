@@ -8,6 +8,11 @@ export interface OpcoesAbrirMimic {
   pastaDados?: string;
   env?: Record<string, string>;
   artefato?: 'teste' | 'diario';
+  /**
+   * Prefixos de endereço cuja barragem este teste provoca de propósito. Só as barradas que não
+   * casam com algum prefixo vão para o arquivo que a preparação global confere.
+   */
+  barradasEsperadas?: string[];
 }
 
 export interface MimicAberto {
@@ -54,40 +59,52 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   });
 
   const barradas: string[] = [];
-  app.on('console', (mensagem) => {
-    const texto = mensagem.text();
-    if (texto.startsWith(PREFIXO_REGISTRO)) barradas.push(texto.slice(PREFIXO_REGISTRO.length));
-  });
+  const apagarPasta = () => {
+    if (criouPasta) rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  };
 
-  mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
-  appendFileSync(ARQUIVO_PROCESSOS, `${JSON.stringify({ pid: app.process().pid, pastaDados })}\n`);
+  let janela: Page;
+  try {
+    app.on('console', (mensagem) => {
+      const texto = mensagem.text();
+      if (texto.startsWith(PREFIXO_REGISTRO)) barradas.push(texto.slice(PREFIXO_REGISTRO.length));
+    });
 
-  await app.evaluate(
-    ({ session }, { pastaInterface, prefixo }) => {
-      const normalizar = (caminho: string) => caminho.replace(/\\/g, '/').toLowerCase();
-      const interna = normalizar(pastaInterface);
-      session.defaultSession.webRequest.onBeforeRequest((detalhes, responder) => {
-        const url = detalhes.url;
-        let permitida = url.startsWith('app://');
-        if (!permitida && url.startsWith('file:')) {
-          const caminho = normalizar(decodeURIComponent(new URL(url).pathname.replace(/^\//, '')));
-          permitida = caminho.startsWith(`${interna}/`);
-        }
-        if (permitida) {
-          responder({});
-        } else {
-          console.log(`${prefixo}${url}`);
-          responder({ cancel: true });
-        }
-      });
-    },
-    { pastaInterface: join(pastaBuild, 'interface'), prefixo: PREFIXO_REGISTRO },
-  );
+    mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
+    appendFileSync(ARQUIVO_PROCESSOS, `${JSON.stringify({ pid: app.process().pid, pastaDados })}\n`);
 
-  const janela = await app.firstWindow();
-  // A janela pode ter começado a carregar antes do filtro existir: recarrega para que tudo passe por ele.
-  await janela.reload();
-  await janela.waitForLoadState('load');
+    await app.evaluate(
+      ({ session }, { pastaInterface, prefixo }) => {
+        const normalizar = (caminho: string) => caminho.replace(/\\/g, '/').toLowerCase();
+        const interna = normalizar(pastaInterface);
+        session.defaultSession.webRequest.onBeforeRequest((detalhes, responder) => {
+          const url = detalhes.url;
+          let permitida = url.startsWith('app://');
+          if (!permitida && url.startsWith('file:')) {
+            const caminho = normalizar(decodeURIComponent(new URL(url).pathname.replace(/^\//, '')));
+            permitida = caminho.startsWith(`${interna}/`);
+          }
+          if (permitida) {
+            responder({});
+          } else {
+            console.log(`${prefixo}${url}`);
+            responder({ cancel: true });
+          }
+        });
+      },
+      { pastaInterface: join(pastaBuild, 'interface'), prefixo: PREFIXO_REGISTRO },
+    );
+
+    janela = await app.firstWindow();
+    // A janela pode ter começado a carregar antes do filtro existir: recarrega para que tudo passe por ele.
+    await janela.reload();
+    await janela.waitForLoadState('load');
+  } catch (erro) {
+    // Nada pode ficar vivo nem em disco se a abertura falhar.
+    await app.close().catch(() => undefined);
+    apagarPasta();
+    throw erro;
+  }
 
   return {
     app,
@@ -98,10 +115,12 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
       try {
         await app.close();
       } finally {
-        if (barradas.length > 0) {
-          appendFileSync(ARQUIVO_BARRADAS, `${JSON.stringify({ pastaDados, barradas })}\n`);
+        const esperadas = opcoes.barradasEsperadas ?? [];
+        const inesperadas = barradas.filter((url) => !esperadas.some((prefixo) => url.startsWith(prefixo)));
+        if (inesperadas.length > 0) {
+          appendFileSync(ARQUIVO_BARRADAS, `${JSON.stringify({ pastaDados, barradas: inesperadas })}\n`);
         }
-        if (criouPasta) rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        apagarPasta();
       }
     },
   };

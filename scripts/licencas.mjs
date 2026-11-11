@@ -1,17 +1,19 @@
 // Falha se alguma dependência instalada tiver licença fora da lista permitida.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PERMITIDAS = ['MIT', 'APACHE-2.0', 'BSD', 'ISC', '0BSD', 'CC0', 'BLUEOAK'];
-const raiz = join(process.cwd(), 'node_modules');
-
 // Exceções nomeadas: ferramentas só de build (dependências de vite e de electron-vite), que não entram no
 // artefato nem no instalador. Qualquer outra licença fora da lista reprova.
 const EXCECOES = new Map([
   ['lightningcss', 'MPL-2.0: usado sem modificação como ferramenta de build do vite'],
-  ['lightningcss-win32-x64-msvc', 'MPL-2.0: binário do lightningcss, só de build'],
   ['caniuse-lite', 'CC-BY-4.0: dados do browserslist, só de build'],
 ]);
+
+// Os binários por plataforma do lightningcss (lightningcss-<plataforma>) herdam a exceção do pacote.
+function excecaoDe(nome) {
+  return EXCECOES.get(nome.startsWith('lightningcss-') ? 'lightningcss' : nome);
+}
 
 function permitida(identificador) {
   const alvo = identificador.toUpperCase();
@@ -31,31 +33,24 @@ function licencaDe(pacote) {
   return 'SEM LICENÇA DECLARADA';
 }
 
-function pastasDePacotes() {
-  const pastas = [];
-  for (const nome of readdirSync(raiz)) {
-    if (nome.startsWith('.')) continue;
-    const base = join(raiz, nome);
-    if (nome.startsWith('@')) {
-      for (const interno of readdirSync(base)) pastas.push(join(base, interno));
-    } else {
-      pastas.push(base);
-    }
-  }
-  return pastas;
-}
-
+// O package-lock.json lista todo pacote, inclusive os aninhados (node_modules/a/node_modules/b).
+const lock = JSON.parse(readFileSync(join(process.cwd(), 'package-lock.json'), 'utf8'));
 const reprovados = [];
 let total = 0;
-for (const pasta of pastasDePacotes()) {
-  const arquivo = join(pasta, 'package.json');
-  if (!existsSync(arquivo)) continue;
-  const pacote = JSON.parse(readFileSync(arquivo, 'utf8'));
+for (const [caminho, entrada] of Object.entries(lock.packages ?? {})) {
+  if (caminho === '') continue;
+  const nome = caminho.slice(caminho.lastIndexOf('node_modules/') + 'node_modules/'.length);
   total += 1;
-  const licenca = licencaDe(pacote);
-  if (EXCECOES.has(pacote.name)) {
-    console.log(`exceção: ${pacote.name}@${pacote.version} (${EXCECOES.get(pacote.name)})`);
-  } else if (!expressaoPermitida(licenca)) reprovados.push(`${pacote.name}@${pacote.version}: ${licenca}`);
+  let licenca = licencaDe(entrada);
+  if (licenca === 'SEM LICENÇA DECLARADA') {
+    const instalado = join(process.cwd(), caminho, 'package.json');
+    if (existsSync(instalado)) licenca = licencaDe(JSON.parse(readFileSync(instalado, 'utf8')));
+  }
+  if (excecaoDe(nome)) {
+    console.log(`exceção: ${nome}@${entrada.version} (${excecaoDe(nome)})`);
+  } else if (!expressaoPermitida(licenca)) {
+    reprovados.push(`${nome}@${entrada.version}: ${licenca}`);
+  }
 }
 
 if (reprovados.length > 0) {
