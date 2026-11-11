@@ -549,3 +549,163 @@ Alternativas descartadas: sistema de extensões, barramento de eventos genérico
 Consequências: os planos são conferidos contra esta lista.
 Custo de reverter: médio.
 Status: vigente
+
+## D-056 — Conflito entre o texto do usuário e uma alteração externa
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-1, GF-5, GD-1: a máquina de estados do conflito não fechava.
+Decisão: aba suja cujo arquivo muda no disco entra em conflito: o salvamento automático para naquela aba e aparece o aviso com "Recarregar do disco" e "Manter minha versão". Nenhuma das duas grava sozinha. "Manter minha versão" fecha o aviso e mantém a aba suja e sem salvamento automático; Ctrl+S então pergunta "O arquivo mudou no disco. Sobrescrever com a sua versão?". "Recarregar do disco" entra no histórico de desfazer (Ctrl+Z devolve o texto). Nova alteração externa reabre o aviso. Na v1 a escolha é sem ver a diferença.
+Alternativas descartadas: salvar a versão do usuário num arquivo ao lado → não pedido; ver diferença → depende da entrega de git.
+Consequências: recarga automática de aba limpa também vira um passo do histórico de desfazer (GA-4).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-057 — Arquivo apagado por fora nunca é recriado pelo salvamento automático
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-5, GD-16, GQ-11: trocar de branch com aba aberta recriava arquivo fantasma.
+Decisão: o salvamento automático nunca recria arquivo apagado; só Ctrl+S, depois de perguntar "Este arquivo foi apagado no disco. Recriar?". Renomear por fora equivale a apagar. Se o arquivo reaparece, a aba volta ao normal.
+Alternativas descartadas: recriar automaticamente → arquivo fantasma entra no próximo commit do agente.
+Consequências: aba limpa de arquivo apagado continua aberta, marcada, até o usuário fechar.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-058 — Fechamento: grava em silêncio e pergunta só quando há risco
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-3, GA-11, GF-4, GQ-17.
+Decisão: com o salvamento automático ligado, fechar aba, projeto ou o Mimic grava antes, em silêncio. A confirmação só aparece se a gravação falhar, se houver aba em conflito ou apagada no disco, ou se houver terminal em execução. É um aviso único que lista arquivos e terminais; "Salvar tudo e fechar" aborta se qualquer gravação falhar e mostra qual. Fechar um projeto com terminal em execução também pergunta. Com o salvamento automático desligado, toda aba suja entra no aviso.
+Alternativas descartadas: perguntar sempre → ruído diário; fechar sem gravar → perda de texto.
+Consequências: substitui a leitura incondicional de R-03.6 do rascunho.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-059 — Recuperação de texto não salvo após encerramento anormal
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-10, GQ-12, GI-14. D-012: perder texto não salvo é fracasso. Acréscimo de escopo aceito por ele.
+Decisão: o Mimic guarda cópia do texto de abas sujas na pasta de dados a cada poucos segundos e, na abertura seguinte a um encerramento anormal (queda, reinício do Windows), oferece "Recuperar" ou "Descartar" por arquivo.
+Alternativas descartadas: aceitar o risco → contraria a D-012.
+Consequências: a cópia fica só na máquina, na pasta de dados do Mimic, e é apagada quando a aba é salva ou fechada normalmente.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-060 — Com o foco no terminal, o Mimic só captura atalhos de navegação
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-2, GF-3. Atalhos do rascunho colidiam com os do Claude Code (Ctrl+O, Shift+Tab, Alt+V, Shift+Enter).
+Decisão: com o foco no terminal, o Mimic captura só uma lista fechada de atalhos de navegação; todo o resto vai para o programa, inclusive Ctrl+O, Ctrl+P, Ctrl+Tab, Shift+Tab e Alt+V. "Abrir projeto" por Ctrl+O vale fora do terminal. Shift+Enter envia nova linha ao programa. Os ganchos do Orca e o `cswap` da configuração do Claude Code continuam rodando também nos terminais do Mimic.
+Alternativas descartadas: capturar os atalhos do Mimic sempre → quebra o uso central com agentes.
+Consequências: a v1 ganha critério de aceite com o Claude Code e o Kaiser rodando no terminal do Mimic.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-061 — Indicador "em execução" inclui agente aberto e parado
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: efeito visível da D-047.
+Decisão: o indicador acende quando há programa rodando além do shell. Um agente aberto e parado mantém o indicador aceso, e fechar o Mimic ou o projeto com agente aberto sempre pergunta.
+Alternativas descartadas: distinguir agente trabalhando de agente esperando na v1 → é da entrega de agentes (D-033).
+Consequências: nenhuma além das descritas.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-062 — Ícones: duas opções por tipo de arquivo
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GF-7, GD-19, GA-30: a D-026 admitia duas leituras.
+Decisão: para cada tipo de arquivo o usuário escolhe entre o ícone daquele tipo no Symbols e no Material. Pastas (aberta e fechada) e o ícone genérico entram como linhas. Grava-se só o que difere do padrão.
+Alternativas descartadas: catálogo livre com todos os ícones das duas famílias → seletor com centenas de opções.
+Consequências: tipo sem ícone em uma das famílias usa o da outra.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-063 — Código com cores fixas; a cor do projeto fica na moldura
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gap GF-23: no mockup as palavras-chave usavam a cor do projeto, e a spec não dizia.
+Decisão: o realce de sintaxe tem cores fixas em todos os projetos. A cor do projeto tinge barra de título, aba ativa, seleção, cursor e destaques.
+Alternativas descartadas: realce tingido pela cor do projeto → muda a leitura do código a cada projeto e exige contraste em 8 cores.
+Consequências: o mockup é corrigido.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-064 — Projetos: nome e cor voltam ao reabrir; pastas recusadas
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-22, GA-24, GF-15, GD-13.
+Decisão: nome de exibição e cor escolhidos são guardados por pasta e voltam se o projeto for fechado e reaberto, sem lista de recentes na interface. O Mimic recusa abrir raiz de disco, pasta que esteja dentro de um projeto aberto ou que contenha um projeto aberto, e a própria pasta de dados do Mimic. Pasta de rede ou removível abre com aviso.
+Alternativas descartadas: projetos aninhados com buffer compartilhado → mais complexo sem necessidade na v1.
+Consequências: a D-049 guarda projetos fechados como registros sem interface.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-065 — 5 projetos com 3 terminais é garantia, não teto; nenhum terminal é criado sozinho
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-15, GA-16, GI-15, GF-10. Detalha a D-015.
+Decisão: o desempenho é garantido e testado até 5 projetos com 3 terminais cada; acima disso não há trava. O Mimic não cria terminal sozinho: o painel vazio mostra o botão "Novo terminal" com o atalho.
+Alternativas descartadas: teto rígido → bloquearia uso legítimo; criar terminal ao ativar projeto → processos abertos sem pedido.
+Consequências: teto de memória medido no teste de carga.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-066 — Markdown: HTML embutido aparece como texto; links entre documentos abrem em aba
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-29, GS-8, GF-18.
+Decisão: HTML dentro do arquivo Markdown aparece como texto literal. Link relativo para arquivo do projeto abre em aba; âncora rola a visualização; link para fora do projeto é recusado com mensagem.
+Alternativas descartadas: HTML limpo por lista de tags → mais superfície de ataque na página que tem o canal do terminal.
+Consequências: READMEs que usam HTML ficam menos bonitos.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-067 — Maximizar o terminal e esconder a árvore entram na v1
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gap GA-20: com agentes o terminal é a área principal.
+Decisão: há atalho e botão para maximizar e restaurar o terminal e para esconder e mostrar a árvore.
+Alternativas descartadas: deixar para depois → o uso central ficaria apertado.
+Consequências: substitui "reorganizar painéis" fora de escopo só nesses dois gestos.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-068 — Pequenos acréscimos da v1 e itens declarados fora
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: gaps GA-35, GA-36, GF-11, GF-17.
+Decisão: entram: botão de fechar nas abas do editor e do terminal (e clique do meio), "Copiar caminho" e "Copiar caminho relativo" de um arquivo, e tamanho de fonte do editor e do terminal. Ficam fora: visualizador de imagem, clicar em caminho de arquivo na saída do terminal e abrir pelo comando `mimic <pasta>`.
+Alternativas descartadas: nenhuma.
+Consequências: a linha de comando segue ignorada (D-051).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-069 — Uso diário por cópia separada; Smart App Control nunca é desligado
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: efeito visível da D-054.
+Decisão: o Mimic de uso diário roda de uma cópia separada da pasta de desenvolvimento, aberta por atalho. Se o Windows bloquear o executável com ícone próprio, ele roda pelo Electron original e o ícone do Mimic aparece na janela e no atalho.
+Alternativas descartadas: desligar o Smart App Control → irreversível sem reinstalar o Windows.
+Consequências: o ícone na barra de tarefas pode ser o do Electron, a confirmar na fundação.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-070 — Abrir arquivo pelo nome (Ctrl+P) volta para a v1
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "sim para tudo" à rodada 7)
+Contexto: risco RI-1 do analista: sem isso e sem busca no projeto, achar um arquivo em repositório grande ameaça o critério de sucesso (D-012). Reverte em parte o corte da D-007.
+Decisão: a v1 tem abrir arquivo pelo nome com Ctrl+P. A busca no conteúdo do projeto continua fora.
+Alternativas descartadas: manter o corte → maior chance de ele voltar ao editor atual.
+Consequências: a lista de arquivos ignora `.git` e `node_modules` (decisão técnica da sessão, na spec).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-071 — Paleta de 8 cores de projeto e preferências fixas do editor
+Data: 2026-11-11
+Decidido por: Claude
+Contexto: gaps GF-9, GF-17, GA-7, GD-17: valores inexistentes em qualquer documento.
+Decisão: paleta, na ordem de atribuição: Coral #E58F6A, Céu #6FB7D9, Lilás #B9A3EE, Menta #6FCFA5, Âmbar #E2B55A, Rosa #E58BB3, Turquesa #5CC8C8, Limão #B5CF6A. Gravada como chave (c1 a c8), não como valor. Próxima cor = menor chave não usada entre os projetos abertos; com todas em uso, a menos usada. Indicadores (não salvo, em execução, erro) têm forma própria além da cor. Editor: indentação detectada pelo arquivo, padrão de 2 espaços; sem quebra visual de linha, exceto Markdown; numeração de linha; fechamento de pares; comentar linha com Ctrl+/; ir para linha com Ctrl+G; fonte JetBrains Mono embutida, tamanho padrão 13.
+Alternativas descartadas: gravar a cor em hexadecimal → envelhece quando a paleta for ajustada.
+Consequências: os valores são mostrados ao Eduardo no mockup estendido antes da aprovação da spec; contraste verificado por teste.
+Custo de reverter: baixo.
+Status: vigente
