@@ -128,6 +128,27 @@ HIPÓTESE:
 
 Consequência para o produto: "troca sem perda de contexto" é viável como encerrar a sessão e retomar a mesma conversa na outra conta, com ação explícita do usuário. Troca automática ao bater o limite é o ponto de maior risco nos termos. A barra de limites do Claude, pelo caminho documentado, só cobre contas com sessão ativa.
 
+## O Kaiser hoje (mapeamento de 2026-11-11, para a D-040)
+
+Fonte: agente de exploração, somente leitura, na máquina do Eduardo. Não reconferido pela sessão principal. Nenhum segredo foi lido.
+
+FATO segundo o mapeamento:
+- É um plugin local do Claude Code, em PowerShell 7 e Markdown, com raiz em `C:\Users\hiper\Downloads\Kaiser` (variável `KAISER_HOME`, definida no `settings.json` do Claude Code). Tem 11 agentes, 15 skills, 9 regras, 4 hooks, scripts que devolvem JSON, memória em Markdown/JSON e um painel web local.
+- Carregamento: marketplace local apontando para a pasta; hooks de SessionStart (injeta regras, time, avisos de falha recorrente, contexto do projeto e da task ativa), de proteção do git (convenção de commit, proibição de co-autor, gate de commit, confirmação de commit e push), de proteção de segredos e de confirmação de escrita em ClickUp e GitHub.
+- Equipe: Ragnar (tech lead), Floki (revisor), Lagertha (front), Ivar (QA), Björn (investigador), Rollo (infra) e especialistas sem nome (PO, segurança, dados, cartógrafo, gestor do ClickUp).
+- Memória: por projeto (`project.json`, `project.md`, conhecimento, tasks com `state.md`, reviews, refinamentos) e geral (falhas da equipe, diário, incidentes, sessões salvas, infraestrutura).
+- Painel "Tervore": página HTML única servida por um servidor local em `http://localhost:7799`, com API JSON; lê `memory\incidentes`, o ClickUp (API) e o GitHub (`gh`); escreve no ClickUp e no GitHub com confirmação na página. Abas: Board, Geopay, Entregues, Pesquisa, Lista, Reviews.
+- Dependências: pwsh 7, git, gh, claude, gcloud, node, Docker; MCPs do GitHub e do ClickUp.
+- Parte do Kaiser é específica do trabalho na Hiperbanco (regras de domínio, convenções do ClickUp, memória, clones de análise, skills de refinamento e banco); parte é genérica (mecanismo de hooks, padrão de memória, processos de review e teste, regras de evidência e esforço, arquitetura do painel).
+- No `settings.json` do Claude Code convivem hooks do Orca e um `cswap` acionado em limite de uso (troca de conta), além da barra de status do Orca.
+
+Consequência para o Mimic:
+- Como os agentes rodam como Claude Code oficial nos terminais (D-031), o Kaiser funciona dentro do Mimic sem mudança, desde que os terminais herdem o ambiente (`KAISER_HOME`, pwsh 7 no PATH).
+- O painel já é um servidor local com API; pode ser exibido dentro do Mimic ou ter os dados lidos pela mesma API.
+- A memória é texto em disco; o Mimic pode mostrar task ativa, estado, equipe, regras e falhas lendo os arquivos, sem duplicar nada.
+- Os hooks do Orca e a barra de status do Orca no `settings.json` rodam também nos terminais do Mimic; quando o Mimic tiver os seus, isso precisa ser decidido.
+- O `cswap` mostra que a troca de conta ao bater o limite já é prática dele hoje; pesa na pergunta sobre troca manual ou automática.
+
 ## Não verificado
 
 Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.
