@@ -1,0 +1,21 @@
+{
+  "_nota": "provisório: semeado por inferência; a tarefa 3 reconcilia os nomes",
+  "estados": [
+    { "nome": "projeto: ativo", "fatia": 2, "grupo": "projeto" },
+    { "nome": "projeto: indisponível", "fatia": 2, "grupo": "projeto" },
+    { "nome": "projeto: em segundo plano com comando", "fatia": 5, "grupo": "projeto" },
+    { "nome": "aba: limpa", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: suja", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: somente leitura por tamanho", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: somente leitura por codificação", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: binária", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: com erro de gravação", "fatia": 6, "grupo": "aba" },
+    { "nome": "aba: em conflito", "fatia": 7, "grupo": "aba" },
+    { "nome": "aba: apagada", "fatia": 7, "grupo": "aba" },
+    { "nome": "terminal: iniciando", "fatia": 5, "grupo": "terminal" },
+    { "nome": "terminal: executando", "fatia": 5, "grupo": "terminal" },
+    { "nome": "terminal: parado", "fatia": 5, "grupo": "terminal" },
+    { "nome": "terminal: encerrado", "fatia": 5, "grupo": "terminal" },
+    { "nome": "terminal: falha ao iniciar", "fatia": 5, "grupo": "terminal" }
+  ]
+}

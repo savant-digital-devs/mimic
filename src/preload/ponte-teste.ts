@@ -49,6 +49,13 @@ export function instalarPonteDeTeste(api: ApiMimic): void {
     mostrarTerminal: (terminalId: string | null): void => exigir().mostrar(terminalId),
     escreverNoTerminal: (terminalId: string, dados: string): void => exigir().escrever(terminalId, dados),
     remontarSessao: (terminalId: string): Promise<string> => exigir().remontar(terminalId),
+    /** Controle do Sistema de teste no principal: quem escolhe a pasta é o teste, nunca um diálogo. */
+    sistema: {
+      proximaPasta: async (caminho: string | null): Promise<void> => void valorDe(await canais().sistemaProximaPasta({ caminho })),
+      segurarSeletor: async (): Promise<void> => void valorDe(await canais().sistemaSegurarSeletor({})),
+      liberarSeletor: async (caminho: string | null): Promise<void> => void valorDe(await canais().sistemaLiberarSeletor({ caminho })),
+      chamadas: async (): Promise<Array<{ acao: string; valor: string }>> => valorDe(await canais().sistemaChamadas({})).chamadas,
+    },
     barradas: async (): Promise<number> => valorDe(await canais().barradas({})).total,
     criarTerminal: async (args: string[]): Promise<{ id: string }> => valorDe(await canais().criarTerminal({ args })),
     encerrarTerminal: async (terminalId: string): Promise<void> => void valorDe(await canais().encerrarTerminal({ terminalId })),
