@@ -1,6 +1,6 @@
 // Vigia: processo auxiliar único, iniciado pelo principal (electron.exe com ELECTRON_RUN_AS_NODE), que existe para
 // garantir que nenhuma árvore de shell sobre quando o principal ou o processo de terminais morre sem avisar.
-// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde, ate}, remover {pid}, varrer {pid},
+// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde, ate, filhosAte?}, remover {pid}, varrer {pid},
 // observar {pid}, desobservar {pid}. `observar(pidDoShell)` vale só para shell registrado com data de criação conferida;
 // o vigia avisa {t:'em-execucao', pid, valor} no primeiro instante e a cada mudança (consulta de 1 s pela lista de
 // processos do console, D-112). `desobservar` responde {t:'desobservado', pid} quando o vigia já não consulta aquele console;
@@ -26,6 +26,8 @@ interface Alvo {
   ate: number;
   /** Já houve uma fotografia depois do registro (com ou sem o processo nela). */
   consultado: boolean;
+  /** Instante em que se sabe que o processo já estava morto (reenvio de queda): limite superior da criação dos filhos. */
+  filhosAte?: number;
 }
 
 const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
@@ -118,7 +120,7 @@ async function encerrarArvores(raizes: Alvo[], motivo: string): Promise<void> {
   }
   const topo = topoDasArvores(
     foto,
-    raizes.map((alvo): Raiz => ({ pid: alvo.pid, criado: alvo.criado, desde: alvo.desde })),
+    raizes.map((alvo): Raiz => ({ pid: alvo.pid, criado: alvo.criado, desde: alvo.desde, ...(alvo.filhosAte !== undefined ? { filhosAte: alvo.filhosAte } : {}) })),
   );
   if (topo.length > 0) await executar(TASKKILL, ['/T', '/F', ...topo.flatMap((pid) => ['/PID', String(pid)])]);
   avisar({ t: 'varreu', motivo, raizes: raizes.length, arvores: topo.length });
@@ -153,7 +155,7 @@ function conferirVivos(): void {
 }
 
 function aoReceber(linha: string): void {
-  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown; desde?: unknown; ate?: unknown };
+  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown; desde?: unknown; ate?: unknown; filhosAte?: unknown };
   try {
     mensagem = JSON.parse(linha) as typeof mensagem;
   } catch {
@@ -166,7 +168,8 @@ function aoReceber(linha: string): void {
       if (mensagem.papel === 'principal' || mensagem.papel === 'terminais' || mensagem.papel === 'shell') {
         const desde = typeof mensagem.desde === 'number' ? mensagem.desde : Date.now() - 2000;
         const ate = typeof mensagem.ate === 'number' ? mensagem.ate : Date.now() + 2000;
-        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined, desde, ate, consultado: false });
+        const filhosAte = typeof mensagem.filhosAte === 'number' ? { filhosAte: mensagem.filhosAte } : {};
+        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined, desde, ate, consultado: false, ...filhosAte });
         // A consulta começa já: quanto antes a fotografia, menor a chance de o processo ter morrido sem data.
         void esperarConsultas();
       }

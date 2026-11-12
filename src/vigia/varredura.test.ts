@@ -21,6 +21,23 @@ describe('topoDasArvores', () => {
     expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }]).sort()).toEqual([20, 21]);
   });
 
+  it('raiz morta com filhosAte (instante sabido da morte): filho criado depois dele é de outro dono e fica de fora', () => {
+    const foto = [
+      { pid: 20, ppid: 10, criado: 2000 },
+      { pid: 21, ppid: 10, criado: 4000 },
+    ];
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0, filhosAte: 3000 }])).toEqual([20]);
+  });
+
+  it('raiz sem data com filhosAte: idem, só filhos criados entre desde e filhosAte', () => {
+    const foto = [
+      { pid: 20, ppid: 10, criado: 2000 },
+      { pid: 21, ppid: 10, criado: 4000 },
+      { pid: 22, ppid: 10, criado: 50 },
+    ];
+    expect(topoDasArvores(foto, [{ pid: 10, criado: undefined, desde: 100, filhosAte: 3000 }])).toEqual([20]);
+  });
+
   it('raiz morta: processo anterior à raiz que aponta para o mesmo PID é de outro dono e fica de fora', () => {
     const foto = [{ pid: 20, ppid: 10, criado: 500 }];
     expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }])).toEqual([]);

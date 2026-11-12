@@ -29,7 +29,6 @@ describe('ObservacaoDosTerminais (lado do supervisor)', () => {
       enviar: (mensagem) => enviadas.push(mensagem),
       vigiaLigado: () => ligado,
       terminal: (id) => terminais.get(id),
-      terminais: () => [...terminais.entries()].map(([id, t]) => ({ id, ...t })),
       log: (codigo) => logs.push(codigo),
       prazoDeDesobservarMs: 1000,
     });

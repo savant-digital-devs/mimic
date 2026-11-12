@@ -13,7 +13,6 @@ export interface DependenciasDaObservacao {
   /** O vigia está de pé para receber e responder. */
   vigiaLigado(): boolean;
   terminal(id: string): TerminalObservavel | undefined;
-  terminais(): Iterable<TerminalObservavel & { id: string }>;
   log(codigo: string): void;
   /** Padrão: 1000 ms. */
   prazoDeDesobservarMs?: number;
