@@ -4,9 +4,9 @@ Registro de R-06.6, feito antes da primeira tela. Fonte dos valores: o mockup ap
 
 Onde os tokens vivem:
 
-- `src/interface/estilo/tokens.ts`: os valores, `PALETA`, `contraste(a, b)` e `misturar(cor, base, proporcao)`. É o que os testes calculam.
+- `src/compartilhado/estilo/tokens.ts`: os valores, `PALETA`, `contraste(a, b)` e `misturar(cor, base, proporcao)`. É o que os testes calculam. Fica em `src/compartilhado` porque o processo principal também calcula cores (a da barra de título); `src/interface/estilo/tokens.ts` reexporta para a interface.
 - `src/interface/estilo/tokens.css`: as mesmas variáveis para a interface. Um teste compara os dois arquivos, valor por valor.
-- `src/interface/estilo/pares-de-contraste.ts`: a tabela única de pares (`PARES`) conferida por `CA-06.4.test.ts` e `CA-06.14.test.ts`, para cada uma das 8 cores e para o destaque neutro.
+- `src/compartilhado/estilo/pares-de-contraste.ts` (reexportado em `src/interface/estilo/`): a tabela única de pares (`PARES`) conferida por `CA-06.4.test.ts` e `CA-06.14.test.ts`, para cada uma das 8 cores e para o destaque neutro.
 
 ## Cor do projeto: uma variável só
 
@@ -111,6 +111,8 @@ Contraste calculado pela fórmula da WCAG 2 (`contraste` em `tokens.ts`). "Antes
 | `--borda-controle` (botão) | `#4a4d57` (`.btn`) | `#6a6d78` | 2,20 sobre `--elevado` | 3,59 sobre `--elevado` | borda de controle com 3:1; o botão passa a usar a mesma borda dos campos |
 | `--alca` | `#33353d` (`.col+.col`) | `#5f6169` | 1,59 sobre `--painel`; 1,64 sobre `--fundo` | 3,14 sobre `--painel`; 3,24 sobre `--fundo` | alça das divisórias com 3:1 (R-06.16, CA-06.14) |
 | exclamação no segmento escolhido | `--aviso` sobre `--pc` (`.seg .ex`) | círculo `--sobre-cor`, sinal `--pc` | 1,04 (Limão) a 1,49 (Coral) | 7,93 (Coral) a 11,33 (Limão); sinal com o mesmo valor | indicador com 3:1 sobre o segmento escolhido; inverte como o triângulo do mockup (`.seg span.on .tri`) |
+| `--titulo-fundo` sem projeto | `--panel` `#0d0d10` (`.tb.neutral`) | `--pc` neutro a 13% sobre `--fundo`: `#202023` | texto 16,61; esmaecido 7,70; borda do seletor 3,76; anel claro 17,67 | texto 13,91; esmaecido 6,45; borda do seletor 3,15; anel claro 14,79 | desvio, não reforço: sem projeto a barra usa o mesmo derivado de `--pc`, que vale o neutro `#c2c4cb`; fica um cinza levemente mais claro que o painel. Todos os pares continuam no mínimo |
+| sigla do projeto indisponível | (não desenhado) | `--texto` sobre `--projeto-inativo-fundo`; traço `--esmaecido` | `--esmaecido` (primeira versão desta página): 3,57 (neutro) a 4,18 (Coral) | 7,69 (neutro) a 9,01 (Coral); traço 3,57 a 4,18 (3:1) | texto do projeto inativo com 4,5:1 (R-06.2, CA-06.4); o indisponível se marca pelo traço e pela dica, não pela cor do texto |
 
 Valores novos, que o mockup não tinha: o destaque neutro (`#c2c4cb`), `--selecao-texto` (`#283041`; texto 11,31, sublinhado de erro 5,42, de aviso 7,95, cursor no pior caso 5,33), as 16 cores do terminal e a separação entre `--sobre` e `--linha-atual` (mesmo valor, usos diferentes). Tamanho do código: o mockup usa 12 px; vale 13 px, o padrão da D-071.
 
@@ -159,7 +161,7 @@ Todo estado selecionado tem um segundo sinal além da cor (R-06.2). O anel de fo
 
 | Componente | Repouso | Sobre | Foco | Pressionado | Selecionado | Desabilitado | Carregando |
 |---|---|---|---|---|---|---|---|
-| ícone de projeto | inativo: fundo `--projeto-inativo-fundo`, sigla `--texto`; marcas de execução e de alerta no canto | contorno 1 px `--borda-controle` e dica com nome e Ctrl+n | anel duplo em volta do ícone | ícone desce 1 px | ativo: fundo `--pc`, sigla `--sobre-cor`, anel de 2 px `--pc` afastado 2 px (segundo sinal: o anel) | indisponível: sigla `--esmaecido`, traço diagonal `--esmaecido` sobre o ícone, dica "indisponível" | anel tracejado `--esmaecido` em volta, girando |
+| ícone de projeto | inativo: fundo `--projeto-inativo-fundo`, sigla `--texto`; marcas de execução e de alerta no canto | contorno 1 px `--borda-controle` e dica com nome e Ctrl+n | anel duplo em volta do ícone | ícone desce 1 px | ativo: fundo `--pc`, sigla `--sobre-cor`, anel de 2 px `--pc` afastado 2 px (segundo sinal: o anel) | indisponível: sigla `--texto` (4,5:1, R-06.2), traço diagonal `--esmaecido` sobre o ícone (3:1) e dica "indisponível" | anel tracejado `--esmaecido` em volta, girando |
 | linha da árvore | texto `--esmaecido`, fundo transparente | fundo `--sobre`, texto `--texto` | anel duplo por dentro da linha | fundo `--elevado` | fundo `--arvore-selecao-fundo`, texto `--texto` peso 500, barra lateral de 2 px `--pc`; detalhe em `--esmaecido` | texto `--fraco` em itálico (arquivo ignorado ou inacessível), sem fundo de sobre | ícone da pasta troca por indicador girando `--esmaecido` |
 | aba | texto `--esmaecido`, fundo `--painel`, fechar `--fraco`, ponto de não salvo `--texto` | fundo `--sobre`, fechar `--texto` | anel duplo por dentro da aba | fundo `--elevado` | ativa: fundo `--aba-ativa-fundo`, texto `--texto` peso 500, sublinhado 2 px `--pc` | não há aba desabilitada: aba de arquivo apagado mostra o nome riscado em `--esmaecido` e a exclamação | indicador girando no lugar do ícone do arquivo |
 | botão | comum: fundo `--elevado`, borda `--borda-controle`, texto `--texto`; primário: fundo e borda `--pc`, texto `--sobre-cor` peso 600 | comum: fundo `--sobre`; primário: borda `--foco` de 1 px | anel duplo | comum: fundo `--painel`; primário: deslocamento de 1 px para baixo | botão de alternar ligado: borda `--pc` e marca "✓" `--pc` | texto `--fraco`, borda `--linha`, cursor padrão, sem sobre | texto mantido, indicador girando à esquerda, bloqueado (R-06.10) |

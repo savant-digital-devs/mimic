@@ -103,6 +103,14 @@ describe('tokens.css e tokens.ts dizem o mesmo', () => {
     }
   });
 
+  it('os módulos de src/compartilhado/estilo não importam de src/interface nem de src/principal', () => {
+    for (const arquivo of ['tokens.ts', 'pares-de-contraste.ts']) {
+      const fonte = readFileSync(resolve('src', 'compartilhado', 'estilo', arquivo), 'utf8');
+      const origens = [...fonte.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]!);
+      expect(origens.filter((origem) => /interface|principal/.test(origem)), arquivo).toEqual([]);
+    }
+  });
+
   it('toda mistura de cor em tokens.css parte de --pc', () => {
     const misturas = [...css.matchAll(/color-mix\(in srgb, (var\(--[\w-]+\))/g)].map((m) => m[1]);
     expect(misturas.length).toBeGreaterThan(0);
@@ -129,7 +137,7 @@ describe('CA-06.4: pares de contraste', () => {
   });
 
   it('os três indicadores (não salvo, em execução, alerta) e o texto do projeto inativo têm linha', () => {
-    for (const marca of ['indicador: não salvo', 'indicador: em execução', 'indicador: alerta', 'projeto inativo']) {
+    for (const marca of ['indicador: não salvo', 'indicador: em execução', 'indicador: alerta', 'projeto inativo', 'projeto indisponível']) {
       expect(doCriterio.some((par) => par.origem.includes(marca)), marca).toBe(true);
     }
     expect(doCriterio.find((par) => par.origem.includes('projeto inativo') && par.minimo === 4.5)?.porCorDeProjeto).toBe(true);
