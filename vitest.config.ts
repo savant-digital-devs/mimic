@@ -14,7 +14,7 @@ export default defineConfig({
     projects: [
       { extends: true, test: { ...comum, name: 'unitario', include: ['src/**/*.test.ts'] } },
       { extends: true, test: { ...comum, name: 'integracao', include: ['testes/integracao/**/*.test.ts'] } },
-      { extends: true, test: { ...comum, name: 'artefato-diario', include: ['testes/artefato-diario/**/*.test.ts'] } },
+      { extends: true, test: { ...comum, name: 'artefato-diario', include: ['testes/artefato-diario/**/*.test.ts'], fileParallelism: false, testTimeout: 120_000, hookTimeout: 120_000 } },
     ],
   },
 });

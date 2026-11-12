@@ -1,12 +1,28 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { app } from 'electron';
+import { lerConfiguracaoDeTeste } from './arquivos/configuracao-de-teste';
+import { escolherPastaDeDados, type ConfiguracaoDeTeste } from './dados/escolher-pasta-de-dados';
 import { instalarBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
+import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 
-// Pasta de dados redirecionada antes do `ready`. O redirecionamento completo por ambiente é da tarefa 10;
-// aqui: MIMIC_PASTA_DADOS (testes) e, em desenvolvimento, %APPDATA%\Mimic-dev (a pasta do uso diário é outra).
-const pastaDados = process.env.MIMIC_PASTA_DADOS ?? (__MIMIC_DEV__ ? join(app.getPath('appData'), 'Mimic-dev') : undefined);
+// Primeira coisa do principal: a pasta de dados, antes do `ready`. O redirecionamento completo por ambiente é da tarefa 10.
+// O arquivo de configuração ao lado do executável só existe na cópia sob teste; em desenvolvimento ele não vale.
+let configuracaoDeTeste: ConfiguracaoDeTeste | undefined;
+try {
+  configuracaoDeTeste = __MIMIC_DEV__ ? undefined : lerConfiguracaoDeTeste(dirname(process.execPath));
+} catch (erro) {
+  console.error(erro instanceof Error ? erro.message : erro);
+  process.exit(2);
+}
+const pastaDados = escolherPastaDeDados({
+  teste: __MIMIC_TESTE__,
+  desenvolvimento: __MIMIC_DEV__,
+  env: process.env,
+  configuracaoDeTeste,
+  appData: app.getPath('appData'),
+});
 if (pastaDados) {
   app.setPath('userData', pastaDados);
   app.setPath('sessionData', join(pastaDados, 'sessao'));
@@ -17,6 +33,7 @@ declararEsquemaApp();
 instalarBloqueios();
 
 void app.whenReady().then(() => {
+  testeDeFumacaDosNativos(app.getPath('userData'));
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela();
 });

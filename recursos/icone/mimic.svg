@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Mimic</title>
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171923"/>
+      <stop offset="1" stop-color="#0a0b10"/>
+    </linearGradient>
+    <linearGradient id="lapide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#454a59"/>
+      <stop offset="1" stop-color="#1b1d26"/>
+    </linearGradient>
+    <radialGradient id="brilho-chao" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#8fa4ff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#8fa4ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="corpo" cx=".38" cy=".25" r=".85">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".3" stop-color="#dde7fb"/>
+      <stop offset=".65" stop-color="#9fb2e4"/>
+      <stop offset="1" stop-color="#5a6db4"/>
+    </radialGradient>
+    <radialGradient id="miolo" cx=".5" cy=".6" r=".5">
+      <stop offset="0" stop-color="#3b4a97" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#3b4a97" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- fundo quadrado escuro de cantos arredondados -->
+  <rect width="256" height="256" rx="56" fill="url(#fundo)"/>
+
+  <!-- lápide em arco, com borda interna e três runas simples -->
+  <path d="M48 232V110a80 80 0 0 1 160 0v122z" fill="url(#lapide)"/>
+  <path d="M66 232V112a62 62 0 0 1 124 0v120" fill="none" stroke="#5d6377" stroke-width="4"/>
+  <g fill="none" stroke="#8189a1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 66v38M100 76l14-9M100 90l14-9"/>
+    <path d="M128 70l11 15-11 15-11-15z"/>
+    <path d="M156 66v38M156 86l-13-19M156 86l13-19"/>
+  </g>
+
+  <!-- brilho no chão sob o slime -->
+  <ellipse cx="128" cy="212" rx="112" ry="32" fill="url(#brilho-chao)"/>
+
+  <!-- slime translúcido prateado-azulado -->
+  <path d="M40 214C34 170 70 126 128 126s94 44 88 88c-2 12-20 14-32 6-11 10-30 10-41 1-11 9-30 9-41-1-12 8-30 6-32-6z"
+        fill="url(#corpo)" fill-opacity=".88" stroke="#e4ebff" stroke-opacity=".55" stroke-width="3"/>
+  <ellipse cx="128" cy="190" rx="70" ry="34" fill="url(#miolo)"/>
+  <path d="M74 178c4-22 20-36 44-40" fill="none" stroke="#ffffff" stroke-opacity=".9" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="164" cy="152" r="6" fill="#ffffff" fill-opacity=".7"/>
+
+  <!-- dois olhos pequenos -->
+  <circle cx="106" cy="188" r="8.5" fill="#1d2457"/>
+  <circle cx="150" cy="188" r="8.5" fill="#1d2457"/>
+  <circle cx="108.6" cy="185" r="2.6" fill="#ffffff"/>
+  <circle cx="152.6" cy="185" r="2.6" fill="#ffffff"/>
+</svg>

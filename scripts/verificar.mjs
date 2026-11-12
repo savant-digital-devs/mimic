@@ -1,9 +1,9 @@
 // Verificação única do Mimic. Roda as etapas em ordem e para na primeira que falhar.
 // `--entrega` acrescenta repetições dos grupos instáveis e a ordem embaralhada no Vitest.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { hashDaPasta } from './apoio/hash.mjs';
 
 const entrega = process.argv.includes('--entrega');
 const node = process.execPath;
@@ -58,31 +58,13 @@ function conferirPulados() {
   return true;
 }
 
-function hashDoArtefato(pasta) {
-  const hash = createHash('sha256');
-  const arquivos = [];
-  const andar = (raiz) => {
-    for (const nome of readdirSync(raiz).sort()) {
-      const caminho = join(raiz, nome);
-      if (statSync(caminho).isDirectory()) andar(caminho);
-      else arquivos.push(caminho);
-    }
-  };
-  andar(pasta);
-  for (const arquivo of arquivos) {
-    hash.update(relative(pasta, arquivo).replace(/\\/g, '/'));
-    hash.update(readFileSync(arquivo));
-  }
-  return hash.digest('hex');
-}
-
 function git(...argumentos) {
   const resultado = spawnSync('git', argumentos, { encoding: 'utf8' });
   return resultado.status === 0 ? resultado.stdout.trim() : '';
 }
 
 function gravarVerificado() {
-  const hashDiario = hashDoArtefato(join('saida', 'build-diario'));
+  const hashDiario = hashDaPasta(join('saida', 'diario'));
   const registro = {
     commit: git('rev-parse', 'HEAD'),
     arvoreLimpa: git('status', '--porcelain') === '',
@@ -95,9 +77,10 @@ function gravarVerificado() {
   return true;
 }
 
-/** Etapa que a tarefa 3 liga: por ora só avisa e segue. */
-const indisponivel = () => {
-  console.log('etapa indisponível até a tarefa 3');
+/** Sem variante adotada (D-096), as etapas do artefato empacotado só rodam com MIMIC_VARIANTE=A|B|C|D. */
+const comVariante = (etapa) => () => {
+  if (process.env.MIMIC_VARIANTE) return etapa();
+  console.log('etapa indisponível: nenhuma variante de empacotamento adotada (D-096); defina MIMIC_VARIANTE para rodá-la');
   return true;
 };
 
@@ -121,10 +104,10 @@ const etapas = [
   { nome: 'licenças', executar: () => npmRun('licencas') },
   { nome: 'unitário', executar: vitest('unitario', entrega ? ['--sequence.shuffle'] : []) },
   { nome: 'build dos dois artefatos', executar: () => npmRun('build') },
-  { nome: 'empacotar', executar: indisponivel },
+  { nome: 'empacotar', executar: comVariante(() => npmRun('empacotar')) },
   { nome: 'integração', executar: vitest('integracao', entrega ? ['--sequence.shuffle'] : []) },
   { nome: 'ponta a ponta', executar: playwright() },
-  { nome: 'artefato de uso diário', executar: indisponivel },
+  { nome: 'artefato de uso diário', executar: comVariante(vitest('artefato-diario')) },
   { nome: 'testes pulados', executar: conferirPulados },
   ...(entrega
     ? GRUPOS_REPETIDOS.map((grupo) => ({

@@ -2,12 +2,18 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { artefatoEmpacotado } from './artefato-empacotado';
 
 export interface OpcoesAbrirMimic {
   /** Reaproveita uma pasta de dados (para reiniciar o Mimic no mesmo teste). Sem ela, cria uma temporária. */
   pastaDados?: string;
   env?: Record<string, string>;
   artefato?: 'teste' | 'diario';
+  /**
+   * Abre o artefato de teste empacotado (saida/teste, pela variante que `npm run empacotar` usou) em vez do build
+   * desempacotado. Só vale com artefato 'teste': o de uso diário é aberto pelo grupo testes/artefato-diario.
+   */
+  empacotado?: boolean;
   /**
    * Prefixos de endereço cuja barragem este teste provoca de propósito. Só as barradas que não
    * casam com algum prefixo vão para o arquivo que a preparação global confere.
@@ -45,9 +51,10 @@ const PREFIXO_REGISTRO = '[mimic-barrada] ';
  */
 export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAberto> {
   const artefato = opcoes.artefato ?? 'teste';
+  if (opcoes.empacotado && artefato !== 'teste') throw new Error('abrirMimic: "empacotado" só vale para o artefato de teste.');
   const pastaBuild = resolve('saida', `build-${artefato}`);
   const principal = join(pastaBuild, 'principal', 'index.cjs');
-  if (!existsSync(principal)) {
+  if (!opcoes.empacotado && !existsSync(principal)) {
     throw new Error(`Não há build do artefato "${artefato}" em ${pastaBuild}. Rode "npm run build" antes.`);
   }
 
@@ -61,10 +68,13 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   }
   Object.assign(env, opcoes.env, { MIMIC_PASTA_DADOS: pastaDados, MIMIC_EXECUCAO_TESTE: execucao });
 
+  const empacotado = opcoes.empacotado ? artefatoEmpacotado('teste') : undefined;
   const app = await electron.launch({
     // O argumento --user-data-dir também chega aos processos filhos do Chromium, o que permite achar sobras.
-    args: [principal, `--user-data-dir=${pastaDados}`],
+    ...(empacotado ? { executablePath: empacotado.executavel } : {}),
+    args: [...(empacotado ? empacotado.argumentos : [principal]), `--user-data-dir=${pastaDados}`],
     env,
+    timeout: 90_000,
   });
 
   const barradas: string[] = [];

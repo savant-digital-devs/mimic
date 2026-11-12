@@ -1,0 +1,79 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { abrirCopia, lerLog } from '../../scripts/apoio/abrir-copia.mjs';
+import { artefatoEmpacotado, type ArtefatoEmpacotado } from '../apoio/artefato-empacotado';
+
+/** Texto de todo o código do aplicativo (o asar é uma concatenação sem compressão; a variante D é uma pasta). */
+function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
+  if (artefato.conteudo.tipo === 'asar') return readFileSync(artefato.conteudo.arquivo, 'latin1');
+  const partes: string[] = [];
+  const andar = (pasta: string): void => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) andar(caminho);
+      else partes.push(readFileSync(caminho, 'latin1'));
+    }
+  };
+  andar(artefato.conteudo.pasta);
+  return partes.join('\n');
+}
+
+// Marcas que só existem com __MIMIC_TESTE__: a ponte de teste e o contador de bloqueios que ela lê.
+const MARCAS_DE_TESTE = ['mimicTeste', '__mimicBloqueios', 'sistema-de-teste'];
+
+const pastas: string[] = [];
+afterEach(() => {
+  while (pastas.length > 0) rmSync(pastas.pop() as string, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+});
+const pasta = (prefixo: string): string => {
+  const criada = mkdtempSync(join(tmpdir(), prefixo));
+  pastas.push(criada);
+  return criada;
+};
+
+describe('CA-G.12: a ponte de teste não existe no artefato de uso diário', () => {
+  it('controle positivo: o artefato de teste contém a marca da ponte (a busca encontra o que existe)', () => {
+    expect(codigoDoAplicativo(artefatoEmpacotado('teste'))).toContain('__mimicBloqueios');
+  });
+
+  it.each(MARCAS_DE_TESTE)('o aplicativo de uso diário não contém "%s"', (marca) => {
+    expect(codigoDoAplicativo(artefatoEmpacotado('diario'))).not.toContain(marca);
+  });
+
+  it('iniciado com MIMIC_TESTE=1 e MIMIC_PASTA_DADOS, o comportamento não muda: a pasta de dados vem só do arquivo ao lado do executável', async () => {
+    const diario = artefatoEmpacotado('diario');
+    const daVariavel = pasta('mimic-ca-g12-variavel-');
+    const doArquivo = pasta('mimic-ca-g12-arquivo-');
+    const copia = await abrirCopia({
+      executavel: diario.executavel,
+      argumentos: diario.argumentos,
+      pastaDados: doArquivo,
+      env: { MIMIC_TESTE: '1', MIMIC_PASTA_DADOS: daVariavel },
+    });
+    try {
+      expect(copia.abriu).toBe(true);
+      expect(copia.titulo).toBe('Mimic');
+      expect(lerLog(doArquivo).some((linha) => linha.evento === 'nativos.carregados')).toBe(true);
+    } finally {
+      await copia.fechar();
+    }
+    // Nada foi gravado na pasta que a variável apontava: a variável foi ignorada.
+    // (O controle de que a variável valeria no artefato de teste está no teste seguinte.)
+    expect(existsSync(join(daVariavel, 'logs'))).toBe(false);
+    expect(readdirSync(daVariavel)).toEqual([]);
+  });
+
+  it('controle positivo: o artefato de teste honra MIMIC_PASTA_DADOS (por isso o diário ignorá-la é uma prova)', async () => {
+    const teste = artefatoEmpacotado('teste');
+    const daVariavel = pasta('mimic-ca-g12-controle-');
+    const copia = await abrirCopia({ executavel: teste.executavel, argumentos: teste.argumentos, pastaDados: daVariavel, configuracao: false, env: { MIMIC_PASTA_DADOS: daVariavel } });
+    try {
+      expect(copia.abriu).toBe(true);
+    } finally {
+      await copia.fechar();
+    }
+    expect(existsSync(join(daVariavel, 'logs', 'mimic.log'))).toBe(true);
+  });
+});
