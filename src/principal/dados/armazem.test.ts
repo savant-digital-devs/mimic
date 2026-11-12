@@ -461,3 +461,37 @@ describe('recuperação com migração', () => {
     expect(lerJson()).toMatchObject({ versaoEsquema: 2, nome: 'velho!' });
   });
 });
+
+describe('principal inválido e .bak de versão mais nova (CA-G.9)', () => {
+  const bakNovo = '{"versaoEsquema":3,"nome":"do futuro","tamanho":2,"recursoNovo":[1]}';
+
+  it('vira "versao-mais-nova", guarda a .corrompido do principal, bloqueia e o .bak fica intacto byte a byte, inclusive na partida seguinte', async () => {
+    gravar('{"versaoEsquema":1,"nome":"x","tam');
+    gravar(bakNovo, `${arquivo}.bak`);
+    const armazem = criar({ agora: () => new Date('2026-11-12T10:00:00.000Z') });
+    const r = await armazem.ler();
+    expect(r).toEqual({ valor: PADRAO, aviso: 'versao-mais-nova', descartados: [] });
+    expect(readFileSync(join(pasta, 'dados.corrompido-2026-11-12T10-00-00-000Z.json'), 'utf8')).toBe('{"versaoEsquema":1,"nome":"x","tam');
+    armazem.alterar((v) => ({ ...v, nome: 'tentativa' }));
+    await armazem.descarregar();
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+    expect(readFileSync(arquivo, 'utf8')).toBe('{"versaoEsquema":1,"nome":"x","tam');
+
+    const segunda = await criar().ler();
+    expect(segunda.aviso).toBe('versao-mais-nova');
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+  });
+
+  it('com a cópia da versão conhecida (.v1), carrega dela, ainda sem gravar nada', async () => {
+    gravar('');
+    gravar(bakNovo, `${arquivo}.bak`);
+    gravar({ versaoEsquema: 1, nome: 'da cópia', tamanho: 4 }, join(pasta, 'dados.v1.json'));
+    const armazem = criar();
+    const r = await armazem.ler();
+    expect(r).toMatchObject({ aviso: 'versao-mais-nova', valor: { nome: 'da cópia' } });
+    armazem.alterar((v) => ({ ...v, nome: 'tentativa' }));
+    await armazem.descarregar();
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+    expect(readFileSync(arquivo, 'utf8')).toBe('');
+  });
+});

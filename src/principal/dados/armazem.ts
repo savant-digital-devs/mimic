@@ -217,18 +217,7 @@ export class Armazem<T extends object> {
       return { valor: this.valor, descartados: analise.descartados };
     }
 
-    if (analise.tipo === 'mais-nova') {
-      // Dados de uma versão que este Mimic não conhece: nunca regravar. Vale a cópia da versão conhecida, se houver.
-      this.bloqueado = true;
-      const copia = await this.lerComTentativas(`${this.base}.v${this.versaoAtual}.json`).catch(() => undefined);
-      const daCopia = copia === undefined ? undefined : this.analisar(copia);
-      if (daCopia?.tipo === 'ok') {
-        this.adotar(daCopia);
-        return { valor: this.valor, aviso: 'versao-mais-nova', descartados: daCopia.descartados };
-      }
-      this.valor = this.padrao;
-      return { valor: this.valor, aviso: 'versao-mais-nova', descartados: [] };
-    }
+    if (analise.tipo === 'mais-nova') return this.lerComoVersaoMaisNova();
 
     // Inválido: tenta a cópia da última leitura boa. Ausente é undefined; preso ou ilegível nas 3 tentativas lança.
     let bak: Buffer | undefined;
@@ -249,12 +238,32 @@ export class Armazem<T extends object> {
       else await this.gravarAgora();
       return { valor: this.valor, aviso: 'recuperado', descartados: doBak.descartados };
     }
+    if (doBak?.tipo === 'mais-nova') {
+      // A última leitura boa é de uma versão mais nova: o .bak nunca pode ser regravado (CA-G.9). Guarda o principal inválido
+      // e segue como versão mais nova, bloqueado.
+      await this.guardarCorrompido(bytes);
+      return this.lerComoVersaoMaisNova();
+    }
 
     // Sem a cópia .corrompido o original inválido não pode ser sobrescrito.
     if (!(await this.guardarCorrompido(bytes))) this.bloqueado = true;
     this.valor = this.padrao;
     this.extras = {};
     return { valor: this.valor, aviso: 'reiniciado', descartados: [] };
+  }
+
+  /** Dados de uma versão que este Mimic não conhece: nunca regravar nada. Vale a cópia da versão conhecida, se houver. */
+  private async lerComoVersaoMaisNova(): Promise<Leitura<T>> {
+    this.bloqueado = true;
+    const copia = await this.lerComTentativas(`${this.base}.v${this.versaoAtual}.json`).catch(() => undefined);
+    const daCopia = copia === undefined ? undefined : this.analisar(copia);
+    if (daCopia?.tipo === 'ok') {
+      this.adotar(daCopia);
+      return { valor: this.valor, aviso: 'versao-mais-nova', descartados: daCopia.descartados };
+    }
+    this.valor = this.padrao;
+    this.extras = {};
+    return { valor: this.valor, aviso: 'versao-mais-nova', descartados: [] };
   }
 
   /** A cópia da versão anterior vem antes de qualquer gravação. Sem ela nada é tocado. */

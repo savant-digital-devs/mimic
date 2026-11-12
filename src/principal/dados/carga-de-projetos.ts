@@ -27,17 +27,20 @@ function sobrepoe(a: string, b: string): boolean {
   return longo.startsWith(`${curto}\\`);
 }
 
-interface Referencias {
-  caminhos: string[];
-  chaves: string[];
+interface ReferenciaDePasta {
+  caminho: string;
+  chave: string | null;
 }
-const referenciasDe = (projeto: ProjetoGravado): Referencias => ({
-  caminhos: projeto.pastas.map((p) => comparavel(p.caminho)),
-  chaves: projeto.pastas.flatMap((p) => (p.ultimaChave === null ? [] : [comparavel(p.ultimaChave)])),
-});
-/** Mesma pasta ou aninhada: pelo caminho de exibição sem caixa ou pela `ultimaChave` (D-107). */
-const conflitam = (a: Referencias, b: Referencias): boolean =>
-  a.caminhos.some((x) => b.caminhos.some((y) => sobrepoe(x, y))) || a.chaves.some((x) => b.chaves.some((y) => sobrepoe(x, y)));
+type Referencias = ReferenciaDePasta[];
+const referenciasDe = (projeto: ProjetoGravado): Referencias =>
+  projeto.pastas.map((p) => ({ caminho: comparavel(p.caminho), chave: p.ultimaChave === null ? null : comparavel(p.ultimaChave) }));
+/**
+ * Mesma pasta ou aninhada, em níveis (D-107; na carga não há chave atual): com `ultimaChave` dos dois lados, só as chaves valem;
+ * senão, o caminho de exibição sem caixa. Assim a carga concorda com `abrirCaminho` mesmo com unidade remapeada.
+ */
+const pastasConflitam = (a: ReferenciaDePasta, b: ReferenciaDePasta): boolean =>
+  a.chave !== null && b.chave !== null ? sobrepoe(a.chave, b.chave) : sobrepoe(a.caminho, b.caminho);
+const conflitam = (a: Referencias, b: Referencias): boolean => a.some((x) => b.some((y) => pastasConflitam(x, y)));
 
 /**
  * Regra única da cor (vale nas tarefas 5, 7 e 15): projeto aberto com cor nula recebe a menor cor livre entre as cores válidas

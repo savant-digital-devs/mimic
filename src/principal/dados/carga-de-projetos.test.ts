@@ -107,6 +107,22 @@ describe('sanearProjetos: aberto', () => {
     expect(r.descartados).toEqual(['projetos[1].aberto']);
   });
 
+  it('D-107: mesmo caminho de exibição com ultimaChave diferentes (unidade remapeada) NÃO conflita', () => {
+    const r = sanearProjetos(lista([projeto('a', { caminhos: ['Z:\\proj'], chaves: ['C:\\um\\proj'] }), projeto('b', { cor: 'c2', caminhos: ['z:\\PROJ'], chaves: ['D:\\outro\\proj'] })]), []);
+    expect(r.projetos.projetos.map((p) => p.aberto)).toEqual([true, true]);
+    expect(r.mudou).toBe(false);
+  });
+
+  it('D-107: caminhos aninhados com ultimaChave sem relação NÃO conflitam (as chaves valem)', () => {
+    const r = sanearProjetos(lista([projeto('a', { caminhos: ['Z:\\proj'], chaves: ['C:\\um'] }), projeto('b', { cor: 'c2', caminhos: ['Z:\\proj\\sub'], chaves: ['D:\\dois'] })]), []);
+    expect(r.mudou).toBe(false);
+  });
+
+  it('D-107: só um lado com ultimaChave → compara o caminho de exibição, sem caixa', () => {
+    const r = sanearProjetos(lista([projeto('a', { caminhos: ['C:\\Codigo\\X'], chaves: ['C:\\codigo\\x'] }), projeto('b', { cor: 'c2', caminhos: ['c:\\codigo\\x'] })]), []);
+    expect(r.projetos.projetos.map((p) => p.aberto)).toEqual([true, false]);
+  });
+
   it('mesma pasta num aberto e num fechado não é conflito', () => {
     const r = sanearProjetos(lista([projeto('a', { aberto: false }), projeto('b', { cor: 'c2', caminhos: ['C:\\codigo\\a'] })]), []);
     expect(r.mudou).toBe(false);
