@@ -54,6 +54,8 @@ interface Vivo {
   /** Chave canônica da última verificação disponível desta geração; `null` fora de `disponivel`. */
   chave: string | null;
   /** Cresce a cada verificação ou marcação; resultado de geração antiga é descartado (I-9). */
+  /** Caminho real com a caixa gravada em disco (para `raizDe`); `null` fora de `disponivel`. */
+  real: string | null;
   geracao: number;
   /** Verificação em andamento (cada uma limitada a 2 s pela sonda). */
   pendente: Promise<void> | null;
@@ -79,6 +81,7 @@ export class ServicoDeProjetos {
   /** R-01.7: o ativo da partida ainda pode ser trocado pelo primeiro disponível? */
   private escolhaDaPartidaPendente = false;
   private usuarioTrocou = false;
+  private geracoes = 0;
 
   constructor(private readonly deps: DependenciasDoServico) {
     this.dados = deps.inicial;
@@ -115,13 +118,13 @@ export class ServicoDeProjetos {
     return [...this.descartadosAtuais];
   }
 
-  /** Caminho real (a chave canônica) da pasta, só de projeto aberto e disponível. */
+  /** Caminho real da pasta, com a caixa gravada em disco (da sonda), só de projeto aberto e disponível. */
   raizDe(projetoId: string, pastaId: string): string | null {
     const projeto = this.aberto(projetoId);
     const vivo = this.vivos.get(projetoId);
     if (!projeto || !vivo || vivo.estado !== 'disponivel') return null;
     if (!projeto.pastas.some((p) => p.id === pastaId)) return null;
-    return vivo.chave;
+    return vivo.real;
   }
 
   // ——— Partida (R-01.7, R-01.10) ———
@@ -150,7 +153,7 @@ export class ServicoDeProjetos {
 
     this.escolhaDaPartidaPendente = true;
     this.usuarioTrocou = false;
-    for (const p of abertos) this.vivos.set(p.id, { estado: 'verificando', codigo: null, chave: null, geracao: 0, pendente: null });
+    for (const p of abertos) this.vivos.set(p.id, { estado: 'verificando', codigo: null, chave: null, real: null, geracao: this.novaGeracao(), pendente: null });
     const verificacoes = abertos.map((p) => this.verificar(p.id, false));
     this.emitir();
     await Promise.all(verificacoes);
@@ -174,8 +177,8 @@ export class ServicoDeProjetos {
     const exibicaoPedida = normalizarParaExibicao(caminho);
     // Em paralelo com a sonda: aquece o cache da letra (D-110). O tipo que vale é o da chave, pedido depois.
     void this.deps.tipoDeUnidade(exibicaoPedida).catch(() => undefined);
-    await this.esperarVerificacoes();
-    const r = await this.verificarPelaSonda(caminho);
+    // A sonda do caminho novo corre junto com a espera das verificações em andamento; a decisão vem depois das duas.
+    const [r] = await Promise.all([this.verificarPelaSonda(caminho), this.esperarVerificacoes()]);
     if (r.estado === 'indisponivel') {
       this.avisarLeitura(exibicaoPedida, r.codigo);
       return ok(null);
@@ -197,18 +200,19 @@ export class ServicoDeProjetos {
     const fechado = this.dados.projetos.find((p) => !p.aberto && p.pastas.some((pasta) => relacaoEntrePastas(nova, this.referenciaGravada(pasta)) === 'igual'));
     let projeto: ProjetoGravado;
     if (fechado) {
-      // Reabre com nome e cor guardados (D-064), no fim da barra.
+      // Reabre com nome e cor guardados (D-064), no fim da barra. O caminho escolhido agora passa a valer: o gravado pode ser
+      // de uma unidade remapeada ou de um `subst` que não existe mais, e a próxima partida o verificaria.
       const [primeira, ...demais] = fechado.pastas;
       projeto = {
         ...fechado,
         aberto: true,
         cor: fechado.cor ?? proximaCor(coresAbertas),
-        pastas: primeira ? [{ ...primeira, ultimaChave: r.chave }, ...demais] : [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
+        pastas: primeira ? [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] : [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
       };
     } else {
       projeto = {
         id: this.deps.novoId(),
-        nomeExibicao: nomeSeguro(win32.basename(r.exibicao), r.chave),
+        nomeExibicao: nomeSeguro(win32.basename(r.exibicao), r.real),
         cor: proximaCor(coresAbertas),
         aberto: true,
         interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null },
@@ -216,18 +220,18 @@ export class ServicoDeProjetos {
         config: {},
       };
     }
-    this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, geracao: 0, pendente: null });
+    this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
     this.usuarioTrocou = true;
     this.gravar({ ...this.dados, projetoAtivoId: projeto.id, projetos: [...this.dados.projetos.filter((p) => p.id !== projeto.id), projeto] });
-    await this.avisarUnidade(r.chave);
+    // Fora da fila: o aviso da D-110 é informativo e não segura abrir (até 2 s de `powershell.exe`).
+    void this.avisarUnidade(r.chave);
     return ok({ projetoId: projeto.id });
   }
 
   private async localizarAgora(id: string, caminho: string): Promise<Resultado<void>> {
     const exibicaoPedida = normalizarParaExibicao(caminho);
     void this.deps.tipoDeUnidade(exibicaoPedida).catch(() => undefined);
-    await this.esperarVerificacoes();
-    const r = await this.verificarPelaSonda(caminho);
+    const [r] = await Promise.all([this.verificarPelaSonda(caminho), this.esperarVerificacoes()]);
     if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
     if (r.estado === 'indisponivel') {
       this.avisarLeitura(exibicaoPedida, r.codigo);
@@ -240,13 +244,13 @@ export class ServicoDeProjetos {
       return ok(undefined);
     }
     const vivo = this.vivos.get(id);
-    if (vivo) Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave, geracao: vivo.geracao + 1, pendente: null });
+    if (vivo) Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
     this.alterarProjeto(id, (p) => {
       const [primeira, ...demais] = p.pastas;
       if (!primeira) return p;
       return { ...p, pastas: [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] };
     });
-    await this.avisarUnidade(r.chave);
+    void this.avisarUnidade(r.chave);
     return ok(undefined);
   }
 
@@ -344,20 +348,26 @@ export class ServicoDeProjetos {
   marcarIndisponivel(id: string, codigo: CodigoErro): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
     const vivo = this.vivos.get(id);
-    if (vivo) Object.assign(vivo, { estado: 'indisponivel', codigo: comMotivo(codigo), chave: null, geracao: vivo.geracao + 1, pendente: null });
+    if (vivo) Object.assign(vivo, { estado: 'indisponivel', codigo: comMotivo(codigo), chave: null, real: null, geracao: this.novaGeracao(), pendente: null });
     this.emitir();
     return Promise.resolve(ok(undefined));
   }
 
   // ——— Verificação ———
 
+  /** Geração única do serviço (I-9): nunca se repete, nem depois de fechar e reabrir um projeto. */
+  private novaGeracao(): number {
+    this.geracoes += 1;
+    return this.geracoes;
+  }
+
   private verificar(id: string, emitir: boolean): Promise<void> {
     const projeto = this.aberto(id);
     const vivo = this.vivos.get(id);
     const caminho = projeto?.pastas[0]?.caminho;
     if (!vivo || caminho === undefined) return Promise.resolve();
-    const geracao = vivo.geracao + 1;
-    Object.assign(vivo, { estado: 'verificando', codigo: null, chave: null, geracao });
+    const geracao = this.novaGeracao();
+    Object.assign(vivo, { estado: 'verificando', codigo: null, chave: null, real: null, geracao });
     const pendente = this.verificarPelaSonda(caminho).then((r) => this.aplicarVerificacao(id, geracao, r));
     vivo.pendente = pendente;
     if (emitir) this.emitir();
@@ -370,32 +380,48 @@ export class ServicoDeProjetos {
     if (!vivo || vivo.geracao !== geracao) return;
     vivo.pendente = null;
     if (r.estado === 'indisponivel') {
-      Object.assign(vivo, { estado: 'indisponivel', codigo: comMotivo(r.codigo), chave: null });
+      Object.assign(vivo, { estado: 'indisponivel', codigo: comMotivo(r.codigo), chave: null, real: null });
       this.decidirAtivoDaPartida();
       this.emitir();
       return;
     }
-    if (this.naPastaDeDados(this.referenciaVerificada(r))) {
+    const verificada = this.referenciaVerificada(r);
+    if (this.naPastaDeDados(verificada)) {
       // A chave real é a pasta de dados do Mimic (junção, `subst`): fecha e conta como dado descartado.
-      const indice = this.dados.projetos.findIndex((p) => p.id === id);
-      this.acusar(`projetos[${indice}].aberto`);
-      this.vivos.delete(id);
-      const ordem = this.abertos().map((p) => p.id);
-      const posicao = ordem.indexOf(id);
-      const ativo = this.dados.projetoAtivoId === id ? (ordem[posicao + 1] ?? ordem[posicao - 1] ?? null) : this.dados.projetoAtivoId;
-      this.gravar({ ...this.dados, projetoAtivoId: ativo, projetos: this.dados.projetos.map((p) => (p.id === id ? { ...p, aberto: false } : p)) }, false);
+      this.fecharPorConflito(id);
       this.decidirAtivoDaPartida();
       this.emitir();
       return;
     }
-    Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave });
+    Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real });
     const pasta = this.aberto(id)?.pastas[0];
     if (pasta && pasta.ultimaChave !== r.chave) {
       // D-107: a última chave conhecida é gravada a cada verificação disponível.
       this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((x, i) => (i === 0 ? { ...x, ultimaChave: r.chave } : x)) }), false);
     }
+    // R-01.3: dois abertos cuja chave só agora se revela igual ou aninhada (gravados por caminhos de texto diferentes) não
+    // ficam os dois; fecha o mais à direita na barra, como a carga faria (D-115), e acusa em descartados.
+    for (;;) {
+      const ordem = this.abertos().map((p) => p.id);
+      const outro = this.abertos().find((p) => p.id !== id && this.relacaoCom(verificada, p) !== null);
+      if (!outro) break;
+      const vitima = ordem.indexOf(outro.id) > ordem.indexOf(id) ? outro.id : id;
+      this.fecharPorConflito(vitima);
+      if (vitima === id) break;
+    }
     this.decidirAtivoDaPartida();
     this.emitir();
+  }
+
+  /** Fecha sem ação do usuário (pasta de dados, mesma pasta de outro aberto): acusa em descartados e acerta o ativo (D-104). */
+  private fecharPorConflito(id: string): void {
+    const indice = this.dados.projetos.findIndex((p) => p.id === id);
+    this.acusar(`projetos[${indice}].aberto`);
+    this.vivos.delete(id);
+    const ordem = this.abertos().map((p) => p.id);
+    const posicao = ordem.indexOf(id);
+    const ativo = this.dados.projetoAtivoId === id ? (ordem[posicao + 1] ?? ordem[posicao - 1] ?? null) : this.dados.projetoAtivoId;
+    this.gravar({ ...this.dados, projetoAtivoId: ativo, projetos: this.dados.projetos.map((p) => (p.id === id ? { ...p, aberto: false } : p)) }, false);
   }
 
   /**
@@ -469,9 +495,12 @@ export class ServicoDeProjetos {
     return relacao === 'igual' || relacao === 'dentro';
   }
 
-  /** O caminho gravado tem de passar no esquema (absoluto e não raiz): a raiz de uma unidade `subst` grava a pasta real. */
+  /**
+   * O caminho gravado tem de passar no esquema (absoluto e não raiz): a raiz de uma unidade `subst` grava a pasta real, com a
+   * caixa do disco.
+   */
   private caminhoGravavel(r: Extract<ResultadoDaVerificacao, { estado: 'disponivel' }>): string {
-    return win32.parse(r.exibicao).root === r.exibicao ? normalizarParaExibicao(r.chave) : r.exibicao;
+    return win32.parse(r.exibicao).root === r.exibicao ? r.real : r.exibicao;
   }
 
   // ——— Avisos e log ———
@@ -522,9 +551,10 @@ export class ServicoDeProjetos {
   }
 
   private ativarInterno(id: string): void {
+    // Ativar o próprio ativo não é troca: a escolha da partida (R-01.7) continua valendo.
+    if (this.dados.projetoAtivoId === id) return;
     this.usuarioTrocou = true;
     this.escolhaDaPartidaPendente = false;
-    if (this.dados.projetoAtivoId === id) return;
     this.gravar({ ...this.dados, projetoAtivoId: id });
   }
 

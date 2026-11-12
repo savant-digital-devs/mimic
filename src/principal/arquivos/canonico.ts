@@ -45,7 +45,16 @@ export function caminhoRealNativo(caminho: string): Promise<string> {
  * e nomes curtos 8.3 já expandidos), comparado sem diferenciar caixa. Rejeita se o caminho não existe.
  */
 export async function chaveCanonica(caminho: string): Promise<string> {
-  return chaveDeCaminhoReal(await caminhoRealNativo(resolve(semPrefixo(caminho))));
+  return (await resolverCanonico(caminho)).chave;
+}
+
+/**
+ * Chave canônica (sem caixa, para comparar) e caminho real exato (com a caixa gravada em disco, para usar como raiz) de um
+ * caminho que existe, numa só resolução pelo sistema. Rejeita se o caminho não existe.
+ */
+export async function resolverCanonico(caminho: string): Promise<{ chave: string; real: string }> {
+  const real = await caminhoRealNativo(resolve(semPrefixo(caminho)));
+  return { chave: chaveDeCaminhoReal(real), real: caminhoExato(real) };
 }
 
 /** Forma para mostrar ao usuário: sem prefixo `\\?\`, barras invertidas, sem barra final, letra da unidade maiúscula. */

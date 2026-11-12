@@ -17,7 +17,7 @@ export const MensagemASonda = z.discriminatedUnion('tipo', [
 export type MensagemASonda = z.infer<typeof MensagemASonda>;
 
 export const ResultadoDaVerificacaoEsquema = z.discriminatedUnion('estado', [
-  z.strictObject({ estado: z.literal('disponivel'), chave: caminho, exibicao: caminho }),
+  z.strictObject({ estado: z.literal('disponivel'), chave: caminho, exibicao: caminho, real: caminho }),
   z.strictObject({ estado: z.literal('indisponivel'), codigo: z.enum(CODIGOS_DE_ERRO) }),
 ]);
 

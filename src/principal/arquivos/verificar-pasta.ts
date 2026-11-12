@@ -2,10 +2,10 @@
 // uma pasta de rede inalcançável prende a chamada de disco aqui, nunca no principal.
 import { opendir, stat } from 'node:fs/promises';
 import type { CodigoErro } from '../../compartilhado/erros';
-import { chaveCanonica, normalizarParaExibicao } from './canonico';
+import { normalizarParaExibicao, resolverCanonico } from './canonico';
 import { codigoDeErroDeDisco } from './erro-de-disco';
 
-export type ResultadoDaVerificacao = { estado: 'disponivel'; chave: string; exibicao: string } | { estado: 'indisponivel'; codigo: CodigoErro };
+export type ResultadoDaVerificacao = { estado: 'disponivel'; chave: string; exibicao: string; real: string } | { estado: 'indisponivel'; codigo: CodigoErro };
 
 /**
  * A pasta existe, é pasta e dá para listar? Resolve a chave canônica (junção, `subst`, nome curto), confere com `stat`
@@ -14,7 +14,7 @@ export type ResultadoDaVerificacao = { estado: 'disponivel'; chave: string; exib
  */
 export async function verificarPasta(caminho: string): Promise<ResultadoDaVerificacao> {
   try {
-    const chave = await chaveCanonica(caminho);
+    const { chave, real } = await resolverCanonico(caminho);
     if (!(await stat(caminho)).isDirectory()) return { estado: 'indisponivel', codigo: 'NAO_ENCONTRADO' };
     const pasta = await opendir(caminho, { bufferSize: 1 });
     try {
@@ -22,7 +22,7 @@ export async function verificarPasta(caminho: string): Promise<ResultadoDaVerifi
     } finally {
       await pasta.close();
     }
-    return { estado: 'disponivel', chave, exibicao: normalizarParaExibicao(caminho) };
+    return { estado: 'disponivel', chave, exibicao: normalizarParaExibicao(caminho), real };
   } catch (erro) {
     return { estado: 'indisponivel', codigo: await codigoDeErroDeDisco(erro) };
   }

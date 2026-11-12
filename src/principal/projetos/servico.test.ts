@@ -22,7 +22,13 @@ function exibicaoDe(caminho: string): string {
   const c = caminho.replace(/\//g, '\\');
   return (c.length > 3 && c.endsWith('\\') ? c.slice(0, -1) : c).replace(/^[a-z]:/, (u) => u.toUpperCase());
 }
-const disponivel = (caminho: string, chave = chaveDe(caminho)): ResultadoDaVerificacao => ({ estado: 'disponivel', chave, exibicao: exibicaoDe(caminho) });
+/** `real` é o caminho real com a caixa gravada em disco; por padrão, o próprio caminho pedido. */
+const disponivel = (caminho: string, chave = chaveDe(caminho), real = exibicaoDe(caminho)): ResultadoDaVerificacao => ({
+  estado: 'disponivel',
+  chave,
+  exibicao: exibicaoDe(caminho),
+  real,
+});
 const indisponivel = (codigo: 'NAO_ENCONTRADO' | 'ACESSO_NEGADO' | 'TEMPO_ESGOTADO'): ResultadoDaVerificacao => ({ estado: 'indisponivel', codigo });
 
 interface Segurado {
@@ -151,11 +157,13 @@ describe('recusas ao abrir (R-01.4, D-113)', () => {
     expect(m.servico.visao().ativoId).toBe('loja');
   });
 
-  it('a raiz de uma unidade cuja chave é uma pasta de verdade (subst) não é raiz de disco', async () => {
-    m.sonda.sempre('Z:\\', disponivel('Z:\\', 'c:\\codigo\\outro'));
+  it('a raiz de uma unidade cuja chave é uma pasta de verdade (subst) não é raiz de disco; grava a pasta real com a caixa do disco', async () => {
+    m.sonda.sempre('Z:\\', disponivel('Z:\\', 'c:\\codigo\\outro', 'C:\\Codigo\\Outro'));
     const r = await m.servico.abrirCaminho('Z:\\');
     expect(r.ok && r.valor).toEqual({ projetoId: 'novo1' });
     expect(textos(m)).toEqual([]);
+    expect(doProjeto(m, 'novo1')).toMatchObject({ nome: 'Outro', caminho: 'C:\\Codigo\\Outro' });
+    expect(ultimoGravado(m).projetos.find((p) => p.id === 'novo1')?.pastas[0]?.caminho).toBe('C:\\Codigo\\Outro');
   });
 
   it('proj-outro, ao lado de proj, abre', async () => {
@@ -220,7 +228,7 @@ describe('localizar pasta (R-01.11, CA-01.6)', () => {
     expect(doProjeto(m, 'api')).toMatchObject({ id: 'api', nome: 'Api', cor: 'c5', estado: 'disponivel', motivo: null, caminho: 'D:\\movida\\api' });
     const gravado = ultimoGravado(m);
     expect(gravado.projetos.find((p) => p.id === 'api')?.pastas[0]).toMatchObject({ caminho: 'D:\\movida\\api', ultimaChave: 'd:\\movida\\api' });
-    expect(m.servico.raizDe('api', 'api-pasta')).toBe('d:\\movida\\api');
+    expect(m.servico.raizDe('api', 'api-pasta')).toBe('D:\\movida\\api');
   });
 
   it('pasta sem leitura não muda nada e avisa', async () => {
@@ -316,8 +324,20 @@ describe('leitura e tipo da unidade ao abrir', () => {
     m.tipoDeUnidade.mockImplementation(() => Promise.resolve(tipo));
     const r = await m.servico.abrirCaminho('E:\\pendrive\\proj');
     expect(r).toEqual({ ok: true, valor: { projetoId: 'novo1' } });
-    expect(m.avisos).toEqual([{ nivel: 'aviso', texto: 'Pasta em rede ou removível: a atualização automática pode falhar' }]);
+    await vi.waitFor(() => expect(m.avisos).toEqual([{ nivel: 'aviso', texto: 'Pasta em rede ou removível: a atualização automática pode falhar' }]));
     expect(m.tipoDeUnidade).toHaveBeenCalledWith('e:\\pendrive\\proj');
+  });
+
+  it('o tipo da unidade não segura abrir nem a fila: o aviso chega depois', async () => {
+    const m = montar();
+    await m.servico.iniciar();
+    let responder: (tipo: 'rede') => void = () => undefined;
+    m.tipoDeUnidade.mockImplementation(() => new Promise((r) => (responder = r)));
+    expect(await m.servico.abrirCaminho('E:\\a')).toEqual({ ok: true, valor: { projetoId: 'novo1' } });
+    expect(await m.servico.abrirCaminho('E:\\b')).toEqual({ ok: true, valor: { projetoId: 'novo3' } });
+    expect(m.avisos).toEqual([]);
+    responder('rede');
+    await vi.waitFor(() => expect(textos(m)).toContain('Pasta em rede ou removível: a atualização automática pode falhar'));
   });
 
   it('unidade desconhecida abre sem aviso e vai ao log sem caminho', async () => {
@@ -325,8 +345,8 @@ describe('leitura e tipo da unidade ao abrir', () => {
     await m.servico.iniciar();
     m.tipoDeUnidade.mockImplementation(() => Promise.resolve('desconhecida'));
     expect(await m.servico.abrirCaminho('C:\\codigo\\loja')).toEqual({ ok: true, valor: { projetoId: 'novo1' } });
+    await vi.waitFor(() => expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ origem: 'projetos', codigo: 'projetos.unidade_desconhecida' })));
     expect(m.avisos).toEqual([]);
-    expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ origem: 'projetos', codigo: 'projetos.unidade_desconhecida' }));
     expect(JSON.stringify(vi.mocked(registrar).mock.calls)).not.toContain('codigo\\\\loja');
   });
 });
@@ -345,6 +365,47 @@ describe('fechar e reabrir (R-01.8, D-104, CA-01.10)', () => {
     expect(doProjeto(m, 'x')).toMatchObject({ nome: 'Loja', cor: 'c4', estado: 'disponivel' });
     expect(m.servico.visao().ativoId).toBe('x');
     expect(ultimoGravado(m).projetos.map((p) => p.id)).toEqual(['api', 'x']);
+  });
+
+  it('reabrir um fechado reconhecido pela chave grava o caminho escolhido agora (unidade remapeada)', async () => {
+    const m = montar({ projetos: [projeto('api', 'C:\\codigo\\api'), projeto('loja', 'Z:\\loja', { aberto: false, nomeExibicao: 'Loja', cor: 'c4', ultimaChave: 'c:\\codigo\\loja' })] });
+    await m.servico.iniciar();
+    expect(await m.servico.abrirCaminho('C:\\codigo\\loja')).toEqual({ ok: true, valor: { projetoId: 'loja' } });
+    expect(doProjeto(m, 'loja')).toMatchObject({ nome: 'Loja', cor: 'c4', caminho: 'C:\\codigo\\loja', estado: 'disponivel' });
+    const pasta = ultimoGravado(m).projetos.find((p) => p.id === 'loja')?.pastas[0];
+    expect(pasta).toMatchObject({ id: 'loja-pasta', caminho: 'C:\\codigo\\loja', ultimaChave: 'c:\\codigo\\loja' });
+  });
+
+  it('um resultado de antes de fechar não vale depois de reabrir e "Tentar de novo" (geração única do serviço)', async () => {
+    const sonda = new SondaFalsa();
+    const antigo = sonda.segurar('C:\\a');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b')] });
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    await m.servico.fechar('a');
+    expect(await m.servico.abrirCaminho('C:\\a')).toEqual({ ok: true, valor: { projetoId: 'a' } });
+    const novo = sonda.segurar('C:\\a');
+    const tentativa = m.servico.tentarDeNovo('a');
+    antigo.soltar(indisponivel('NAO_ENCONTRADO'));
+    await partida;
+    expect(doProjeto(m, 'a')?.estado).toBe('verificando');
+    novo.soltar(disponivel('C:\\a'));
+    await tentativa;
+    expect(doProjeto(m, 'a')?.estado).toBe('disponivel');
+  });
+
+  it('o resultado de uma verificação que chega depois de fechar é ignorado', async () => {
+    const sonda = new SondaFalsa();
+    const segurado = sonda.segurar('C:\\a');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b')] });
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    await m.servico.fechar('a');
+    const gravacoes = m.alterar.mock.calls.length;
+    segurado.soltar(disponivel('C:\\a'));
+    await partida;
+    expect(ids(m)).toEqual(['b']);
+    expect(m.alterar.mock.calls.length).toBe(gravacoes);
   });
 
   it('fechar o ativo do meio ativa o seguinte; o último ativa o anterior; o único deixa nenhum', async () => {
@@ -414,7 +475,44 @@ describe('fechar e reabrir (R-01.8, D-104, CA-01.10)', () => {
 });
 
 describe('partida (R-01.7, R-01.10)', () => {
-  it('@tempo um projeto que responde em 10 ms fica disponível sem esperar outro que esgota o tempo em 2 s', async () => {
+  it.each([
+    ['a mesma pasta', 'c:\\a'],
+    ['uma pasta dentro dela', 'c:\\a\\sub'],
+  ])('dois abertos cuja chave só se revela na verificação como %s: fecha o mais à direita e acusa em descartados', async (_nome, chave) => {
+    const m = montar({ projetos: [projeto('a', 'C:\\a', { cor: 'c1' }), projeto('b', 'C:\\atalho', { cor: 'c2' }), projeto('c', 'C:\\c', { cor: 'c3' })], ativo: 'b' });
+    m.sonda.sempre('C:\\atalho', disponivel('C:\\atalho', chave));
+    await m.servico.iniciar();
+    expect(ids(m)).toEqual(['a', 'c']);
+    expect(m.servico.descartados()).toEqual(['projetos[1].aberto']);
+    expect(m.servico.visao().ativoId).toBe('c');
+    expect(ultimoGravado(m).projetos.find((p) => p.id === 'b')?.aberto).toBe(false);
+  });
+
+  it('o da direita verificado antes do da esquerda também é o fechado', async () => {
+    const sonda = new SondaFalsa();
+    const esquerda = sonda.segurar('C:\\atalho');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\atalho', { cor: 'c1' }), projeto('b', 'C:\\b', { cor: 'c2' })], ativo: 'a' });
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    esquerda.soltar(disponivel('C:\\atalho', 'c:\\b'));
+    await partida;
+    expect(ids(m)).toEqual(['a']);
+    expect(m.servico.descartados()).toEqual(['projetos[1].aberto']);
+  });
+
+  it('ativar o próprio ativo durante a partida não conta como troca do usuário', async () => {
+    const sonda = new SondaFalsa();
+    const segurado = sonda.segurar('C:\\c');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b'), projeto('c', 'C:\\c')], ativo: 'c' });
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    await m.servico.ativar('c');
+    segurado.soltar(indisponivel('NAO_ENCONTRADO'));
+    await partida;
+    expect(m.servico.visao().ativoId).toBe('a');
+  });
+
+  it('um projeto que responde em 10 ms fica disponível sem esperar outro que esgota o tempo em 2 s', async () => {
     vi.useFakeTimers();
     const sonda = new SondaFalsa();
     sonda.umaVez('C:\\rapido', disponivel('C:\\rapido'), 10);
@@ -547,7 +645,15 @@ describe('tentar de novo e indisponível na hora', () => {
     expect(m.servico.raizDe('a', 'a-pasta')).toBeNull();
     expect(await m.servico.tentarDeNovo('a')).toEqual({ ok: true, valor: undefined });
     expect(doProjeto(m, 'a')).toMatchObject({ estado: 'disponivel', motivo: null });
-    expect(m.servico.raizDe('a', 'a-pasta')).toBe('c:\\a');
+    expect(m.servico.raizDe('a', 'a-pasta')).toBe('C:\\a');
+  });
+
+  it('raizDe devolve o caminho real com a caixa gravada em disco, não a chave', async () => {
+    const sonda = new SondaFalsa();
+    sonda.sempre('c:\\codigo\\loja', disponivel('c:\\codigo\\loja', 'c:\\codigo\\loja', 'C:\\Codigo\\Loja'));
+    const m = montar({ sonda, projetos: [projeto('a', 'c:\\codigo\\loja')] });
+    await m.servico.iniciar();
+    expect(m.servico.raizDe('a', 'a-pasta')).toBe('C:\\Codigo\\Loja');
   });
 
   it('marcarIndisponivel passa na hora a indisponível com o motivo e descarta a verificação em andamento', async () => {
