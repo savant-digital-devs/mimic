@@ -1,20 +1,43 @@
-import { existsSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { parse } from 'node:path';
 import { falha, type CodigoErro, type Resultado } from '../../compartilhado/erros';
 
 const DE_UNIDADE = new Set(['ENODEV', 'ENXIO', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN']);
 
-/** A raiz do caminho (`C:\` ou `\servidor\compartilhamento\`) não existe: a unidade sumiu. */
-function unidadeAusente(caminho: string): boolean {
+/** Prazo da sondagem da unidade. Passou disso, a unidade conta como indisponível. */
+const PRAZO_DA_SONDAGEM_MS = 1500;
+
+/** Diz se a raiz da unidade (`C:\`, `\\servidor\compartilhamento\`) responde. Assíncrona: nunca trava o principal. */
+export async function sondarUnidade(raiz: string): Promise<boolean> {
+  try {
+    await stat(raiz);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A unidade do caminho está fora do ar? A sondagem é assíncrona e tem prazo; estourou o prazo, está. */
+async function unidadeAusente(caminho: string, sondar: (raiz: string) => Promise<boolean>, prazoMs: number): Promise<boolean> {
   const { root } = parse(caminho);
-  return root !== '' && !existsSync(root);
+  if (root === '') return false;
+  let relogio: NodeJS.Timeout | undefined;
+  const prazo = new Promise<boolean>((resolver) => {
+    relogio = setTimeout(() => resolver(false), prazoMs);
+  });
+  try {
+    return !(await Promise.race([sondar(root).catch(() => false), prazo]));
+  } finally {
+    clearTimeout(relogio);
+  }
 }
 
 /**
  * Traduz o erro do sistema (`code` do Node) para o código do contrato. O texto da exceção nunca sai daqui:
  * quem chama devolve só o código e a mensagem padrão dele, e registra o detalhe no log.
+ * Só o ENOENT com caminho sonda o disco (para separar "unidade ausente" de "arquivo ausente"), de forma assíncrona e com prazo.
  */
-export function codigoDeErroDeDisco(erro: unknown): CodigoErro {
+export async function codigoDeErroDeDisco(erro: unknown, sondar: (raiz: string) => Promise<boolean> = sondarUnidade, prazoMs: number = PRAZO_DA_SONDAGEM_MS): Promise<CodigoErro> {
   const { code, path } = (erro ?? {}) as { code?: unknown; path?: unknown };
   if (typeof code !== 'string') return 'INESPERADO';
   switch (code) {
@@ -30,7 +53,7 @@ export function codigoDeErroDeDisco(erro: unknown): CodigoErro {
     case 'ETIMEDOUT':
       return 'TEMPO_ESGOTADO';
     case 'ENOENT':
-      return typeof path === 'string' && unidadeAusente(path) ? 'UNIDADE_INDISPONIVEL' : 'NAO_ENCONTRADO';
+      return typeof path === 'string' && (await unidadeAusente(path, sondar, prazoMs)) ? 'UNIDADE_INDISPONIVEL' : 'NAO_ENCONTRADO';
     case 'ENOTDIR':
       return 'NAO_ENCONTRADO';
     default:
@@ -46,8 +69,8 @@ export function aoFalharDeDisco(destino: typeof destinoDasFalhas): void {
 }
 
 /** O resultado de falha para um erro de disco: código do contrato e mensagem padrão; o detalhe mínimo vai ao registro. */
-export function resultadoDeErroDeDisco<T = never>(erro: unknown): Resultado<T> {
-  const codigo = codigoDeErroDeDisco(erro);
+export async function resultadoDeErroDeDisco<T = never>(erro: unknown): Promise<Resultado<T>> {
+  const codigo = await codigoDeErroDeDisco(erro);
   const errno = (erro as { code?: unknown } | undefined)?.code;
   try {
     destinoDasFalhas?.({ codigo, errno: typeof errno === 'string' ? errno : 'desconhecido' });

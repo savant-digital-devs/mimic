@@ -240,8 +240,6 @@ describe('contrato entre processos, no artefato de teste', () => {
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
       expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.'))).toEqual(['aoEvento.terminais.mudou']);
-      // Nenhuma função aceita mais que a entrada (ou o ouvinte): não há argumento para escolher canal.
-      for (const aridade of Object.values(real.funcoes)) expect(aridade).toBeLessThanOrEqual(1);
       expect(real.ipc).toBe('undefined');
       expect(real.eletron).toBe('undefined');
     });
@@ -266,6 +264,18 @@ describe('contrato entre processos, no artefato de teste', () => {
       const antes = await mimic.janela.evaluate(() => (window as unknown as { __mudancas: unknown[] }).__mudancas.length);
       await comTerminal(async () => undefined);
       expect(await mimic.janela.evaluate(() => (window as unknown as { __mudancas: unknown[] }).__mudancas.length)).toBe(antes);
+    });
+
+    it('array esparso gigante pelo contextBridge (poucos bytes no IPC) é recusado e o principal continua respondendo', async () => {
+      const resposta = await mimic.janela.evaluate(async () => {
+        const esparso = new Array(50_000_000);
+        const inicio = performance.now();
+        const recusada = await (window.mimic.app.versao as unknown as (entrada: unknown) => Promise<unknown>)({ x: esparso });
+        return { recusada, ms: performance.now() - inicio, depois: await window.mimic.app.versao({}) };
+      });
+      expect(resposta.recusada).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+      expect(resposta.ms).toBeLessThan(5000);
+      expect(resposta.depois).toMatchObject({ ok: true });
     });
 
     it('o log não recebeu o valor enviado pela interface, caminho de arquivo nem conteúdo', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { CANAIS, EVENTOS, canaisDoArtefato } from '../compartilhado/canais';
+import { canaisDoArtefato, eventosDoArtefato } from '../compartilhado/canais';
 import { definirCanal, definirEvento } from '../compartilhado/definir';
 import { construirApi, type PonteDoIpc } from './api';
 
@@ -54,26 +54,56 @@ describe('API gerada do inventário', () => {
     for (const canal of canaisDoArtefato()) esperado.set(canal.grupo, [...(esperado.get(canal.grupo) ?? []), canal.acao]);
     expect(Object.keys(api).filter((chave) => chave !== 'aoEvento').sort()).toEqual([...esperado.keys()].sort());
     for (const [grupo, acoes] of esperado) expect(Object.keys(api[grupo]!).sort()).toEqual(acoes.sort());
-    expect(CANAIS.length).toBeGreaterThan(0);
-    expect(EVENTOS.length).toBeGreaterThan(0);
   });
 
-  it('não existe função genérica de chamada: nada de chamar, invoke, enviar nem send', () => {
+  it('não existe função genérica: toda função da API, mesmo recebendo o nome de outro canal, só alcança o canal fixo dela', async () => {
+    const { ipc, chamadas, ouvintes } = ipcFalso();
+    const api = construirApi(ipc) as unknown as Record<string, Record<string, unknown>>;
+    const canaisReais = canaisDoArtefato();
+    const alheios = canaisReais.map((c) => c.nome);
+    let verificadas = 0;
+    for (const canal of canaisReais) {
+      const funcao = api[canal.grupo]![canal.acao] as (...argumentos: unknown[]) => Promise<unknown>;
+      chamadas.length = 0;
+      // O nome de cada outro canal como primeiro e como segundo argumento, e uma lista de nomes no meio.
+      for (const alheio of alheios) {
+        await funcao(alheio);
+        await funcao({}, alheio);
+        await funcao(alheio, alheio, alheio);
+      }
+      expect(chamadas.length).toBeGreaterThan(0);
+      for (const chamada of chamadas) expect(chamada.canal, `${canal.nome} alcançou outro canal`).toBe(canal.nome);
+      verificadas += 1;
+    }
+    // Eventos: o canal escutado é sempre o fixo, qualquer que seja o argumento.
+    for (const evento of eventosDoArtefato().filter((e) => !e.comPorta)) {
+      const funcao = (api.aoEvento as unknown as Record<string, Record<string, (...argumentos: unknown[]) => unknown>>)[evento.grupo]![evento.acao]!;
+      for (const alheio of alheios) funcao(() => undefined, alheio);
+      expect([...ouvintes.keys()].filter((canal) => canal === evento.nome)).toEqual([evento.nome]);
+      expect([...ouvintes.keys()].every((canal) => eventosDoArtefato().some((e) => e.nome === canal))).toBe(true);
+      verificadas += 1;
+    }
+    expect(verificadas).toBe(canaisReais.length + eventosDoArtefato().filter((e) => !e.comPorta).length);
+    // Todo canal chamado existe no inventário: nenhum nome vindo de fora virou canal.
+    expect(chamadas.every((c) => alheios.includes(c.canal))).toBe(true);
+  });
+
+  it('a API não tem nenhuma função fora das geradas: o conjunto de chaves é o do inventário', () => {
     const { ipc } = ipcFalso();
-    const api = construirApi(ipc);
-    const todas = (objeto: Record<string, unknown>, prefixo = ''): string[] =>
-      Object.entries(objeto).flatMap(([chave, valor]) =>
-        typeof valor === 'function' ? [`${prefixo}${chave}`] : valor && typeof valor === 'object' ? todas(valor as Record<string, unknown>, `${prefixo}${chave}.`) : [],
-      );
-    const nomes = todas(api as unknown as Record<string, unknown>);
-    expect(nomes.length).toBeGreaterThan(0);
-    for (const nome of nomes) expect(nome).not.toMatch(/(^|\.)(chamar|invoke|invocar|enviar|send|emitir|on|ipcRenderer)$/);
+    const api = construirApi(ipc) as unknown as Record<string, Record<string, unknown>>;
+    // Nenhuma função solta no topo (como chamar/invoke): só grupos, que são objetos.
+    for (const [chave, valor] of Object.entries(api)) expect(typeof valor, `window.mimic.${chave}`).toBe('object');
+    const funcoes = Object.entries(api)
+      .filter(([grupo]) => grupo !== 'aoEvento')
+      .flatMap(([grupo, acoes]) => Object.keys(acoes).map((acao) => `${grupo}.${acao}`));
+    expect(funcoes.sort()).toEqual(canaisDoArtefato().map((c) => c.nome).sort());
+    const eventos = Object.entries(api.aoEvento as unknown as Record<string, Record<string, unknown>>).flatMap(([grupo, acoes]) => Object.keys(acoes).map((acao) => `${grupo}.${acao}`));
+    expect(eventos.sort()).toEqual(eventosDoArtefato().filter((e) => !e.comPorta).map((e) => e.nome).sort());
   });
 
   it('cada função é fixa no seu canal e só aceita a entrada: um segundo argumento (nome de canal) é ignorado', async () => {
     const { ipc, chamadas } = ipcFalso();
     const api = construirApi(ipc, [alfa, beta], []) as unknown as Record<string, Record<string, (...a: unknown[]) => Promise<unknown>>>;
-    expect(api.grupo!.alfa!.length).toBeLessThanOrEqual(1);
     await api.grupo!.alfa!({ n: 1 }, 'grupo.beta');
     await api.grupo!.beta!({}, 'grupo.alfa', 'outro.canal');
     expect(chamadas).toEqual([

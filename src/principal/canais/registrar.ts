@@ -7,6 +7,7 @@
 // `criarRegistro`, o que deixa tudo testável sem janela e deixa o inventário ser montado fora do Electron.
 import type { Canal, Evento, QualquerCanal } from '../../compartilhado/definir';
 import { falha, mensagemPadrao, type Resultado } from '../../compartilhado/erros';
+import { cabeNoOrcamento } from './orcamento';
 
 /** Para onde o principal manda eventos e portas: o `webContents` de uma janela. */
 export interface AlvoDeEvento {
@@ -85,16 +86,10 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
         return falha('ACESSO_NEGADO', 'Remetente não autorizado.');
       }
 
-      // O limite vale para a mensagem inteira, em bytes UTF-8, antes de qualquer outra coisa.
-      let bytes: number;
-      try {
-        bytes = Buffer.byteLength(JSON.stringify(bruto) ?? '', 'utf8');
-      } catch {
-        log('erro', 'canal.entrada_invalida', { canal: canal.nome, motivo: 'nao-serializavel' });
-        return falha('ENTRADA_INVALIDA');
-      }
-      if (bytes > canal.limiteBytes) {
-        log('erro', 'canal.entrada_invalida', { canal: canal.nome, motivo: 'acima-do-limite', bytes, limite: canal.limiteBytes });
+      // O limite vale para a mensagem inteira, em bytes UTF-8, antes de qualquer outra coisa. A medição tem orçamento e
+      // aborta ao passar do limite: medir com JSON.stringify amplificaria um array esparso de poucos bytes em centenas de MB.
+      if (!cabeNoOrcamento(bruto, canal.limiteBytes)) {
+        log('erro', 'canal.entrada_invalida', { canal: canal.nome, motivo: 'acima-do-limite-ou-tipo-nao-aceito', limite: canal.limiteBytes });
         return falha('ENTRADA_INVALIDA');
       }
 
@@ -116,12 +111,12 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
         }
         return { ok: true, valor: saida.data };
       } catch (erro) {
-        const { name, code, message } = (erro ?? {}) as { name?: unknown; code?: unknown; message?: unknown };
+        // Só o nome e o código do erro vão ao log: a mensagem pode trazer caminho absoluto ou trecho de conteúdo.
+        const { name, code } = (erro ?? {}) as { name?: unknown; code?: unknown };
         log('erro', 'canal.excecao', {
           canal: canal.nome,
           nome: typeof name === 'string' ? cortar(name) : 'desconhecido',
           codigo: typeof code === 'string' ? cortar(code) : 'sem-codigo',
-          mensagem: typeof message === 'string' ? cortar(message) : '',
         });
         return falha('INESPERADO');
       }

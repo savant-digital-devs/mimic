@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { definirCanal, definirEvento } from '../../compartilhado/definir';
 import { falha, ok } from '../../compartilhado/erros';
@@ -85,6 +85,31 @@ describe('registrarCanal: entrada', () => {
     expect(chamadas).toBe(1);
   });
 
+  it('entrada hostil (array esparso gigante, objeto fundo) é recusada rápido, sem JSON.stringify no caminho', async () => {
+    const { registro, chamar } = montar();
+    let chamadas = 0;
+    registro.registrarCanal(eco, ({ texto }) => ((chamadas += 1), ok({ texto })));
+    let fundo: Record<string, unknown> = {};
+    const raiz = fundo;
+    for (let i = 0; i < 10_000; i += 1) {
+      const filho: Record<string, unknown> = {};
+      fundo.a = filho;
+      fundo = filho;
+    }
+    const espiao = vi.spyOn(JSON, 'stringify');
+    try {
+      for (const entrada of [{ texto: new Array(1e9) }, raiz, new Uint8Array(4_000_000)]) {
+        const inicio = performance.now();
+        expect(await chamar('teste.eco', entrada)).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+        expect(performance.now() - inicio).toBeLessThan(200);
+      }
+      expect(espiao).not.toHaveBeenCalled();
+    } finally {
+      espiao.mockRestore();
+    }
+    expect(chamadas).toBe(0);
+  });
+
   it('o limite do canal vale no lugar do padrão', async () => {
     const pequeno = definirCanal('teste.pequeno', z.strictObject({ texto: z.string() }), z.null(), { limiteBytes: 64, casos: ['sucesso'] });
     const { registro, chamar } = montar();
@@ -136,6 +161,9 @@ describe('registrarCanal: tratador', () => {
     expect(JSON.stringify(r)).not.toContain(SEGREDO);
     expect(JSON.stringify(r)).not.toContain('segredo.txt');
     expect(JSON.stringify(r)).not.toContain('EACCES');
+    // O texto da exceção (caminho absoluto, valor) não vai nem para o log.
+    expect(JSON.stringify(logs)).not.toContain(SEGREDO);
+    expect(JSON.stringify(logs)).not.toContain('segredo.txt');
     const registrado = logs.find((l) => l.evento === 'canal.excecao');
     expect(registrado).toMatchObject({ nivel: 'erro', dados: { canal: 'teste.eco', nome: 'Error', codigo: 'EACCES' } });
   });
