@@ -1009,3 +1009,13 @@ Alternativas descartadas: teto só sobre os processos do Electron → o plano fi
 Consequências: a troca sem GPU (renderizador comum) não foi medida. O ConPTY repete algumas linhas ao repintar (29 a 149 por terminal na prova), sem perda. O efeito real de `backgroundThrottling: false` com a janela minimizada entra nos roteiros manuais da fatia 17.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-102 — Repositório remoto privado e continuação em outra máquina
+Data: 2026-11-12
+Decidido por: Eduardo (pediu o repositório com tudo, para continuar em um computador mais potente); a forma é da sessão
+Contexto: o notebook de referência ficou sem memória para a verificação completa (cerca de 4 GB livres), e o trabalho vai continuar em outra máquina. Parte do que é preciso para continuar ficava fora do git: a área de processo `.superpowers/` (ignorada), o stash da tarefa 6 e a skill e os agentes do processo, que ficam na pasta do usuário.
+Decisão: (1) Repositório privado `JorgeEduardoSilveiraDev/mimic` no GitHub, com `master` e `fatia/01-fundacao`. (2) O stash da tarefa 6 vai como a branch `wip/t6-deteccao-wmi` (o próprio commit de stash). (3) A área de processo e a cópia da skill `construir-produto`, da `grilling`, dos agentes `produto-*` e de duas memórias vão na branch sem código `processo/continuidade`, gravada por `scripts/guardar-processo.sh`; `.superpowers/` continua ignorada nas branches de código. (4) O roteiro de retomada é `docs/produto/CONTINUAR.md`. (5) A transcrição da conversa não vai para o repositório.
+Alternativas descartadas: deixar de ignorar `.superpowers/` na branch de trabalho → pacotes de revisão e relatórios entrariam no diff da fatia e na revisão final; mandar o stash só como arquivo de patch → perde a base exata do commit.
+Consequências: a branch `processo/continuidade` não se atualiza sozinha; precisa ser regravada e enviada antes de trocar de máquina de novo. A máquina de referência das medições passa a ser uma pergunta aberta (pergunta 7 do `ESTADO.md`): os números já registrados são do notebook.
+Custo de reverter: baixo — apagar o repositório remoto ou as branches extras.
+Status: vigente
