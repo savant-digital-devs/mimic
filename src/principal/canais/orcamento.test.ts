@@ -2,21 +2,40 @@ import { describe, expect, it, vi } from 'vitest';
 import { cabeNoOrcamento } from './orcamento';
 
 const LIMITE = 1_048_576;
-const TETO_MS = 200;
+/** Rede de segurança contra regressão patológica (não é o que o teste prova): bem acima de qualquer carga de máquina. */
+const TETO_DE_SANIDADE_MS = 2000;
 
 /**
- * Roda `fn` 5 vezes e devolve a menor duração em ms. O que se prova é o custo do
- * algoritmo: um medidor lento é lento nas 5; uma pausa do sistema (máquina
- * carregada, coletor de lixo) atinge só algumas e não reprova o teste.
+ * O custo se prova por contagem, não por relógio: o teste conta quantas leituras o medidor faz no valor hostil
+ * (Proxy) e exige que fiquem dentro do que o orçamento permite. Determinístico, não depende da carga da máquina.
  */
-function medir(fn: () => void): number {
-  let menor = Infinity;
-  for (let i = 0; i < 5; i += 1) {
-    const inicio = performance.now();
-    fn();
-    menor = Math.min(menor, performance.now() - inicio);
-  }
-  return menor;
+interface Sonda<T extends object> {
+  proxy: T;
+  leituras: () => number;
+  listagens: () => number;
+}
+
+function sondar<T extends object>(alvo: T): Sonda<T> {
+  let leituras = 0;
+  let listagens = 0;
+  const proxy = new Proxy(alvo, {
+    get(a, chave, receptor) {
+      leituras += 1;
+      return Reflect.get(a, chave, receptor);
+    },
+    ownKeys(a) {
+      listagens += 1;
+      return Reflect.ownKeys(a);
+    },
+  });
+  return { proxy, leituras: () => leituras, listagens: () => listagens };
+}
+
+function comTetoDeSanidade(fn: () => boolean): boolean {
+  const inicio = performance.now();
+  const resposta = fn();
+  expect(performance.now() - inicio).toBeLessThan(TETO_DE_SANIDADE_MS);
+  return resposta;
 }
 
 describe('cabeNoOrcamento: valores normais', () => {
@@ -54,18 +73,20 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
   });
 
   it('array esparso de 1e9 posições (poucos bytes no IPC) é recusado pelo length', () => {
-    const esparso = new Array(1e9);
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento({ texto: esparso }, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    const esparso = sondar(new Array(1e9));
+    expect(comTetoDeSanidade(() => cabeNoOrcamento({ texto: esparso.proxy }, LIMITE))).toBe(false);
+    // Só o length foi lido: nenhuma listagem de chaves, nenhum elemento.
+    expect(esparso.listagens()).toBe(0);
+    expect(esparso.leituras()).toBe(1);
   });
 
   it('array com length no máximo (2**32 - 1) é recusado sem iterar', () => {
     const gigante: unknown[] = [];
     gigante.length = 2 ** 32 - 1;
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento(gigante, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    const sonda = sondar(gigante);
+    expect(comTetoDeSanidade(() => cabeNoOrcamento(sonda.proxy, LIMITE))).toBe(false);
+    expect(sonda.listagens()).toBe(0);
+    expect(sonda.leituras()).toBe(1);
   });
 
   it('array esparso abaixo do limite conta pelo length, não pelos elementos presentes', () => {
@@ -77,9 +98,14 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
 
   it('string de 2 MiB é recusada', () => {
     const texto = 'a'.repeat(2 * 1_048_576);
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento({ texto }, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    const byteLength = vi.spyOn(Buffer, 'byteLength');
+    try {
+      expect(comTetoDeSanidade(() => cabeNoOrcamento({ texto }, LIMITE))).toBe(false);
+      // O length já recusou: o texto nunca foi convertido para medir bytes.
+      expect(byteLength.mock.calls.some(([arg]) => arg === texto)).toBe(false);
+    } finally {
+      byteLength.mockRestore();
+    }
   });
 
   it('objeto com 10 mil níveis é recusado sem estourar a pilha', () => {
@@ -90,9 +116,35 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
       fundo.a = filho;
       fundo = filho;
     }
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento(raiz, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    expect(comTetoDeSanidade(() => cabeNoOrcamento(raiz, LIMITE))).toBe(false);
+  });
+
+  it('a profundidade máxima corta a descida: só ~32 níveis são visitados em 10 mil', () => {
+    let leituras = 0;
+    const embrulhar = (alvo: object): object =>
+      new Proxy(alvo, {
+        get(a, chave, receptor) {
+          leituras += 1;
+          return Reflect.get(a, chave, receptor);
+        },
+      });
+    let fundo: Record<string, unknown> = {};
+    const niveis: Record<string, unknown>[] = [fundo];
+    for (let i = 0; i < 10_000; i += 1) {
+      const filho: Record<string, unknown> = {};
+      fundo.a = filho;
+      fundo = filho;
+      niveis.push(filho);
+    }
+    // Cada nível é embrulhado de baixo para cima, para o pai apontar para o proxy do filho.
+    let abaixo: object | undefined;
+    for (let i = niveis.length - 1; i >= 0; i -= 1) {
+      const nivel = niveis[i] as Record<string, unknown>;
+      if (abaixo) nivel.a = abaixo;
+      abaixo = embrulhar(nivel);
+    }
+    expect(cabeNoOrcamento(abaixo, LIMITE)).toBe(false);
+    expect(leituras).toBeLessThanOrEqual(40);
   });
 
   it('array aninhado em 10 mil níveis também', () => {
@@ -101,12 +153,14 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
     expect(cabeNoOrcamento(valor, LIMITE)).toBe(false);
   });
 
-  it('objeto com muitas chaves é recusado', () => {
+  it('objeto com muitas chaves é recusado e para de ler ao estourar o orçamento', () => {
     const muitas: Record<string, number> = {};
-    for (let i = 0; i < 300_000; i += 1) muitas[`chave${i}`] = i;
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento(muitas, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    for (let i = 0; i < 20_000; i += 1) muitas[`chave${i}`] = i;
+    const sonda = sondar(muitas);
+    // Orçamento pequeno de propósito: a regra é a mesma do limite de 1 MiB e o Proxy fica barato.
+    expect(comTetoDeSanidade(() => cabeNoOrcamento(sonda.proxy, 8192))).toBe(false);
+    // Cada chave custa pelo menos 4 bytes: nunca mais que 8192 / 4 leituras, bem abaixo das 20 mil chaves.
+    expect(sonda.leituras()).toBeLessThanOrEqual(8192 / 4);
   });
 
   it('Uint8Array, ArrayBuffer e DataView grandes são medidos pelo byteLength', () => {
@@ -118,17 +172,20 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
 
   it('array denso de 1 milhão de undefined é recusado pelo length, sem enumerar nem empilhar', () => {
     const denso = new Array<undefined>(1_000_000).fill(undefined);
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento({ a: denso }, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    const sonda = sondar(denso);
+    expect(comTetoDeSanidade(() => cabeNoOrcamento({ a: sonda.proxy }, LIMITE))).toBe(false);
+    expect(sonda.listagens()).toBe(0);
+    expect(sonda.leituras()).toBe(1);
   });
 
   it('DAG (o mesmo filho referenciado mil vezes, 3 KB no fio) é recusado em poucos ms: cada visita é cobrada', () => {
-    const filho = new Array<undefined>(1000).fill(undefined);
-    const dag = new Array<unknown>(1000).fill(filho);
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento(dag, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    const filho = sondar(new Array<undefined>(1000).fill(undefined));
+    const dag = new Array<unknown>(1000).fill(filho.proxy);
+    expect(comTetoDeSanidade(() => cabeNoOrcamento(dag, LIMITE))).toBe(false);
+    // Cada visita custa ~5 mil bytes: o orçamento de 1 MiB acaba em ~210 visitas, não nas 1000 do fio.
+    const visitas = filho.listagens();
+    expect(visitas).toBeLessThan(250);
+    expect(visitas).toBeLessThan(1000);
   });
 
   it('o mesmo filho pequeno referenciado poucas vezes passa (cada visita custa, mas o orçamento é de todos)', () => {
@@ -143,10 +200,10 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
 
   it('muitas chaves com valor undefined são recusadas sem listar todas as chaves', () => {
     const muitas: Record<string, undefined> = {};
-    for (let i = 0; i < 300_000; i += 1) muitas[`k${i}`] = undefined;
-    let resposta = true;
-    expect(medir(() => (resposta = cabeNoOrcamento(muitas, LIMITE)))).toBeLessThan(TETO_MS);
-    expect(resposta).toBe(false);
+    for (let i = 0; i < 20_000; i += 1) muitas[`k${i}`] = undefined;
+    const sonda = sondar(muitas);
+    expect(comTetoDeSanidade(() => cabeNoOrcamento(sonda.proxy, 8192))).toBe(false);
+    expect(sonda.leituras()).toBeLessThanOrEqual(8192 / 4);
   });
 
   it('propriedade não indexada de array é recusada (string de 100 MB em a.extra não passa por "cabe")', () => {
