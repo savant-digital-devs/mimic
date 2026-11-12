@@ -266,18 +266,6 @@ describe('contrato entre processos, no artefato de teste', () => {
       expect(await mimic.janela.evaluate(() => (window as unknown as { __mudancas: unknown[] }).__mudancas.length)).toBe(antes);
     });
 
-    it('array esparso gigante pelo contextBridge (poucos bytes no IPC) é recusado e o principal continua respondendo', async () => {
-      const resposta = await mimic.janela.evaluate(async () => {
-        const esparso = new Array(50_000_000);
-        const inicio = performance.now();
-        const recusada = await (window.mimic.app.versao as unknown as (entrada: unknown) => Promise<unknown>)({ x: esparso });
-        return { recusada, ms: performance.now() - inicio, depois: await window.mimic.app.versao({}) };
-      });
-      expect(resposta.recusada).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
-      expect(resposta.ms).toBeLessThan(5000);
-      expect(resposta.depois).toMatchObject({ ok: true });
-    });
-
     it('o log não recebeu o valor enviado pela interface, caminho de arquivo nem conteúdo', () => {
       expect(existsSync(join(mimic.pastaDados, 'logs', 'mimic.log'))).toBe(true);
       const log = readFileSync(join(mimic.pastaDados, 'logs', 'mimic.log'), 'utf8');

@@ -108,6 +108,54 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
     expect(cabeNoOrcamento(new Float64Array(LIMITE), LIMITE)).toBe(false);
   });
 
+  it('array denso de 1 milhão de undefined é recusado pelo length, sem enumerar nem empilhar', () => {
+    const denso = new Array<undefined>(1_000_000).fill(undefined);
+    let resposta = true;
+    expect(medir(() => (resposta = cabeNoOrcamento({ a: denso }, LIMITE)))).toBeLessThan(20);
+    expect(resposta).toBe(false);
+  });
+
+  it('DAG (o mesmo filho referenciado mil vezes, 3 KB no fio) é recusado em poucos ms: cada visita é cobrada', () => {
+    const filho = new Array<undefined>(1000).fill(undefined);
+    const dag = new Array<unknown>(1000).fill(filho);
+    let resposta = true;
+    expect(medir(() => (resposta = cabeNoOrcamento(dag, LIMITE)))).toBeLessThan(20);
+    expect(resposta).toBe(false);
+  });
+
+  it('o mesmo filho pequeno referenciado poucas vezes passa (cada visita custa, mas o orçamento é de todos)', () => {
+    const filho = { a: 1 };
+    expect(cabeNoOrcamento([filho, filho, filho], LIMITE)).toBe(true);
+  });
+
+  it('DAG pequeno cuja soma das visitas passa do orçamento é recusado', () => {
+    const filho = { texto: 'x'.repeat(1000) };
+    expect(cabeNoOrcamento(new Array<unknown>(2000).fill(filho), LIMITE)).toBe(false);
+  });
+
+  it('muitas chaves com valor undefined são recusadas sem listar todas as chaves', () => {
+    const muitas: Record<string, undefined> = {};
+    for (let i = 0; i < 300_000; i += 1) muitas[`k${i}`] = undefined;
+    let resposta = true;
+    expect(medir(() => (resposta = cabeNoOrcamento(muitas, LIMITE)))).toBeLessThan(100);
+    expect(resposta).toBe(false);
+  });
+
+  it('propriedade não indexada de array é recusada (string de 100 MB em a.extra não passa por "cabe")', () => {
+    const lista: unknown[] = ['a'];
+    (lista as unknown as Record<string, unknown>).extra = 'x'.repeat(2 * LIMITE);
+    expect(cabeNoOrcamento(lista, LIMITE)).toBe(false);
+    const comNome: unknown[] = [];
+    (comNome as unknown as Record<string, unknown>).qualquer = 1;
+    expect(cabeNoOrcamento(comNome, LIMITE)).toBe(false);
+  });
+
+  it('vista pequena sobre buffer grande conta o buffer inteiro', () => {
+    const grande = new ArrayBuffer(4 * LIMITE);
+    expect(cabeNoOrcamento({ v: new Uint8Array(grande, 0, 10) }, LIMITE)).toBe(false);
+    expect(cabeNoOrcamento({ v: new DataView(grande, 8, 4) }, LIMITE)).toBe(false);
+  });
+
   it.each([
     ['Map', new Map()],
     ['Set', new Set()],

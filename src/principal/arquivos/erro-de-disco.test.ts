@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { aoFalharDeDisco, sondarUnidade, codigoDeErroDeDisco, resultadoDeErroDeDisco } from './erro-de-disco';
+import { describe, expect, it, vi } from 'vitest';
+import { aoFalharDeDisco, criarSondagemDeduplicada, sondarUnidade, codigoDeErroDeDisco, resultadoDeErroDeDisco } from './erro-de-disco';
 
 const comCodigo = (code: string, path?: string): NodeJS.ErrnoException => Object.assign(new Error(`${code}: texto com C:\\segredo`), { code, ...(path ? { path } : {}) });
 
@@ -115,5 +115,51 @@ describe('sondagem da unidade (assíncrona, com prazo)', () => {
   it('a sondagem real: unidade que existe responde verdadeiro, letra ausente responde falso', async () => {
     expect(await sondarUnidade(tmpdir().slice(0, 3))).toBe(true);
     expect(await sondarUnidade(unidadeAusente())).toBe(false);
+  });
+});
+
+const RAIZ_Q = 'Q:\\';
+const RAIZ_R = 'R:\\';
+
+describe('sondagem deduplicada', () => {
+  it('chamadas concorrentes para a mesma raiz compartilham uma sondagem só', async () => {
+    let chamadas = 0;
+    let liberar: (presente: boolean) => void = () => undefined;
+    const sondar = vi.fn(() => {
+      chamadas += 1;
+      return new Promise<boolean>((resolver) => (liberar = resolver));
+    });
+    const deduplicada = criarSondagemDeduplicada(sondar, 2000, () => 0);
+    const respostas = [deduplicada(RAIZ_Q), deduplicada(RAIZ_Q), deduplicada(RAIZ_Q)];
+    liberar(false);
+    expect(await Promise.all(respostas)).toEqual([false, false, false]);
+    expect(chamadas).toBe(1);
+  });
+
+  it('o resultado fica em cache por um tempo curto e depois sonda de novo', async () => {
+    let agora = 0;
+    const sondar = vi.fn(() => Promise.resolve(true));
+    const deduplicada = criarSondagemDeduplicada(sondar, 2000, () => agora);
+    await deduplicada(RAIZ_Q);
+    agora = 1999;
+    await deduplicada(RAIZ_Q);
+    expect(sondar).toHaveBeenCalledTimes(1);
+    agora = 2001;
+    await deduplicada(RAIZ_Q);
+    expect(sondar).toHaveBeenCalledTimes(2);
+  });
+
+  it('raízes diferentes não compartilham', async () => {
+    const sondar = vi.fn(() => Promise.resolve(true));
+    const deduplicada = criarSondagemDeduplicada(sondar, 2000, () => 0);
+    await Promise.all([deduplicada(RAIZ_Q), deduplicada(RAIZ_R)]);
+    expect(sondar).toHaveBeenCalledTimes(2);
+  });
+
+  it('sondagem que rejeita vira "ausente" e também é compartilhada', async () => {
+    const sondar = vi.fn(() => Promise.reject(new Error('x')));
+    const deduplicada = criarSondagemDeduplicada(sondar, 2000, () => 0);
+    expect(await Promise.all([deduplicada(RAIZ_Q), deduplicada(RAIZ_Q)])).toEqual([false, false]);
+    expect(sondar).toHaveBeenCalledTimes(1);
   });
 });

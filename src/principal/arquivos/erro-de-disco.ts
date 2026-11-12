@@ -17,7 +17,41 @@ export async function sondarUnidade(raiz: string): Promise<boolean> {
   }
 }
 
-/** A unidade do caminho está fora do ar? A sondagem é assíncrona e tem prazo; estourou o prazo, está. */
+const VALIDADE_DA_SONDAGEM_MS = 2000;
+
+/**
+ * Sondagem com uma chamada em curso por raiz de unidade, compartilhada pelas chamadas concorrentes, e o resultado em cache por
+ * um tempo curto (rajadas de ENOENT na mesma unidade não geram uma rajada de `stat`, que seguraria threads do libuv). Uma
+ * sondagem que rejeita vale como "ausente".
+ */
+export function criarSondagemDeduplicada(
+  sondar: (raiz: string) => Promise<boolean>,
+  validadeMs: number = VALIDADE_DA_SONDAGEM_MS,
+  agora: () => number = Date.now,
+): (raiz: string) => Promise<boolean> {
+  const conhecidas = new Map<string, { resultado: Promise<boolean>; expira: number }>();
+  return (raiz) => {
+    const existente = conhecidas.get(raiz);
+    if (existente && existente.expira > agora()) return existente.resultado;
+    const registro = { resultado: Promise.resolve(false), expira: Number.POSITIVE_INFINITY };
+    // Em curso, vale sem prazo (nunca duas sondagens da mesma raiz ao mesmo tempo); ao terminar, vale por `validadeMs`.
+    registro.resultado = sondar(raiz)
+      .catch(() => false)
+      .then((presente) => {
+        registro.expira = agora() + validadeMs;
+        return presente;
+      });
+    conhecidas.set(raiz, registro);
+    return registro.resultado;
+  };
+}
+
+const sondagemPadrao = criarSondagemDeduplicada(sondarUnidade);
+
+/**
+ * A unidade do caminho está fora do ar? A sondagem é assíncrona e tem prazo. Ambiguidade aceita: estourar o prazo (disco lento,
+ * pool de threads ocupado) também conta como unidade indisponível, em vez de um arquivo simplesmente ausente.
+ */
 async function unidadeAusente(caminho: string, sondar: (raiz: string) => Promise<boolean>, prazoMs: number): Promise<boolean> {
   const { root } = parse(caminho);
   if (root === '') return false;
@@ -37,7 +71,7 @@ async function unidadeAusente(caminho: string, sondar: (raiz: string) => Promise
  * quem chama devolve só o código e a mensagem padrão dele, e registra o detalhe no log.
  * Só o ENOENT com caminho sonda o disco (para separar "unidade ausente" de "arquivo ausente"), de forma assíncrona e com prazo.
  */
-export async function codigoDeErroDeDisco(erro: unknown, sondar: (raiz: string) => Promise<boolean> = sondarUnidade, prazoMs: number = PRAZO_DA_SONDAGEM_MS): Promise<CodigoErro> {
+export async function codigoDeErroDeDisco(erro: unknown, sondar: (raiz: string) => Promise<boolean> = sondagemPadrao, prazoMs: number = PRAZO_DA_SONDAGEM_MS): Promise<CodigoErro> {
   const { code, path } = (erro ?? {}) as { code?: unknown; path?: unknown };
   if (typeof code !== 'string') return 'INESPERADO';
   switch (code) {

@@ -3,7 +3,32 @@ import globals from 'globals';
 import playwright from 'eslint-plugin-playwright';
 import tseslint from 'typescript-eslint';
 import vitest from '@vitest/eslint-plugin';
-import { ARQUIVOS_DO_CONTRATO } from './scripts/apoio/cerca-de-ipc.mjs';
+import { ARQUIVOS_DO_CONTRATO, LIBERACOES, MARCAS_DE_IPC } from './scripts/apoio/cerca-de-ipc.mjs';
+
+/**
+ * Cerca de IPC: só os módulos do contrato falam com o Electron por canal, cada um só com as marcas que usa (a tabela fica em
+ * scripts/apoio/cerca-de-ipc.mjs, a mesma do teste meta). Qualquer outro canal escaparia da conferência de remetente, do limite,
+ * do esquema e do inventário. Um bloco para todo o src/ (com todas as marcas) e um por arquivo liberado (com as marcas dele fora).
+ */
+function blocosDaCercaDeIpc() {
+  const regra = (marcas) => [
+    'error',
+    ...marcas.flatMap((marca) =>
+      MARCAS_DE_IPC[marca].seletores.map((selector) => ({
+        selector,
+        message: `Canal de IPC só pelo contrato (src/compartilhado/canais.ts): "${marca}" fora dos módulos liberados em scripts/apoio/cerca-de-ipc.mjs.`,
+      })),
+    ),
+  ];
+  const todas = Object.keys(MARCAS_DE_IPC);
+  return [
+    { files: ['src/**/*.{ts,tsx}'], ignores: [...ARQUIVOS_DO_CONTRATO, 'src/**/*.test.ts'], rules: { 'no-restricted-syntax': regra(todas) } },
+    ...Object.entries(LIBERACOES).map(([arquivo, liberadas]) => ({
+      files: [arquivo],
+      rules: { 'no-restricted-syntax': regra(todas.filter((marca) => !liberadas.includes(marca))) },
+    })),
+  ];
+}
 
 export default tseslint.config(
   { ignores: ['saida/**', 'node_modules/**', 'test-results/**', 'docs/**', '.superpowers/**'] },
@@ -36,29 +61,7 @@ export default tseslint.config(
       ],
     },
   },
-  {
-    // Cerca de IPC: só os módulos do contrato (a lista fica em scripts/apoio/cerca-de-ipc.mjs, a mesma do teste meta) falam
-    // com o Electron por canal. Qualquer outro canal escaparia da conferência de remetente, do limite, do esquema e do inventário.
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: [...ARQUIVOS_DO_CONTRATO, 'src/**/*.test.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "ImportSpecifier[imported.name=/^(ipcMain|ipcRenderer|contextBridge|MessageChannelMain)$/]",
-          message: 'Canal de IPC só pelo contrato (src/compartilhado/canais.ts). Os módulos permitidos estão em scripts/apoio/cerca-de-ipc.mjs.',
-        },
-        {
-          selector: "MemberExpression[property.name='ipc'][object.name='webContents'], MemberExpression[property.name='ipc'][object.property.name='webContents']",
-          message: 'webContents.ipc cria canal fora do contrato.',
-        },
-        {
-          selector: "CallExpression[callee.property.name=/^(send|postMessage)$/][callee.object.name='webContents'], CallExpression[callee.property.name=/^(send|postMessage)$/][callee.object.property.name='webContents']",
-          message: 'Eventos e portas saem pelo registro do contrato (emissor), não por webContents direto.',
-        },
-      ],
-    },
-  },
+  ...blocosDaCercaDeIpc(),
   {
     files: ['src/**/*.test.ts', 'testes/integracao/**/*.ts', 'testes/meta/**/*.ts', 'testes/artefato-diario/**/*.ts'],
     plugins: { vitest },
