@@ -1,5 +1,5 @@
 # Estado do produto — Mimic
-Fase atual: 5 — Desenvolvimento, plano 01 (fundação), branch `fatia/01-fundacao`. Tarefas 1 e 2 concluídas; tarefa 3 retomada com a variante C (D-098). v1 em três partes (D-097); inteligência começa por CSS e HTML (D-099)
+Fase atual: 5 — Desenvolvimento, plano 01 (fundação), branch `fatia/01-fundacao`. Tarefas 1, 2 e 3 concluídas e revisadas (empacotamento pela variante C, D-098; limitação conhecida: `--inspect-brk` não é recusável por código); próxima: tarefa 4 (processo de terminais, vigia e encerramento de árvore). v1 em três partes (D-097); inteligência começa por CSS e HTML (D-099)
 Fatia em andamento: nenhuma
 Pasta do projeto: `C:\Users\hiper\Desktop\projetos\mimic`
 Feito: `visao.md`; decisões D-001 a D-094 (D-044 a D-055 técnicas dos gaps; D-056 a D-070 do Eduardo na rodada 7; D-071 paleta e preferências do editor); `spec.md` versão 3.4 (F-01 a F-16, requisitos gerais, critérios complementares), aprovada em D-093; relatórios de gaps em `auditorias/`; prova técnica do Smart App Control aprovada em modo de desenvolvimento; mockups: direções visuais (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL, arquivo `mockups/direcoes-visuais.html`, republicar passando a URL) e telas da v1 com as 8 cores e o ícone (https://claude.ai/artifact/1tWZJVvzRq6wzjnFGu86B7, arquivo `mockups/telas-v1.html`)
@@ -13,6 +13,6 @@ Reconferência da v3.2 concluída e tratada (versões 3.3 e 3.4, D-091 e D-092);
 Planos: `planos/00-indice.md` (os 218 critérios fechando cada um em uma de 16 fatias, conferido por script), `planos/01-fundacao.md`, `planos/02-prova-inteligencia.md`. Os planos 03 a 16 são detalhados quando a fatia anterior fechar, porque dependem das provas.
 Os dois links publicados dos mockups foram apagados (não pela sessão); os arquivos seguem em `mockups/`; não republicar sem pedido do Eduardo.
 Próximo passo: o Eduardo confirma que os planos refletem o que quer; então fase 5, plano 01, tarefa 1, com `superpowers:subagent-driven-development` e `superpowers:test-driven-development`
-Perguntas abertas ao Eduardo: (1) citação nominal da "Verificação adaptada"; (2) confirmação das duas chamadas de rede da tarefa 7; (3) apagar ou não `%APPDATA%\mimic` criada pelo modo de desenvolvimento
+Perguntas abertas ao Eduardo: (1) citação nominal da "Verificação adaptada"; (2) confirmação das duas chamadas de rede da tarefa 7; (3) enxugar ou não a fundação (empurrar provas de ClickUp e GitHub para a parte 2)
 Pendentes de rodadas anteriores (entregas seguintes, não travam a v1): rodada 6 Q1 a Q10 (aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único); quantas contas de Claude e de ChatGPT
 Última auditoria: `auditorias/2026-11-11-gaps-spec-v1.md` — sete vereditos "reprovado" sobre o rascunho; conferência da versão 2 concluída e tratada
