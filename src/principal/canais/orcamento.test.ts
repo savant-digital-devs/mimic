@@ -157,10 +157,28 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
     const muitas: Record<string, number> = {};
     for (let i = 0; i < 20_000; i += 1) muitas[`chave${i}`] = i;
     const sonda = sondar(muitas);
+    // Limitação do Proxy: ele vê as leituras de valor, não a enumeração interna do for...in; o que se prova é o corte por leituras.
     // Orçamento pequeno de propósito: a regra é a mesma do limite de 1 MiB e o Proxy fica barato.
     expect(comTetoDeSanidade(() => cabeNoOrcamento(sonda.proxy, 8192))).toBe(false);
     // Cada chave custa pelo menos 4 bytes: nunca mais que 8192 / 4 leituras, bem abaixo das 20 mil chaves.
     expect(sonda.leituras()).toBeLessThanOrEqual(8192 / 4);
+  });
+
+  describe('objeto com muitas chaves que cabe', () => {
+    // 100 chaves de 4 bytes com valor null: 2 (chaves) + 100 * (4 da chave + 4 de custo mínimo + 4 do null) = 1202.
+    const objeto: Record<string, null> = {};
+    for (let i = 0; i < 100; i += 1) objeto[`c${String(i).padStart(3, '0')}`] = null;
+    const CUSTO_REAL = 2 + 100 * (4 + 4 + 4);
+
+    it('objeto com muitas chaves que cabe é aceito (folga de ~20%)', () => {
+      expect(cabeNoOrcamento(objeto, CUSTO_REAL + 250)).toBe(true);
+      expect(cabeNoOrcamento(objeto, 1321)).toBe(true);
+    });
+
+    it('no limite exato do custo passa e um byte abaixo não', () => {
+      expect(cabeNoOrcamento(objeto, CUSTO_REAL)).toBe(true);
+      expect(cabeNoOrcamento(objeto, CUSTO_REAL - 1)).toBe(false);
+    });
   });
 
   it('Uint8Array, ArrayBuffer e DataView grandes são medidos pelo byteLength', () => {
@@ -185,7 +203,6 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
     // Cada visita custa ~5 mil bytes: o orçamento de 1 MiB acaba em ~210 visitas, não nas 1000 do fio.
     const visitas = filho.listagens();
     expect(visitas).toBeLessThan(250);
-    expect(visitas).toBeLessThan(1000);
   });
 
   it('o mesmo filho pequeno referenciado poucas vezes passa (cada visita custa, mas o orçamento é de todos)', () => {
@@ -198,7 +215,7 @@ describe('cabeNoOrcamento: entradas hostis são recusadas rápido e sem alocar',
     expect(cabeNoOrcamento(new Array<unknown>(2000).fill(filho), LIMITE)).toBe(false);
   });
 
-  it('muitas chaves com valor undefined são recusadas sem listar todas as chaves', () => {
+  it('muitas chaves com valor undefined são recusadas ao estourar o orçamento', () => {
     const muitas: Record<string, undefined> = {};
     for (let i = 0; i < 20_000; i += 1) muitas[`k${i}`] = undefined;
     const sonda = sondar(muitas);
