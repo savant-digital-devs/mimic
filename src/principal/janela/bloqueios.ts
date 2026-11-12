@@ -1,6 +1,5 @@
 import { app, type WebContents } from 'electron';
-import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
-import { mesmaOrigem } from './mesma-origem';
+import { destinoPermitido } from './origem-da-interface';
 
 export interface ContagemDeBloqueios {
   navegacoes: number;
@@ -19,19 +18,6 @@ if (__MIMIC_TESTE__) {
 /** O que foi barrado até agora (navegações e janelas novas). */
 export function contagemDeBloqueios(): ContagemDeBloqueios {
   return { ...contagem };
-}
-
-/** Na interface empacotada só o app://bundle/ é destino de navegação; em desenvolvimento, também o servidor do Vite. */
-function destinoPermitido(url: string): boolean {
-  if (url.startsWith('app://bundle/')) return true;
-  const desenvolvimento = enderecoDesenvolvimento();
-  if (desenvolvimento === undefined) return false;
-  return mesmaOrigem(url, desenvolvimento);
-}
-
-/** A URL é de um quadro da própria interface? É a única origem que pode usar os canais do principal. */
-export function remetenteDaInterface(url: string | undefined): boolean {
-  return url !== undefined && destinoPermitido(url);
 }
 
 const sessoesProtegidas = new WeakSet<object>();

@@ -86,13 +86,13 @@ function gravarVerificado() {
   return true;
 }
 
-const vitest = (projeto, extras = []) => () =>
+const vitest = (projeto, extras = [], { aceitaSemTeste = true } = {}) => () =>
   rodar(node, [
     bin('vitest/vitest.mjs'),
     'run',
     '--project',
     projeto,
-    '--passWithNoTests',
+    ...(aceitaSemTeste ? ['--passWithNoTests'] : []),
     `--outputFile.json=${join(RELATORIOS, `vitest-${projeto}.json`)}`,
     ...extras,
   ]);
@@ -114,6 +114,8 @@ const etapas = [
   { nome: 'tipos', executar: () => npmRun('tipos') },
   { nome: 'licenças', executar: () => npmRun('licencas') },
   { nome: 'unitário', executar: vitest('unitario', entrega ? ['--sequence.shuffle'] : []) },
+  // Conferências do repositório (inventário de canais gerado do código): aqui "nenhum teste" é falha.
+  { nome: 'meta (inventário e documentos gerados)', executar: vitest('meta', entrega ? ['--sequence.shuffle'] : [], { aceitaSemTeste: false }) },
   { nome: 'build dos dois artefatos', executar: () => npmRun('build') },
   { nome: 'empacotar', executar: () => npmRun('empacotar') },
   { nome: 'integração', executar: vitest('integracao', entrega ? ['--sequence.shuffle'] : []) },

@@ -2,13 +2,16 @@ import './seguranca/recusar-depuracao';
 import { dirname, join } from 'node:path';
 import { app } from 'electron';
 import { lerConfiguracaoDeTeste } from './arquivos/configuracao-de-teste';
+import { aoFalharDeDisco } from './arquivos/erro-de-disco';
+import { registrar as registrarNoLog } from './arquivos/registro-minimo';
+import { instalarCanais } from './canais/instalar';
+import { criarRegistroDoPrincipal } from './canais/principal';
+import { lerProjetosDeTeste } from './canais/projetos-de-teste';
 import { escolherPastaDeDados, type ConfiguracaoDeTeste } from './dados/escolher-pasta-de-dados';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
-import { instalarIpcDeTerminais } from './terminais/ipc';
-import { instalarIpcDeTeste } from './terminais/ipc-teste';
 import { Supervisor } from './terminais/supervisor';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
@@ -52,8 +55,18 @@ void app.whenReady().then(() => {
     pastasDeProjeto: () => [],
   });
   supervisor.instalarEncerramento(app);
-  instalarIpcDeTerminais(supervisor);
-  if (__MIMIC_TESTE__) instalarIpcDeTeste(supervisor, () => { const c = contagemDeBloqueios(); return c.navegacoes + c.aberturas; });
+  // O detalhe das falhas de disco (só o código do contrato e o errno) vai para o log; a interface nunca o vê.
+  aoFalharDeDisco(({ codigo, errno }) => registrarNoLog(app.getPath('userData'), 'erro', 'arquivos.falha_de_disco', { codigo, errno }));
+  instalarCanais(criarRegistroDoPrincipal(app.getPath('userData')), {
+    versao: () => app.getVersion(),
+    supervisor,
+    contagemDeBarradas: () => {
+      const c = contagemDeBloqueios();
+      return c.navegacoes + c.aberturas;
+    },
+    // A tabela de projetos de teste só é lida no artefato de teste.
+    projetosDeTeste: __MIMIC_TESTE__ ? lerProjetosDeTeste(process.env) : new Map(),
+  });
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela();
 });

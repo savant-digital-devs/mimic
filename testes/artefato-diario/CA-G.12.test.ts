@@ -23,8 +23,10 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
 // Marcas que só existem com __MIMIC_TESTE__. Toda marca daqui precisa de controle positivo no artefato de teste
 // (o primeiro teste abaixo): uma marca que não existe em lugar nenhum tornaria a ausência no diário uma asserção vazia.
 // Quem criar outro módulo de teste (substituto, canal) acrescenta aqui a própria marca. `mimicTeste` é a ponte do preload;
-// `mimic-teste:` são os canais do principal só de teste; `atraso-tecla` é o gancho da interface (caixa de texto de teste).
-const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'mimic-teste:criar-terminal', 'atraso-tecla'];
+// `teste.lerRelativo` e `teste.criarTerminal` são canais do contrato só de teste (no principal e na API gerada do preload) e
+// `lerRelativo` é o nome da função na API; `MIMIC_PROJETOS_DE_TESTE` é a tabela de projetos de teste do principal;
+// `atraso-tecla` é o gancho da interface (caixa de texto de teste).
+const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla'];
 
 const pastas: string[] = [];
 afterEach(() => {

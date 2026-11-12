@@ -1,0 +1,195 @@
+// Inventário dos canais, eventos e mensagens de porta, montado do que o principal REGISTRA de verdade (não de uma lista
+// paralela) e escrito em docs/produto/canais.md por scripts/gerar-inventario.mjs. O teste de inventário falha se o arquivo
+// commitado divergir do que o código registra. O texto é determinístico: sem data nem hora.
+import { z } from 'zod';
+import { CASOS_DA_MATRIZ } from '../../compartilhado/definir';
+import type { Evento, QualquerCanal } from '../../compartilhado/definir';
+import { MARCADOR_DE_PORTA } from '../../compartilhado/porta';
+import { MensagemDaInterface, MensagemDoPrincipal, RespostaAInterface, RespostaAoPrincipal } from '../../terminais/mensagens';
+import type { Supervisor } from '../terminais/supervisor';
+import { instalarCanais } from './instalar';
+import { criarRegistro } from './registrar';
+
+export interface MensagemDePorta {
+  tipo: string;
+  campos: string;
+}
+
+export interface PortaDoInventario {
+  nome: string;
+  sentido: string;
+  mensagens: MensagemDePorta[];
+}
+
+export interface Inventario {
+  canais: readonly QualquerCanal[];
+  eventos: readonly Evento[];
+  portas: PortaDoInventario[];
+}
+
+type EsquemaJson = {
+  type?: string | string[];
+  properties?: Record<string, EsquemaJson>;
+  required?: string[];
+  additionalProperties?: boolean | EsquemaJson;
+  items?: EsquemaJson;
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  enum?: unknown[];
+  const?: unknown;
+  anyOf?: EsquemaJson[];
+};
+
+const MAIOR_INTEIRO_SEGURO = Number.MAX_SAFE_INTEGER;
+
+function faixa(minimo: number | undefined, maximo: number | undefined, unidade: string): string {
+  if (minimo !== undefined && maximo !== undefined) return `${minimo} a ${maximo} ${unidade}`;
+  if (maximo !== undefined) return `até ${maximo} ${unidade}`;
+  if (minimo !== undefined && minimo > 0) return `pelo menos ${minimo} ${unidade}`;
+  return '';
+}
+
+/** Descrição curta, em pt-BR, de um esquema (a partir do JSON Schema que o zod gera). */
+function descrever(esquema: EsquemaJson): string {
+  if (esquema.const !== undefined) return JSON.stringify(esquema.const);
+  if (esquema.enum) return esquema.enum.map((valor) => JSON.stringify(valor)).join(' | ');
+  if (esquema.anyOf) return esquema.anyOf.map(descrever).join(' | ');
+  const tipo = Array.isArray(esquema.type) ? esquema.type[0] : esquema.type;
+  switch (tipo) {
+    case 'string': {
+      const limite = faixa(esquema.minLength, esquema.maxLength, 'caracteres');
+      return limite ? `texto (${limite})` : 'texto';
+    }
+    case 'integer':
+    case 'number': {
+      const base = tipo === 'integer' ? 'inteiro' : 'número';
+      const minimo = esquema.minimum !== undefined && esquema.minimum > -MAIOR_INTEIRO_SEGURO ? esquema.minimum : undefined;
+      const maximo = esquema.maximum !== undefined && esquema.maximum < MAIOR_INTEIRO_SEGURO ? esquema.maximum : undefined;
+      if (minimo !== undefined && maximo !== undefined) return `${base} (${minimo} a ${maximo})`;
+      if (minimo !== undefined) return `${base} (a partir de ${minimo})`;
+      if (maximo !== undefined) return `${base} (até ${maximo})`;
+      return base;
+    }
+    case 'boolean':
+      return 'verdadeiro ou falso';
+    case 'null':
+      return 'nulo';
+    case 'array': {
+      const limite = faixa(esquema.minItems, esquema.maxItems, 'itens');
+      return `lista de ${esquema.items ? descrever(esquema.items) : 'qualquer valor'}${limite ? ` (${limite})` : ''}`;
+    }
+    case 'object': {
+      const propriedades = Object.entries(esquema.properties ?? {});
+      if (propriedades.length === 0 && typeof esquema.additionalProperties === 'object') return `mapa de texto para ${descrever(esquema.additionalProperties)}`;
+      const necessarios = new Set(esquema.required ?? []);
+      const campos = propriedades.map(([nome, filho]) => `${nome}${necessarios.has(nome) ? '' : '?'}: ${descrever(filho)}`);
+      return campos.length === 0 ? '{}' : `{ ${campos.join(', ')} }`;
+    }
+    default:
+      return 'qualquer valor';
+  }
+}
+
+function descreverEsquema(esquema: z.ZodType): string {
+  return descrever(z.toJSONSchema(esquema, { io: 'input', unrepresentable: 'any' }) as EsquemaJson);
+}
+
+function mensagensDe(uniao: { options: readonly z.ZodType[] }): MensagemDePorta[] {
+  return uniao.options.map((opcao) => {
+    const json = z.toJSONSchema(opcao, { io: 'input', unrepresentable: 'any' }) as EsquemaJson;
+    const { tipo, ...resto } = json.properties ?? {};
+    return {
+      tipo: String(tipo?.const ?? '?'),
+      campos: descrever({ ...json, properties: resto, required: (json.required ?? []).filter((nome) => nome !== 'tipo') }),
+    };
+  });
+}
+
+/** Um supervisor de mentira: o registro só guarda os tratadores, nenhum deles roda. */
+const SUPERVISOR_DE_MENTIRA = { listar: () => [], aoMudar: () => undefined } as unknown as Supervisor;
+
+/** Registra tudo num registro que só anota, e junta as mensagens das duas portas de terminal. */
+export function montarInventario(): Inventario {
+  const registro = criarRegistro({
+    ipc: { handle: () => undefined },
+    remetenteValido: () => false,
+    registrarLog: () => undefined,
+    alvosDeEvento: () => [],
+  });
+  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map() });
+  return {
+    canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
+    eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),
+    portas: [
+      { nome: 'MensagemDoPrincipal', sentido: 'principal → processo de terminais (porta do principal)', mensagens: mensagensDe(MensagemDoPrincipal) },
+      { nome: 'RespostaAoPrincipal', sentido: 'processo de terminais → principal (porta do principal)', mensagens: mensagensDe(RespostaAoPrincipal) },
+      { nome: 'MensagemDaInterface', sentido: 'interface → processo de terminais (porta da interface)', mensagens: mensagensDe(MensagemDaInterface) },
+      { nome: 'RespostaAInterface', sentido: 'processo de terminais → interface (porta da interface)', mensagens: mensagensDe(RespostaAInterface) },
+    ],
+  };
+}
+
+const soTeste = (nome: string): boolean => nome.startsWith('teste.');
+
+function linhasDoCanal(canal: QualquerCanal): string[] {
+  const linhas = [
+    `### \`${canal.nome}\``,
+    '',
+    `- API: \`window.mimic.${canal.grupo}.${canal.acao}(entrada)\``,
+    `- Entrada: \`${descreverEsquema(canal.entrada)}\``,
+    `- Saída: \`${descreverEsquema(canal.saida)}\` (dentro de \`Resultado\`)`,
+    `- Limite da mensagem: ${canal.limiteBytes} bytes`,
+    `- Casos testados na matriz: ${canal.casos.length === 0 ? 'nenhum' : canal.casos.join(', ')}`,
+  ];
+  const ausentes = CASOS_DA_MATRIZ.filter((caso) => !canal.casos.includes(caso));
+  if (ausentes.length > 0) {
+    linhas.push('- Casos que não se aplicam:');
+    for (const caso of ausentes) linhas.push(`  - ${caso}: ${canal.naoSeAplica[caso] ?? 'SEM MOTIVO'}`);
+  }
+  return [...linhas, ''];
+}
+
+function linhasDoEvento(evento: Evento): string[] {
+  const entrega = evento.comPorta
+    ? `entregue à página por uma mensagem da janela com o marcador \`${MARCADOR_DE_PORTA}\` (o MessagePort vai em \`ports\`); não existe em \`aoEvento\``
+    : `\`window.mimic.aoEvento.${evento.grupo}.${evento.acao}(ouvinte)\``;
+  return [`### \`${evento.nome}\``, '', `- Dados: \`${descreverEsquema(evento.dados)}\``, `- Entrega: ${entrega}`, ''];
+}
+
+/** O texto de docs/produto/canais.md. Determinístico. */
+export function renderizarInventario(inventario: Inventario): string {
+  const comuns = inventario.canais.filter((c) => !soTeste(c.nome));
+  const deTeste = inventario.canais.filter((c) => soTeste(c.nome));
+  const linhas: string[] = [
+    '# Canais, eventos e mensagens de porta',
+    '',
+    'Gerado por `node scripts/gerar-inventario.mjs` a partir do que o principal registra. Não edite à mão: o teste de inventário',
+    '(`testes/meta/inventario-canais.test.ts`) falha se este arquivo divergir do código.',
+    '',
+    'Todo canal responde com `Resultado<S>`: `{ ok: true, valor }` ou `{ ok: false, erro: { codigo, mensagem } }`. A mensagem de erro nunca',
+    'leva o valor recebido, caminho absoluto nem o texto da exceção; o detalhe vai para o log. A interface só chama os canais pela API',
+    'gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://`, é aceito como remetente.',
+    '',
+    '## Canais (interface → principal)',
+    '',
+    ...comuns.flatMap(linhasDoCanal),
+    '## Eventos (principal → interface)',
+    '',
+    ...inventario.eventos.flatMap(linhasDoEvento),
+    '## Mensagens das portas de terminal',
+    '',
+    'Mensagens de `MessagePort` entre o principal, o processo de terminais e a interface. Todas são objetos estritos: campo desconhecido reprova a mensagem.',
+    '',
+  ];
+  for (const porta of inventario.portas) {
+    linhas.push(`### \`${porta.nome}\``, '', `- Sentido: ${porta.sentido}`);
+    for (const mensagem of porta.mensagens) linhas.push(`- \`${mensagem.tipo}\`: \`${mensagem.campos}\``);
+    linhas.push('');
+  }
+  linhas.push('## Somente no artefato de teste', '', 'Estes canais não existem no artefato de uso diário: são eliminados em tempo de build.', '', ...deTeste.flatMap(linhasDoCanal));
+  return `${linhas.join('\n').trimEnd()}\n`;
+}

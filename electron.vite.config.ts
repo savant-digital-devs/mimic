@@ -38,6 +38,8 @@ return {
   preload: {
     define,
     build: {
+      // O preload com sandbox só enxerga o `electron`: o zod (esquemas do contrato) vai dentro do arquivo, não por require.
+      externalizeDeps: false,
       outDir: resolve(saida, 'preload'),
       emptyOutDir: true,
       rollupOptions: { input: resolve('src/preload/index.ts'), output: saidaCjs },

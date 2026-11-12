@@ -3,8 +3,9 @@
 //
 // O que há para olhar (o texto do xterm, os tamanhos, as marcas de tempo) vive na página, no mundo principal; o preload
 // roda em mundo isolado. Por isso a interface se registra aqui (gancho-teste.ts) e esta ponte repassa os pedidos do teste.
-import { contextBridge, ipcRenderer } from 'electron';
-import { CANAIS_DE_TESTE } from '../compartilhado/canais-teste';
+import { contextBridge } from 'electron';
+import type { ApiMimic } from '../compartilhado/canais';
+import type { Resultado } from '../compartilhado/erros';
 
 /** O que a interface registra para o teste consultar. */
 export interface VisaoParaTeste {
@@ -19,7 +20,17 @@ export interface VisaoParaTeste {
   remontar(terminalId: string): Promise<string>;
 }
 
-export function instalarPonteDeTeste(): void {
+/** A ponte repassa os canais de teste do contrato (grupo `teste` da API gerada); falha do principal vira exceção na página. */
+function valorDe<T>(resultado: Resultado<T>): T {
+  if (!resultado.ok) throw new Error(`o canal de teste falhou: ${resultado.erro.codigo}`);
+  return resultado.valor;
+}
+
+export function instalarPonteDeTeste(api: ApiMimic): void {
+  const canais = () => {
+    if (!api.teste) throw new Error('a API de teste não está disponível neste artefato');
+    return api.teste;
+  };
   let visao: VisaoParaTeste | undefined;
   const exigir = (): VisaoParaTeste => {
     if (!visao) throw new Error('a interface ainda não se registrou na ponte de teste');
@@ -38,8 +49,8 @@ export function instalarPonteDeTeste(): void {
     mostrarTerminal: (terminalId: string | null): void => exigir().mostrar(terminalId),
     escreverNoTerminal: (terminalId: string, dados: string): void => exigir().escrever(terminalId, dados),
     remontarSessao: (terminalId: string): Promise<string> => exigir().remontar(terminalId),
-    barradas: (): Promise<number> => ipcRenderer.invoke(CANAIS_DE_TESTE.barradas) as Promise<number>,
-    criarTerminal: (args: string[]): Promise<{ id: string }> => ipcRenderer.invoke(CANAIS_DE_TESTE.criarTerminal, args) as Promise<{ id: string }>,
-    encerrarTerminal: (terminalId: string): Promise<void> => ipcRenderer.invoke(CANAIS_DE_TESTE.encerrarTerminal, terminalId) as Promise<void>,
+    barradas: async (): Promise<number> => valorDe(await canais().barradas({})).total,
+    criarTerminal: async (args: string[]): Promise<{ id: string }> => valorDe(await canais().criarTerminal({ args })),
+    encerrarTerminal: async (terminalId: string): Promise<void> => void valorDe(await canais().encerrarTerminal({ terminalId })),
   });
 }

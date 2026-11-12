@@ -2,7 +2,8 @@ import { open, readdir, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { caminhoExato, caminhoRealNativo, estaDentro, normalizarParaExibicao } from './canonico';
 import { validarRelativo } from './confinar';
-import { falha, ok, type Resultado } from './resultado';
+import { falha, ok, type Resultado } from '../../compartilhado/erros';
+import { resultadoDeErroDeDisco } from './erro-de-disco';
 
 /**
  * Pontos de injeção só para teste. `aoAbrir` roda entre a validação e a abertura (é onde o teste troca uma pasta por
@@ -18,12 +19,6 @@ export interface OpcoesDeTeste {
 export interface EntradaDeListagem {
   nome: string;
   tipo: 'arquivo' | 'pasta' | 'outro';
-}
-
-function erroDeDisco<T>(e: unknown): Resultado<T> {
-  const codigo = (e as NodeJS.ErrnoException | undefined)?.code;
-  if (codigo === 'ENOENT' || codigo === 'ENOTDIR') return falha<T>('NAO_ENCONTRADO', 'Arquivo ou pasta não encontrado.');
-  return falha<T>('ERRO_DE_DISCO', `Falha de disco${typeof codigo === 'string' ? ` (${codigo})` : ''}.`);
 }
 
 const foraDoProjeto = <T>() => falha<T>('FORA_DO_PROJETO', 'O caminho resolve para fora da pasta do projeto.');
@@ -58,7 +53,7 @@ async function confirmarDentro(identificador: FileHandle, caminho: string, raiz:
 /** Antes de abrir nada: a pasta tem de existir e resolver para dentro do projeto. */
 async function pastaDentro(pasta: string, raiz: string): Promise<Resultado<string>> {
   const resolvido = await resolverReal(pasta);
-  if ('erro' in resolvido) return erroDeDisco(resolvido.erro);
+  if ('erro' in resolvido) return resultadoDeErroDeDisco(resolvido.erro);
   if (!estaDentro(raiz, caminhoExato(resolvido.real))) return foraDoProjeto();
   return ok(resolvido.real);
 }
@@ -69,10 +64,10 @@ async function pastaDentro(pasta: string, raiz: string): Promise<Resultado<strin
  */
 async function resolverRaiz(raizReal: string): Promise<Resultado<string>> {
   if (typeof raizReal !== 'string' || !/^(?:[a-zA-Z]:[\\/]|\\\\[^\\/?.])/.test(raizReal)) {
-    return falha('CAMINHO_INVALIDO', 'A raiz do projeto precisa ser um caminho absoluto.');
+    return falha('ENTRADA_INVALIDA', 'A raiz do projeto precisa ser um caminho absoluto.');
   }
   const resolvida = await resolverReal(raizReal);
-  if ('erro' in resolvida) return erroDeDisco(resolvida.erro);
+  if ('erro' in resolvida) return resultadoDeErroDeDisco(resolvida.erro);
   return ok(caminhoExato(resolvida.real));
 }
 
@@ -94,11 +89,11 @@ export async function lerNoProjeto(
     await opcoes.depoisDeAbrir?.();
     const confirmado = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!confirmado.ok) return confirmado;
-    if ((await identificador.stat()).isDirectory()) return falha('ERRO_DE_DISCO', 'O caminho é uma pasta, não um arquivo.');
+    if ((await identificador.stat()).isDirectory()) return falha('ENTRADA_INVALIDA', 'O caminho é uma pasta, não um arquivo.');
     const bytes = new Uint8Array(await identificador.readFile());
     return ok({ bytes, caminhoReal: normalizarParaExibicao(confirmado.valor) });
   } catch (e) {
-    return erroDeDisco(e);
+    return resultadoDeErroDeDisco(e);
   } finally {
     await identificador?.close().catch(() => undefined);
   }
@@ -116,7 +111,7 @@ export async function abrirParaGravarNoProjeto(
 ): Promise<Resultado<{ gravar(bytes: Uint8Array): Promise<Resultado<void>>; fechar(): Promise<void> }>> {
   const valido = validarRelativo(relativo);
   if (!valido.ok) return valido;
-  if (valido.valor === '') return falha('CAMINHO_INVALIDO', 'Caminho inválido: é a própria raiz.');
+  if (valido.valor === '') return falha('ENTRADA_INVALIDA', 'Caminho inválido: é a própria raiz.');
   const raizOk = await resolverRaiz(raizReal);
   if (!raizOk.ok) return raizOk;
   const chaveRaiz = raizOk.valor;
@@ -140,7 +135,7 @@ export async function abrirParaGravarNoProjeto(
     await opcoes.depoisDeAbrir?.();
     const confirmado = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!confirmado.ok) return confirmado;
-    if ((await identificador.stat()).isDirectory()) return falha('CAMINHO_INVALIDO', 'O caminho é uma pasta, não um arquivo.');
+    if ((await identificador.stat()).isDirectory()) return falha('ENTRADA_INVALIDA', 'O caminho é uma pasta, não um arquivo.');
     const aberto = identificador;
     let fechado = false;
     entregue = true;
@@ -152,7 +147,7 @@ export async function abrirParaGravarNoProjeto(
           await aberto.sync();
           return ok(undefined);
         } catch (e) {
-          return erroDeDisco(e);
+          return resultadoDeErroDeDisco(e);
         }
       },
       async fechar(): Promise<void> {
@@ -162,7 +157,7 @@ export async function abrirParaGravarNoProjeto(
       },
     });
   } catch (e) {
-    return erroDeDisco(e);
+    return resultadoDeErroDeDisco(e);
   } finally {
     // Qualquer saída sem entregar o handle (recusa, pasta, exceção): só remove o que ESTA chamada criou com `wx`.
     if (!entregue && identificador) {
@@ -209,7 +204,7 @@ export async function listarNoProjeto(
     if (!depois.ok) return depois;
     return ok(entradas.map((e) => ({ nome: e.name, tipo: e.isFile() ? 'arquivo' : e.isDirectory() ? 'pasta' : 'outro' })));
   } catch (e) {
-    return erroDeDisco(e);
+    return resultadoDeErroDeDisco(e);
   } finally {
     await identificador?.close().catch(() => undefined);
   }

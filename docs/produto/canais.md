@@ -1,0 +1,140 @@
+# Canais, eventos e mensagens de porta
+
+Gerado por `node scripts/gerar-inventario.mjs` a partir do que o principal registra. Não edite à mão: o teste de inventário
+(`testes/meta/inventario-canais.test.ts`) falha se este arquivo divergir do código.
+
+Todo canal responde com `Resultado<S>`: `{ ok: true, valor }` ou `{ ok: false, erro: { codigo, mensagem } }`. A mensagem de erro nunca
+leva o valor recebido, caminho absoluto nem o texto da exceção; o detalhe vai para o log. A interface só chama os canais pela API
+gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://`, é aceito como remetente.
+
+## Canais (interface → principal)
+
+### `app.versao`
+
+- API: `window.mimic.app.versao(entrada)`
+- Entrada: `{}`
+- Saída: `{ versao: texto }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `terminais.listar`
+
+- API: `window.mimic.terminais.listar(entrada)`
+- Entrada: `{}`
+- Saída: `lista de { id: texto (1 a 128 caracteres), estado: texto (1 a 32 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: lista, não busca um terminal pelo identificador
+
+### `terminais.pedirPorta`
+
+- API: `window.mimic.terminais.pedirPorta(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres), pedidoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - fora-do-projeto: não toca arquivos
+
+## Eventos (principal → interface)
+
+### `terminais.mudou`
+
+- Dados: `{ id: texto (1 a 128 caracteres), estado: texto (1 a 32 caracteres) }`
+- Entrega: `window.mimic.aoEvento.terminais.mudou(ouvinte)`
+
+### `terminais.portaConcedida`
+
+- Dados: `{ terminalId: texto (1 a 128 caracteres), pedidoId: texto (1 a 128 caracteres) }`
+- Entrega: entregue à página por uma mensagem da janela com o marcador `mimic:porta-concedida` (o MessagePort vai em `ports`); não existe em `aoEvento`
+
+## Mensagens das portas de terminal
+
+Mensagens de `MessagePort` entre o principal, o processo de terminais e a interface. Todas são objetos estritos: campo desconhecido reprova a mensagem.
+
+### `MensagemDoPrincipal`
+
+- Sentido: principal → processo de terminais (porta do principal)
+- `criar`: `{ terminalId: texto (1 a 128 caracteres), caminho: texto (1 a 1024 caracteres), args: lista de texto (até 4096 caracteres) (até 64 itens), pasta: texto (1 a 1024 caracteres), env: mapa de texto para texto, colunas: inteiro (1 a 1000), linhas: inteiro (1 a 1000) }`
+- `encerrar`: `{ terminalId: texto (1 a 128 caracteres) }`
+- `escrever`: `{ terminalId: texto (1 a 128 caracteres), dados: texto }`
+- `conceder`: `{ terminalId: texto (1 a 128 caracteres), portaId: texto (1 a 128 caracteres) }`
+
+### `RespostaAoPrincipal`
+
+- Sentido: processo de terminais → principal (porta do principal)
+- `pronto`: `{}`
+- `iniciou`: `{ terminalId: texto (1 a 128 caracteres), pid: inteiro }`
+- `falhou`: `{ terminalId: texto (1 a 128 caracteres), motivo: texto (até 512 caracteres) }`
+- `saiu`: `{ terminalId: texto (1 a 128 caracteres), codigo: inteiro }`
+- `recusada`: `{ motivo: texto (até 512 caracteres) }`
+
+### `MensagemDaInterface`
+
+- Sentido: interface → processo de terminais (porta da interface)
+- `escrever`: `{ terminalId: texto (1 a 128 caracteres), dados: texto }`
+- `redimensionar`: `{ terminalId: texto (1 a 128 caracteres), colunas: inteiro (1 a 1000), linhas: inteiro (1 a 1000) }`
+- `anexar`: `{ terminalId: texto (1 a 128 caracteres) }`
+- `consumido`: `{ terminalId: texto (1 a 128 caracteres), bytes: inteiro (1 a 16777216) }`
+
+### `RespostaAInterface`
+
+- Sentido: processo de terminais → interface (porta da interface)
+- `dados`: `{ terminalId: texto (1 a 128 caracteres), dados: texto }`
+- `saiu`: `{ terminalId: texto (1 a 128 caracteres), codigo: inteiro }`
+- `recusada`: `{ motivo: texto (até 512 caracteres) }`
+
+## Somente no artefato de teste
+
+Estes canais não existem no artefato de uso diário: são eliminados em tempo de build.
+
+### `teste.barradas`
+
+- API: `window.mimic.teste.barradas(entrada)`
+- Entrada: `{}`
+- Saída: `{ total: inteiro (a partir de 0) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `teste.criarTerminal`
+
+- API: `window.mimic.teste.criarTerminal(entrada)`
+- Entrada: `{ args: lista de texto (até 4096 caracteres) (até 64 itens) }`
+- Saída: `{ id: texto (1 a 128 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - fora-do-projeto: não recebe caminho: o terminal abre na pasta de dados do Mimic
+  - recurso-inexistente: cria um terminal, não busca um existente
+
+### `teste.encerrarTerminal`
+
+- API: `window.mimic.teste.encerrarTerminal(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - fora-do-projeto: não toca arquivos
+
+### `teste.lerRelativo`
+
+- API: `window.mimic.teste.lerRelativo(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres) }`
+- Saída: `{ tamanho: inteiro (a partir de 0), texto: texto }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente

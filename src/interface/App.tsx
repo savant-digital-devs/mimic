@@ -14,11 +14,12 @@ export function App() {
 
   useEffect(() => {
     let ativo = true;
-    const desligar = window.mimic.terminais.aoMudar((terminal) =>
+    const desligar = window.mimic.aoEvento.terminais.mudou((terminal) =>
       setTerminais((atuais) => (atuais.some((t) => t.id === terminal.id) ? atuais.map((t) => (t.id === terminal.id ? terminal : t)) : [...atuais, terminal])),
     );
-    void window.mimic.terminais.listar().then((lista) => {
-      if (!ativo) return;
+    void window.mimic.terminais.listar({}).then((resposta) => {
+      if (!ativo || !resposta.ok) return;
+      const lista = resposta.valor;
       setTerminais((atuais) => [...atuais, ...lista.filter((t) => !atuais.some((a) => a.id === t.id))]);
     });
     return () => {

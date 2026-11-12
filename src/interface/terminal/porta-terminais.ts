@@ -1,6 +1,6 @@
 // Porta direta entre a interface e o processo de terminais (MessagePort concedido pelo principal).
 // A interface só pode escrever, redimensionar e anexar (mais a confirmação de leitura, que é contrapressão).
-import { MARCADOR_DE_PORTA } from '../../compartilhado/canais';
+import { MARCADOR_DE_PORTA } from '../../compartilhado/porta';
 
 /** O que chega do processo de terminais pela porta. */
 export type RespostaDaPorta =
@@ -53,7 +53,8 @@ export async function abrirPorta(terminalId: string): Promise<PortaDoTerminal> {
   });
   // Se o pedido falhar, o ouvinte e o prazo não podem ficar para trás (rejeição sem ninguém esperando).
   recebida.catch(() => undefined);
-  await window.mimic.terminais.pedirPorta(terminalId, pedidoId);
+  const pedido = await window.mimic.terminais.pedirPorta({ terminalId, pedidoId });
+  if (!pedido.ok) throw new Error(pedido.erro.mensagem);
   const porta = await recebida;
 
   let ouvinte: (resposta: RespostaDaPorta) => void = () => undefined;

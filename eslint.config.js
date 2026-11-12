@@ -36,9 +36,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.test.ts', 'testes/integracao/**/*.ts', 'testes/artefato-diario/**/*.ts'],
+    files: ['src/**/*.test.ts', 'testes/integracao/**/*.ts', 'testes/meta/**/*.ts', 'testes/artefato-diario/**/*.ts'],
     plugins: { vitest },
     rules: { 'vitest/expect-expect': 'error' },
+  },
+  {
+    // A matriz de canais confere as respostas num auxiliar (`falhou`), que também conta como asserção.
+    files: ['testes/integracao/canais/**/*.ts'],
+    plugins: { vitest },
+    rules: { 'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'falhou'] }] },
   },
   {
     files: ['testes/e2e/**/*.ts', 'testes/desempenho/**/*.ts'],

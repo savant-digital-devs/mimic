@@ -1,4 +1,4 @@
-import { falha, ok, type Resultado } from './resultado';
+import { falha, ok, type Resultado } from '../../compartilhado/erros';
 
 const RESERVADOS = /^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])$/i;
 // eslint-disable-next-line no-control-regex
@@ -11,7 +11,7 @@ const INVALIDOS = /[\u0000-\u001f<>"|?*:]/;
  * Devolve o caminho normalizado, com `\` e sem segmentos vazios ou `.`. Texto vazio é a própria raiz.
  */
 export function validarRelativo(relativo: string): Resultado<string> {
-  const invalido = (motivo: string) => falha<string>('CAMINHO_INVALIDO', `Caminho inválido: ${motivo}.`);
+  const invalido = (motivo: string) => falha<string>('ENTRADA_INVALIDA', `Caminho inválido: ${motivo}.`);
   if (typeof relativo !== 'string') return invalido('não é texto');
   if (/^[\\/]/.test(relativo)) return invalido('começa com barra (absoluto ou de rede)');
   const segmentos: string[] = [];

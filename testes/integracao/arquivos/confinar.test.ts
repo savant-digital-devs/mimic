@@ -72,7 +72,7 @@ describe('validarRelativo', () => {
   ])('recusa %j', (relativo) => {
     const r = validarRelativo(relativo);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.erro.codigo).toBe('CAMINHO_INVALIDO');
+    if (!r.ok) expect(r.erro.codigo).toBe('ENTRADA_INVALIDA');
   });
 
   it.each([
@@ -96,20 +96,20 @@ describe('caminhos de rede e especiais não chegam ao disco', () => {
 
   const perigosos = ['\\\\servidor\\compartilhado\\x', '//servidor/x', '\\\\?\\C:\\x', '\\\\?\\UNC\\srv\\x', '\\\\.\\C:', 'C:\\x', 'a:fluxo', 'arquivo.txt::$DATA'];
 
-  it.each(perigosos)('ler %j: CAMINHO_INVALIDO e zero chamadas ao disco', async (relativo) => {
+  it.each(perigosos)('ler %j: ENTRADA_INVALIDA e zero chamadas ao disco', async (relativo) => {
     const r = await lerNoProjeto(raiz, relativo);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.erro.codigo).toBe('CAMINHO_INVALIDO');
+    if (!r.ok) expect(r.erro.codigo).toBe('ENTRADA_INVALIDA');
     expect(chamadasAoDisco()).toBe(0);
   });
 
-  it.each(perigosos)('gravar %j: CAMINHO_INVALIDO e zero chamadas ao disco', async (relativo) => {
+  it.each(perigosos)('gravar %j: ENTRADA_INVALIDA e zero chamadas ao disco', async (relativo) => {
     const r = await abrirParaGravarNoProjeto(raiz, relativo);
     expect(r.ok).toBe(false);
     expect(chamadasAoDisco()).toBe(0);
   });
 
-  it.each(perigosos)('listar %j: CAMINHO_INVALIDO e zero chamadas ao disco', async (relativo) => {
+  it.each(perigosos)('listar %j: ENTRADA_INVALIDA e zero chamadas ao disco', async (relativo) => {
     const r = await listarNoProjeto(raiz, relativo);
     expect(r.ok).toBe(false);
     expect(chamadasAoDisco()).toBe(0);

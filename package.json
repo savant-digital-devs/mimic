@@ -24,7 +24,8 @@
     "do-zero": "node scripts/do-zero.mjs",
     "empacotar": "node scripts/empacotar.mjs",
     "instalar": "node scripts/instalar.mjs",
-    "gerar-icone": "node scripts/gerar-icone.mjs"
+    "gerar-icone": "node scripts/gerar-icone.mjs",
+    "gerar-inventario": "node scripts/gerar-inventario.mjs"
   },
   "dependencies": {
     "@parcel/watcher": "2.6.0",

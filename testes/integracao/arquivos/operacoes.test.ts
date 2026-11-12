@@ -90,6 +90,25 @@ describe('operações confinadas ao projeto', () => {
     it('arquivo inexistente devolve NAO_ENCONTRADO', async () => {
       expect(await lerNoProjeto(proj, 'sub\\nao-existe.txt')).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
     });
+
+    it('ler uma pasta devolve ENTRADA_INVALIDA, o mesmo código de gravar uma pasta', async () => {
+      expect(await lerNoProjeto(proj, 'sub')).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    });
+
+    it('a mensagem de erro não leva o caminho absoluto nem o texto da exceção', async () => {
+      const r = await lerNoProjeto(proj, 'sub\\nao-existe.txt');
+      expect(r.ok).toBe(false);
+      const texto = JSON.stringify(r);
+      expect(texto).not.toContain(proj);
+      expect(texto).not.toContain('ENOENT');
+      expect(texto).not.toContain('nao-existe');
+    });
+
+    it('raiz em unidade que não existe devolve UNIDADE_INDISPONIVEL', async () => {
+      const ausente = 'ZYXWVUTSRQPONMLKJIHGFED'.split('').find((letra) => !existsSync(`${letra}:\\`));
+      expect(ausente).toBeDefined();
+      expect(await lerNoProjeto(`${ausente}:\\projeto`, 'a.txt')).toMatchObject({ ok: false, erro: { codigo: 'UNIDADE_INDISPONIVEL' } });
+    });
   });
 
   describe('gravar', () => {
@@ -226,23 +245,28 @@ describe('operações confinadas ao projeto', () => {
   describe('pasta no lugar de arquivo', () => {
     it('abrir uma pasta para gravar é recusado na abertura', async () => {
       const r = await abrirParaGravarNoProjeto(proj, 'sub');
-      expect(r).toMatchObject({ ok: false, erro: { codigo: 'CAMINHO_INVALIDO' } });
+      expect(r).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
     });
   });
 
   describe('raiz que não é caminho absoluto', () => {
     it.each(['', '.', 'projeto', '..\\fora', 'C:', 'C:projeto'])('recusa a raiz %j nas três operações', async (raizRuim) => {
       const antes = process.cwd();
-      for (const r of [
-        await lerNoProjeto(raizRuim, 'package.json'),
-        await abrirParaGravarNoProjeto(raizRuim, 'novo-de-teste.txt'),
-        await listarNoProjeto(raizRuim, ''),
-      ]) {
-        expect(r).toMatchObject({ ok: false, erro: { codigo: 'CAMINHO_INVALIDO' } });
+      const vazado = join(antes, 'novo-de-teste.txt');
+      // A limpeza fica em finally e o handle é fechado quando a operação dá ok: se a guarda regredir, nada fica na raiz do repositório.
+      try {
+        for (const r of [
+          await lerNoProjeto(raizRuim, 'package.json'),
+          await abrirParaGravarNoProjeto(raizRuim, 'novo-de-teste.txt'),
+          await listarNoProjeto(raizRuim, ''),
+        ]) {
+          if (r.ok && 'fechar' in r.valor) await r.valor.fechar();
+          expect(r).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+        }
+        expect(existsSync(vazado)).toBe(false);
+      } finally {
+        rmSync(vazado, { force: true });
       }
-      const vazou = existsSync(join(antes, 'novo-de-teste.txt'));
-      rmSync(join(antes, 'novo-de-teste.txt'), { force: true });
-      expect(vazou).toBe(false);
     });
   });
 
