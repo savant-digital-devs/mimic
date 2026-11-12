@@ -20,8 +20,11 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
   return partes.join('\n');
 }
 
-// Marcas que só existem com __MIMIC_TESTE__: a ponte de teste e o contador de bloqueios que ela lê.
-const MARCAS_DE_TESTE = ['mimicTeste', '__mimicBloqueios', 'sistema-de-teste'];
+// Marcas que só existem com __MIMIC_TESTE__. Toda marca daqui precisa de controle positivo no artefato de teste
+// (o primeiro teste abaixo): uma marca que não existe em lugar nenhum tornaria a ausência no diário uma asserção vazia.
+// A ponte `mimicTeste` e os módulos de substituto entram em tarefa posterior; quem os criar deve acrescentar aqui a
+// própria marca, com o controle positivo correspondente.
+const MARCAS_DE_TESTE = ['__mimicBloqueios'];
 
 const pastas: string[] = [];
 afterEach(() => {
@@ -34,8 +37,8 @@ const pasta = (prefixo: string): string => {
 };
 
 describe('CA-G.12: a ponte de teste não existe no artefato de uso diário', () => {
-  it('controle positivo: o artefato de teste contém a marca da ponte (a busca encontra o que existe)', () => {
-    expect(codigoDoAplicativo(artefatoEmpacotado('teste'))).toContain('__mimicBloqueios');
+  it.each(MARCAS_DE_TESTE)('controle positivo: o artefato de teste contém "%s" (a busca encontra o que existe)', (marca) => {
+    expect(codigoDoAplicativo(artefatoEmpacotado('teste'))).toContain(marca);
   });
 
   it.each(MARCAS_DE_TESTE)('o aplicativo de uso diário não contém "%s"', (marca) => {

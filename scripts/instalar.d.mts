@@ -8,3 +8,4 @@ export function instalar(opcoes?: { destino?: string; pastaAtalho?: string; said
   removidas: string[];
   executavel: string;
 };
+export function lerOpcao(argv: readonly string[], nome: string): string | undefined;

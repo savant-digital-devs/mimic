@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { registrar } from '../log/registro-minimo';
+import { registrar } from '../arquivos/registro-minimo';
 
 const carregar = createRequire(__filename);
 
@@ -19,6 +19,11 @@ export function testeDeFumacaDosNativos(pastaDados: string): void {
       parcelWatcher: (carregar('@parcel/watcher/package.json') as { version: string }).version,
     });
   } catch (erro) {
-    registrar(pastaDados, 'erro', 'nativos.falha', { mensagem: erro instanceof Error ? erro.message : String(erro) });
+    // Se nem o log puder ser gravado, a janela ainda precisa abrir: a falha do registro não sobe.
+    try {
+      registrar(pastaDados, 'erro', 'nativos.falha', { mensagem: erro instanceof Error ? erro.message : String(erro) });
+    } catch (erroDoRegistro) {
+      console.error('Não foi possível registrar nativos.falha:', erroDoRegistro instanceof Error ? erroDoRegistro.message : erroDoRegistro);
+    }
   }
 }

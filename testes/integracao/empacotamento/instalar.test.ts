@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hashDaPasta } from '../../../scripts/apoio/hash.mjs';
-import { instalar, lerAtalho, NOME_CONFIGURACAO_DE_TESTE } from '../../../scripts/instalar.mjs';
+import { instalar, lerAtalho, lerOpcao, NOME_CONFIGURACAO_DE_TESTE } from '../../../scripts/instalar.mjs';
 
 const COMMIT_ATUAL = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 
@@ -106,5 +106,34 @@ describe('npm run instalar (sempre em pasta temporária)', () => {
     expect(readdirSync(resultado.pasta)).toContain('Mimic.exe');
     expect(readdirSync(resultado.pasta)).not.toContain(NOME_CONFIGURACAO_DE_TESTE);
     expect(readFileSync(join(resultado.pasta, 'Mimic.exe'), 'utf8')).toBe('executavel-falso');
+  });
+
+  describe('opções da linha de comando', () => {
+    it('lerOpcao devolve o valor, ou undefined quando a opção não foi passada', () => {
+      expect(lerOpcao(['--destino', 'pasta-x'], 'destino')).toBe('pasta-x');
+      expect(lerOpcao(['--saida', 'y'], 'destino')).toBeUndefined();
+      expect(lerOpcao([], 'destino')).toBeUndefined();
+    });
+
+    it.each([
+      ['sem valor', ['--destino']],
+      ['com valor vazio', ['--destino', '']],
+      ['com valor só de espaços', ['--destino', '  ']],
+      ['seguida de outra opção', ['--destino', '--pasta-atalho', 'x']],
+    ])('lerOpcao recusa --destino %s', (_nome, argv) => {
+      expect(() => lerOpcao(argv, 'destino')).toThrow(/--destino precisa de um valor/);
+    });
+
+    it.each([
+      ['sem valor', ['--destino']],
+      ['com valor vazio', ['--destino', '']],
+      ['seguida de outra opção', ['--destino', '--pasta-atalho', 'x']],
+    ])('o comando recusa --destino %s, com mensagem clara e sem instalar', (_nome, extras) => {
+      // --saida aponta para uma pasta vazia: mesmo que a validação falhasse, a instalação seria recusada por falta de verificado.json.
+      const resultado = spawnSync(process.execPath, ['scripts/instalar.mjs', '--saida', saida, '--pasta-atalho', atalhos, ...extras], { encoding: 'utf8' });
+      expect(resultado.status).toBe(1);
+      expect(resultado.stderr).toMatch(/--destino precisa de um valor/);
+      expect(existsSync(destino)).toBe(false);
+    });
   });
 });

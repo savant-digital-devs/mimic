@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-imports -- Provisório: a tarefa 11 troca este arquivo pelo módulo de log (rotação 5 MB x 3, redação). */
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 

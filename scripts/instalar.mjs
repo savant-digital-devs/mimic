@@ -115,10 +115,21 @@ export function instalar({ destino, pastaAtalho, saida = 'saida', origem: origem
   return { pasta, versao, atalho, removidas, executavel };
 }
 
-function opcao(nome) {
-  const indice = process.argv.indexOf(`--${nome}`);
-  return indice >= 0 ? process.argv[indice + 1] : undefined;
+/**
+ * Valor da opção `--<nome>` em `argv`; undefined se a opção não foi passada. Se foi passada sem valor, com valor
+ * vazio ou seguida de outra opção, lança erro: nunca cai no padrão (que seria o destino real).
+ */
+export function lerOpcao(argv, nome) {
+  const indice = argv.indexOf(`--${nome}`);
+  if (indice < 0) return undefined;
+  const valor = argv[indice + 1];
+  if (valor === undefined || valor.trim() === '' || valor.startsWith('--')) {
+    throw new Error(`a opção --${nome} precisa de um valor (ex.: --${nome} <pasta>)`);
+  }
+  return valor;
 }
+
+const opcao = (nome) => lerOpcao(process.argv.slice(2), nome);
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
