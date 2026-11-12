@@ -7,9 +7,16 @@ const artefato = process.env.MIMIC_ARTEFATO === 'diario' ? 'diario' : 'teste';
 const saida = resolve(process.cwd(), 'saida', `build-${artefato}`);
 // Principal e preload saem em CommonJS (.cjs): o preload com sandbox não pode ser módulo ES.
 const saidaCjs = { format: 'cjs' as const, entryFileNames: 'index.cjs' };
-const define = { __MIMIC_TESTE__: JSON.stringify(artefato === 'teste') };
 
-export default defineConfig({
+export default defineConfig(({ command }) => {
+// __MIMIC_DEV__ é verdadeira só com `electron-vite dev` (comando serve); os builds nunca a têm.
+const desenvolvimento = command === 'serve';
+const define = {
+  __MIMIC_TESTE__: JSON.stringify(!desenvolvimento && artefato === 'teste'),
+  __MIMIC_DEV__: JSON.stringify(desenvolvimento),
+};
+
+return {
   main: {
     define,
     build: {
@@ -36,4 +43,5 @@ export default defineConfig({
       rollupOptions: { input: resolve('src/interface/index.html') },
     },
   },
+};
 });

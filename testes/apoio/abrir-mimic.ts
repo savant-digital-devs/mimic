@@ -14,8 +14,8 @@ export interface OpcoesAbrirMimic {
    */
   barradasEsperadas?: string[];
   /**
-   * Prefixos de "diretiva endereço-bloqueado" (ex.: "script-src") de violações da política de conteúdo que o
-   * teste provoca de propósito. Só as demais reprovam a suíte.
+   * Violações da política de conteúdo que o teste provoca de propósito, no formato "diretiva endereço-bloqueado"
+   * (ex.: "script-src eval"), comparadas por igualdade. Só as demais reprovam a suíte.
    */
   violacoesEsperadas?: string[];
 }
@@ -131,7 +131,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
         await app.close();
       } finally {
         const politicaEsperada = opcoes.violacoesEsperadas ?? [];
-        const politicaInesperada = violacoes.filter((v) => !politicaEsperada.some((prefixo) => v.startsWith(prefixo)));
+        const politicaInesperada = violacoes.filter((v) => !politicaEsperada.includes(v));
         if (politicaInesperada.length > 0) {
           appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes: politicaInesperada })}\n`);
         }

@@ -1,9 +1,9 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, Menu } from 'electron';
+import { BrowserWindow, Menu } from 'electron';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
-const ferramentasDeDesenvolvimento = __MIMIC_TESTE__ || !app.isPackaged;
+const ferramentasDeDesenvolvimento = __MIMIC_TESTE__ || __MIMIC_DEV__;
 
 export const RAIZ_DA_INTERFACE = join(__dirname, '../interface');
 

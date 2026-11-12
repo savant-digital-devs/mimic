@@ -25,7 +25,7 @@ test.describe('CA-G.7: navegação, novas janelas e permissões negadas', () => 
 
   test.beforeEach(async () => {
     destino = await servidorContador();
-    mimic = await abrirMimic({ violacoesEsperadas: ['frame-src'] });
+    mimic = await abrirMimic({ violacoesEsperadas: [`frame-src ${new URL(destino.url).origin}`] });
   });
 
   test.afterEach(async () => {
@@ -47,6 +47,20 @@ test.describe('CA-G.7: navegação, novas janelas e permissões negadas', () => 
     expect(retorno).toBeNull();
     await esperarBarrada();
     expect(await quantasJanelas(mimic)).toBe(1);
+  });
+
+  test('clique numa âncora comum, sem target, é barrado e a página continua a mesma', async () => {
+    const antes = mimic.janela.url();
+    await mimic.janela.evaluate((url) => {
+      const ancora = document.createElement('a');
+      ancora.href = url;
+      ancora.id = 'comum';
+      ancora.textContent = 'comum';
+      document.body.append(ancora);
+    }, destino.url);
+    await mimic.janela.locator('#comum').click({ noWaitAfter: true });
+    await esperarBarrada();
+    expect(mimic.janela.url()).toBe(antes);
   });
 
   test('âncora com target="_blank" não abre janela', async () => {
@@ -162,10 +176,10 @@ test.describe('CA-G.7: carga iniciada pelo principal', () => {
   });
 });
 
-test('CA-G.7: ELECTRON_RENDERER_URL é ignorada no artefato de teste', async () => {
+test('CA-G.7: ELECTRON_RENDERER_URL é ignorada nos builds de teste e de uso diário, mesmo rodados pelo electron.exe', async () => {
   const destino = await servidorContador();
   try {
-    for (const artefato of ['teste'] as const) {
+    for (const artefato of ['teste', 'diario'] as const) {
       const mimic = await abrirMimic({ artefato, env: { ELECTRON_RENDERER_URL: destino.url } });
       try {
         expect(mimic.janela.url()).toMatch(/^app:\/\/bundle\//);

@@ -7,7 +7,7 @@ const comum = {
 };
 
 export default defineConfig({
-  define: { __MIMIC_TESTE__: 'true' },
+  define: { __MIMIC_TESTE__: 'true', __MIMIC_DEV__: 'false' },
   test: {
     reporters: ['default', 'json'],
     outputFile: { json: 'saida/relatorios/vitest.json' },

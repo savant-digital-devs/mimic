@@ -71,7 +71,7 @@ test('CA-G.6: o protocolo app:// recusa pasta e método de escrita, e o 404 leva
 
 test('CA-G.6: a política vale dentro da página (eval, rede e estilo) e as violações provocadas são coletadas', async () => {
   const destino = await servidorContador();
-  const mimic = await abrirMimic({ violacoesEsperadas: ['script-src', 'connect-src', 'style-src'] });
+  const mimic = await abrirMimic({ violacoesEsperadas: ['script-src eval', 'script-src-elem inline', `connect-src ${destino.url}`, 'style-src-elem inline'] });
   try {
     // A página nasceu limpa: nenhuma violação antes de o teste provocar as suas.
     expect(mimic.violacoesDePolitica()).toEqual([]);

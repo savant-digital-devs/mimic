@@ -1,5 +1,6 @@
 import { app, type WebContents } from 'electron';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
+import { mesmaOrigem } from './mesma-origem';
 
 export interface ContagemDeBloqueios {
   navegacoes: number;
@@ -20,11 +21,7 @@ function destinoPermitido(url: string): boolean {
   if (url.startsWith('app://bundle/')) return true;
   const desenvolvimento = enderecoDesenvolvimento();
   if (desenvolvimento === undefined) return false;
-  try {
-    return new URL(url).origin === new URL(desenvolvimento).origin;
-  } catch {
-    return false;
-  }
+  return mesmaOrigem(url, desenvolvimento);
 }
 
 const sessoesProtegidas = new WeakSet<object>();

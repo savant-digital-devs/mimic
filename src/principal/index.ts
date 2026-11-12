@@ -6,7 +6,7 @@ import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-ap
 
 // Pasta de dados redirecionada antes do `ready`. O redirecionamento completo por ambiente é da tarefa 10;
 // aqui: MIMIC_PASTA_DADOS (testes) e, em desenvolvimento, %APPDATA%\Mimic-dev (a pasta do uso diário é outra).
-const pastaDados = process.env.MIMIC_PASTA_DADOS ?? (app.isPackaged ? undefined : join(app.getPath('appData'), 'Mimic-dev'));
+const pastaDados = process.env.MIMIC_PASTA_DADOS ?? (__MIMIC_DEV__ ? join(app.getPath('appData'), 'Mimic-dev') : undefined);
 if (pastaDados) {
   app.setPath('userData', pastaDados);
   app.setPath('sessionData', join(pastaDados, 'sessao'));

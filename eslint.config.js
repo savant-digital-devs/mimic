@@ -14,11 +14,11 @@ export default tseslint.config(
   },
   {
     files: ['src/principal/**', 'src/preload/**', '*.ts', 'testes/**'],
-    languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly' } },
+    languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
   },
   {
     files: ['src/interface/**'],
-    languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly' } },
+    languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
   },
   {
     // Só o módulo de arquivos importa fs (D-050); testes e scripts ficam de fora.
