@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lerFotografia, topoDasArvores } from './varredura';
+import { identificar, lerFotografia, topoDasArvores } from './varredura';
 
 describe('topoDasArvores', () => {
   it('raiz viva com a mesma data de criação entra como ela mesma', () => {
@@ -49,6 +49,21 @@ describe('topoDasArvores', () => {
       { pid: 20, ppid: 10, criado: 2000 },
     ];
     expect(topoDasArvores(foto, [{ pid: 10, criado: undefined, desde: 1000 }])).toEqual([]);
+  });
+});
+
+describe('identificar', () => {
+  it('aceita a data entre o limite inferior e o instante do registro', () => {
+    expect(identificar({ pid: 10, ppid: 1, criado: 1500 }, 1000, 2000)).toBe(1500);
+  });
+
+  it('recusa PID reaproveitado depois do registro (data posterior ao registro)', () => {
+    expect(identificar({ pid: 10, ppid: 1, criado: 2500 }, 1000, 2000)).toBeUndefined();
+  });
+
+  it('recusa processo anterior ao limite inferior e PID ausente', () => {
+    expect(identificar({ pid: 10, ppid: 1, criado: 500 }, 1000, 2000)).toBeUndefined();
+    expect(identificar(undefined, 1000, 2000)).toBeUndefined();
   });
 });
 

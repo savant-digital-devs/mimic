@@ -11,7 +11,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { comElectron, type Ponte } from '../../apoio/electron-arnes';
+import { comElectron, copiarProgramas, type Ponte } from '../../apoio/electron-arnes';
 import { aindaExistem, descendentes, dormir, fotografar, matarConferidos, pidVivo, type ProcessoConferido } from '../../apoio/processos';
 
 type Caminho = 'terminal' | 'mimic' | 'principal' | 'terminais';
@@ -41,7 +41,9 @@ const RELATORIO = resolve('saida', 'relatorios', 'arvore-medicoes.jsonl');
 const area = mkdtempSync(join(tmpdir(), 'mimic-arvore-'));
 const pastaProjeto = join(area, 'projeto árvore ação');
 mkdirSync(pastaProjeto);
-const servidor = resolve('testes', 'programas', 'servidor-com-neto.mjs');
+// Cópia própria dos programas: a linha de comando dos processos deste arquivo é só dele.
+const PROGRAMAS = copiarProgramas(area);
+const servidor = join(PROGRAMAS, 'servidor-com-neto.mjs');
 writeFileSync(
   join(pastaProjeto, 'package.json'),
   JSON.stringify({ name: 'projeto-arvore', version: '1.0.0', private: true, scripts: { servidor: `node "${servidor}" info.json PORTA` } }, null, 2),
@@ -161,8 +163,23 @@ function limparSobras(preparo: Preparo | undefined, rastro: Rastro): void {
   const alvos: ProcessoConferido[] = preparo ? [...preparo.exigidos, preparo.desanexado] : [];
   if (rastro.shell) {
     // Mesmo sem preparo completo, o que está sob o shell é do teste.
-    const sob = descendentes(fotografar(), rastro.shell).map((p) => ({ pid: p.pid, criado: p.criado }));
+    const foto = fotografar();
+    const sob = descendentes(foto, rastro.shell).map((p) => ({ pid: p.pid, criado: p.criado }));
     alvos.push(rastro.shell, ...sob);
+    // O servidor pode ter gravado o info.json sem a preparação ter chegado a lê-lo (nem o desanexado, que não é filho do shell
+    // depois que o servidor morre): os PIDs de lá valem se nasceram depois do shell (PID e data conferidos).
+    const arquivo = join(pastaProjeto, 'info.json');
+    if (existsSync(arquivo)) {
+      try {
+        const info = JSON.parse(readFileSync(arquivo, 'utf8')) as { pid: number; neto: number; desanexado: number };
+        for (const pid of [info.pid, info.neto, info.desanexado]) {
+          const achado = foto.find((p) => p.pid === pid && p.criado >= (rastro.shell?.criado ?? 0));
+          if (achado) alvos.push({ pid: achado.pid, criado: achado.criado });
+        }
+      } catch {
+        // Arquivo pela metade: o que está sob o shell já foi coberto.
+      }
+    }
   }
   matarConferidos(alvos);
 }
@@ -199,7 +216,7 @@ async function rodar(caminho: Caminho): Promise<Medicao[]> {
   const abrir = (fn: (ponte: Ponte) => Promise<Medicao[]>) => comElectron(CENARIO, async (ponte) => {
     await ponte.chamar('iniciar', { pastaProjeto, mecanismos: MECANISMOS[mecanismo] });
     return fn(ponte);
-  });
+  }, { marcadores: [PROGRAMAS] });
   if (caminho === 'terminal' || caminho === 'terminais') {
     return abrir(async (ponte) => {
       const medicoes: Medicao[] = [];
@@ -241,7 +258,7 @@ describe('vigia', () => {
     return comElectron(CENARIO, async (ponte) => {
       await ponte.chamar('iniciar', { pastaProjeto, mecanismos: MECANISMOS[mecanismo] });
       const criado = (await ponte.chamar('criar', { args: ['-NoProfile', '-NoLogo'] })) as { id: string };
-      const dorme = resolve('testes', 'programas', 'dorme.mjs');
+      const dorme = join(PROGRAMAS, 'dorme.mjs');
       await ponte.chamar('escrever', criado.id, `$f = Start-Process node -ArgumentList '"${dorme}"' -WindowStyle Hidden -PassThru; "FILHO=" + $f.Id + "="\r`);
       await ponte.chamar('esperarTexto', criado.id, '=\r\n', 30_000);
       const saida = (await ponte.chamar('saida', criado.id)) as string;
@@ -264,7 +281,7 @@ describe('vigia', () => {
       }
       matarConferidos([filho]);
       return { pid, morreuEmMs };
-    });
+    }, { marcadores: [PROGRAMAS] });
   }
 
   it('com o vigia, o filho do shell fora do pseudoterminal morre em até 3 s quando o processo de terminais é morto', async () => {

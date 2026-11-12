@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -81,9 +81,12 @@ export function empacotar(modulo: string): Promise<Pacote> {
  * `fn` a ponte para chamar as funções exportadas dele. Pasta de dados temporária; ao fim, fecha o Electron e mata
  * (conferindo PID e data de criação) o que o teste tenha deixado para trás.
  *
+ * `opcoes.marcadores`: pedaços de linha de comando que só os processos deste teste têm (a pasta de programas copiada para a
+ * área temporária dele, por exemplo); o que sobrar com eles é recolhido ao fim. Nunca um marcador compartilhado entre testes.
+ *
  * O módulo sob teste lê MIMIC_TERMINAIS_CJS e MIMIC_VIGIA_CJS para saber onde estão o processo de terminais e o vigia.
  */
-export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promise<T>): Promise<T> {
+export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promise<T>, opcoes: { marcadores?: string[] } = {}): Promise<T> {
   const pacote = await empacotar(modulo);
   const pastaDados = mkdtempSync(join(tmpdir(), `mimic-teste-${process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`}-`));
   mkdirSync(pastaDados, { recursive: true });
@@ -185,13 +188,13 @@ export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promi
     if ((await Promise.race([saiu.then(() => 'saiu' as const), prazo])) === 'prazo') filho.kill();
     await saiu;
     servidor.close();
-    await recolherSobras([pastaDados, RAIZ_DOS_PACOTES, resolve('testes', 'programas')]);
+    await recolherSobras([pastaDados, RAIZ_DOS_PACOTES, ...(opcoes.marcadores ?? [])]);
     rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
 /**
- * O que sobrar com a pasta de dados, o pacote do arnês ou os programas de teste (servidor-com-neto.mjs, dorme.mjs) na
+ * O que sobrar com a pasta de dados, o pacote do arnês ou os marcadores do teste na
  * linha de comando é do teste: espera um pouco e mata, sempre conferindo PID e data de criação, nunca por nome de imagem.
  */
 async function recolherSobras(marcadores: string[]): Promise<void> {
@@ -202,4 +205,14 @@ async function recolherSobras(marcadores: string[]): Promise<void> {
   if (sobras.length === 0) return;
   const mortos = matarConferidos(sobras.map((p) => ({ pid: p.pid, criado: p.criado })));
   console.warn(`arnês: ${mortos} processo(s) do teste ainda estavam vivos ao fim e foram encerrados.`);
+}
+
+/**
+ * Copia testes/programas para `area`/programas e devolve a pasta. Cada teste usa a própria cópia: a linha de comando dos
+ * processos dele fica única, e um teste nunca recolhe (nem confunde com os seus) os processos de outro.
+ */
+export function copiarProgramas(area: string): string {
+  const destino = join(area, 'programas');
+  cpSync(resolve('testes', 'programas'), destino, { recursive: true });
+  return destino;
 }

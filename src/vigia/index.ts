@@ -1,6 +1,6 @@
 // Vigia: processo auxiliar único, iniciado pelo principal (electron.exe com ELECTRON_RUN_AS_NODE), que existe para
 // garantir que nenhuma árvore de shell sobre quando o principal ou o processo de terminais morre sem avisar.
-// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde}, remover {pid}, varrer {pid}.
+// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde, ate}, remover {pid}, varrer {pid}.
 // `desde` é o instante (ms) antes do qual o processo não pode ter nascido. A data de criação é lida na primeira
 // fotografia depois do registro, e nenhuma varredura acontece antes disso: nunca se mata por PID sem data conferida.
 // Se o principal morrer (o stdin fecha ou o PID some), encerra as árvores dos shells e o processo de terminais.
@@ -9,7 +9,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { lerFotografia, topoDasArvores, type Processo, type Raiz } from './varredura';
+import { identificar, lerFotografia, topoDasArvores, type Processo, type Raiz } from './varredura';
 
 type Papel = 'principal' | 'terminais' | 'shell';
 interface Alvo {
@@ -17,6 +17,8 @@ interface Alvo {
   pid: number;
   criado: number | undefined;
   desde: number;
+  /** Instante do registro (ms): a data de criação lida depois só vale se não for posterior a ele. */
+  ate: number;
   /** Já houve uma fotografia depois do registro (com ou sem o processo nela). */
   consultado: boolean;
 }
@@ -59,7 +61,7 @@ async function consultarDatas(): Promise<void> {
   for (const alvo of pendentes) {
     const achado = porPid.get(alvo.pid);
     // PID ocupado por processo anterior ao limite inferior é de outro dono: o nosso já morreu.
-    alvo.criado = achado && achado.criado >= alvo.desde ? achado.criado : undefined;
+    alvo.criado = identificar(achado, alvo.desde, alvo.ate);
     alvo.consultado = true;
   }
 }
@@ -129,7 +131,7 @@ function conferirVivos(): void {
 }
 
 function aoReceber(linha: string): void {
-  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown; desde?: unknown };
+  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown; desde?: unknown; ate?: unknown };
   try {
     mensagem = JSON.parse(linha) as typeof mensagem;
   } catch {
@@ -141,7 +143,8 @@ function aoReceber(linha: string): void {
     case 'registrar':
       if (mensagem.papel === 'principal' || mensagem.papel === 'terminais' || mensagem.papel === 'shell') {
         const desde = typeof mensagem.desde === 'number' ? mensagem.desde : Date.now() - 2000;
-        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined, desde, consultado: false });
+        const ate = typeof mensagem.ate === 'number' ? mensagem.ate : Date.now() + 2000;
+        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined, desde, ate, consultado: false });
         // A consulta começa já: quanto antes a fotografia, menor a chance de o processo ter morrido sem data.
         void esperarConsultas();
       }

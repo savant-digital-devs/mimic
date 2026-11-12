@@ -281,6 +281,8 @@ export class Supervisor {
   private async subirUtilidade(): Promise<UtilityProcess> {
     if (this.mecanismos.vigia) this.garantirVigia();
     const caminho = this.opcoes.caminhoTerminais ?? join(__dirname, 'terminais.cjs');
+    // O limite inferior vem de antes do fork: o spawn pode demorar e a data de criação do processo não pode ficar abaixo dele.
+    this.utilidadeDesde = Date.now() - FOLGA_DE_RELOGIO_MS;
     const utilidade = utilityProcess.fork(caminho, [], { serviceName: 'mimic-terminais', stdio: 'ignore' });
     const pronto = new Promise<void>((resolver, rejeitar) => {
       const limite = setTimeout(() => rejeitar(new Error('o processo de terminais não ficou pronto a tempo')), PRAZO_DE_INICIO_MS);
@@ -305,8 +307,7 @@ export class Supervisor {
     utilidade.on('exit', (codigo) => this.aoSairUtilidade(utilidade, codigo));
     await new Promise<void>((resolver) => utilidade.once('spawn', () => resolver()));
     this.utilidade = utilidade;
-    this.utilidadeDesde = Date.now() - FOLGA_DE_RELOGIO_MS;
-    if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid, desde: this.utilidadeDesde });
+    if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid, desde: this.utilidadeDesde, ate: Date.now() });
     this.log('info', 'terminais.processo-iniciado', { pid: utilidade.pid ?? 0 });
     try {
       await pronto;
@@ -343,7 +344,7 @@ export class Supervisor {
       this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { codigo: codigo ?? -1 });
       if (!this.encerrado && this.vigia === undefined) this.religarVigia();
     });
-    this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid, desde: Date.now() - process.uptime() * 1000 - FOLGA_DE_RELOGIO_MS });
+    this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid, desde: Date.now() - process.uptime() * 1000 - FOLGA_DE_RELOGIO_MS, ate: Date.now() });
     this.log('info', 'vigia.iniciado', { pid: filho.pid ?? 0 });
   }
 
@@ -357,10 +358,10 @@ export class Supervisor {
     }
     this.religacoes.push(agora);
     this.garantirVigia();
-    if (this.utilidade?.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: this.utilidade.pid, desde: this.utilidadeDesde });
+    if (this.utilidade?.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: this.utilidade.pid, desde: this.utilidadeDesde, ate: Date.now() });
     for (const registro of this.registros.values()) {
       const vivo = registro.terminal.estado === 'vivo' || registro.terminal.estado === 'encerrando';
-      if (vivo && registro.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'shell', pid: registro.pid, desde: registro.desde });
+      if (vivo && registro.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'shell', pid: registro.pid, desde: registro.desde, ate: Date.now() });
     }
     this.log('info', 'vigia.religado');
   }
@@ -378,7 +379,7 @@ export class Supervisor {
       // Resposta atrasada de um terminal que já foi dado como perdido: se o shell nasceu, é encerrado agora.
       if (resposta.tipo === 'iniciou') {
         registro.pid = resposta.pid;
-        this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde });
+        this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde, ate: Date.now() });
         if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: terminal.id });
         this.log('erro', 'terminal.iniciou-tarde', { pid: resposta.pid });
       } else if (resposta.tipo === 'saiu' && registro.pid !== undefined) {
@@ -390,8 +391,12 @@ export class Supervisor {
       registro.pid = resposta.pid;
       const pedidoDeEncerrar = terminal.estado === 'encerrando';
       terminal.estado = transicao(terminal.estado, 'iniciou');
-      this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde });
-      if (pedidoDeEncerrar && this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: terminal.id });
+      this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde, ate: Date.now() });
+      if (pedidoDeEncerrar && this.utilidade) {
+        this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: terminal.id });
+        // O pedido veio antes de haver PID: o reforço do vigia também só pode ser acionado agora.
+        if (this.mecanismos.vigia) this.avisarVigia({ t: 'varrer', pid: resposta.pid });
+      }
       this.log('info', 'terminal.criado', { shell: terminal.metadados.shell ?? '', pid: resposta.pid });
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));

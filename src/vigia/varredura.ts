@@ -48,6 +48,14 @@ export function topoDasArvores(foto: Processo[], raizes: Raiz[]): number[] {
   return [...topo];
 }
 
+/**
+ * A data de criação do processo achado na fotografia só vale como a do registrado se nasceu entre `desde` e `ate` (o instante
+ * do registro): um PID reaproveitado depois do registro tem data posterior a `ate` e não é o nosso processo.
+ */
+export function identificar(achado: Processo | undefined, desde: number, ate: number): number | undefined {
+  return achado && achado.criado >= desde && achado.criado <= ate ? achado.criado : undefined;
+}
+
 /** Lê a saída "pid ppid criado" (uma linha por processo) da fotografia. Linhas fora do formato são ignoradas. */
 export function lerFotografia(saida: string): Processo[] {
   const processos: Processo[] = [];

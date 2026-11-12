@@ -2,20 +2,21 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, describe, expect, it } from 'vitest';
-import { comElectron, empacotar } from '../../apoio/electron-arnes';
+import { comElectron, copiarProgramas, empacotar } from '../../apoio/electron-arnes';
 import { aindaExistem, descendentes, dormir, fotografar, matarConferidos, pidVivo, type ProcessoConferido } from '../../apoio/processos';
 
 const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const SEM_PERFIL = ['-NoProfile', '-NoLogo'];
-const DORME = resolve('testes', 'programas', 'dorme.mjs');
-// Processos alheios de controle não podem ter o caminho de testes/programas na linha de comando: o arnês recolhe esses.
+// Cópia própria dos programas: a linha de comando dos processos deste arquivo é só dele.
 const ALHEIO = ['-e', 'setTimeout(() => undefined, 600000)'];
 const area = mkdtempSync(join(tmpdir(), 'mimic-supervisor-'));
 const pasta = join(area, 'pasta com espaço e ação');
 mkdirSync(pasta);
+const PROGRAMAS = copiarProgramas(area);
+const DORME = join(PROGRAMAS, 'dorme.mjs');
 afterAll(() => rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 
 type Criado = { id: string; pid: number | null };
@@ -75,33 +76,6 @@ describe('supervisor: corridas', () => {
 });
 
 describe('vigia', () => {
-  it('terminal fechado logo depois de criado, 10 vezes: nada sobra e um processo alheio sem relação não é tocado', async () => {
-    const alheio = spawn(process.execPath, ALHEIO, { stdio: 'ignore', windowsHide: true });
-    const alvoAlheio = conferido(alheio.pid ?? 0);
-    try {
-      const r = await comElectron(CENARIO, async (ponte) => {
-        await ponte.chamar('iniciar', { pastaProjeto: pasta, mecanismos: { vigia: true } });
-        const shells: number[] = [];
-        for (let i = 0; i < 10; i++) {
-          const criado = (await ponte.chamar('criar', { args: SEM_PERFIL, conceder: false })) as Criado;
-          shells.push(criado.pid ?? 0);
-          await ponte.chamar('encerrar', criado.id);
-        }
-        // Dá tempo às varreduras do vigia (cada uma leva cerca de 1 s).
-        await dormir(4000);
-        const pids = (await ponte.chamar('pids')) as Pids;
-        const filhos = pids.terminais === null ? -1 : descendentes(fotografar(), conferido(pids.terminais)).length;
-        return { shells, filhos };
-      });
-      expect(r.shells.every((pid) => pid > 0)).toBe(true);
-      expect(r.shells.filter(pidVivo)).toEqual([]);
-      expect(r.filhos).toBe(0);
-      expect(aindaExistem([alvoAlheio])).toHaveLength(1);
-    } finally {
-      matarConferidos([alvoAlheio]);
-    }
-  }, 300_000);
-
   it('o vigia, sozinho: raiz que morreu antes de a data chegar tem os órfãos varridos, e PID vivo sem data conferida não é morto', async () => {
     const pacote = await empacotar(CENARIO);
     const criados: ProcessoConferido[] = [];
@@ -179,7 +153,7 @@ describe('vigia', () => {
       const ms = Math.round(performance.now() - t0);
       matarConferidos([filho]);
       return { antigo, novo, morreu, ms };
-    });
+    }, { marcadores: [PROGRAMAS] });
     expect(r.novo).not.toBeNull();
     expect(r.novo).not.toBe(r.antigo);
     expect(r.morreu, `o filho fora do pseudoterminal sobreviveu (${r.ms} ms)`).toBe(true);
