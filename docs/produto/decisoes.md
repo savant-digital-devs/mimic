@@ -989,3 +989,13 @@ Alternativas descartadas: prova completa com TypeScript antes do editor → cerc
 Consequências: a prova curta valida a ligação entre editor, camada do Mimic e servidores, mas não a qualidade do TypeScript (renomear em vários arquivos, correções rápidas, vários servidores no mesmo arquivo), que continua sendo provada na parte 3; o risco de troca de editor por causa do TypeScript diminui e não some.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-100 — Encerramento da árvore de processos: fechar o pseudoterminal, com o vigia como reforço; limite de `--inspect-brk`
+Data: 2026-11-12
+Decidido por: Claude (resultado de prova técnica, dentro do critério fixado na D-046 e no plano 01)
+Contexto: a tarefa 4 da fundação mediu três mecanismos (só fechar o pseudoterminal; `taskkill /T /F` no shell; vigia) nos quatro caminhos de encerramento (fechar o terminal, fechar o Mimic, principal encerrado à força, processo de terminais encerrado à força), 5 repetições cada, com a cadeia npm → cmd → node. A tarefa 3 mediu quais opções de depuração o código consegue recusar na variante C (D-098).
+Decisão: (1) O mecanismo adotado nos quatro caminhos é só fechar o pseudoterminal: 5 de 5 em todos, com cerca de 0,87 s para fechar o terminal e o Mimic e menos de 0,1 s nos dois encerramentos à força, contra o prazo de 3 s. (2) O vigia fica ligado por padrão como reforço, fora do critério: cobre filho do shell que escapa do pseudoterminal (morre em cerca de 1,7 s), confere PID e data de criação antes de qualquer encerramento e é religado até 3 vezes por minuto se cair. (3) Nenhuma dependência de Job Object é adotada. (4) Processo que se desanexa de propósito continua vivo: limite declarado (R-05.10). (5) Na variante C, `--inspect-brk` e `--inspect-brk-node` não são recusáveis pelo código, porque o Node pausa com a porta aberta antes de qualquer linha do Mimic; ficam como limitação conhecida, com teste que acusa mudança de comportamento. As demais opções de depuração, em qualquer caixa e com `--`, `-` ou `/`, encerram o Mimic com código 3 antes de abrir janela; o Chromium pode manter a porta aberta por fração de segundo até esse encerramento.
+Alternativas descartadas: `taskkill /T /F` como mecanismo principal → mata por PID e só é mais rápido em 0,2 s; Job Object por módulo nativo → exigiria binário novo sob o Smart App Control sem necessidade medida.
+Consequências: fechar um terminal leva pelo menos 1 s até o aviso de saída do node-pty chegar; a fatia do terminal avalia encurtar isso. O item (5) é da mesma classe do risco aceito na D-098 e fica para o Eduardo conferir.
+Custo de reverter: baixo — os três mecanismos existem no código e são escolhidos por configuração.
+Status: vigente
