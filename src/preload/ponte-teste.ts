@@ -16,6 +16,8 @@ export interface VisaoParaTeste {
   marcas(): { nome: string; ms: number }[];
   mostrar(terminalId: string | null): void;
   escrever(terminalId: string, dados: string): void;
+  /** Entrega à loja da interface um aviso como se tivesse chegado por `avisos.novo` (o prazo de 8 s é contado na interface, D-120). */
+  simularAviso(aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void;
   /** Monta, desmonta e monta de novo uma sessão (como o StrictMode) e devolve o começo da saída que a segunda recebeu. */
   remontar(terminalId: string): Promise<string>;
 }
@@ -49,6 +51,7 @@ export function instalarPonteDeTeste(api: ApiMimic): void {
     mostrarTerminal: (terminalId: string | null): void => exigir().mostrar(terminalId),
     escreverNoTerminal: (terminalId: string, dados: string): void => exigir().escrever(terminalId, dados),
     remontarSessao: (terminalId: string): Promise<string> => exigir().remontar(terminalId),
+    simularAvisoNovo: (aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void => exigir().simularAviso(aviso),
     /** Controle do Sistema de teste no principal: quem escolhe a pasta é o teste, nunca um diálogo. */
     sistema: {
       proximaPasta: async (caminho: string | null): Promise<void> => void valorDe(await canais().sistemaProximaPasta({ caminho })),

@@ -53,6 +53,8 @@ return {
     build: {
       outDir: resolve(saida, 'interface'),
       emptyOutDir: true,
+      // Imagens (o ícone do Mimic na casca) saem como arquivo servido por app:// ('self'), nunca embutidas como data:.
+      assetsInlineLimit: 0,
       rollupOptions: { input: resolve('src/interface/index.html') },
     },
   },

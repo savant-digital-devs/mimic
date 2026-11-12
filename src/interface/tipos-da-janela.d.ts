@@ -17,6 +17,7 @@ declare global {
       mostrarTerminal(terminalId: string | null): void;
       escreverNoTerminal(terminalId: string, dados: string): void;
       remontarSessao(terminalId: string): Promise<string>;
+      simularAvisoNovo(aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void;
       sistema: {
         proximaPasta(caminho: string | null): Promise<void>;
         segurarSeletor(): Promise<void>;

@@ -1166,4 +1166,33 @@ Decisão: `axe-core` 4.14.0, a estável mais recente publicada há pelo menos du
 Alternativas descartadas: escrever as regras de acessibilidade à mão → cobertura muito menor que a do axe; Lighthouse → muito maior e com rede.
 Consequências: atualizar o axe-core muda o conjunto de regras; uma tela que passava pode passar a ter achado, o que se trata como achado novo.
 Custo de reverter: baixo — o axe fica atrás de `rastrear`.
+
+## D-120 — Estado da interface: loja única alimentada pelo principal
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 9 (adianta item da tarefa 16 do plano 01). A casca precisa do estado dos projetos e dos avisos, que o principal publica, e de estado só de tela (foco por projeto, seletor de pasta aberto). Números D-115 a D-119 deixados livres para as tarefas em paralelo (tarefa 5 também registra decisões).
+Decisão: uma loja só (`src/interface/estado/loja.ts`), sem biblioteca, lida por `useSyncExternalStore`; cada mudança troca o retrato inteiro. Lê `projetos.listar`, `avisos.listar` e `app.estado` na carga e ouve `projetos.mudou` e `avisos.novo`; evento que chega durante a leitura vale sobre a resposta. A origem dos dados é uma porta (`FonteDaLoja`, um método por canal da tarefa 8), para a loja ser testada sem Electron e ligada ao `window.mimic` na junção. Visão, árvore por visão e divisória são aplicadas na hora e gravadas em segundo plano (D-108); a falha de uma gravação só desfaz os campos que nenhuma mudança mais nova tocou. Aviso de nível "aviso" sai da tela 8 s depois de chegar a ela (o contrato não tem evento de remoção); erro fica até "Fechar". Os dois lados contam o prazo, cada um no seu relógio: o principal tira o aviso da lista dele em 8 s (`ListaDeAvisos`, tarefa 8) e a interface o tira da tela 8 s depois de recebê-lo; por isso um aviso devolvido por `avisos.listar` na carga pode ficar até 8 s a mais na tela do que na lista (aceito pelo controlador na rodada de correção 1 da tarefa 9). Cada canal da carga vale por si: o que rejeita ou devolve erro não impede os outros, a tela é desenhada mesmo assim e aparece o erro local "Não foi possível carregar o estado do Mimic: <motivo>" (texto provisório, decidido por Claude, a confirmar com o Eduardo), que "Fechar" tira sem ir ao principal. Na reversão de uma gravação falha, a tela volta ao último valor confirmado do campo (o publicado pelo principal ou o de uma gravação que deu certo), quando nenhuma outra gravação do campo está em andamento. "Abrir projeto" é um pedido por vez (R-06.10). Nada em localStorage (D-049).
+Alternativas descartadas: estado em cada componente → o mesmo projeto ativo lido de três lugares e corridas entre eventos; biblioteca de estado (Redux, Zustand) → dependência nova para uma loja pequena; contexto do React com o estado inteiro → redesenho de toda a árvore a cada aviso.
+Consequências: a tarefa 8 entrega `fonteDoPrincipal(window.mimic)` e troca `FONTE_SEM_PROJETOS` em `main.tsx`; até lá a tela inicial aparece, mas "Abrir projeto" não abre o seletor. A constante de 8 s vai para `src/compartilhado` na mesma junção, para o principal e a interface usarem o mesmo valor. No artefato de teste, `mimicTeste.simularAvisoNovo` entrega um aviso à loja pelo caminho de `avisos.novo`, para o prazo ser testado com `page.clock` sem depender do relógio do principal.
+Custo de reverter: médio — os componentes leem a loja por `useEstadoDaLoja`.
+Status: vigente
+
+## D-121 — Atalhos registrados por contexto, pela posição física da tecla
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 9. R-06.7 e R-06.8 pedem atalhos globais e por região, que nunca disparam com Alt ou AltGr, e Ctrl+' pela posição física.
+Decisão: `registrarAtalho({ codigo, ctrl?, shift?, contexto, acao })` devolve a função que desfaz o registro; `contexto` é `global` ou uma região (`data-regiao` do ancestral do elemento com foco). A casca escuta `keydown` na janela, na fase de bolha, e chama `tratarTecla`: casa por `KeyboardEvent.code` com Ctrl e Shift exatos; Alt, AltGr (`getModifierState('AltGraph')`), Meta e evento já tratado (`defaultPrevented`, como o xterm faz com o que manda ao programa) não disparam; o atalho da região atual vem antes do global de mesma tecla.
+Alternativas descartadas: casar por `KeyboardEvent.key` → muda com o layout e com Shift (Ctrl+1 viraria Ctrl+! em alguns); fase de captura → tomaria do terminal teclas que o programa precisa receber (CA-06.5); cada componente com o próprio ouvinte → ordem de precedência espalhada.
+Consequências: componentes registram e desfazem os atalhos num efeito; as tarefas 11 e 12 registram Ctrl+1 a 9, F6, Ctrl+Shift+E, B, J e Ctrl+'.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-122 — Estilo da interface: um .css por componente, só com tokens
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 9. A política de conteúdo não aceita estilo em linha e a casca é a primeira tela de verdade.
+Decisão: cada componente importa o próprio arquivo `.css` ao lado (`casca.css`, `tela-inicial.css`, `avisos.css`, `tooltip.css`); o que é comum (base, anel de foco, botão, atalho, indicador) fica em `estilos.css`. Classes com o nome do componente e do elemento (`tela-inicial__titulo`). Cor só por variável de `tokens.css`, e no TypeScript só por `TOKENS` e `PALETA` (o tema do xterm); `testes/meta/cores-literais.test.ts` recusa hexadecimal, funções de cor e nomes de cor em `src/interface` fora dos arquivos de tokens. A cor do projeto chega pelo `data-cor` no `<html>` (D-071), nunca por estilo montado com valor. Imagens do pacote saem como arquivo servido por app:// (`assetsInlineLimit: 0`), nunca `data:`.
+Alternativas descartadas: CSS-in-JS → estilo em linha, barrado pela política de conteúdo (e um nonce por regra); CSS Modules → nomes gerados atrapalham os seletores dos testes e o rastreador; um arquivo de estilo só → conflito constante entre tarefas paralelas.
+Consequências: medidas de ícone (20, 34, 72 px) seguem o mockup em px, porque tokens.md não tem token de tamanho de ícone.
+Custo de reverter: baixo.
 Status: vigente

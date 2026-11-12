@@ -1,0 +1,69 @@
+/*
+ * Avisos flutuantes: cartões de diálogo (--dialogo, --borda-dialogo, como .dlg e .menu do mockup) no canto inferior
+ * direito, acima da barra de status. Marcas dos itens de problema de tokens.md: erro é círculo --erro, aviso é
+ * triângulo --aviso, as duas com a exclamação em --marca-texto.
+ */
+.avisos {
+  position: fixed;
+  right: var(--espaco-6);
+  bottom: calc(var(--altura-status) + var(--espaco-6));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+  width: min(380px, calc(100vw - 2 * var(--espaco-6)));
+  pointer-events: none;
+}
+.avisos__lista {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+  width: 100%;
+}
+.aviso {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-5);
+  padding: var(--espaco-5) var(--espaco-6);
+  color: var(--texto);
+  background: var(--dialogo);
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-medio);
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+.aviso__marca {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: var(--espaco-1);
+  display: grid;
+  place-items: center;
+  color: var(--marca-texto);
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+.aviso--erro .aviso__marca {
+  background: var(--erro);
+  border-radius: 50%;
+}
+.aviso--aviso .aviso__marca {
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  padding-top: var(--espaco-1);
+  box-sizing: border-box;
+}
+.aviso__texto {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.aviso__fechar {
+  flex: none;
+}

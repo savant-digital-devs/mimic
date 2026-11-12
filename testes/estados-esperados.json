@@ -1,8 +1,8 @@
 {
   "_nota": "Fatia 02: os nomes que o plano 03 manda registrar nas tarefas 9 a 15 (cada tarefa registra a montagem com registrarEstado); a tarefa 16 fecha a lista da fatia. Demais fatias: provisório, semeado por inferência, revisto pelo plano de cada fatia.",
   "estados": [
-    { "nome": "tela-inicial", "fatia": 2, "grupo": "projeto" },
-    { "nome": "aviso-erro", "fatia": 2, "grupo": "dialogo" },
+    { "nome": "tela-inicial", "fatia": 2, "grupo": "casca" },
+    { "nome": "aviso-erro", "fatia": 2, "grupo": "casca" },
     { "nome": "barra-de-titulo-nome-longo", "fatia": 2, "grupo": "projeto" },
     { "nome": "barra-3-projetos", "fatia": 2, "grupo": "projeto" },
     { "nome": "visao-editor", "fatia": 2, "grupo": "projeto" },

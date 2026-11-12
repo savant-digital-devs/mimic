@@ -25,3 +25,19 @@ export const NOME_OBRIGATORIO = 'Informe um nome para o projeto';
 export const ABRA_UMA_PASTA = 'Abra uma pasta para começar';
 export const PASTA_VAZIA = 'Pasta vazia';
 export const ACESSO_NEGADO_NA_ARVORE = 'Acesso negado';
+
+// Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
+export const NOME_DO_APLICATIVO = 'Mimic';
+/** D-076 e R-06.12: o título da janela termina sempre em "Mimic". */
+export const tituloDaJanela = (projeto: string | null): string => (projeto === null ? NOME_DO_APLICATIVO : `${projeto} — ${NOME_DO_APLICATIVO}`);
+export const ABRIR_PROJETO = 'Abrir projeto';
+export const FECHAR = 'Fechar';
+export const REGIAO_BARRA_DE_TITULO = 'Barra de título';
+export const REGIAO_PROJETOS = 'Projetos';
+export const REGIAO_ARVORE = 'Árvore de arquivos';
+export const REGIAO_AREA_PRINCIPAL = 'Área principal';
+export const REGIAO_BARRA_DE_STATUS = 'Barra de status';
+export const REGIAO_TELA_INICIAL = 'Tela inicial';
+export const REGIAO_AVISOS = 'Avisos';
+/** D-120: a interface não conseguiu ler o estado do principal ao carregar (texto provisório, decidido por Claude). */
+export const cargaDaInterfaceFalhou = (motivo: string): string => `Não foi possível carregar o estado do Mimic: ${motivo}`;

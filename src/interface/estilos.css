@@ -1,4 +1,7 @@
-/* Estilo da tela mínima de terminais. Cores, fontes e medidas vêm de estilo/tokens.css (importado antes deste arquivo). */
+/*
+ * Estilo base da janela e dos controles comuns. Cores, fontes e medidas vêm de estilo/tokens.css (importado antes deste
+ * arquivo); cada componente tem o próprio .css ao lado (decisão D-122). Estados por componente: docs/produto/tokens.md.
+ */
 html,
 body,
 #raiz {
@@ -8,37 +11,148 @@ body,
 body {
   background: var(--fundo);
   color: var(--texto);
-  font: var(--tamanho-interface)/var(--altura-linha-interface) var(--fonte-interface);
+  font: var(--tamanho-interface) / var(--altura-linha-interface) var(--fonte-interface);
 }
-.tela {
+
+/* Anel de foco duplo (R-06.16): 2 px escuros colados ao elemento e 2 px claros por fora. */
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--foco-interno);
+}
+
+/* Botão (tokens.md, "botão"): comum e primário. */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-5);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--texto);
+  background: var(--elevado);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.botao:hover {
+  background: var(--sobre);
+}
+.botao:active {
+  background: var(--painel);
+}
+.botao--primario {
+  font-weight: var(--peso-forte);
+  color: var(--sobre-cor);
+  background: var(--pc);
+  border-color: var(--pc);
+}
+.botao--primario:hover {
+  background: var(--pc);
+  border-color: var(--foco);
+}
+.botao--primario:active {
+  background: var(--pc);
+  transform: translateY(1px);
+}
+/* Botão de ícone do pé da barra de projetos (.ib do mockup), com a borda de controle de 3:1 (R-06.16). */
+.botao--icone {
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  font-size: 15px;
+  color: var(--esmaecido);
+}
+.botao--icone:hover {
+  color: var(--texto);
+}
+/* Bloqueado enquanto a ação corre (R-06.10): mantém a aparência, sem sobre nem pressionado. */
+.botao[aria-disabled='true'] {
+  cursor: progress;
+}
+.botao[aria-disabled='true']:hover,
+.botao[aria-disabled='true']:active {
+  background: var(--elevado);
+  transform: none;
+}
+.botao--primario[aria-disabled='true']:hover,
+.botao--primario[aria-disabled='true']:active {
+  background: var(--pc);
+  border-color: var(--pc);
+}
+
+/* Indicador de carregando (depois de 200 ms, R-06.10); com movimento reduzido fica parado. */
+.indicador {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .indicador {
+    animation: none;
+  }
+}
+
+/* Atalho de teclado mostrado como texto (kbd do mockup). */
+.atalho {
+  padding: 1px 5px;
+  font-family: var(--fonte-codigo);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto);
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-pequeno);
+}
+
+/* Área de terminais provisória da fundação (até a tarefa 12): abas no padrão da barra de abas do mockup (.tabs, .tab). */
+.terminais-provisorios {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  height: 100%;
 }
-.barra {
+.terminais-provisorios__abas {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--altura-abas);
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
+  align-items: stretch;
+  overflow-x: auto;
   background: var(--painel);
   border-bottom: 1px solid var(--linha);
 }
-.barra nav {
+.aba-provisoria {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.barra button {
+  align-items: center;
+  margin-bottom: -1px;
+  padding: 0 var(--espaco-6);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--esmaecido);
   background: transparent;
-  color: var(--texto);
-  border: 1px solid var(--borda-controle);
-  border-radius: 4px;
-  padding: 2px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
   cursor: pointer;
 }
-.barra button.ativo {
-  border-color: var(--pc);
-  color: var(--pc);
+.aba-provisoria:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.aba-provisoria.ativo {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+  background: var(--aba-ativa-fundo);
+  border-bottom-color: var(--pc);
 }
 .area-de-terminais {
   position: relative;
@@ -55,11 +169,8 @@ body {
 .visao-terminal.escondida {
   display: none;
 }
-.vazio {
-  padding: 12px;
-  opacity: 0.7;
-}
 .caixa-de-teste {
+  flex: none;
   background: var(--painel);
   color: var(--texto);
   border: 0;

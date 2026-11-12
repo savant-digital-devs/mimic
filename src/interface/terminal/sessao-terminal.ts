@@ -2,12 +2,50 @@
 // recebendo a saída (o buffer fica atual), mas sem renderização por GPU e sem redimensionar o pseudoterminal.
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
-import { Terminal } from '@xterm/xterm';
+import { Terminal, type ITheme } from '@xterm/xterm';
+import { NEUTRO, TOKENS } from '../estilo/tokens';
 import { abrirPorta, type PortaDoTerminal } from './porta-terminais';
 
 /** Tamanho com que o principal cria os shells; o xterm começa igual até a primeira medição. */
 const COLUNAS_INICIAIS = 120;
 const LINHAS_INICIAIS = 30;
+
+function token(nome: string): string {
+  const valor = TOKENS[nome];
+  if (valor === undefined) throw new Error(`token ${nome} não existe em TOKENS`);
+  return valor;
+}
+
+/**
+ * Tema do xterm pelos tokens (M-1, tokens.md, "Terminal"): fundo `--fundo`, texto `--texto`, seleção `--selecao-texto` e as
+ * 16 cores `--terminal-ansi-*`. O terminal não é tingido pelo projeto (D-063), só o cursor, que é `--pc`; a área de
+ * terminais provisória ainda não pertence a um projeto, então o cursor fica no neutro até a fatia 05.
+ */
+export function temaDoTerminal(cursor: string = NEUTRO): ITheme {
+  return {
+    background: token('--fundo'),
+    foreground: token('--texto'),
+    cursor,
+    cursorAccent: token('--fundo'),
+    selectionBackground: token('--selecao-texto'),
+    black: token('--terminal-ansi-preto'),
+    red: token('--terminal-ansi-vermelho'),
+    green: token('--terminal-ansi-verde'),
+    yellow: token('--terminal-ansi-amarelo'),
+    blue: token('--terminal-ansi-azul'),
+    magenta: token('--terminal-ansi-magenta'),
+    cyan: token('--terminal-ansi-ciano'),
+    white: token('--terminal-ansi-branco'),
+    brightBlack: token('--terminal-ansi-preto-brilhante'),
+    brightRed: token('--terminal-ansi-vermelho-brilhante'),
+    brightGreen: token('--terminal-ansi-verde-brilhante'),
+    brightYellow: token('--terminal-ansi-amarelo-brilhante'),
+    brightBlue: token('--terminal-ansi-azul-brilhante'),
+    brightMagenta: token('--terminal-ansi-magenta-brilhante'),
+    brightCyan: token('--terminal-ansi-ciano-brilhante'),
+    brightWhite: token('--terminal-ansi-branco-brilhante'),
+  };
+}
 
 export class SessaoDeTerminal {
   readonly terminal: Terminal;
@@ -38,7 +76,7 @@ export class SessaoDeTerminal {
       fontSize: 14,
       cursorBlink: false,
       allowProposedApi: false,
-      theme: { background: '#0f1115', foreground: '#d7dae0' },
+      theme: temaDoTerminal(),
     });
     this.terminal.loadAddon(this.fit);
     this.terminal.onData((dados) => this.porta?.escrever(dados));
