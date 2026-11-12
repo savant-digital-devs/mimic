@@ -10,7 +10,9 @@ Escrito em 2026-11-12, quando o trabalho saiu do notebook de referência (i5-133
   - `.superpowers/`: área de trabalho do processo (ledger `progress.md`, resumos, relatórios e revisões de cada tarefa, pacotes de revisão, experimentos);
   - `ambiente-claude/`: cópia da skill `construir-produto`, da skill `grilling`, dos agentes `produto-*` e das duas memórias que valem para este projeto.
 
-Não estão no repositório: `node_modules/`, `saida/` (gerados) e a transcrição da conversa da sessão anterior.
+  - `ambiente-claude/conversa/`: a transcrição completa da sessão anterior do Claude Code, com as dos subagentes (ver o `LEIA.md` de lá). É uma fotografia de 2026-11-12; serve para consultar o que foi dito e decidido.
+
+Não estão no repositório: `node_modules/` e `saida/`, que são gerados.
 
 ## Passo a passo na máquina nova
 
