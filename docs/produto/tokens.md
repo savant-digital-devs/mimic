@@ -1,0 +1,198 @@
+# Tokens visuais do Mimic
+
+Registro de R-06.6, feito antes da primeira tela. Fonte dos valores: o mockup aprovado `mockups/telas-v1.html` (D-080), já com os reforços de contraste da D-087, e os ajustes desta página onde um valor não atingia o mínimo.
+
+Onde os tokens vivem:
+
+- `src/compartilhado/estilo/tokens.ts`: os valores, `PALETA`, `contraste(a, b)` e `misturar(cor, base, proporcao)`. É o que os testes calculam. Fica em `src/compartilhado` porque o processo principal também calcula cores (a da barra de título); `src/interface/estilo/tokens.ts` reexporta para a interface.
+- `src/interface/estilo/tokens.css`: as mesmas variáveis para a interface. Um teste compara os dois arquivos, valor por valor.
+- `src/compartilhado/estilo/pares-de-contraste.ts` (reexportado em `src/interface/estilo/`): a tabela única de pares (`PARES`) conferida por `CA-06.4.test.ts` e `CA-06.14.test.ts`, para cada uma das 8 cores e para o destaque neutro.
+
+## Cor do projeto: uma variável só
+
+Toda cor que depende do projeto sai de `--pc`. A interface não escreve hexadecimal de projeto em lugar nenhum: marca o elemento com a chave da paleta (`data-cor="c1"` a `"c8"`, D-071) e `tokens.css` define `--pc` ali. O projeto ativo marca o `<html>`; cada ícone da barra de projetos marca a si mesmo com a própria cor.
+
+Os derivados são declarados em `:root` e também em `[data-cor]`: uma variável com `var()` é resolvida onde é declarada, e sem a repetição trocar `--pc` num elemento não mudaria os derivados dentro dele.
+
+Sem projeto, `--pc` vale o neutro `#c2c4cb` (R-06.1: "sem projeto, o destaque é neutro").
+
+| Chave | Nome | `--pc` |
+|---|---|---|
+| c1 | Coral | `#e58f6a` |
+| c2 | Céu | `#6fb7d9` |
+| c3 | Lilás | `#b9a3ee` |
+| c4 | Menta | `#6fcfa5` |
+| c5 | Âmbar | `#e2b55a` |
+| c6 | Rosa | `#e58bb3` |
+| c7 | Turquesa | `#5cc8c8` |
+| c8 | Limão | `#b5cf6a` |
+| (sem projeto) | Neutro | `#c2c4cb` |
+
+Derivados, todos `color-mix(in srgb, var(--pc) P%, var(base))`:
+
+| Token | P | Base | Uso | No mockup |
+|---|---|---|---|---|
+| `--titulo-fundo` | 13% | `--fundo` | barra de título | `.tb` |
+| `--aba-ativa-fundo` | 8% | `--fundo` | aba ativa do editor e do terminal | `.tab.on` |
+| `--arvore-selecao-fundo` | 18% | `--painel` | linha selecionada da árvore | `.nd.sel` |
+| `--item-escolhido-fundo` | 20% | `--fundo` | item escolhido da paleta de comandos e das sugestões | `.it.on` |
+| `--chip-borda` | 65% | `--linha` | borda do chip de contexto | `.chip` (D-087) |
+| `--projeto-inativo-fundo` | 30% | `--projeto-inativo-base` | ícone de projeto inativo | `.pj.off` |
+
+Usos diretos de `--pc`: sublinhado da aba ativa, barra lateral da seleção da árvore, cursor do editor, fundo do botão primário, segmento escolhido do seletor, ponto do chip, links do preview, marca da opção escolhida, interruptor ligado, anel e fundo do ícone do projeto ativo. O código e o terminal não são tingidos (D-063), exceto o cursor.
+
+## Cores fixas
+
+| Token | Valor | No mockup | Uso |
+|---|---|---|---|
+| `--fundo` | `#08080a` | `--bg` | fundo da janela, do editor e do terminal |
+| `--campo` | `#060607` | `.inp` | fundo de campo de texto |
+| `--painel` | `#0d0d10` | `--panel` | barra de projetos, árvore, barra de abas, painel de contexto, barra de status |
+| `--dialogo` | `#111115` | `.dlg`, `.menu`, `.pal2` | diálogos, menus, sugestões, informação ao passar o mouse |
+| `--elevado` | `#131317` | `--raise` | botão comum, código inline, pílula neutra |
+| `--sobre` | `#15151a` | `--hover` | item sob o mouse |
+| `--linha-atual` | `#15151a` | `--hover` (`.ln.cur`) | linha do cursor no editor |
+| `--selecao-texto` | `#283041` | (novo) | seleção de texto no editor e no terminal |
+| `--projeto-inativo-base` | `#141417` | `.pj.off` | base do ícone de projeto inativo |
+| `--linha` | `#1c1c21` | `--line` | separação entre regiões (decorativa) |
+| `--borda-dialogo` | `#2c2c34` | `.dlg` | contorno de diálogos e menus (a sombra e o véu separam; decorativa) |
+| `--borda-controle` | `#6a6d78` | `--edge` (ajustado) | borda de campo, de botão, do seletor de visão |
+| `--alca` | `#5f6169` | `.col+.col` (ajustado) | alça das divisórias |
+| `--texto` | `#ededf0` | `--fg` | texto principal |
+| `--esmaecido` | `#a1a3aa` | `--mute` | texto secundário; detalhe em item selecionado (R-06.16) |
+| `--fraco` | `#8b8e97` | `--faint` (D-087) | número de linha, atalho em lista, fechar aba |
+| `--sobre-cor` | `#0b0b0c` | `#0b0b0c` | texto e marcas sobre `--pc` |
+| `--marca-texto` | `#111111` | `#111` | sinal dentro das marcas de alerta e de erro |
+| `--foco` | `#f4f4f6` | `--focus` | anel de foco, parte clara (por fora) |
+| `--foco-interno` | `#08080a` | `.focus` (D-087) | anel de foco, parte escura (por dentro) |
+| `--ok` | `#7fd38a` | `--ok` | em execução, aprovado, adição |
+| `--aviso` | `#efc35f` | `--warn` | alerta, conflito, aviso |
+| `--erro` | `#f08a7a` | `--err` | erro, remoção |
+| `--pilula-ok` | `#1b2a1d` | `.pill` | fundo da pílula aprovada |
+| `--pilula-aviso` | `#2a2412` | `.pill.y` | fundo da pílula pendente |
+| `--faixa-aviso` | `#1b160a` | `.band` | faixa de conflito no editor |
+| `--faixa-revisao` | `#12161f` | `.bandr` | faixa de revisão |
+| `--sintaxe-palavra` | `#8fb1ea` | `--k` | palavra-chave |
+| `--sintaxe-texto` | `#c7cf9a` | `--s` | texto entre aspas |
+| `--sintaxe-comentario` | `#858994` | `--cm` | comentário (itálico) |
+| `--sintaxe-numero` | `#e3b98a` | `--n` | número |
+| `--sintaxe-tipo` | `#7fd0c4` | `--t` | tipo |
+
+### Terminal
+
+As 16 cores do terminal não estão no mockup; foram escolhidas a partir dos tons dele (vermelho, verde, amarelo, azul e ciano repetem `--erro`, `--ok`, `--aviso`, `--sintaxe-palavra` e `--sintaxe-tipo`). Todas têm 4,5:1 sobre `--fundo` (CA-06.4), inclusive o "preto", que por isso é um cinza médio. Fundo do terminal `--fundo`, texto `--texto`, cursor `--pc`, seleção `--selecao-texto`.
+
+| Token | Valor | Contraste sobre `--fundo` |
+|---|---|---|
+| `--terminal-ansi-preto` | `#787b84` | 4,73 |
+| `--terminal-ansi-vermelho` | `#f08a7a` | 8,22 |
+| `--terminal-ansi-verde` | `#7fd38a` | 11,04 |
+| `--terminal-ansi-amarelo` | `#efc35f` | 12,05 |
+| `--terminal-ansi-azul` | `#8fb1ea` | 9,19 |
+| `--terminal-ansi-magenta` | `#d4a3e6` | 9,70 |
+| `--terminal-ansi-ciano` | `#7fd0c4` | 11,17 |
+| `--terminal-ansi-branco` | `#d4d6dc` | 13,77 |
+| `--terminal-ansi-preto-brilhante` | `#9a9ca3` | 7,30 |
+| `--terminal-ansi-vermelho-brilhante` | `#ffaa9c` | 10,94 |
+| `--terminal-ansi-verde-brilhante` | `#a6e8ae` | 14,08 |
+| `--terminal-ansi-amarelo-brilhante` | `#f7d88f` | 14,46 |
+| `--terminal-ansi-azul-brilhante` | `#b3cbf3` | 12,15 |
+| `--terminal-ansi-magenta-brilhante` | `#e6c3f2` | 12,82 |
+| `--terminal-ansi-ciano-brilhante` | `#a6e5db` | 14,15 |
+| `--terminal-ansi-branco-brilhante` | `#f4f4f6` | 18,22 |
+
+## Ajustes sobre o mockup
+
+Contraste calculado pela fórmula da WCAG 2 (`contraste` em `tokens.ts`). "Antes" é o pior caso com o valor do mockup; "depois", o pior caso com o valor ajustado. Os tons da paleta não mudaram.
+
+| Token | Mockup | Ajustado | Contraste antes | Contraste depois | Motivo |
+|---|---|---|---|---|---|
+| `--borda-controle` (campo e seletor) | `#5d606b` (`--edge`) | `#6a6d78` | 2,59 sobre a barra de título (Limão e neutro); 2,96 sobre `--elevado` | 3,14 sobre a barra de título; 3,59 sobre `--elevado` | borda do seletor e de controle com 3:1 (R-06.16, CA-06.14) |
+| `--borda-controle` (botão) | `#4a4d57` (`.btn`) | `#6a6d78` | 2,20 sobre `--elevado` | 3,59 sobre `--elevado` | borda de controle com 3:1; o botão passa a usar a mesma borda dos campos |
+| `--alca` | `#33353d` (`.col+.col`) | `#5f6169` | 1,59 sobre `--painel`; 1,64 sobre `--fundo` | 3,14 sobre `--painel`; 3,24 sobre `--fundo` | alça das divisórias com 3:1 (R-06.16, CA-06.14) |
+| exclamação no segmento escolhido | `--aviso` sobre `--pc` (`.seg .ex`) | círculo `--sobre-cor`, sinal `--pc` | 1,04 (Limão) a 1,49 (Coral) | 7,93 (Coral) a 11,33 (Limão); sinal com o mesmo valor | indicador com 3:1 sobre o segmento escolhido; inverte como o triângulo do mockup (`.seg span.on .tri`) |
+| `--titulo-fundo` sem projeto | `--panel` `#0d0d10` (`.tb.neutral`) | `--pc` neutro a 13% sobre `--fundo`: `#202023` | texto 16,61; esmaecido 7,70; borda do seletor 3,76; anel claro 17,67 | texto 13,91; esmaecido 6,45; borda do seletor 3,15; anel claro 14,79 | desvio, não reforço: sem projeto a barra usa o mesmo derivado de `--pc`, que vale o neutro `#c2c4cb`; fica um cinza levemente mais claro que o painel. Todos os pares continuam no mínimo |
+| sigla do projeto indisponível | (não desenhado) | `--texto` sobre `--projeto-inativo-fundo`; traço `--esmaecido` | `--esmaecido` (primeira versão desta página): 3,57 (neutro) a 4,18 (Coral) | 7,69 (neutro) a 9,01 (Coral); traço 3,57 a 4,18 (3:1) | texto do projeto inativo com 4,5:1 (R-06.2, CA-06.4); o indisponível se marca pelo traço e pela dica, não pela cor do texto |
+
+Valores novos, que o mockup não tinha: o destaque neutro (`#c2c4cb`), `--selecao-texto` (`#283041`; texto 11,31, sublinhado de erro 5,42, de aviso 7,95, cursor no pior caso 5,33), as 16 cores do terminal e a separação entre `--sobre` e `--linha-atual` (mesmo valor, usos diferentes). Tamanho do código: o mockup usa 12 px; vale 13 px, o padrão da D-071.
+
+## Tipografia
+
+Fontes embutidas em `src/interface/fontes/`, com a licença ao lado (SIL Open Font License 1.1). Nada é buscado na rede: a política de conteúdo só aceita `font-src 'self'`.
+
+| Família | Arquivos | Origem | Licença |
+|---|---|---|---|
+| Sora (variável, 100 a 800) | `sora-latin.woff2`, `sora-latin-ext.woff2` | `@fontsource-variable/sora` 5.3.0 (só os arquivos; o pacote não é dependência) | `LICENCA-Sora-OFL.txt` |
+| JetBrains Mono (variável, 100 a 800, normal e itálico) | `jetbrains-mono-latin*.woff2` | `@fontsource-variable/jetbrains-mono` 5.3.0 (idem) | `LICENCA-JetBrainsMono-OFL.txt` |
+
+Os arquivos estão no repositório, não no `package.json`: a OFL não está na lista de `scripts/licencas.mjs`, que confere dependências npm, e a licença está conferida aqui. Subconjuntos latino e latino estendido (cobrem o português); o que faltar cai em `Segoe UI` e `Consolas`.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--fonte-interface` | `'Sora', system-ui, 'Segoe UI', sans-serif` | interface |
+| `--fonte-codigo` | `'JetBrains Mono', ui-monospace, Consolas, monospace` | editor, terminal, atalhos, código inline |
+| `--tamanho-interface` | 12.5px | texto da janela |
+| `--tamanho-pequeno` | 11.5px | barra de status, rótulos de campo, detalhe |
+| `--tamanho-rotulo` | 10.5px | rótulos em caixa alta (árvore, painel) |
+| `--tamanho-titulo` | 13.5px | títulos do painel e de diálogo |
+| `--tamanho-destaque` | 16px | título de estado vazio |
+| `--tamanho-codigo` | 13px | editor e terminal (D-071) |
+| `--altura-linha-interface` | 1.5 | interface |
+| `--altura-linha-codigo` | 1.62 | editor |
+| `--peso-normal`, `--peso-medio`, `--peso-forte` | 400, 500, 600 | texto, item selecionado, títulos e botão primário |
+
+## Espaços e medidas
+
+| Token | Valor |
+|---|---|
+| `--espaco-1` a `--espaco-8` | 2, 4, 6, 8, 10, 12, 16 e 20 px |
+| `--raio-pequeno`, `--raio`, `--raio-medio`, `--raio-grande`, `--raio-dialogo` | 4, 6, 8, 10 e 12 px |
+| `--altura-titulo` | 38px |
+| `--altura-abas` | 34px |
+| `--altura-status` | 26px |
+| `--icone-projeto` | 36px |
+| `--largura-barra-projetos` | 54px |
+| `--largura-arvore` | 214px (mínimo 160 px, R-06.5) |
+| `--largura-painel` | 318px (mínimo 280 px, R-06.5) |
+
+## Estados por componente
+
+Todo estado selecionado tem um segundo sinal além da cor (R-06.2). O anel de foco é sempre o duplo: 2 px de `--foco-interno` colado ao elemento e 2 px de `--foco` por fora (R-06.16). "Carregando" aparece só depois de 200 ms (R-06.10); com movimento reduzido, o indicador não gira e vira texto ou marca parada. Sobre a cor do projeto, texto e marcas usam `--sobre-cor`.
+
+| Componente | Repouso | Sobre | Foco | Pressionado | Selecionado | Desabilitado | Carregando |
+|---|---|---|---|---|---|---|---|
+| ícone de projeto | inativo: fundo `--projeto-inativo-fundo`, sigla `--texto`; marcas de execução e de alerta no canto | contorno 1 px `--borda-controle` e dica com nome e Ctrl+n | anel duplo em volta do ícone | ícone desce 1 px | ativo: fundo `--pc`, sigla `--sobre-cor`, anel de 2 px `--pc` afastado 2 px (segundo sinal: o anel) | indisponível: sigla `--texto` (4,5:1, R-06.2), traço diagonal `--esmaecido` sobre o ícone (3:1) e dica "indisponível" | anel tracejado `--esmaecido` em volta, girando |
+| linha da árvore | texto `--esmaecido`, fundo transparente | fundo `--sobre`, texto `--texto` | anel duplo por dentro da linha | fundo `--elevado` | fundo `--arvore-selecao-fundo`, texto `--texto` peso 500, barra lateral de 2 px `--pc`; detalhe em `--esmaecido` | texto `--fraco` em itálico (arquivo ignorado ou inacessível), sem fundo de sobre | ícone da pasta troca por indicador girando `--esmaecido` |
+| aba | texto `--esmaecido`, fundo `--painel`, fechar `--fraco`, ponto de não salvo `--texto` | fundo `--sobre`, fechar `--texto` | anel duplo por dentro da aba | fundo `--elevado` | ativa: fundo `--aba-ativa-fundo`, texto `--texto` peso 500, sublinhado 2 px `--pc` | não há aba desabilitada: aba de arquivo apagado mostra o nome riscado em `--esmaecido` e a exclamação | indicador girando no lugar do ícone do arquivo |
+| botão | comum: fundo `--elevado`, borda `--borda-controle`, texto `--texto`; primário: fundo e borda `--pc`, texto `--sobre-cor` peso 600 | comum: fundo `--sobre`; primário: borda `--foco` de 1 px | anel duplo | comum: fundo `--painel`; primário: deslocamento de 1 px para baixo | botão de alternar ligado: borda `--pc` e marca "✓" `--pc` | texto `--fraco`, borda `--linha`, cursor padrão, sem sobre | texto mantido, indicador girando à esquerda, bloqueado (R-06.10) |
+| item de menu | texto `--texto`, atalho `--fraco` à direita, fundo `--dialogo` | fundo `--sobre` | fundo `--sobre` e anel duplo por dentro | fundo `--elevado` | item marcado: "✓" `--pc` à esquerda | texto `--fraco`, sem fundo de sobre, lido como indisponível | indicador girando no lugar do atalho |
+| opção de cor | quadrado de 26 px com a cor da paleta, nome na dica | contorno 1 px `--foco` | anel duplo em volta do quadrado | quadrado desce 1 px | "✓" `--sobre-cor` dentro do quadrado e anel de 2 px `--foco` | não há opção desabilitada: cor em uso por outro projeto mostra um ponto `--sobre-cor` no canto | não se aplica: a troca é imediata; o quadrado não muda |
+| interruptor | trilho `--elevado` com borda `--borda-controle`, botão `--esmaecido` à esquerda | borda `--foco` | anel duplo em volta do trilho | botão alarga 2 px | ligado: trilho `--pc`, botão `--sobre-cor` à direita | trilho `--painel`, borda `--linha`, botão `--fraco` | trilho mantido, botão vira indicador girando |
+| divisória | linha `--linha` de 1 px, alça `--alca` de 3 px no meio da área de arrasto | alça `--esmaecido`, cursor de redimensionar | alça `--foco` e anel duplo em volta da área de arrasto | alça `--foco` durante o arrasto | não há seleção: durante o arrasto por teclado, a alça fica `--foco` | no limite: setas além do limite não movem e a alça não muda | não se aplica: o arrasto é síncrono |
+| segmento do seletor de visão | texto `--esmaecido` sobre `--fundo`, borda do grupo `--borda-controle` | fundo `--sobre`, texto `--texto` | anel duplo em volta do segmento | fundo `--elevado` | fundo `--pc`, texto `--sobre-cor` peso 600; marcas invertidas (`--sobre-cor`) | sem projeto e em projeto indisponível o seletor não aparece (R-06.12) | Dividir sem caber: segmento segue marcado e o lado escondido mostra a marca dele |
+| chip | borda `--chip-borda`, ponto `--pc`, texto `--texto`, sobre `--titulo-fundo` | fundo `--sobre` | anel duplo em volta do chip | fundo `--elevado` | painel aberto: fundo `--aba-ativa-fundo` e ponto vira anel `--pc` | sem sessão ligada: texto `--esmaecido`, borda `--borda-controle`, ponto vazado | ponto vira indicador girando `--pc` |
+| aba e marca de estado do painel | aba: texto `--esmaecido`; marca: pílula (`--pilula-ok`, `--pilula-aviso`, `--elevado`) com texto na cor do estado | aba: texto `--texto` e fundo `--sobre` | anel duplo por dentro da aba | aba: fundo `--elevado` | aba ativa: texto `--texto` peso 500, sublinhado 2 px `--pc` | aba sem conteúdo (sem PR): texto `--fraco` e dica com o motivo | pílula "carregando" `--elevado` com texto `--esmaecido` e barras de esqueleto `--elevado` |
+| campo de texto | fundo `--campo`, borda `--borda-controle`, texto `--texto`, dica `--fraco` | borda `--esmaecido` | anel duplo e borda `--foco` | não se aplica: o clique só posiciona o cursor; aparência do foco | texto selecionado com fundo `--selecao-texto` | fundo `--painel`, borda `--linha`, texto `--fraco` | indicador girando à direita, dentro do campo |
+| link | texto `--pc`, sublinhado | sublinhado mais grosso (2 px) | anel duplo em volta do texto | texto `--texto` com sublinhado `--pc` | não há link selecionado: visitado não muda (preview local) | texto `--esmaecido` sem sublinhado e dica com o motivo (por exemplo, link externo bloqueado) | não se aplica: abre fora ou rola até a âncora |
+| item de sugestão | ícone do tipo `--sintaxe-tipo`, texto `--texto` em `--fonte-codigo`, detalhe `--fraco` | fundo `--sobre` | o foco fica no editor: o item ativo é o escolhido (`aria-activedescendant`) | fundo `--elevado` e aceite | fundo `--item-escolhido-fundo`, texto `--texto`, detalhe `--esmaecido` (R-06.16) e marca de 2 px `--pc` à esquerda | item obsoleto: texto riscado `--esmaecido` | linha "Carregando sugestões…" em `--esmaecido` |
+| item de problema | marca de erro (círculo `--erro`) ou de aviso (triângulo `--aviso`), texto `--texto`, local `--esmaecido` | fundo `--sobre` | anel duplo por dentro da linha | fundo `--elevado` | fundo `--item-escolhido-fundo`, local `--esmaecido`, marca de 2 px `--pc` à esquerda | problema resolvido e ainda listado: texto `--fraco` riscado | linha "Analisando…" em `--esmaecido` com indicador girando |
+| lâmpada | ícone `--aviso` na margem da linha | fundo `--sobre` atrás do ícone e dica com Ctrl+ponto | anel duplo em volta do ícone | fundo `--elevado` | menu de correções aberto: fundo `--elevado` atrás do ícone | sem correção disponível: a lâmpada não aparece | ícone `--esmaecido` enquanto as correções carregam |
+
+## Layout em 800 px
+
+Janela de 800 px (o mínimo, R-06.5), escala de 100%. Larguras: barra de projetos 54, árvore 214 (mínimo 160), painel de contexto 318 (mínimo 280); área principal com no mínimo 320 em visão única e 641 em Dividir. Cada largura inclui a borda da região. Quando não cabe, cede nesta ordem: a árvore encolhe até 160; o painel encolhe até 280; a árvore se esconde (e o painel volta à largura que couber, até 318); o painel passa a sobrepor a área principal, na largura dele; por último, Dividir mostra só o lado com foco. "Árvore pedida" e "Painel pedido" são o que o usuário ligou; as outras colunas, o que aparece. Editor e Terminal têm o mesmo resultado.
+
+| Visão | Árvore pedida | Painel pedido | Árvore | Painel | Área principal | Lados de Dividir |
+|---|---|---|---|---|---|---|
+| Editor | visível | aberto | escondida | 318 px | 428 px | — |
+| Editor | visível | fechado | 214 px | fechado | 532 px | — |
+| Editor | escondida | aberto | escondida | 318 px | 428 px | — |
+| Editor | escondida | fechado | escondida | fechado | 746 px | — |
+| Terminal | visível | aberto | escondida | 318 px | 428 px | — |
+| Terminal | visível | fechado | 214 px | fechado | 532 px | — |
+| Terminal | escondida | aberto | escondida | 318 px | 428 px | — |
+| Terminal | escondida | fechado | escondida | fechado | 746 px | — |
+| Dividir | visível | aberto | escondida | sobreposto, 318 px | 746 px | os dois |
+| Dividir | visível | fechado | escondida | fechado | 746 px | os dois |
+| Dividir | escondida | aberto | escondida | sobreposto, 318 px | 746 px | os dois |
+| Dividir | escondida | fechado | escondida | fechado | 746 px | os dois |

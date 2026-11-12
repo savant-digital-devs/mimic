@@ -2,6 +2,7 @@ import './seguranca/aplicar-nonce';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xterm/xterm/css/xterm.css';
+import './estilo/tokens.css';
 import './estilos.css';
 import { App } from './App';
 import { ganchoTeste } from './terminal/gancho-teste';
