@@ -1,0 +1,1531 @@
+{
+  "_descricao": "Manifesto de critérios (00-indice.md, \"Como um critério é dado como entregue\"): por critério da spec, a fatia que o fecha e as cláusulas, cada uma com o tipo, o arquivo e o título completo do teste (describe e teste unidos por \" > \", como nos relatórios) e a fatia que a fecha. Cláusula com \"parcial\" está antecipada em parte (a decisão diz o que falta); com \"lacuna\", declarada como lacuna com o motivo. Cláusula sem arquivo é definida pelo plano da fatia dona. Conferido por testes/meta/cobertura-criterios.test.ts; matriz por scripts/gerar-matriz.mjs.",
+  "CA-01.1": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "escolher uma pasta em \"Abrir projeto\" a põe na barra, vira o ativo e a árvore mostra o conteúdo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.1.spec.ts",
+        "titulo": "CA-01.1: sem projeto, a pasta escolhida em \"Abrir projeto\" aparece na barra como ativa e a árvore mostra o primeiro nível com o foco",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.2": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-01.3": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "a mesma pasta por caixa diferente, com \"..\", por junção e pelo nome curto não cria projeto e X fica ativo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.3.spec.ts",
+        "titulo": "CA-01.3: a mesma pasta por caixa diferente, com \"..\", por junção e pelo nome curto não cria projeto e X continua ativo",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.4": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "fechar e reabrir o Mimic devolve os três na mesma ordem, cores e nomes, com o segundo ativo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.4.spec.ts",
+        "titulo": "CA-01.4: fechar e reabrir o Mimic devolve os três projetos na mesma ordem, cores e nomes, com o segundo ativo",
+        "fatia": 2
+      },
+      {
+        "texto": "sem abas e sem terminais ao reabrir",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.4.spec.ts",
+        "titulo": "CA-01.4: ao reabrir não há terminal e o shell do terminal anterior não existe mais",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.5": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "projeto com a pasta apagada aparece indisponível com a mensagem e as três ações, e os outros funcionam",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.5.spec.ts",
+        "titulo": "CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem e as três ações, e o seguinte vira o ativo",
+        "fatia": 2
+      },
+      {
+        "texto": "com um projeto em caminho de rede inalcançável, os outros funcionam e ele passa a indisponível",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.5.spec.ts",
+        "titulo": "CA-01.5: projeto em caminho que não responde fica verificando sem travar os outros e passa a indisponível com \"tempo esgotado\"",
+        "fatia": 2
+      },
+      {
+        "texto": "com um projeto em caminho de rede inalcançável, o Mimic fica utilizável dentro do tempo (método do CA-G.4)",
+        "tipo": "e2e",
+        "arquivo": "testes/desempenho/CA-01.5-partida.spec.ts",
+        "titulo": "CA-01.5: @tempo com um projeto em caminho que não responde, o p90 da partida até \"pronto\" fica abaixo de 3.000 ms",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.6": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "\"Localizar pasta\" com o novo caminho volta o projeto a disponível com o mesmo nome e a mesma cor",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.6.spec.ts",
+        "titulo": "CA-01.6: \"Localizar pasta\" com o novo caminho devolve o projeto a disponível com o mesmo nome e a mesma cor",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.7": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-01.8": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-01.9": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "abrir C:\\ é recusado com a mensagem e o motivo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.9.spec.ts",
+        "titulo": "CA-01.9: a raiz de um disco é recusada com a mensagem e o motivo, e a barra não muda",
+        "fatia": 2
+      },
+      {
+        "texto": "abrir uma subpasta de um projeto aberto é recusado com a mensagem e o motivo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.9.spec.ts",
+        "titulo": "CA-01.9: uma subpasta de um projeto aberto é recusada com a mensagem e o motivo, e a barra não muda",
+        "fatia": 2
+      },
+      {
+        "texto": "abrir a pasta-mãe de um projeto aberto é recusado com a mensagem e o motivo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.9.spec.ts",
+        "titulo": "CA-01.9: a pasta-mãe de um projeto aberto é recusada com a mensagem e o motivo, e a barra não muda",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.10": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "fechar \"Loja\" com Menta e abrir a mesma pasta devolve \"Loja\" e Menta",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.10.spec.ts",
+        "titulo": "CA-01.10: \"Loja\" com Menta, fechado pelo menu e aberto de novo, volta com \"Loja\" e Menta",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-01.11": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-01.12": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "com 9 projetos, a nona cor repete a menos usada",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.12.spec.ts",
+        "titulo": "CA-01.12: com nove projetos abertos, o nono recebe Coral (c1), a cor menos usada",
+        "fatia": 2
+      },
+      {
+        "texto": "a barra rola mantendo \"Abrir projeto\" visível (parcial: R-01.13 e R-07.1 pedem também \"Configurações\" fixo no pé, que entra na fatia 07)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-01.12.spec.ts",
+        "titulo": "CA-01.12: em 800 × 500 a barra rola até o nono e \"Abrir projeto\" continua visível e clicável",
+        "fatia": 2,
+        "parcial": "D-104"
+      }
+    ]
+  },
+  "CA-02.1": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.2": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.3": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.4": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.5": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-02.6": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-02.7": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-02.8": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-02.9": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.10": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-02.11": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-02.12": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.1": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.2": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.3": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.4": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.5": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-03.6": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-03.7": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-03.8": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.9": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.10": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.11": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-03.12": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.13": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.14": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.15": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.16": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.17": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.18": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.19": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-03.20": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-04.1": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-04.2": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-04.3": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-04.4": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-04.5": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-05.1": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.2": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.3": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.4": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.5": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.6": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-05.7": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.8": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-05.9": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.10": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-05.11": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.12": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.13": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.14": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.15": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-05.16": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-05.17": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.1": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.2": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.3": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.4": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "para cada uma das 8 cores: texto sobre superfícies tingidas com 4,5:1; ícones, indicadores e anel de foco com 3:1",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.4.test.ts",
+        "titulo": "CA-06.4: pares de contraste > texto tem 4,5:1, ícones e indicadores 3:1: cada par atinge o mínimo para as 8 cores e para o neutro",
+        "fatia": 1
+      },
+      {
+        "texto": "indicadores e texto do projeto inativo têm linha na tabela de pares",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.4.test.ts",
+        "titulo": "CA-06.4: pares de contraste > os três indicadores (não salvo, em execução, alerta) e o texto do projeto inativo têm linha",
+        "fatia": 1
+      },
+      {
+        "texto": "número de linha, comentário, cada cor de realce e as 16 cores do terminal com 4,5:1 sobre o fundo",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.4.test.ts",
+        "titulo": "CA-06.4: pares de contraste > número de linha, comentário, cada cor de realce e as 16 cores do terminal têm 4,5:1 sobre o fundo",
+        "fatia": 1
+      },
+      {
+        "texto": "calculado a partir dos tokens: nenhuma linha da tabela fica sem conferência",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.4.test.ts",
+        "titulo": "CA-06.4: pares de contraste > toda linha de PARES pertence a CA-06.4 ou a CA-06.14 (nenhuma fica sem conferência)",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-06.5": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-06.6": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.7": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-06.8": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "minimizar funciona",
+        "tipo": "entrada-real",
+        "arquivo": "testes/entrada-real/CA-06.8.spec.ts",
+        "titulo": "CA-06.8: clicar em minimizar minimiza a janela",
+        "fatia": 2
+      },
+      {
+        "texto": "maximizar e restaurar funcionam",
+        "tipo": "entrada-real",
+        "arquivo": "testes/entrada-real/CA-06.8.spec.ts",
+        "titulo": "CA-06.8: clicar em maximizar maximiza e clicar de novo restaura",
+        "fatia": 2
+      },
+      {
+        "texto": "arrastar pela barra de título funciona",
+        "tipo": "entrada-real",
+        "arquivo": "testes/entrada-real/CA-06.8.spec.ts",
+        "titulo": "CA-06.8: arrastar a faixa livre 200 px para a direita move a janela 200 px",
+        "fatia": 2
+      },
+      {
+        "texto": "duplo clique na barra de título funciona",
+        "tipo": "entrada-real",
+        "arquivo": "testes/entrada-real/CA-06.8.spec.ts",
+        "titulo": "CA-06.8: duplo clique na faixa livre maximiza e de novo restaura",
+        "fatia": 2
+      },
+      {
+        "texto": "menu de encaixe ao passar o mouse sobre maximizar",
+        "tipo": "manual",
+        "arquivo": "testes/manuais/CA-06.8-encaixe.md",
+        "titulo": "CA-06.8: menu de encaixe ao passar o mouse sobre maximizar (roteiro manual)",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-06.9": {
+    "fechaNaFatia": 10,
+    "clausulas": [
+      {
+        "texto": "o seletor troca entre Editor, Terminal e Dividir; em Editor e em Terminal só um aparece; em Dividir os dois lado a lado",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-06.9: o seletor troca as três visões; em Editor e em Terminal só uma aparece e em Dividir as duas",
+        "fatia": 10
+      },
+      {
+        "texto": "em Dividir, a divisória se move por arrasto e por teclado",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-06.9: a divisória de Dividir se move por arrasto e por teclado",
+        "fatia": 10
+      },
+      {
+        "texto": "trocar de projeto e voltar mantém a visão de cada um",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-06.9: trocar de projeto e voltar mantém a visão de cada um",
+        "fatia": 10
+      },
+      {
+        "texto": "abrir um arquivo pela árvore estando em Terminal muda para Editor",
+        "tipo": "e2e",
+        "arquivo": "",
+        "titulo": "CA-06.9: abrir um arquivo pela árvore estando em Terminal muda para Editor",
+        "fatia": 10
+      }
+    ]
+  },
+  "CA-06.10": {
+    "fechaNaFatia": 10,
+    "clausulas": [
+      {
+        "texto": "a barra de título mostra \"Mimic\" e o projeto em todas as visões",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/janela/barra-de-titulo.spec.ts",
+        "titulo": "CA-06.10: a barra de título mostra \"Mimic\" e o nome do projeto nas três visões",
+        "fatia": 10
+      },
+      {
+        "texto": "ao lado, o arquivo ativo em Editor, o terminal ativo em Terminal e o do lado com foco em Dividir",
+        "tipo": "e2e",
+        "arquivo": "",
+        "titulo": "CA-06.10: ao lado do projeto, o arquivo ativo em Editor, o terminal ativo em Terminal e o do lado com foco em Dividir",
+        "fatia": 10
+      }
+    ]
+  },
+  "CA-06.11": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-06.12": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-06.13": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-06.14": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "anel de foco com 3:1 sobre cada uma das 8 cores",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.14.test.ts",
+        "titulo": "CA-06.14: pares de contraste > o anel de foco duplo tem linha sobre a cor do projeto (anel escuro) e sobre as superfícies (anel claro)",
+        "fatia": 1
+      },
+      {
+        "texto": "bordas de campo, alças e borda do chip com 3:1",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.14.test.ts",
+        "titulo": "CA-06.14: pares de contraste > bordas de campo e de controle, alças das divisórias e borda do chip e do seletor têm linha com 3:1",
+        "fatia": 1
+      },
+      {
+        "texto": "tom fraco com 4,5:1 sobre fundo, linha atual e diálogo",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.14.test.ts",
+        "titulo": "CA-06.14: pares de contraste > o tom fraco tem linha com 4,5:1 sobre fundo, linha atual e diálogo",
+        "fatia": 1
+      },
+      {
+        "texto": "sublinhados de erro e de aviso com 3:1 sobre fundo, linha atual e seleção de texto",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.14.test.ts",
+        "titulo": "CA-06.14: pares de contraste > os sublinhados de erro e de aviso têm linha com 3:1 sobre fundo, linha atual e seleção de texto",
+        "fatia": 1
+      },
+      {
+        "texto": "cada par atinge o mínimo, calculado a partir dos tokens",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estilo/CA-06.14.test.ts",
+        "titulo": "CA-06.14: pares de contraste > cada par atinge o mínimo, para as 8 cores e para o neutro quando depende da cor do projeto",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-07.1": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "trocar o nome para \"Loja\": ícone \"LO\", barra de título \"Loja\", e o nome continua ao reabrir o Mimic",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.1.spec.ts",
+        "titulo": "CA-07.1: trocar o nome para \"Loja\" muda o ícone para \"LO\" e a barra de título, e o nome continua depois de reabrir o Mimic",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-07.2": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "trocar a cor do projeto ativo muda a moldura na hora",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.2.spec.ts",
+        "titulo": "CA-07.2: trocar a cor do projeto ativo muda --pc e a barra de título no mesmo quadro, e projetos.json grava a cor nova",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-07.3": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "apagar o nome e sair do campo: mensagem de erro, foco no campo e nome anterior mantido",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.3.spec.ts",
+        "titulo": "CA-07.3: apagar o nome e sair do campo mostra \"Informe um nome para o projeto\", devolve o foco ao campo e mantém o nome anterior",
+        "fatia": 2
+      },
+      {
+        "texto": "nome com 41 caracteres não é aceito",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.3.spec.ts",
+        "titulo": "CA-07.3: o 41º caractere não entra, digitado ou colado, e o contador fica em 40/40",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-07.4": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "\"Mostrar no Explorer\" pede a abertura da pasta do projeto, inclusive de \"a, b & c\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.4.spec.ts",
+        "titulo": "CA-07.4: \"Mostrar no Explorer\" pede a abertura da pasta com a barra final, inclusive de \"a, b & c\"",
+        "fatia": 2
+      },
+      {
+        "texto": "com o caminho trocado por um arquivo .cmd de mesmo nome, mostra o erro e nada é executado",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.4.spec.ts",
+        "titulo": "CA-07.4: com a pasta trocada por um arquivo .cmd de mesmo nome, o projeto fica indisponível com a mensagem e nada é executado",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-07.5": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "nomes .github, _old, x e \"my app\" geram \"GI\", \"OL\", \"X\" e \"MY\" (regra)",
+        "tipo": "unitario",
+        "arquivo": "src/compartilhado/projetos/CA-07.5.test.ts",
+        "titulo": "CA-07.5: iniciais do projeto > CA-07.5: ignora pontuação e símbolos no começo do nome",
+        "fatia": 2
+      },
+      {
+        "texto": "nomes .github, _old, x e \"my app\" geram \"GI\", \"OL\", \"X\" e \"MY\" (na barra)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.5.spec.ts",
+        "titulo": "CA-07.5: projetos das pastas .github, _old, x e my app mostram GI, OL, X e MY na barra",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-08.1": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.2": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.3": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.4": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.5": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.6": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.7": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-08.8": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-09.1": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-09.2": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-09.3": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-09.4": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-10.1": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-10.2": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-10.3": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-10.4": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-10.5": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-11.1": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-11.2": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-11.3": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-11.4": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-11.5": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-12.1": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-12.2": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-12.3": {
+    "fechaNaFatia": 9,
+    "clausulas": []
+  },
+  "CA-13.1": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-13.2": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-13.3": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-13.4": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-14.1": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-14.2": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-14.3": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-14.4": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-14.5": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-15.1": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.2": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.3": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.4": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.5": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.6": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-15.7": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-15.8": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.9": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.10": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.11": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-15.12": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.13": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.25": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.26": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.14": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-15.15": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.16": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.17": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.18": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-15.19": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.20": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.21": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.22": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-15.23": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-15.24": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-16.1": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.2": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.3": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.4": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.5": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.6": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.7": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.8": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.9": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.10": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.11": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.12": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.13": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.14": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.15": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.16": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.17": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.18": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.19": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-16.20": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-G.1": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-G.2": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-G.3": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-G.4": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-G.5": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "com o Mimic aberto, executá-lo de novo com C:\\Windows e --remote-debugging-port não cria janela, não abre projeto nem porta, e a janela existente é restaurada",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.5.spec.ts",
+        "titulo": "CA-G.5: a segunda instância sai, ignora os argumentos e a janela existente é restaurada",
+        "fatia": 1
+      },
+      {
+        "texto": "a janela existente é focada",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.5.spec.ts",
+        "titulo": "CA-G.5 [depende-da-maquina]: a janela restaurada recebe o foco do sistema",
+        "fatia": 1
+      },
+      {
+        "texto": "com o Mimic fechado, a cópia de uso diário com --remote-debugging-port não deixa porta aberta",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.5-depuracao.test.ts",
+        "titulo": "CA-G.5: a cópia de uso diário não abre porta de depuração > com --remote-debugging-port=<porta livre> o processo sai sozinho em até 5 s com código 3, sem criar janela nem rodar o aplicativo",
+        "fatia": 1
+      },
+      {
+        "texto": "com o Mimic fechado, a cópia de uso diário com --inspect não deixa porta aberta",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.5-depuracao.test.ts",
+        "titulo": "CA-G.5: a cópia de uso diário não abre porta de depuração > com --inspect=<porta livre> o processo sai sozinho em até 5 s com código 3, sem criar janela nem rodar o aplicativo",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-G.6": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "a configuração efetiva de cada janela é a da D-051 e, na interface, require, process e o canal bruto de mensagens não existem",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.6.spec.ts",
+        "titulo": "CA-G.6: a janela abre isolada, sem Node na interface e com política de conteúdo estrita",
+        "fatia": 1
+      },
+      {
+        "texto": "o protocolo app:// e a política de conteúdo valem em toda resposta",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.6.spec.ts",
+        "titulo": "CA-G.6: o protocolo app:// recusa pasta e método de escrita, e o 404 leva a mesma política",
+        "fatia": 1
+      },
+      {
+        "texto": "a política vale dentro da página",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.6.spec.ts",
+        "titulo": "CA-G.6: a política vale dentro da página (eval, rede e estilo) e as violações provocadas são coletadas",
+        "fatia": 1
+      },
+      {
+        "texto": "travas do executável: a variante adotada mantém o executável original do Electron (D-098); o teste confere só as janelas e a ausência das travas está nos riscos aceitos (D-072), como a spec prevê",
+        "tipo": "manual",
+        "arquivo": "",
+        "titulo": "CA-G.6: travas do executável (D-098)",
+        "fatia": 1,
+        "lacuna": "D-098 e D-072: executável original do Electron, sem travas; a própria spec manda conferir só as janelas nesse caso"
+      }
+    ]
+  },
+  "CA-G.7": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "arrastar um .html para a janela não navega (arrasto real)",
+        "tipo": "manual",
+        "arquivo": "testes/manuais/CA-G.7-arrasto.md",
+        "titulo": "CA-G.7: arrasto de arquivo para a janela (roteiro manual)",
+        "fatia": 1
+      },
+      {
+        "texto": "arrastar um .html para a janela não navega (tratador de will-navigate)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.7.spec.ts",
+        "titulo": "CA-G.7: navegação, novas janelas e permissões negadas > o tratador de will-navigate recusa um endereço file: de .html",
+        "fatia": 1
+      },
+      {
+        "texto": "link com nova janela não abre",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.7.spec.ts",
+        "titulo": "CA-G.7: navegação, novas janelas e permissões negadas > âncora com target=\"_blank\" não abre janela",
+        "fatia": 1
+      },
+      {
+        "texto": "abertura por script não abre",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.7.spec.ts",
+        "titulo": "CA-G.7: navegação, novas janelas e permissões negadas > window.open devolve null e nada é aberto",
+        "fatia": 1
+      },
+      {
+        "texto": "mudança de endereço injetada não navega",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.7.spec.ts",
+        "titulo": "CA-G.7: navegação, novas janelas e permissões negadas > location.href para fora do app:// é barrado e a página continua a mesma",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-G.8": {
+    "fechaNaFatia": 17,
+    "clausulas": []
+  },
+  "CA-G.9": {
+    "fechaNaFatia": 2,
+    "clausulas": [
+      {
+        "texto": "arquivo de 0 byte com cópia boa íntegra recupera sem perda",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda",
+        "fatia": 2
+      },
+      {
+        "texto": "arquivo truncado com cópia boa íntegra recupera sem perda",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: arquivo truncado com cópia íntegra recupera sem perda",
+        "fatia": 2
+      },
+      {
+        "texto": "um projeto com cor inválida recebe a próxima cor e os demais ficam",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os outros ficam iguais e o aviso de descartados aparece",
+        "fatia": 2
+      },
+      {
+        "texto": "arquivo de versão mais nova não é sobrescrito",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o Mimic",
+        "fatia": 2
+      },
+      {
+        "texto": "arquivo de versão mais nova: o Mimic avisa e o arquivo fica igual depois de usar e fechar",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: arquivo de versão mais nova mostra o aviso e fica igual byte a byte depois de abrir e renomear um projeto e fechar o Mimic",
+        "fatia": 2
+      },
+      {
+        "texto": "valores hostis são ignorados",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo regravado não os contém",
+        "fatia": 2
+      },
+      {
+        "texto": "valores hostis são ignorados com aviso",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.9-dados.spec.ts",
+        "titulo": "CA-G.9: valores hostis mostram o aviso de descartados e o resto abre, com o nome cortado em 40",
+        "fatia": 2
+      },
+      {
+        "texto": "migração testada a partir de cada versão anterior",
+        "tipo": "unitario",
+        "arquivo": "src/principal/dados/migracoes.test.ts",
+        "titulo": "migrações > CA-G.9: migra a versão 1 para a 2 com os mesmos ids, nomes, cores e ordem, depois de guardar projetos.v1.json igual ao original",
+        "fatia": 2
+      }
+    ]
+  },
+  "CA-G.10": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "nenhum teste automatizado toca %APPDATA%\\Mimic",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.10.spec.ts",
+        "titulo": "CA-G.10: userData, sessionData e crashDumps ficam dentro de MIMIC_PASTA_DADOS",
+        "fatia": 1
+      },
+      {
+        "texto": "a suíte roda com o Mimic de uso diário aberto",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.10.spec.ts",
+        "titulo": "CA-G.10: duas instâncias em pastas de dados diferentes mantêm cada uma a sua trava",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-G.11": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "o Smart App Control está ligado",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.11.test.ts",
+        "titulo": "CA-G.11: entrega pelo atalho com o Smart App Control ligado > o Smart App Control está ligado (sem isso, \"sem bloqueio no log\" não prova nada)",
+        "fatia": 1
+      },
+      {
+        "texto": "pelo atalho, o Mimic abre com o título correto e o log de integridade não registra bloqueio",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.11.test.ts",
+        "titulo": "CA-G.11: entrega pelo atalho com o Smart App Control ligado > abre pelo .lnk: janela com título \"Mimic\" lido pelo sistema, nativos carregados e nenhum bloqueio no log de integridade",
+        "fatia": 1
+      },
+      {
+        "texto": "o ícone correto: o atalho aponta para a versão instalada e para o ícone",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.11.test.ts",
+        "titulo": "CA-G.11: entrega pelo atalho com o Smart App Control ligado > o atalho aponta para a versão instalada e para o ícone",
+        "fatia": 1
+      },
+      {
+        "texto": "o ícone correto: o .ico tem os quatro tamanhos",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.11.test.ts",
+        "titulo": "CA-G.11: entrega pelo atalho com o Smart App Control ligado > o .ico tem 16, 32, 48 e 256 px, com 32 bits",
+        "fatia": 1
+      },
+      {
+        "texto": "abertura depois de reiniciar o Windows e ícone na barra de tarefas",
+        "tipo": "manual",
+        "arquivo": "testes/manuais/CA-G.11-manual.md",
+        "titulo": "CA-G.11: itens manuais da entrega (abertura depois de reiniciar o Windows e ícone na barra de tarefas)",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-G.12": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "o aplicativo de uso diário não contém a ponte de teste",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.12.test.ts",
+        "titulo": "CA-G.12: a ponte de teste não existe no artefato de uso diário > o aplicativo de uso diário não contém \"mimicTeste\"",
+        "fatia": 1
+      },
+      {
+        "texto": "o aplicativo de uso diário não contém os substitutos de teste",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.12.test.ts",
+        "titulo": "CA-G.12: a ponte de teste não existe no artefato de uso diário > o aplicativo de uso diário não contém \"MIMIC_PROJETOS_DE_TESTE\"",
+        "fatia": 1
+      },
+      {
+        "texto": "iniciado com as variáveis de teste, o uso diário não muda de comportamento",
+        "tipo": "artefato-diario",
+        "arquivo": "testes/artefato-diario/CA-G.12.test.ts",
+        "titulo": "CA-G.12: a ponte de teste não existe no artefato de uso diário > iniciado com MIMIC_TESTE=1 e MIMIC_PASTA_DADOS, o comportamento não muda: a pasta de dados vem só do arquivo ao lado do executável",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-G.13": {
+    "fechaNaFatia": 17,
+    "clausulas": [
+      {
+        "texto": "cada critério da spec está no manifesto; um teste falha se houver critério sem teste",
+        "tipo": "unitario",
+        "arquivo": "testes/meta/cobertura-criterios.test.ts",
+        "titulo": "CA-G.13: manifesto de critérios > a spec tem os 218 critérios e o manifesto lista exatamente os mesmos IDs",
+        "fatia": 17
+      },
+      {
+        "texto": "cláusula de fatia fechada sem teste, pulada ou sem asserção faz o teste falhar; manual sem registro nem lacuna também",
+        "tipo": "unitario",
+        "arquivo": "testes/meta/cobertura-criterios.test.ts",
+        "titulo": "CA-G.13: manifesto de critérios > nenhuma cláusula de fatia fechada ou em fechamento fica sem teste, com teste pulado, sem asserção ou sem resultado",
+        "fatia": 17
+      }
+    ]
+  },
+  "CA-C.1": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-C.2": {
+    "fechaNaFatia": 8,
+    "clausulas": [
+      {
+        "texto": "com a pasta de volta, \"Tentar de novo\" o torna disponível",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-C.2.spec.ts",
+        "titulo": "CA-C.2: com a pasta de volta, \"Tentar de novo\" torna o projeto disponível",
+        "fatia": 8
+      },
+      {
+        "texto": "\"Remover da lista\" tira o projeto e guarda nome e cor",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-C.2.spec.ts",
+        "titulo": "CA-C.2: \"Remover da lista\" tira o projeto e, ao abrir a mesma pasta, volta o mesmo nome e a mesma cor",
+        "fatia": 8
+      },
+      {
+        "texto": "abrir uma pasta sem permissão de leitura mostra o aviso de acesso negado e não cria projeto",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-C.2.spec.ts",
+        "titulo": "CA-C.2: abrir uma pasta sem permissão de leitura mostra \"Não foi possível ler <caminho>: acesso negado\" e não cria projeto",
+        "fatia": 8
+      }
+    ]
+  },
+  "CA-C.3": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-C.4": {
+    "fechaNaFatia": 3,
+    "clausulas": []
+  },
+  "CA-C.5": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-C.6": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-C.7": {
+    "fechaNaFatia": 7,
+    "clausulas": []
+  },
+  "CA-C.8": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-C.9": {
+    "fechaNaFatia": 6,
+    "clausulas": []
+  },
+  "CA-C.10": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-C.11": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-C.12": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-C.13": {
+    "fechaNaFatia": 5,
+    "clausulas": []
+  },
+  "CA-C.14": {
+    "fechaNaFatia": 4,
+    "clausulas": []
+  },
+  "CA-C.15": {
+    "fechaNaFatia": 8,
+    "clausulas": []
+  },
+  "CA-C.16": {
+    "fechaNaFatia": 1,
+    "clausulas": [
+      {
+        "texto": "antes de migrar fica uma cópia da versão anterior",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/dados/CA-C.16.test.ts",
+        "titulo": "CA-C.16 > antes de migrar para a versão nova fica uma cópia da anterior, igual ao original",
+        "fatia": 1
+      },
+      {
+        "texto": "a cópia anterior do Mimic carrega a cópia da versão que conhece e não grava por cima dos dados novos",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/dados/CA-C.16.test.ts",
+        "titulo": "CA-C.16 > a build antiga carrega a cópia da versão que conhece e não toca o arquivo da versão nova",
+        "fatia": 1
+      }
+    ]
+  },
+  "CA-D.1": {
+    "fechaNaFatia": 10,
+    "clausulas": []
+  },
+  "CA-D.2": {
+    "fechaNaFatia": 5,
+    "clausulas": [
+      {
+        "texto": "setas movem em passos de 16 px, Home e End vão aos limites de 320 px, duplo clique divide ao meio",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-D.2: setas movem a divisória em passos de 16 px, Home e End vão aos limites de 320 px e duplo clique divide ao meio",
+        "fatia": 5
+      },
+      {
+        "texto": "durante o arrasto, no máximo um redimensionamento do terminal a cada 100 ms; escondido recebe zero e, ao reaparecer, um",
+        "tipo": "e2e",
+        "arquivo": "",
+        "titulo": "CA-D.2: durante o arrasto, no máximo um redimensionamento do terminal a cada 100 ms; escondido, zero; ao reaparecer, um",
+        "fatia": 5
+      }
+    ]
+  },
+  "CA-D.3": {
+    "fechaNaFatia": 10,
+    "clausulas": [
+      {
+        "texto": "visão, árvore por visão e divisória continuam depois de reabrir o Mimic",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-D.3: reabrir o Mimic mantém visão, árvore por visão e divisória de cada projeto",
+        "fatia": 10
+      },
+      {
+        "texto": "reabrir com outra largura de janela mantém a proporção da divisória dentro dos limites",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/visoes.spec.ts",
+        "titulo": "CA-D.3: reabrir com outra largura de janela mantém a proporção da divisória dentro dos limites",
+        "fatia": 10
+      },
+      {
+        "texto": "painel aberto e largura continuam; tudo continua depois de fechar e reabrir o projeto; valores hostis voltam ao padrão",
+        "tipo": "e2e",
+        "arquivo": "",
+        "titulo": "CA-D.3: painel aberto e largura, e o estado depois de fechar e reabrir o projeto, continuam; valores hostis voltam ao padrão",
+        "fatia": 10
+      }
+    ]
+  },
+  "CA-D.4": {
+    "fechaNaFatia": 11,
+    "clausulas": [
+      {
+        "texto": "F6 passa pela barra de título (seletor)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/casca/regioes.spec.ts",
+        "titulo": "CA-D.4: só com o teclado, F6 percorre barra de título, barra de projetos, árvore e área visível, com o anel de foco",
+        "fatia": 11
+      },
+      {
+        "texto": "o seletor responde ao clique sem arrastar a janela",
+        "tipo": "entrada-real",
+        "arquivo": "testes/entrada-real/barra-de-titulo-clique.spec.ts",
+        "titulo": "CA-D.4: clicar em \"Terminal\" no seletor troca a visão e a janela não se move",
+        "fatia": 11
+      },
+      {
+        "texto": "sem aba e sem terminal, a barra de título mostra só \"Mimic\" e o projeto",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/janela/barra-de-titulo.spec.ts",
+        "titulo": "CA-D.4: sem aba e sem terminal, a barra de título mostra só \"Mimic\" e o projeto",
+        "fatia": 11
+      },
+      {
+        "texto": "F6 passa pelo chip e pelo painel de contexto quando aberto; o chip responde ao clique sem arrastar a janela",
+        "tipo": "e2e",
+        "arquivo": "",
+        "titulo": "CA-D.4: F6 passa pelo chip e pelo painel de contexto aberto, e o chip responde ao clique sem arrastar a janela",
+        "fatia": 11
+      }
+    ]
+  },
+  "CA-D.5": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-D.6": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-D.7": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-D.8": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-D.9": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.10": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.11": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-D.12": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.13": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.14": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.15": {
+    "fechaNaFatia": 16,
+    "clausulas": []
+  },
+  "CA-D.16": {
+    "fechaNaFatia": 13,
+    "clausulas": []
+  },
+  "CA-D.17": {
+    "fechaNaFatia": 14,
+    "clausulas": []
+  },
+  "CA-D.18": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.19": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.20": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.21": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.22": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.23": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  },
+  "CA-D.24": {
+    "fechaNaFatia": 11,
+    "clausulas": []
+  }
+}
