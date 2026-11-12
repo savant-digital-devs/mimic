@@ -39,7 +39,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['src/principal/**', 'src/preload/**', '*.ts', 'testes/**'],
+    files: ['src/principal/**', 'src/preload/**', 'src/sonda/**', '*.ts', 'testes/**'],
     languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
   },
   {
