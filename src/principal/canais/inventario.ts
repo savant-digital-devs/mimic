@@ -8,6 +8,7 @@ import { MARCADOR_DE_PORTA } from '../../compartilhado/porta';
 import { MensagemDaInterface, MensagemDoPrincipal, RespostaAInterface, RespostaAoPrincipal } from '../../terminais/mensagens';
 import type { Supervisor } from '../terminais/supervisor';
 import { instalarCanais } from './instalar';
+import type { DependenciasDosCanaisDeProjetos } from './projetos';
 import { criarRegistro } from './registrar';
 
 export interface MensagemDePorta {
@@ -112,6 +113,14 @@ function mensagensDe(uniao: { options: readonly z.ZodType[] }): MensagemDePorta[
 /** Um supervisor de mentira: o registro só guarda os tratadores, nenhum deles roda. */
 const SUPERVISOR_DE_MENTIRA = { listar: () => [], aoMudar: () => undefined } as unknown as Supervisor;
 
+/** Projetos, sistema e avisos de mentira: só a assinatura dos eventos é usada na instalação. */
+const PROJETOS_DE_MENTIRA = {
+  servico: { aoMudar: () => () => undefined },
+  sistema: {},
+  avisos: { aoNovo: () => () => undefined },
+  administrador: () => Promise.resolve(false),
+} as unknown as DependenciasDosCanaisDeProjetos;
+
 /** Registra tudo num registro que só anota, e junta as mensagens das duas portas de terminal. */
 export function montarInventario(): Inventario {
   const registro = criarRegistro({
@@ -120,7 +129,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

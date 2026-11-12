@@ -9,6 +9,18 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ## Canais (interface → principal)
 
+### `app.estado`
+
+- API: `window.mimic.app.estado(entrada)`
+- Entrada: `{}`
+- Saída: `{ administrador: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+  - recurso-inexistente: não recebe identificador de recurso
+
 ### `app.versao`
 
 - API: `window.mimic.app.versao(entrada)`
@@ -20,6 +32,160 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - projeto-inexistente: não recebe projeto
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
+
+### `arvore.listar`
+
+- API: `window.mimic.arvore.listar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres) }`
+- Saída: `{ itens: lista de { nome: texto (até 1024 caracteres), tipo: "arquivo" | "pasta" | "outro" } (até 2000 itens), total: inteiro (a partir de 0) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
+
+### `avisos.dispensar`
+
+- API: `window.mimic.avisos.dispensar(entrada)`
+- Entrada: `{ id: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+
+### `avisos.listar`
+
+- API: `window.mimic.avisos.listar(entrada)`
+- Entrada: `{}`
+- Saída: `lista de { id: texto (1 a 128 caracteres), nivel: "erro" | "aviso", texto: texto (até 65534 caracteres) } (até 1000 itens)` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `projetos.abrir`
+
+- API: `window.mimic.projetos.abrir(entrada)`
+- Entrada: `{}`
+- Saída: `{ projetoId: texto (1 a 128 caracteres) } | nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto: a pasta vem do seletor aberto pelo principal
+  - fora-do-projeto: não recebe caminho (D-050)
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `projetos.ativar`
+
+- API: `window.mimic.projetos.ativar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.fechar`
+
+- API: `window.mimic.projetos.fechar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.guardarInterface`
+
+- API: `window.mimic.projetos.guardarInterface(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), visao?: "editor" | "terminal" | "dividir", arvore?: { editor?: verdadeiro ou falso, terminal?: verdadeiro ou falso, dividir?: verdadeiro ou falso }, divisoria?: número (0.05 a 0.95) | nulo }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.listar`
+
+- API: `window.mimic.projetos.listar(entrada)`
+- Entrada: `{}`
+- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `projetos.localizarPasta`
+
+- API: `window.mimic.projetos.localizarPasta(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.mostrarNoExplorer`
+
+- API: `window.mimic.projetos.mostrarNoExplorer(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.mudarCor`
+
+- API: `window.mimic.projetos.mudarCor(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8" }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.removerDaLista`
+
+- API: `window.mimic.projetos.removerDaLista(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.renomear`
+
+- API: `window.mimic.projetos.renomear(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), nome: texto (até 400 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.tentarDeNovo`
+
+- API: `window.mimic.projetos.tentarDeNovo(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
 ### `terminais.listar`
 
@@ -45,6 +211,16 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
 
 ## Eventos (principal → interface)
+
+### `avisos.novo`
+
+- Dados: `{ id: texto (1 a 128 caracteres), nivel: "erro" | "aviso", texto: texto (até 65534 caracteres) }`
+- Entrega: `window.mimic.aoEvento.avisos.novo(ouvinte)`
+
+### `projetos.mudou`
+
+- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
+- Entrega: `window.mimic.aoEvento.projetos.mudou(ouvinte)`
 
 ### `terminais.mudou`
 

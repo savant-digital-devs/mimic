@@ -297,6 +297,384 @@ describe('contrato entre processos, no artefato de teste', () => {
     });
   });
 
+  // Plano 03, tarefa 8. O projeto entra pelo seletor do principal (o Sistema de teste devolve a pasta que o teste escolheu):
+  // nenhum canal recebe caminho. `PROJETO` é a pasta `projeto` (com ok.txt, a junção `atalho` para fora e `grande`, com
+  // 2.001 arquivos); `FECHADO` é um projeto aberto e fechado, para o caso de id de projeto fechado.
+  describe('projetos, árvore mínima, avisos e app.estado', () => {
+    let projetoId = '';
+    let pastaId = '';
+    let fechadoId = '';
+    const DESCONHECIDO = 'projeto-que-nao-existe';
+
+    /** Abre a pasta pelo seletor (o teste escolhe o que ele devolve) e devolve a resposta de `projetos.abrir`. */
+    const abrirPeloSeletor = async (caminho: string | null): Promise<Resposta> => {
+      await chamar('teste', 'sistemaProximaPasta', { caminho });
+      return chamar('projetos', 'abrir', {});
+    };
+    const visao = async () => ((await chamar('projetos', 'listar', {})) as { valor: { projetos: Array<{ id: string; pastaId: string; nome: string; cor: string; caminho: string; estado: string; interface: { visao: string } }>; ativoId: string | null } }).valor;
+    const doProjeto = async (id: string) => (await visao()).projetos.find((p) => p.id === id);
+    /** Uma pasta nova em `base`, aberta como projeto; devolve o id. */
+    const novoProjeto = async (nome: string): Promise<string> => {
+      const pasta = join(base, nome);
+      mkdirSync(pasta, { recursive: true });
+      const aberto = await abrirPeloSeletor(pasta);
+      expect(aberto).toMatchObject({ ok: true, valor: { projetoId: expect.any(String) } });
+      return (aberto as { valor: { projetoId: string } }).valor.projetoId;
+    };
+    /** Os dois casos de projeto inexistente: id desconhecido e id de projeto fechado. Devolve as duas respostas. */
+    const semProjeto = async (grupo: string, acao: string, entrada: (id: string) => unknown): Promise<Resposta[]> => {
+      const respostas: Resposta[] = [];
+      for (const id of [DESCONHECIDO, fechadoId]) {
+        const resposta = await chamar(grupo, acao, entrada(id));
+        semVazamento(resposta);
+        respostas.push(resposta);
+      }
+      return respostas;
+    };
+
+    beforeAll(async () => {
+      // Os testes de teste.sistema* podem deixar uma liberação pendente no seletor segurado: um seletor cancelado a consome.
+      expect(await abrirPeloSeletor(null)).toEqual({ ok: true, valor: null });
+      const grande = join(base, 'projeto', 'grande');
+      mkdirSync(grande);
+      for (let i = 0; i < 2_001; i++) writeFileSync(join(grande, `arquivo${i}.txt`), '');
+      const aberto = await abrirPeloSeletor(join(base, 'projeto'));
+      projetoId = (aberto as { valor: { projetoId: string } }).valor.projetoId;
+      await expect.poll(async () => (await doProjeto(projetoId))?.estado, { timeout: 10_000 }).toBe('disponivel');
+      pastaId = (await doProjeto(projetoId))!.pastaId;
+      fechadoId = await novoProjeto('fechado');
+      expect(await chamar('projetos', 'fechar', { projetoId: fechadoId })).toEqual({ ok: true, valor: null });
+      expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
+    }, 60_000);
+
+    describe('projetos.listar', () => {
+      it('projetos.listar: sucesso', async () => {
+        const v = await visao();
+        expect(v.ativoId).toBe(projetoId);
+        expect(v.projetos.find((p) => p.id === projetoId)).toMatchObject({ nome: 'projeto', estado: 'disponivel', caminho: join(base, 'projeto') });
+        expect(v.projetos.map((p) => p.id)).not.toContain(fechadoId);
+      });
+      it('projetos.listar: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'listar', 42), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.listar: campo-desconhecido', async () => {
+        const resposta = await chamar('projetos', 'listar', { [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+    });
+
+    describe('projetos.abrir', () => {
+      it('projetos.abrir: sucesso', async () => {
+        // A mesma pasta de um projeto aberto ativa o existente (R-01.3); cancelar devolve null; a raiz de disco é recusada
+        // com null e o aviso (M-8), sem projeto novo.
+        expect(await abrirPeloSeletor(join(base, 'projeto'))).toEqual({ ok: true, valor: { projetoId } });
+        const antes = (await visao()).projetos.length;
+        expect(await abrirPeloSeletor(null)).toEqual({ ok: true, valor: null });
+        expect(await abrirPeloSeletor('C:\\')).toEqual({ ok: true, valor: null });
+        expect((await visao()).projetos.length).toBe(antes);
+        const avisos = (await chamar('avisos', 'listar', {})) as { valor: Array<{ texto: string }> };
+        expect(avisos.valor.map((a) => a.texto)).toContain('Não é possível abrir C:\\ como projeto: é a raiz de um disco');
+      });
+      it('projetos.abrir: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'abrir', 'C:\\Windows'), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.abrir: campo-desconhecido', async () => {
+        // Nenhum canal recebe caminho para abrir projeto (D-050): o campo é recusado e nenhum seletor abre.
+        const seletores = async () => ((await chamar('teste', 'sistemaChamadas', {})) as { valor: { chamadas: Array<{ acao: string }> } }).valor.chamadas.filter((c) => c.acao === 'escolherPasta').length;
+        const antes = await seletores();
+        falhou(await chamar('projetos', 'abrir', { caminho: join(base, 'fora') }), 'ENTRADA_INVALIDA');
+        expect(await seletores()).toBe(antes);
+      });
+    });
+
+    /** Ação com só `{ projetoId }` chamada com um caminho e um campo a mais (nenhum canal recebe caminho, D-050). */
+    const comCampoDesconhecido = (acao: string): Promise<Resposta> => chamar('projetos', acao, { projetoId, caminho: join(base, 'fora'), [SENTINELA]: SENTINELA });
+
+    describe('projetos.ativar', () => {
+      it('projetos.ativar: sucesso', async () => {
+        const outro = await novoProjeto('ativar');
+        expect((await visao()).ativoId).toBe(outro);
+        expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
+        expect((await visao()).ativoId).toBe(projetoId);
+        await chamar('projetos', 'fechar', { projetoId: outro });
+      });
+      it('projetos.ativar: entrada-invalida', async () => falhou(await chamar('projetos', 'ativar', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.ativar: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('ativar');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.ativar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'ativar', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.fechar', () => {
+      it('projetos.fechar: sucesso', async () => {
+        const outro = await novoProjeto('fechar');
+        expect(await chamar('projetos', 'fechar', { projetoId: outro })).toEqual({ ok: true, valor: null });
+        expect((await visao()).projetos.map((p) => p.id)).not.toContain(outro);
+        expect((await visao()).ativoId).toBe(projetoId);
+      });
+      it('projetos.fechar: entrada-invalida', async () => falhou(await chamar('projetos', 'fechar', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.fechar: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('fechar');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.fechar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'fechar', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.removerDaLista', () => {
+      it('projetos.removerDaLista: sucesso', async () => {
+        const outro = await novoProjeto('remover');
+        expect(await chamar('projetos', 'removerDaLista', { projetoId: outro })).toEqual({ ok: true, valor: null });
+        expect((await visao()).projetos.map((p) => p.id)).not.toContain(outro);
+      });
+      it('projetos.removerDaLista: entrada-invalida', async () => falhou(await chamar('projetos', 'removerDaLista', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.removerDaLista: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('removerDaLista');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.removerDaLista: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'removerDaLista', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.tentarDeNovo', () => {
+      it('projetos.tentarDeNovo: sucesso', async () => {
+        expect(await chamar('projetos', 'tentarDeNovo', { projetoId })).toEqual({ ok: true, valor: null });
+        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+      });
+      it('projetos.tentarDeNovo: entrada-invalida', async () => falhou(await chamar('projetos', 'tentarDeNovo', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.tentarDeNovo: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('tentarDeNovo');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.tentarDeNovo: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'tentarDeNovo', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.localizarPasta', () => {
+      it('projetos.localizarPasta: sucesso', async () => {
+        const outro = await novoProjeto('localizar-antes');
+        const nova = join(base, 'localizar-depois');
+        mkdirSync(nova);
+        // Cancelar não muda nada; a pasta escolhida passa a ser a do projeto, que continua com o mesmo id.
+        await chamar('teste', 'sistemaProximaPasta', { caminho: null });
+        expect(await chamar('projetos', 'localizarPasta', { projetoId: outro })).toEqual({ ok: true, valor: null });
+        expect((await doProjeto(outro))?.caminho).toBe(join(base, 'localizar-antes'));
+        await chamar('teste', 'sistemaProximaPasta', { caminho: nova });
+        expect(await chamar('projetos', 'localizarPasta', { projetoId: outro })).toEqual({ ok: true, valor: null });
+        expect(await doProjeto(outro)).toMatchObject({ caminho: nova, estado: 'disponivel' });
+        await chamar('projetos', 'fechar', { projetoId: outro });
+      });
+      it('projetos.localizarPasta: entrada-invalida', async () => falhou(await chamar('projetos', 'localizarPasta', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.localizarPasta: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('localizarPasta');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.localizarPasta: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'localizarPasta', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.mostrarNoExplorer', () => {
+      it('projetos.mostrarNoExplorer: sucesso', async () => {
+        expect(await chamar('projetos', 'mostrarNoExplorer', { projetoId })).toEqual({ ok: true, valor: null });
+        const chamadas = ((await chamar('teste', 'sistemaChamadas', {})) as { valor: { chamadas: Array<{ acao: string; valor: string }> } }).valor.chamadas;
+        // O Explorer recebe a raiz real que o principal guarda, com a barra final (R-07.4), nunca um caminho da interface.
+        expect(chamadas.filter((c) => c.acao === 'mostrarNoExplorer').at(-1)?.valor).toBe(`${join(base, 'projeto')}\\`);
+      });
+      it('projetos.mostrarNoExplorer: entrada-invalida', async () => falhou(await chamar('projetos', 'mostrarNoExplorer', { projetoId: 42 }), 'ENTRADA_INVALIDA'));
+      it('projetos.mostrarNoExplorer: campo-desconhecido', async () => {
+        const resposta = await comCampoDesconhecido('mostrarNoExplorer');
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.mostrarNoExplorer: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'mostrarNoExplorer', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.renomear', () => {
+      it('projetos.renomear: sucesso', async () => {
+        const outro = await novoProjeto('renomear');
+        expect(await chamar('projetos', 'renomear', { projetoId: outro, nome: 'Nome novo' })).toEqual({ ok: true, valor: null });
+        expect((await doProjeto(outro))?.nome).toBe('Nome novo');
+        await chamar('projetos', 'fechar', { projetoId: outro });
+      });
+      it('projetos.renomear: entrada-invalida', async () => {
+        // 401 caracteres são recusados pelo esquema, antes do serviço; 400 passam o esquema (e o serviço recusa por R-01.5).
+        falhou(await chamar('projetos', 'renomear', { projetoId, nome: 'a'.repeat(401) }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'renomear', { projetoId, nome: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'renomear', { projetoId, nome: '   ' }), 'ENTRADA_INVALIDA');
+        expect((await doProjeto(projetoId))?.nome).toBe('projeto');
+      });
+      it('projetos.renomear: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'renomear', { projetoId, nome: 'x', cor: 'c1' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.renomear: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'renomear', (id) => ({ projetoId: id, nome: 'x' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.mudarCor', () => {
+      it('projetos.mudarCor: sucesso', async () => {
+        expect(await chamar('projetos', 'mudarCor', { projetoId, cor: 'c5' })).toEqual({ ok: true, valor: null });
+        expect((await doProjeto(projetoId))?.cor).toBe('c5');
+      });
+      it('projetos.mudarCor: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'mudarCor', { projetoId, cor: '#ff0000' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.mudarCor: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'mudarCor', { projetoId, cor: 'c1', nome: 'x' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.mudarCor: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'mudarCor', (id) => ({ projetoId: id, cor: 'c1' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('projetos.guardarInterface', () => {
+      it('projetos.guardarInterface: sucesso', async () => {
+        // D-108: grava sem eco. Nenhum projetos.mudou chega enquanto a gravação acontece; a próxima leitura já traz o valor.
+        const ecos = await mimic.janela.evaluate(async (id) => {
+          let recebidos = 0;
+          const desligar = window.mimic.aoEvento.projetos.mudou(() => recebidos++);
+          const resposta = await window.mimic.projetos.guardarInterface({ projetoId: id, visao: 'terminal', divisoria: 0.3 });
+          await new Promise((pronto) => setTimeout(pronto, 300));
+          desligar();
+          return { resposta, recebidos };
+        }, projetoId);
+        expect(ecos).toEqual({ resposta: { ok: true, valor: null }, recebidos: 0 });
+        expect((await doProjeto(projetoId))?.interface).toMatchObject({ visao: 'terminal', divisoria: 0.3 });
+      });
+      it('projetos.guardarInterface: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'guardarInterface', { projetoId, divisoria: 2 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'guardarInterface', { projetoId, visao: 'outra' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.guardarInterface: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'guardarInterface', { projetoId, arvore: { editor: true, [SENTINELA]: true } }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'guardarInterface', { projetoId, cor: 'c1' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.guardarInterface: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'guardarInterface', (id) => ({ projetoId: id, visao: 'editor' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('arvore.listar', () => {
+      const pedido = (relativo: string) => ({ projetoId, pastaId, relativo });
+
+      it('arvore.listar: sucesso', async () => {
+        const resposta = (await chamar('arvore', 'listar', pedido(''))) as { ok: true; valor: { itens: Array<{ nome: string; tipo: string }>; total: number } };
+        expect(resposta.ok).toBe(true);
+        // Pastas antes (a junção `atalho` não é aberta: só listada pelo tipo que o sistema dá à entrada).
+        expect(resposta.valor.itens[0]).toEqual({ nome: 'grande', tipo: 'pasta' });
+        expect(resposta.valor.itens).toContainEqual({ nome: 'ok.txt', tipo: 'arquivo' });
+        expect(resposta.valor.itens.map((i) => i.nome).sort()).toEqual(['atalho', 'grande', 'ok.txt']);
+        expect(resposta.valor.total).toBe(3);
+        semVazamento(resposta);
+      });
+      it('arvore.listar: entrada-invalida', async () => {
+        // `..\x` é recusado só pelo texto, sem tocar o disco; caminho absoluto também; mensagem acima do limite também.
+        falhou(await chamar('arvore', 'listar', pedido('..\\x')), 'ENTRADA_INVALIDA');
+        falhou(await chamar('arvore', 'listar', pedido(join(base, 'fora'))), 'ENTRADA_INVALIDA');
+        falhou(await chamar('arvore', 'listar', { projetoId, pastaId, relativo: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('arvore', 'listar', { projetoId, pastaId, relativo: 'a'.repeat(2_000_000) }), 'ENTRADA_INVALIDA');
+        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+      });
+      it('arvore.listar: campo-desconhecido', async () => {
+        const resposta = await chamar('arvore', 'listar', { ...pedido(''), raizReal: join(base, 'fora') });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        expect(JSON.stringify(resposta)).not.toContain(SEGREDO);
+      });
+      it('arvore.listar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('arvore', 'listar', (id) => ({ projetoId: id, pastaId, relativo: '' }))) falhou(resposta, 'NAO_ENCONTRADO');
+        falhou(await chamar('arvore', 'listar', { projetoId, pastaId: SENTINELA, relativo: '' }), 'NAO_ENCONTRADO');
+      });
+      it('arvore.listar: fora-do-projeto', async () => {
+        const resposta = await chamar('arvore', 'listar', pedido('atalho'));
+        falhou(resposta, 'FORA_DO_PROJETO');
+        semVazamento(resposta, SEGREDO, 'segredo.txt');
+        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+      });
+      it('arvore.listar: recurso-inexistente', async () => {
+        // Subpasta que não existe: NAO_ENCONTRADO, e o projeto continua disponível (só a raiz sumida o deixa indisponível).
+        const resposta = await chamar('arvore', 'listar', pedido('nao-existe'));
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta, 'nao-existe');
+        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+      });
+      it('a árvore mínima de uma pasta com 2.001 itens devolve 2.000 e total 2001 (D-113)', async () => {
+        const resposta = (await chamar('arvore', 'listar', pedido('grande'))) as { ok: true; valor: { itens: Array<{ nome: string }>; total: number } };
+        expect(resposta.ok).toBe(true);
+        expect(resposta.valor.total).toBe(2_001);
+        expect(resposta.valor.itens).toHaveLength(2_000);
+        expect(resposta.valor.itens.slice(0, 3).map((i) => i.nome)).toEqual(['arquivo0.txt', 'arquivo1.txt', 'arquivo2.txt']);
+      });
+    });
+
+    describe('avisos.listar e avisos.dispensar', () => {
+      const avisos = async () => ((await chamar('avisos', 'listar', {})) as { valor: Array<{ id: string; nivel: string; texto: string }> }).valor;
+
+      it('avisos.listar: sucesso', async () => {
+        await abrirPeloSeletor('C:\\');
+        expect((await avisos()).at(-1)).toMatchObject({ nivel: 'erro', texto: 'Não é possível abrir C:\\ como projeto: é a raiz de um disco' });
+      });
+      it('avisos.listar: entrada-invalida', async () => {
+        falhou(await chamar('avisos', 'listar', [1]), 'ENTRADA_INVALIDA');
+      });
+      it('avisos.listar: campo-desconhecido', async () => {
+        falhou(await chamar('avisos', 'listar', { todos: true }), 'ENTRADA_INVALIDA');
+      });
+      it('avisos.dispensar: sucesso', async () => {
+        await abrirPeloSeletor('C:\\');
+        const alvo = (await avisos()).at(-1)!;
+        expect(await chamar('avisos', 'dispensar', { id: alvo.id })).toEqual({ ok: true, valor: null });
+        expect((await avisos()).map((a) => a.id)).not.toContain(alvo.id);
+      });
+      it('avisos.dispensar: entrada-invalida', async () => {
+        falhou(await chamar('avisos', 'dispensar', { id: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('avisos.dispensar: campo-desconhecido', async () => {
+        falhou(await chamar('avisos', 'dispensar', { id: 'x', todos: true }), 'ENTRADA_INVALIDA');
+      });
+      it('avisos.dispensar: recurso-inexistente', async () => {
+        // Aviso que já saiu (prazo, outra chamada) não é erro.
+        const antes = await avisos();
+        expect(await chamar('avisos', 'dispensar', { id: SENTINELA })).toEqual({ ok: true, valor: null });
+        expect(await avisos()).toEqual(antes);
+      });
+    });
+
+    describe('app.estado', () => {
+      it('app.estado: sucesso', async () => {
+        const resposta = await chamar('app', 'estado', {});
+        expect(resposta).toMatchObject({ ok: true, valor: { administrador: expect.any(Boolean) } });
+        // No artefato de teste, MIMIC_TESTE_ADMINISTRADOR=1 força "administrador" (a cópia de uso diário a ignora: flags-de-teste).
+        const forcado = await abrirMimic({ env: { MIMIC_TESTE_ADMINISTRADOR: '1' } });
+        try {
+          expect(await forcado.janela.evaluate(() => window.mimic.app.estado({}))).toEqual({ ok: true, valor: { administrador: true } });
+        } finally {
+          await forcado.fechar();
+        }
+      });
+      it('app.estado: entrada-invalida', async () => {
+        falhou(await chamar('app', 'estado', 'x'), 'ENTRADA_INVALIDA');
+      });
+      it('app.estado: campo-desconhecido', async () => {
+        falhou(await chamar('app', 'estado', { administrador: true }), 'ENTRADA_INVALIDA');
+      });
+    });
+  });
+
   describe('a API da interface', () => {
     it('window.mimic tem exatamente os grupos, ações e eventos do inventário, e nenhuma função genérica de chamada', async () => {
       const real = await mimic.janela.evaluate(() => {
@@ -313,7 +691,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       const canais = canaisDoArtefato();
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
-      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.'))).toEqual(['aoEvento.terminais.mudou']);
+      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.avisos.novo', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
       expect(real.ipc).toBe('undefined');
       expect(real.eletron).toBe('undefined');
     });
