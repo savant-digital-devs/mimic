@@ -102,7 +102,12 @@ export class ServicoDeProjetos {
         caminho: pasta?.caminho ?? '',
         estado: vivo?.estado ?? 'verificando',
         motivo: vivo?.estado === 'indisponivel' && vivo.codigo !== null ? motivoDe(vivo.codigo) : null,
-        interface: p.interface,
+        // Só os campos conhecidos: o que o esquema tolerante do disco preservou a mais não atravessa o canal (estrito).
+        interface: {
+          visao: p.interface.visao,
+          arvore: { editor: p.interface.arvore.editor, terminal: p.interface.arvore.terminal, dividir: p.interface.arvore.dividir },
+          divisoria: p.interface.divisoria,
+        },
       };
     });
     return { projetos, ativoId: this.dados.projetoAtivoId };

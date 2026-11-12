@@ -3,6 +3,7 @@
 import type { Supervisor } from '../terminais/supervisor';
 import { instalarIpcDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
+import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
 import type { ControleDoSistemaDeTeste } from '../sistema/sistema-de-teste';
@@ -11,6 +12,8 @@ import { instalarIpcDeTeste } from './teste';
 export interface DependenciasDoPrincipal {
   versao(): string;
   supervisor: Supervisor;
+  /** Projetos, árvore mínima, avisos e `app.estado` (plano 03, tarefa 8). */
+  projetos: DependenciasDosCanaisDeProjetos;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -20,6 +23,7 @@ export interface DependenciasDoPrincipal {
 export function instalarCanais(registro: Registro, dependencias: DependenciasDoPrincipal): void {
   instalarIpcDoApp(registro, dependencias.versao);
   instalarIpcDeTerminais(registro, dependencias.supervisor);
+  instalarIpcDeProjetos(registro, dependencias.projetos);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, { supervisor: dependencias.supervisor, contagemDeBarradas: dependencias.contagemDeBarradas, projetos: dependencias.projetosDeTeste, controleDoSistema: dependencias.controleDoSistema });
   }
