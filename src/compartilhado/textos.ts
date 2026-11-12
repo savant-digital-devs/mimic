@@ -1,0 +1,27 @@
+// Textos de interface num lugar só (D-104): exatamente os da spec e das decisões. `<motivo>` vem só de `motivoDe`.
+
+/** R-01.4 e F-01: motivos de pasta recusada. */
+export const MOTIVO_RAIZ_DE_DISCO = 'é a raiz de um disco';
+export const motivoDentroDoProjeto = (projeto: string): string => `está dentro do projeto ${projeto}`;
+export const motivoContemOProjeto = (projeto: string): string => `contém o projeto ${projeto}`;
+export const MOTIVO_PASTA_DE_DADOS = 'é a pasta de dados do Mimic';
+
+export const recusaDePasta = (caminho: string, motivo: string): string => `Não é possível abrir ${caminho} como projeto: ${motivo}`;
+export const PASTA_EM_REDE = 'Pasta em rede ou removível: a atualização automática pode falhar';
+/** F-01 e D-113: vale para acesso negado e para qualquer outro motivo de leitura. */
+export const semLeitura = (caminho: string, motivo = 'acesso negado'): string => `Não foi possível ler ${caminho}: ${motivo}`;
+export const pastaIndisponivel = (caminho: string, motivo: string): string => `A pasta ${caminho} não está disponível: ${motivo}`;
+
+export const LISTA_REINICIADA = 'A lista de projetos não pôde ser lida e foi reiniciada';
+export const CONFIGURACOES_REINICIADAS = 'As configurações não puderam ser lidas e voltaram ao padrão';
+export const falhaAoGravarDados = (motivo: string): string => `Não foi possível gravar os dados do Mimic: ${motivo}`;
+
+// D-104: os três avisos de CA-G.9.
+export const DADOS_VERSAO_MAIS_NOVA = 'Os dados do Mimic foram gravados por uma versão mais nova e não serão alterados por esta';
+export const dadosIlegiveis = (motivo: string): string => `Não foi possível ler os dados do Mimic: ${motivo}. Nada será gravado até reabrir`;
+export const DADOS_DESCARTADOS = 'Alguns dados do Mimic eram inválidos e voltaram ao padrão';
+
+export const NOME_OBRIGATORIO = 'Informe um nome para o projeto';
+export const ABRA_UMA_PASTA = 'Abra uma pasta para começar';
+export const PASTA_VAZIA = 'Pasta vazia';
+export const ACESSO_NEGADO_NA_ARVORE = 'Acesso negado';

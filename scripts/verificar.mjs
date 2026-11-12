@@ -131,6 +131,15 @@ const etapas = [
         executar: playwright(['--project=e2e', '--grep', `@${grupo}`, '--repeat-each', '5', '--pass-with-no-tests'], `playwright-repeticao-${grupo}.json`),
       }))
     : []),
+  // Testes de tempo do Vitest (`@tempo` no título): 5 execuções seguidas do projeto de integração, só eles. O relatório de cada
+  // uma não começa com "vitest-": os testes filtrados por -t aparecem como pulados e não entram na conferência de pulados.
+  ...(entrega
+    ? [1, 2, 3, 4, 5].map((vez) => ({
+        nome: `repetição ${vez}/5 dos testes @tempo do Vitest`,
+        executar: () =>
+          rodar(node, [bin('vitest/vitest.mjs'), 'run', '--project', 'integracao', '-t', '@tempo', `--outputFile.json=${join(RELATORIOS, `repeticao-tempo-vitest-${vez}.json`)}`]),
+      }))
+    : []),
   { nome: 'registro da verificação', executar: gravarVerificado },
 ];
 

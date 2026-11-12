@@ -1,12 +1,10 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
+import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
 
 // Esquemas dos arquivos do Mimic. Dados vindos do disco são hostis até prova em contrário: cada campo inválido volta ao seu
 // padrão (`.catch`) e os demais ficam; elementos de lista sem conserto são descartados. Campo desconhecido é preservado
 // (`looseObject`), para que uma versão mais nova do Mimic não perca o que a antiga não entende.
-
-export const CORES_DE_PROJETO = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'] as const;
-export type CorDeProjeto = (typeof CORES_DE_PROJETO)[number];
 
 /** Lista que descarta o elemento inválido em vez de reprovar a lista inteira. */
 function listaTolerante<S extends z.ZodType>(item: S) {
