@@ -79,13 +79,10 @@ export function cabeNoOrcamento(valor: unknown, limiteBytes: number): boolean {
       }
     } else {
       restante -= 2;
-      let quantas = 0;
       const objeto = atual as Record<string, unknown>;
-      // for...in com contador: aborta ao passar do orçamento, sem montar a lista de chaves.
+      // for...in: cada chave debita pelo menos 4 e visitar() devolve falso se restante < 0, então aborta ao passar do orçamento, sem montar a lista de chaves.
       for (const chave in objeto) {
         if (!Object.hasOwn(objeto, chave)) continue;
-        quantas += 1;
-        if (quantas * CUSTO_MINIMO_DE_CHAVE > restante) return false;
         if (chave.length > restante) return false;
         restante -= Buffer.byteLength(chave, 'utf8') + CUSTO_MINIMO_DE_CHAVE;
         if (!visitar(objeto[chave], nivel + 1, false)) return false;
