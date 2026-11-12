@@ -32,10 +32,11 @@ export interface Pacote {
   modulo: string;
   terminais: string;
   vigia: string;
+  sonda: string;
 }
 
 /**
- * Empacota (Vite, CommonJS) o principal de teste, o módulo sob teste, o processo de terminais e o vigia a partir do
+ * Empacota (Vite, CommonJS) o principal de teste, o módulo sob teste, o processo de terminais, o vigia e a sonda de pastas a partir do
  * código-fonte, numa pasta dentro do repositório (para os pacotes externos, como node-pty, serem achados).
  * Um pacote por módulo, guardado enquanto o processo do Vitest viver.
  */
@@ -60,6 +61,7 @@ export function empacotar(modulo: string): Promise<Pacote> {
             modulo: absoluto,
             terminais: resolve('src', 'terminais', 'index.ts'),
             vigia: resolve('src', 'vigia', 'index.ts'),
+            sonda: resolve('src', 'sonda', 'index.ts'),
           },
           output: { format: 'cjs', entryFileNames: '[name].cjs' },
         },
@@ -70,6 +72,7 @@ export function empacotar(modulo: string): Promise<Pacote> {
       modulo: join(pasta, 'modulo.cjs'),
       terminais: join(pasta, 'terminais.cjs'),
       vigia: join(pasta, 'vigia.cjs'),
+      sonda: join(pasta, 'sonda.cjs'),
     }));
     pacotes.set(absoluto, pacote);
   }
@@ -84,7 +87,8 @@ export function empacotar(modulo: string): Promise<Pacote> {
  * `opcoes.marcadores`: pedaços de linha de comando que só os processos deste teste têm (a pasta de programas copiada para a
  * área temporária dele, por exemplo); o que sobrar com eles é recolhido ao fim. Nunca um marcador compartilhado entre testes.
  *
- * O módulo sob teste lê MIMIC_TERMINAIS_CJS e MIMIC_VIGIA_CJS para saber onde estão o processo de terminais e o vigia.
+ * O módulo sob teste lê MIMIC_TERMINAIS_CJS, MIMIC_VIGIA_CJS e MIMIC_SONDA_CJS para saber onde estão o processo de terminais,
+ * o vigia e a sonda de pastas.
  */
 export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promise<T>, opcoes: { marcadores?: string[] } = {}): Promise<T> {
   const pacote = await empacotar(modulo);
@@ -114,6 +118,7 @@ export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promi
     MIMIC_MODULO_TESTE: pacote.modulo,
     MIMIC_TERMINAIS_CJS: pacote.terminais,
     MIMIC_VIGIA_CJS: pacote.vigia,
+    MIMIC_SONDA_CJS: pacote.sonda,
   });
   const filho = spawn(ELECTRON, [pacote.principalDeTeste, `--user-data-dir=${pastaDados}`], { env, stdio: 'ignore', windowsHide: true });
   const saiu = new Promise<void>((resolver) => filho.once('exit', () => resolver()));
