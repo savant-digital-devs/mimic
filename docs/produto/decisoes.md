@@ -1049,3 +1049,93 @@ Alternativas descartadas: mover toda a E/S de projeto para um processo isolado �
 Consequências: risco residual aceito: uma leitura presa no kernel continua ocupando uma linha do threadpool do principal até o Windows desistir; várias presas ao mesmo tempo podem atrasar outras operações de disco. Reavaliar se acontecer no uso real.
 Custo de reverter: médio — as operações já passam por um ponto único com prazo; trocar por processo isolado exige mudar esse ponto.
 Status: vigente
+
+## D-106 — Sonda de pastas: processo descartável só para conferir se a pasta existe
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (`auditorias/2026-11-12-plano-fatia-02.md`). Uma chamada de disco a uma pasta de rede inalcançável prende uma linha do threadpool do libuv por dezenas de segundos e não pode ser cancelada; com 4 linhas, poucas pastas mudas travam toda a E/S do processo. Escopo limitado pela D-105.
+Decisão: a conferência de existência das pastas de projeto (partida, "Tentar de novo", abrir e localizar) roda num `utilityProcess` próprio, com `UV_THREADPOOL_SIZE=16` e o ambiente do principal; prazo de 2 s por pedido; pedidos do mesmo caminho se juntam; com pedido estourado e nenhum outro em andamento, o processo é encerrado e o próximo sobe outro; ocioso por 30 s, encerra; não sobe sem pedido. O resto da E/S de pasta de projeto continua no principal, com o prazo da D-105.
+Alternativas descartadas: worker thread → o threadpool é do processo, a linha presa continua presa; usar o processo de terminais → misturaria uma falha de rede com os terminais vivos; threadpool maior no principal → não libera as linhas presas.
+Consequências: um quarto processo auxiliar (além de terminais e vigia), com custo de memória do V8 e tempo de subida na partida, medido pelo CA-G.4; o executável é o mesmo, sem binário novo sob o Smart App Control.
+Custo de reverter: baixo — a sonda fica atrás da interface `Sonda.verificar`.
+Status: vigente
+
+## D-107 — Última chave conhecida de cada pasta de projeto é gravada
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-8). Sem chave atual (projeto verificando, indisponível ou fechado), a regra de "mesma pasta" e as recusas de R-01.3 e R-01.4 caíam na comparação de texto, que junção, nome curto e unidade mapeada enganam.
+Decisão: cada pasta de `projetos.json` (formato 2) guarda `ultimaChave`, a chave canônica da última verificação disponível. A comparação usa a chave atual; sem ela, `ultimaChave`; sem as duas, o caminho de exibição sem caixa. Abrir projeto espera as verificações da partida em andamento antes de decidir.
+Alternativas descartadas: só a chave atual → abrir de novo uma pasta cujo projeto está verificando criaria projeto repetido; recalcular a chave de projetos fechados ao abrir → toca o disco de pastas que podem estar inalcançáveis.
+Consequências: a chave gravada pode estar velha (pasta movida e outra criada no lugar); a próxima verificação disponível a corrige. A chave é um caminho e fica só no arquivo de dados, nunca no log.
+Custo de reverter: baixo — campo opcional, ignorado se ausente.
+Status: vigente
+
+## D-108 — Visão e divisória mudam na tela na hora e são gravadas em segundo plano
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-10). Trocar de visão e arrastar a divisória com ida e volta ao principal antes de redesenhar atrasaria a tela e, no arrasto, geraria um evento por movimento.
+Decisão: a loja da interface aplica visão, árvore por visão e divisória na hora e chama `projetos.guardarInterface` em segundo plano; o principal não emite `projetos.mudou` por isso; se a gravação falhar, a loja volta ao valor anterior. A divisória é gravada ao soltar o arrasto e a cada tecla, como fração da área principal.
+Alternativas descartadas: estado só no principal, com eco → atraso visível e tráfego por movimento; estado só na interface → perde-se ao reabrir e contraria a D-049.
+Consequências: por um instante a interface pode estar à frente do que está gravado; a fonte da verdade continua sendo o principal na próxima leitura.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-109 — Nome de exibição longo ou invisível vindo do disco ou da pasta
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I6 e I-13). R-07.3 limita o nome a 1 a 40 caracteres visíveis no diálogo, mas um nome pode chegar pelo `projetos.json` (até 1 MB nos dados hostis do CA-G.9) ou pelo nome da pasta ao abrir, sem passar pelo campo.
+Decisão: na criação e na carga, o nome passa por `nomeSeguro`: normaliza em NFC, remove caracteres de controle e marcas de direção, tira os espaços das pontas e corta em 40 grafemas; sem grafema visível, usa o último componente da pasta tratado do mesmo jeito; sem nada, "Projeto" (o padrão que o esquema já usava). No campo, o 41º caractere não entra e a colagem maior é cortada em 40. Nome corrigido na carga conta como dado descartado e dá o aviso da D-104.
+Alternativas descartadas: recusar o projeto com nome inválido → perderia um projeto por causa do nome; aceitar o nome como veio → quebraria a barra de título e o limite da spec.
+Consequências: uma pasta com nome acima de 40 caracteres abre com o nome cortado, que o usuário pode trocar nas configurações.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-110 — Tipo da unidade: rede pela chave, removível por consulta única por letra
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-15). R-01.4 pede aviso para pasta em rede ou removível. O Node não expõe o tipo da unidade; rodar `powershell.exe` a cada abertura custa centenas de milissegundos e falha em silêncio.
+Decisão: rede é decidida pela chave canônica (UNC depois de resolver junção, `subst` e unidade mapeada), sem processo. Removível é consultada uma vez por letra de unidade na sessão, por `powershell.exe` com caminho absoluto, sem shell, limite de 2 s, em paralelo com a sonda, com cache. Resultado `desconhecida` abre sem aviso e vai ao log.
+Alternativas descartadas: `powershell.exe` a cada abertura → custo repetido; módulo nativo com `GetDriveType` → binário novo sob o Smart App Control; `fsutil` → saída traduzida pelo idioma do Windows.
+Consequências: um pendrive inserido numa letra já consultada na sessão como fixa só é reconhecido ao reabrir o Mimic; aceito, porque o aviso é informativo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-111 — Tarefa 14 do plano 01 dividida: parte A na fatia 02, parte B antes da fatia 03
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (M-7). A tarefa 14 do plano 01 gera, entre outros, 20.000 arquivos, projetos de Markdown e 11 repositórios git, que a casca não usa; trazê-la inteira atrasaria as telas que a D-103 pôs na frente.
+Decisão: a parte A (assinatura completa de `criarProjeto` com `basico` e `hostil`, `criarDadosDoMimic` e o montador de cenário) vira a tarefa 2 do plano 03; a parte B (`estados`, `grande`, `markdown`, `git:*` e as asserções das listas 1 a 6 que dependem deles) continua na tarefa 14 do plano 01, feita antes da fatia 03, e a fundação não fecha sem ela.
+Alternativas descartadas: trazer a tarefa inteira → mais um dia antes das telas, sem uso nesta fatia; gerar dentro de cada teste → espalharia geradores e quebraria a regra do plano 01.
+Consequências: os tipos ainda não gerados lançam erro claro até a parte B; a revisão da tarefa 14 acontece em duas vezes.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-112 — Detecção de "em execução" no terminal pela lista de processos do console
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação)
+Contexto: a tarefa 6 do plano 01 previa consultar `Win32_Process` por WMI uma vez por segundo; a prova reprovou no critério de CPU (26,3% de um núcleo com 15 terminais contra o limite de 3%). As medições estão em `.superpowers/sdd/01-fundacao/task-6-report.md` (branch `processo/continuidade`) e o trabalho parado em `wip/t6-deteccao-wmi`.
+Decisão: o vigia pergunta ao Windows quais processos estão ligados ao console de cada terminal (lista de processos do console, pelo binário do node-pty já presente), uma vez por segundo. Medido: 0,36% de um núcleo, sem dependência nova. R-01.9 e CA-01.7 (indicador em até 2 s) ficam como estão.
+Alternativas descartadas: .NET na sessão do pwsh → 2,2% a 2,6%, margem apertada; WMI a cada 2 s → ainda cerca de 13% e mudaria R-01.9 e CA-01.7 para 4 s.
+Consequências: programa que se desprende do console de propósito não é visto como "em execução" (limite declarado, junto ao de R-05.10). O brief da tarefa 6 é refeito com este mecanismo; o stash `wip/t6-deteccao-wmi` não é aplicado.
+Custo de reverter: baixo — o mecanismo fica atrás de `observar(pid)` no vigia.
+Status: vigente
+
+## D-113 — Casca da janela: aviso genérico de leitura, teto da árvore mínima e raiz de compartilhamento
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação: "Sim, as três")
+Contexto: a revisão do plano da fatia 02 pela auditoria (achados I19, M-6 e M10) levantou três pontos de texto ou regra que a spec não decide.
+Decisão: (1) Abrir pasta que falha por outro motivo que não acesso negado (tempo esgotado, unidade indisponível, caminho longo) usa o mesmo modelo de aviso: "Não foi possível ler <caminho>: <motivo>". (2) A árvore mínima da fatia 02 mostra até 2.000 itens do primeiro nível e, havendo mais, uma última linha sem ação: "e mais <n> itens"; a árvore completa (F-02) vem na fatia 03. (3) A raiz de um compartilhamento de rede (`\servidor\pasta`) conta como raiz de disco e é recusada como projeto, com o mesmo motivo de `C:\`; a raiz de uma unidade `subst` não conta, porque vale a pasta real.
+Alternativas descartadas: texto próprio por motivo → mais texto de interface para decidir sem ganho; árvore sem teto → 20.000 `treeitem` sem virtualização travam a casca; aceitar raiz UNC → projeto que é um compartilhamento inteiro, contra RG-2.
+Consequências: a fatia 03 substitui o teto por virtualização.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-114 — Ritmo: verificação completa só no fim de cada fatia e tarefas em paralelo
+Data: 2026-11-12
+Decidido por: Eduardo ("estamos focando em rapidez"; escolheu "Acelerar sem cortar")
+Contexto: na máquina nova cada verificação completa leva cerca de 20 minutos e estava sendo rodada a cada junção de tarefa, travando o paralelismo.
+Decisão: (1) A verificação completa roda uma vez no fim de cada fatia (e quando a sessão julgar necessário por risco cruzado), não a cada junção. (2) Entre junções, cada tarefa roda só os testes próprios, lint e tipos; o pre-commit continua rodando os unitários. (3) Até 3 ou 4 tarefas independentes rodam em paralelo, cada uma em um git worktree próprio, e a sessão principal as junta por merge. (4) Testes por tarefa e revisão por tarefa continuam; o Eduardo recusou cortá-los.
+Alternativas descartadas: cortar a revisão por tarefa → erros se acumulam até o fim da fatia; implementar tudo sem teste e testar no fim → entrega sem garantia e retrabalho.
+Consequências: regressão cruzada entre tarefas só aparece na verificação do fim da fatia; o fechamento da fatia pode exigir uma rodada de correção maior.
+Custo de reverter: nenhum.
+Status: vigente
