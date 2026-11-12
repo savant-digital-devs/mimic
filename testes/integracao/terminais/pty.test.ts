@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron } from '../../apoio/electron-arnes';
-import { descendentes, dormir, fotografar, pidVivo } from '../../apoio/processos';
+import { aindaExistem, descendentes, dormir, fotografar, type ProcessoConferido } from '../../apoio/processos';
 
 const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const SEM_PERFIL = ['-NoProfile', '-NoLogo'];
@@ -75,10 +75,11 @@ describe('terminais pelo Electron', () => {
       const { terminais } = (await ponte.chamar('pids')) as Pids;
       const raiz = { pid: terminais ?? 0, criado: criadoDe(terminais ?? 0) };
       await ponte.chamar('encerrar', primeiro.id);
-      const shells: number[] = [];
+      const shells: ProcessoConferido[] = [];
       for (let i = 0; i < 20; i++) {
         const criado = (await ponte.chamar('criar', { args: SEM_PERFIL, conceder: false })) as Criado;
-        shells.push(criado.pid ?? 0);
+        // O Windows reaproveita PID de processo que já saiu: o shell é identificado por PID e data de criação, lida enquanto vive.
+        shells.push({ pid: criado.pid ?? 0, criado: criado.pid ? criadoDe(criado.pid) : 0 });
         await ponte.chamar('encerrar', criado.id);
         if (!(await ponte.chamar('esperarEstado', criado.id, 'encerrado', 15_000))) throw new Error(`o terminal ${i} não encerrou`);
       }
@@ -91,11 +92,12 @@ describe('terminais pelo Electron', () => {
       return { shells, fim };
     });
     expect(resultado.shells).toHaveLength(20);
-    expect(new Set(resultado.shells).size).toBe(20);
-    expect(resultado.shells.every((pid) => pid > 0)).toBe(true);
+    // 20 shells distintos de verdade: PID sozinho pode se repetir entre processos sequenciais, PID com data de criação não.
+    expect(new Set(resultado.shells.map((s) => `${s.pid}@${s.criado}`)).size).toBe(20);
+    expect(resultado.shells.every((s) => s.pid > 0 && s.criado > 0)).toBe(true);
     // O processo de terminais não ficou com filho nenhum, e nenhum dos 20 shells está vivo depois que o Electron fechou.
     expect(resultado.fim).toBe(0);
-    expect(resultado.shells.filter(pidVivo)).toEqual([]);
+    expect(aindaExistem(resultado.shells)).toEqual([]);
   }, 400_000);
 
   it('pela porta da interface: criar, escrever em terminal não concedido, campo desconhecido e lote acima de 1 MiB são recusados', async () => {
