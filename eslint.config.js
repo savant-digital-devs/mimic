@@ -21,15 +21,15 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
   },
   {
-    // Só o módulo de arquivos importa fs (D-050); testes e scripts ficam de fora.
+    // Só os módulos de arquivos e de dados importam fs (D-050); testes e scripts ficam de fora.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/principal/arquivos/**', 'src/**/*.test.ts'],
+    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
-            { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/ pode importar fs.' },
+            { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/ e src/principal/dados/ podem importar fs.' },
           ],
         },
       ],
