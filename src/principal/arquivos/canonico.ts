@@ -45,12 +45,31 @@ export function caminhoRealNativo(caminho: string): Promise<string> {
  * e nomes curtos 8.3 já expandidos), comparado sem diferenciar caixa. Rejeita se o caminho não existe.
  */
 export async function chaveCanonica(caminho: string): Promise<string> {
-  return chaveDeCaminhoReal(await caminhoRealNativo(resolve(semPrefixo(caminho))));
+  return (await resolverCanonico(caminho)).chave;
+}
+
+/**
+ * Chave canônica (sem caixa, para comparar) e caminho real exato (com a caixa gravada em disco, para usar como raiz) de um
+ * caminho que existe, numa só resolução pelo sistema. Rejeita se o caminho não existe.
+ */
+export async function resolverCanonico(caminho: string): Promise<{ chave: string; real: string }> {
+  const real = await caminhoRealNativo(resolve(semPrefixo(caminho)));
+  return { chave: chaveDeCaminhoReal(real), real: caminhoExato(real) };
 }
 
 /** Forma para mostrar ao usuário: sem prefixo `\\?\`, barras invertidas, sem barra final, letra da unidade maiúscula. */
 export function normalizarParaExibicao(caminho: string): string {
   return semBarraFinal(resolve(semPrefixo(caminho))).replace(/^[a-z]:/, (unidade) => unidade.toUpperCase());
+}
+
+/**
+ * Raiz de disco para a recusa de R-01.4, pela chave (só texto): a raiz de uma letra de unidade (`c:\`) ou de um
+ * compartilhamento de rede (`\\servidor\pasta`, D-113). A raiz de uma unidade `subst` não chega aqui como raiz: a chave dela é a
+ * pasta real.
+ */
+export function ehRaizDeDisco(chave: string): boolean {
+  const c = chave.replace(/\//g, '\\');
+  return /^[a-z]:\\?$/i.test(c) || /^\\\\[^\\]+(?:\\[^\\]*)?\\?$/.test(c);
 }
 
 /** Verdadeiro se a chave `alvo` é a própria `raiz` ou está dentro dela (separador exigido: `proj` não contém `proj-outro`). */

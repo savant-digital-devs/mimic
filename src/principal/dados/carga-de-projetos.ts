@@ -15,19 +15,23 @@ export interface CargaSaneada {
 }
 
 /** Forma comparável de um caminho: normalizado, sem a barra final, sem caixa. */
-function comparavel(caminho: string): string {
+export function comparavel(caminho: string): string {
   const normalizado = win32.normalize(caminho).replace(/[\\/]+$/, '');
   return normalizado.toLowerCase();
 }
 
-/** Igual ou um dentro do outro (por componente: `C:\codigo` não contém `C:\codigo2`). */
-function sobrepoe(a: string, b: string): boolean {
-  if (a === b) return true;
-  const [curto, longo] = a.length < b.length ? [a, b] : [b, a];
-  return longo.startsWith(`${curto}\\`);
+/** Como `a` está para `b`, por componente (`C:\codigo` não contém `C:\codigo2`): igual, dentro, contém ou nada. */
+function relacao(a: string, b: string): RelacaoEntrePastas {
+  if (a === b) return 'igual';
+  if (a.startsWith(`${b}\\`)) return 'dentro';
+  if (b.startsWith(`${a}\\`)) return 'contem';
+  return null;
 }
 
-interface ReferenciaDePasta {
+export type RelacaoEntrePastas = 'igual' | 'dentro' | 'contem' | null;
+
+/** Uma pasta para comparar: caminho de exibição e chave (a atual ou a `ultimaChave`), os dois já em forma `comparavel`. */
+export interface ReferenciaDePasta {
   caminho: string;
   chave: string | null;
 }
@@ -35,11 +39,12 @@ type Referencias = ReferenciaDePasta[];
 const referenciasDe = (projeto: ProjetoGravado): Referencias =>
   projeto.pastas.map((p) => ({ caminho: comparavel(p.caminho), chave: p.ultimaChave === null ? null : comparavel(p.ultimaChave) }));
 /**
- * Mesma pasta ou aninhada, em níveis (D-107; na carga não há chave atual): com `ultimaChave` dos dois lados, só as chaves valem;
- * senão, o caminho de exibição sem caixa. Assim a carga concorda com `abrirCaminho` mesmo com unidade remapeada.
+ * Mesma pasta ou aninhada, em níveis (D-107): com chave dos dois lados, só as chaves valem; senão, o caminho de exibição sem
+ * caixa. Regra única da carga e do serviço (`abrirCaminho`, `localizar`), para os dois concordarem mesmo com unidade remapeada.
  */
-const pastasConflitam = (a: ReferenciaDePasta, b: ReferenciaDePasta): boolean =>
-  a.chave !== null && b.chave !== null ? sobrepoe(a.chave, b.chave) : sobrepoe(a.caminho, b.caminho);
+export const relacaoEntrePastas = (a: ReferenciaDePasta, b: ReferenciaDePasta): RelacaoEntrePastas =>
+  a.chave !== null && b.chave !== null ? relacao(a.chave, b.chave) : relacao(a.caminho, b.caminho);
+const pastasConflitam = (a: ReferenciaDePasta, b: ReferenciaDePasta): boolean => relacaoEntrePastas(a, b) !== null;
 const conflitam = (a: Referencias, b: Referencias): boolean => a.some((x) => b.some((y) => pastasConflitam(x, y)));
 
 /**

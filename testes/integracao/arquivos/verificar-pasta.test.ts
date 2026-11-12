@@ -27,7 +27,14 @@ describe('verificarPasta', () => {
     mkdirSync(pasta);
     writeFileSync(join(pasta, 'a.txt'), 'a');
     const resultado = await verificarPasta(pasta);
-    expect(resultado).toEqual({ estado: 'disponivel', chave: await chaveCanonica(pasta), exibicao: normalizarParaExibicao(pasta) });
+    expect(resultado).toEqual({ estado: 'disponivel', chave: await chaveCanonica(pasta), exibicao: normalizarParaExibicao(pasta), real: pasta });
+  });
+
+  it('pedida em minúsculas: a chave é sem caixa e o caminho real preserva a caixa gravada em disco', async () => {
+    const pasta = join(area, 'Caixa Mista');
+    mkdirSync(pasta);
+    const resultado = await verificarPasta(pasta.toLowerCase());
+    expect(resultado).toMatchObject({ estado: 'disponivel', chave: pasta.toLowerCase(), real: pasta });
   });
 
   it('pasta vazia também é disponível', async () => {
