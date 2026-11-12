@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import { contraste } from '../../src/compartilhado/estilo/tokens';
 import { abrirMimic, type MimicAberto } from './abrir-mimic';
+import { metricasDoViewport, tamanhoDoRastreio } from './viewport';
 
 // Rastreador de telas (00-indice.md, "Fechamento de cada fatia", passo 2; plano 03, tarefa 3). Para cada estado e cada largura:
-// redimensiona a janela (800 × 500, 1280 × 800, 1920 × 1080), monta o estado (recarrega e chama `preparar`, ou reabre o Mimic
+// põe a área de conteúdo no tamanho (800 × 500, 1280 × 800, 1920 × 1080, emulado por CDP, independente da tela), monta o estado (recarrega e chama `preparar`, ou reabre o Mimic
 // quando o estado pede), roda o axe e as conferências de tela, e aciona cada elemento interativo: passa o mouse, foca pelo
 // teclado e aciona (clique, tecla ou escolha), registrando se houve efeito (mudança no DOM, no foco, no valor ou chamada à API
-// de sistema do substituto). Depois de cada acionamento que mudou o estado, monta o estado de novo. Durante o rastreio, o
+// de sistema do substituto). Mudanças no terminal, em regiões vivas e nos nós que já mudavam sozinhos numa linha de base ociosa
+// medida antes de acionar não contam; "foco saiu" só conta se o foco estava no elemento. Depois de cada acionamento que mudou o estado, monta o estado de novo. Durante o rastreio, o
 // seletor de pasta substituto (quando existe) devolve null. Contraste que o axe não decide é calculado por `contraste` do
 // compartilhado, nunca com cor literal daqui.
 
@@ -45,9 +47,19 @@ export interface JanelaRastreavel {
   reabrir?(): Promise<Page>;
 }
 
-/** Alturas fixas por largura (plano 03, I17). Outra largura usa a proporção 16:10. */
-export const ALTURAS: Readonly<Record<number, number>> = { 800: 500, 1280: 800, 1920: 1080 };
-const alturaDe = (largura: number): number => ALTURAS[largura] ?? Math.round(largura * 0.625);
+/** Alturas fixas por largura (plano 03, I17): 800 × 500, 1280 × 800, 1920 × 1080; outra largura, 16:10. */
+export { ALTURAS } from './viewport';
+
+const sessoesCdp = new WeakMap<Page, CDPSession>();
+/** Emula a área de conteúdo em `largura` × `altura` px CSS pela sessão CDP da página (vale até a página fechar, inclusive ao recarregar). */
+async function emularViewport(pagina: Page, largura: number, altura: number): Promise<void> {
+  let sessao = sessoesCdp.get(pagina);
+  if (!sessao) {
+    sessao = await pagina.context().newCDPSession(pagina);
+    sessoesCdp.set(pagina, sessao);
+  }
+  await sessao.send('Emulation.setDeviceMetricsOverride', metricasDoViewport(largura, altura));
+}
 
 const TAGS_DO_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 /** Regras do axe sobre nome acessível: o mesmo elemento acusado por `sem-nome` não é acusado de novo como `axe`. */
@@ -80,6 +92,9 @@ interface ApoioNaPagina {
   nome(el: Element): string;
   estilo(el: Element): string;
   observar(): void;
+  /** Encerra a observação ociosa e guarda os nós que mudaram sozinhos (não contam como efeito depois). */
+  linhaDeBase(): void;
+  /** Encerra a observação e conta as mudanças que valem como efeito. */
   mutacoes(): number;
 }
 type JanelaComApoio = { __rastreador?: ApoioNaPagina; axe?: { run(contexto: unknown, opcoes: unknown): Promise<ResultadoDoAxe> } };
@@ -136,25 +151,38 @@ function instalarApoio(seletor: string): void {
     const computado = getComputedStyle(el);
     return PROPRIEDADES.map((p) => computado.getPropertyValue(p)).join('|');
   };
-  let contagem = 0;
+  // Mudanças que não são efeito de acionamento: dentro do terminal (cursor, saída) e de regiões vivas (avisos, contadores), e as
+  // dos nós que já mudavam sozinhos na linha de base ociosa (relógio, indicador animado).
+  const VIVAS = '.xterm, [aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"], [role="marquee"], [role="progressbar"]';
+  const ruido = new WeakSet<Node>();
+  const ignorada = (registro: MutationRecord): boolean => {
+    const alvo = registro.target;
+    const elemento = alvo instanceof Element ? alvo : alvo.parentElement;
+    return ruido.has(alvo) || (elemento !== null && elemento.closest(VIVAS) !== null);
+  };
+  let registros: MutationRecord[] = [];
   let observador: MutationObserver | null = null;
+  const parar = (): MutationRecord[] => {
+    const todos = [...registros, ...(observador?.takeRecords() ?? [])];
+    observador?.disconnect();
+    observador = null;
+    registros = [];
+    return todos;
+  };
   w.__rastreador = {
     interativos: () => [...document.querySelectorAll(seletor)].filter((el) => visivel(el) && !desabilitado(el)),
     descritor,
     nome,
     estilo,
     observar() {
-      observador?.disconnect();
-      contagem = 0;
-      observador = new MutationObserver((registros) => (contagem += registros.length));
+      parar();
+      observador = new MutationObserver((novos) => registros.push(...novos));
       observador.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
     },
-    mutacoes() {
-      const total = contagem + (observador?.takeRecords().length ?? 0);
-      observador?.disconnect();
-      observador = null;
-      return total;
+    linhaDeBase() {
+      for (const registro of parar()) ruido.add(registro.target);
     },
+    mutacoes: () => parar().filter((registro) => !ignorada(registro)).length,
   };
 }
 
@@ -163,7 +191,7 @@ function instalarApoio(seletor: string): void {
 
 /** Rastreia `estados` em cada largura de `larguras` e devolve os achados, sem repetição. Lança se a janela não chegar ao tamanho. */
 export async function rastrear(alvo: Page | JanelaRastreavel, estados: readonly EstadoParaRastrear[], larguras: readonly number[]): Promise<Achado[]> {
-  const janelaRastreavel: JanelaRastreavel = 'redimensionar' in alvo ? alvo : { janela: alvo, redimensionar: (largura, altura) => alvo.setViewportSize({ width: largura, height: altura }) };
+  const janelaRastreavel: JanelaRastreavel = 'redimensionar' in alvo ? alvo : { janela: alvo, redimensionar: async () => undefined };
   const achados = new Map<string, Achado>();
   let atual: { estado: string; largura: number } = { estado: '', largura: 0 };
   const acusar = (tipo: TipoDeAchado, alvoDoAchado: string) => {
@@ -194,8 +222,11 @@ export async function rastrear(alvo: Page | JanelaRastreavel, estados: readonly 
   await ligar(pagina);
 
   const redimensionar = async (largura: number) => {
-    const altura = alturaDe(largura);
+    const { altura } = tamanhoDoRastreio(largura);
+    // A janela real tenta o tamanho (o Windows a limita à área útil da tela: 1920 × 1080 não cabe num 1080p a 125%); a área de
+    // conteúdo é emulada no tamanho exato, independente da tela, como o viewport do Playwright.
     await janelaRastreavel.redimensionar(largura, altura);
+    await emularViewport(pagina, largura, altura);
     const inicio = Date.now();
     for (;;) {
       const tamanho = await pagina.evaluate(() => ({ largura: window.innerWidth, altura: window.innerHeight }));
@@ -349,12 +380,22 @@ async function acionarCadaElemento(paginaAtual: () => Page, acusar: (tipo: TipoD
 
     // Efeito: aciona e confere DOM, foco, valor e chamadas à API de sistema do substituto.
     await seletorDevolveNulo(pagina);
+    // Linha de base: o que muda sozinho na mesma janela de tempo, sem acionar nada, não conta como efeito depois.
+    await pagina.evaluate(() => (window as unknown as Required<JanelaComApoio>).__rastreador.observar());
+    await pagina.waitForTimeout(ESPERA_DO_EFEITO_MS);
     const antes = await pagina.evaluate((i) => {
       const apoio = (window as unknown as Required<JanelaComApoio>).__rastreador;
+      apoio.linhaDeBase();
       const el = apoio.interativos()[i]!;
       const sistema = (window as unknown as { mimicTeste?: { sistema?: { chamadas?: () => unknown[] } } }).mimicTeste?.sistema;
+      const ativo = document.activeElement;
       apoio.observar();
-      return { valor: (el as HTMLInputElement).value ?? el.textContent, chamadas: sistema?.chamadas?.().length ?? 0, endereco: location.href };
+      return {
+        valor: (el as HTMLInputElement).value ?? el.textContent,
+        chamadas: sistema?.chamadas?.().length ?? 0,
+        endereco: location.href,
+        focoNoElemento: ativo !== null && (ativo === el || el.contains(ativo)),
+      };
     }, indice);
     if (preparo.modo === 'digitar') await pagina.keyboard.type('a');
     else if (preparo.modo === 'escolher') await pagina.keyboard.press('ArrowDown');
@@ -365,14 +406,17 @@ async function acionarCadaElemento(paginaAtual: () => Page, acusar: (tipo: TipoD
     let teveEfeito: boolean;
     try {
       teveEfeito = await pagina.evaluate(
-        ({ i, valor, chamadas, endereco }) => {
+        ({ i, valor, chamadas, endereco, focoNoElemento }) => {
           const apoio = (window as unknown as JanelaComApoio).__rastreador;
           // Página nova (navegou ou recarregou): o apoio sumiu, o que já é efeito.
           if (!apoio || location.href !== endereco) return true;
           const el = apoio.interativos()[i];
+          // O elemento sumiu ou deixou de ser acionável: efeito.
+          if (!el) return true;
           const sistema = (window as unknown as { mimicTeste?: { sistema?: { chamadas?: () => unknown[] } } }).mimicTeste?.sistema;
           const ativo = document.activeElement;
-          const focoSaiu = !el || ativo === null || (ativo !== el && !el.contains(ativo));
+          // "Foco saiu" só conta se o foco estava no elemento antes de acionar.
+          const focoSaiu = focoNoElemento && (ativo === null || (ativo !== el && !el.contains(ativo)));
           const valorMudou = el !== undefined && ((el as HTMLInputElement).value ?? el.textContent) !== valor;
           return apoio.mutacoes() > 0 || focoSaiu || valorMudou || (sistema?.chamadas?.().length ?? 0) !== chamadas;
         },

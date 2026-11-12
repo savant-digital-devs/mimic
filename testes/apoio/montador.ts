@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
+import { lerFatiasFechadas } from '../../scripts/apoio/criterios.mjs';
 
 // Montador de cenário: abas e terminais não persistem, então cada estado de tela ganha um roteiro que leva a janela até ele
 // (para o rastreador e para as capturas). Cada tarefa que cria um estado o registra com `registrarEstado` num arquivo de
@@ -48,31 +49,12 @@ export function estadosEsperados(): EstadoEsperado[] {
 }
 
 /**
- * Fatias fechadas: as de `docs/produto/planos/estado.json` (criado pela tarefa 3; sem ele, nenhuma) mais a da variável
- * `MIMIC_FATIA_FECHANDO`, que conta a fatia em fechamento como fechada sem mexer no arquivo.
+ * Fatias fechadas: as de `docs/produto/planos/estado.json` mais a de `MIMIC_FATIA_FECHANDO` (a fatia em fechamento conta como
+ * fechada sem mexer no arquivo). Fonte única com a cobertura dos critérios: `lerFatiasFechadas` de scripts/apoio/criterios.mjs,
+ * que recusa formato fora do definitivo e valor inválido na variável.
  */
 export function fatiasFechadas(ambiente: Record<string, string | undefined>, arquivoDeEstado = ARQUIVO_DE_ESTADO_DAS_FATIAS): Set<number> {
-  const fechadas = new Set<number>();
-  if (existsSync(arquivoDeEstado)) {
-    const estado = JSON.parse(readFileSync(arquivoDeEstado, 'utf8')) as unknown;
-    for (const fatia of fatiasFechadasDoEstado(estado)) fechadas.add(fatia);
-  }
-  const fechando = Number(ambiente['MIMIC_FATIA_FECHANDO']);
-  if (Number.isInteger(fechando) && fechando > 0) fechadas.add(fechando);
-  return fechadas;
-}
-
-/** Aceita `{ fatias: { "1": { fechada: true } } }`, `{ fechadas: [1, 2] }` ou `{ "1": "fechada" }`; formato definitivo é da tarefa 3. */
-function fatiasFechadasDoEstado(estado: unknown): number[] {
-  if (typeof estado !== 'object' || estado === null) return [];
-  const o = estado as Record<string, unknown>;
-  if (Array.isArray(o['fechadas'])) return o['fechadas'].filter((n): n is number => Number.isInteger(n));
-  const fatias = (typeof o['fatias'] === 'object' && o['fatias'] !== null ? o['fatias'] : o) as Record<string, unknown>;
-  return Object.entries(fatias).flatMap(([chave, valor]) => {
-    const numero = Number(chave);
-    const fechada = valor === 'fechada' || valor === true || (typeof valor === 'object' && valor !== null && ((valor as Record<string, unknown>)['fechada'] === true || (valor as Record<string, unknown>)['estado'] === 'fechada'));
-    return Number.isInteger(numero) && fechada ? [numero] : [];
-  });
+  return lerFatiasFechadas(readFileSync(arquivoDeEstado, 'utf8'), ambiente);
 }
 
 /** Estados esperados de fatia fechada que não têm montagem registrada. */

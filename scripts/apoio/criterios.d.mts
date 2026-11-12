@@ -29,7 +29,10 @@ export interface Problema {
   titulo?: string;
   arquivo?: string;
   detalhe?: string;
+  /** Só aviso: não reprova (no modo normal, cláusula de grupo que só roda na entrega e não rodou). */
+  aviso?: true;
 }
+export type ModoDaVerificacao = 'normal' | 'entrega';
 export interface Auditoria {
   nome: string;
   texto: string;
@@ -42,6 +45,8 @@ export interface EntradaDaConferencia {
   resultados: Map<string, Resultado> | null;
   auditorias: Auditoria[];
   pulados: Set<string>;
+  /** Padrão: 'entrega' (o mais estrito). */
+  modo?: ModoDaVerificacao;
 }
 export interface LinhaDaMatriz {
   ca: string;
@@ -55,6 +60,8 @@ export interface LinhaDaMatriz {
 }
 export const TIPOS_DE_CLAUSULA: readonly TipoDeClausula[];
 export const NUMERO_DE_FATIAS: number;
+export const MODOS_DA_VERIFICACAO: readonly ModoDaVerificacao[];
+export const TIPOS_SO_NA_ENTREGA: readonly TipoDeClausula[];
 export function idsDaSpec(textoDaSpec: string): Map<string, string>;
 export function fatiasDoIndice(textoDoIndice: string, ids: Map<string, string>): Map<string, number>;
 export function lerEstadoDasFatias(texto: string): EstadoDasFatias;

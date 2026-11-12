@@ -35,7 +35,8 @@ describe('montador de cenário', () => {
 
   it('a variável MIMIC_FATIA_FECHANDO conta a fatia como fechada', () => {
     expect([...fatiasFechadas({ MIMIC_FATIA_FECHANDO: '4' })]).toContain(4);
-    expect(fatiasFechadas({ MIMIC_FATIA_FECHANDO: 'xx' }).size).toBe(fatiasFechadas({}).size);
+    // Valor inválido é recusado, como na cobertura dos critérios (mesma leitura): nunca ignorado em silêncio.
+    expect(() => fatiasFechadas({ MIMIC_FATIA_FECHANDO: 'xx' })).toThrow(/MIMIC_FATIA_FECHANDO/);
   });
 
   it('o arquivo de estados esperados é válido: nome único, fatia inteira positiva, grupo conhecido', () => {

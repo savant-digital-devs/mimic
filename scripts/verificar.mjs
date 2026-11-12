@@ -149,7 +149,8 @@ const etapas = [
       rodar(
         node,
         [bin('vitest/vitest.mjs'), 'run', '--project', 'meta', join('testes', 'meta', 'cobertura-criterios.test.ts'), `--outputFile.json=${join(RELATORIOS, 'cobertura-criterios.json')}`],
-        { MIMIC_COBERTURA_RELATORIOS: '1' },
+        // No modo normal os grupos entrada-real e longo não rodam: a ausência deles vira aviso; na entrega, reprova.
+        { MIMIC_COBERTURA_RELATORIOS: '1', MIMIC_COBERTURA_MODO: entrega ? 'entrega' : 'normal' },
       ),
   },
   { nome: 'registro da verificação', executar: gravarVerificado },

@@ -5,7 +5,8 @@
     <title>Página com defeitos</title>
     <!--
       Página de teste do rastreador (testes/e2e/fundacao/rastreador.spec.ts). Tem seis defeitos plantados e, ao lado de cada um,
-      um controle certo, que não pode ser acusado: botão sem efeito (e um que conta), campo sem rótulo (e um com rótulo), erro de
+      um controle certo, que não pode ser acusado: botão sem efeito (e um que conta; um relógio vivo ao lado não pode servir de
+      "efeito" ao botão morto), campo sem rótulo (e um com rótulo), erro de
       console, violação do axe (lista com filho inválido), rolagem horizontal só em 800 px (bloco de 1000 px) e texto cortado sem
       reticências (e um com reticências). Sem cor nenhuma: só o padrão do navegador.
     -->
@@ -33,6 +34,8 @@
   <body>
     <main>
       <h1>Página com defeitos</h1>
+      <!-- Relógio vivo (sem aria-live): muda sozinho a cada 100 ms; o botão morto ao lado continua acusado como sem efeito. -->
+      <p>Relógio: <span id="relogio">0</span></p>
       <button id="morto" type="button">Não faz nada</button>
       <button id="vivo" type="button">Contar</button>
       <output id="contagem">0</output>
@@ -52,6 +55,11 @@
     </main>
     <script>
       console.error('defeito plantado: erro de console');
+      let tique = 0;
+      setInterval(() => {
+        tique += 1;
+        document.getElementById('relogio').textContent = String(tique);
+      }, 100);
       let contagem = 0;
       document.getElementById('vivo').addEventListener('click', () => {
         contagem += 1;

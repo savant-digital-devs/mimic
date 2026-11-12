@@ -7,6 +7,9 @@ import ts from 'typescript';
 
 export const TIPOS_DE_CLAUSULA = Object.freeze(['unitario', 'integracao', 'e2e', 'entrada-real', 'artefato-diario', 'longo', 'manual']);
 export const NUMERO_DE_FATIAS = 17;
+/** Modo da verificação: "normal" (npm run verificar) não roda os grupos de TIPOS_SO_NA_ENTREGA; "entrega" roda tudo. */
+export const MODOS_DA_VERIFICACAO = Object.freeze(['normal', 'entrega']);
+export const TIPOS_SO_NA_ENTREGA = Object.freeze(['entrada-real', 'longo']);
 const SEPARADOR = ' > ';
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -150,7 +153,9 @@ function temAssercao(no) {
 /**
  * Testes declarados num arquivo de teste (Vitest ou Playwright), com o título completo (describe e teste unidos por " > ", como
  * nos relatórios), se estão pulados na declaração (skip, fixme, todo, inclusive por um describe pulado) e se o corpo tem asserção
- * (chamada a expect, assert ou falhou). Títulos montados em tempo de execução (com `${}`) não entram.
+ * (chamada a expect, assert ou falhou). Títulos montados em tempo de execução (com `${}`) não entram. A asserção é heurística,
+ * como a regra expect-expect do ESLint: aceita expect dentro de função aninhada nunca chamada e acusa o teste que só confere por
+ * um auxiliar de outro nome (o relatório de execução e o requireAssertions do Vitest cobrem o resto).
  */
 export function testesDoCodigo(codigo, nomeDoArquivo = 'teste.ts') {
   const fonte = ts.createSourceFile(nomeDoArquivo, codigo, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -267,9 +272,11 @@ export function lerAuditorias(pasta) {
  * ou sem asserção; com `resultados`, teste que não rodou, falhou ou foi pulado; manual sem registro datado em auditorias/ (com o
  * ID e o roteiro) nem `lacuna`. `pulados` (testes/pulados.json) não desculpa um teste de critério.
  */
-export function conferirCobertura({ ids, manifesto, fechadas, lerFonte, resultados, auditorias }) {
+export function conferirCobertura({ ids, manifesto, fechadas, lerFonte, resultados, auditorias, modo = 'entrega' }) {
+  if (!MODOS_DA_VERIFICACAO.includes(modo)) throw new Error(`modo de cobertura inválido: "${modo}" (esperado ${MODOS_DA_VERIFICACAO.join(' ou ')}).`);
   const problemas = [];
-  const acusar = (codigo, ca, clausula, detalhe) => problemas.push({ codigo, ca, ...(clausula ? { titulo: clausula.titulo, arquivo: clausula.arquivo } : {}), ...(detalhe ? { detalhe } : {}) });
+  const acusar = (codigo, ca, clausula, detalhe, aviso = false) =>
+    problemas.push({ codigo, ca, ...(clausula ? { titulo: clausula.titulo, arquivo: clausula.arquivo } : {}), ...(detalhe ? { detalhe } : {}), ...(aviso ? { aviso: true } : {}) });
   const criterios = Object.entries(manifesto).filter(([chave]) => !chave.startsWith('_'));
   const doManifesto = new Set(criterios.map(([chave]) => chave));
   for (const ca of ids.keys()) if (!doManifesto.has(ca)) acusar('id-ausente', ca);
@@ -292,9 +299,12 @@ export function conferirCobertura({ ids, manifesto, fechadas, lerFonte, resultad
       if (!(Number.isInteger(clausula.fatia) && clausula.fatia >= 1 && clausula.fatia <= criterio.fechaNaFatia)) acusar('fatia-depois-do-fechamento', ca, clausula, `fatia ${clausula.fatia}, critério fecha na ${criterio.fechaNaFatia}`);
       if (!String(clausula.titulo).includes(`${ca}`)) acusar('titulo-sem-id', ca, clausula);
       if (clausula.parcial !== undefined && (typeof clausula.parcial !== 'string' || clausula.parcial === '')) acusar('parcial-invalida', ca, clausula);
-      if (!fechadas.has(clausula.fatia)) continue;
+      const temLacuna = typeof clausula.lacuna === 'string' && clausula.lacuna.trim() !== '';
+      // Lacuna declarada só vale para cláusula manual (00-indice.md): teste automático não se desculpa com uma frase.
+      if (clausula.lacuna !== undefined && clausula.tipo !== 'manual') acusar('lacuna-fora-de-manual', ca, clausula);
+      if (!fechadas.has(clausula.fatia) && !fechadas.has(criterio.fechaNaFatia)) continue;
 
-      if (typeof clausula.lacuna === 'string' && clausula.lacuna.trim() !== '') continue;
+      if (temLacuna && clausula.tipo === 'manual') continue;
       const fonte = clausula.arquivo ? testesDe(clausula.arquivo) : null;
       if (clausula.tipo === 'manual') {
         if (fonte === null) acusar('sem-teste', ca, clausula, 'roteiro manual inexistente');
@@ -310,7 +320,8 @@ export function conferirCobertura({ ids, manifesto, fechadas, lerFonte, resultad
       else if (!teste.temAssercao) acusar('sem-assercao', ca, clausula);
       if (resultados && !teste.pulado) {
         const estado = resultados.get(`${clausula.arquivo}${SEPARADOR}${clausula.titulo}`);
-        if (estado === undefined) acusar('nao-rodou', ca, clausula);
+        // No modo normal, os grupos que só rodam no verificar:entrega (entrada-real, longo) ausentes viram aviso.
+        if (estado === undefined) acusar('nao-rodou', ca, clausula, undefined, modo === 'normal' && TIPOS_SO_NA_ENTREGA.includes(clausula.tipo));
         else if (estado === 'falhou') acusar('falhou', ca, clausula);
         else if (estado === 'pulado') acusar('pulado', ca, clausula, 'pulado na execução');
       }
@@ -328,6 +339,7 @@ const DESCRICOES = {
   'titulo-sem-id': 'título do teste sem o ID do critério',
   'parcial-invalida': '"parcial" precisa ser texto não vazio',
   'sem-teste': 'cláusula de fatia fechada sem teste',
+  'lacuna-fora-de-manual': '"lacuna" só vale para cláusula manual',
   pulado: 'teste pulado',
   'sem-assercao': 'teste sem asserção',
   'nao-rodou': 'teste não rodou (ausente dos relatórios)',
@@ -337,8 +349,9 @@ const DESCRICOES = {
 
 /** Uma linha legível por problema. */
 export function descreverProblema(problema) {
+  const aviso = problema.aviso ? '[aviso] ' : '';
   const onde = problema.titulo ? ` — ${problema.arquivo} > ${problema.titulo}` : '';
-  return `${problema.ca}: ${DESCRICOES[problema.codigo] ?? problema.codigo}${onde}${problema.detalhe ? ` (${problema.detalhe})` : ''}`;
+  return `${aviso}${problema.ca}: ${DESCRICOES[problema.codigo] ?? problema.codigo}${onde}${problema.detalhe ? ` (${problema.detalhe})` : ''}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -361,7 +374,7 @@ export function montarMatriz({ ids, manifesto, lerFonte, resultados, auditorias 
     for (const clausula of clausulas) {
       let resultado;
       const codigo = clausula.arquivo ? lerFonte(clausula.arquivo) : null;
-      if (typeof clausula.lacuna === 'string' && clausula.lacuna.trim() !== '') resultado = 'lacuna';
+      if (clausula.tipo === 'manual' && typeof clausula.lacuna === 'string' && clausula.lacuna.trim() !== '') resultado = 'lacuna';
       else if (clausula.tipo === 'manual') resultado = codigo === null ? 'sem teste' : registrosDatados.some((a) => a.texto.includes(ca) && a.texto.includes(clausula.arquivo)) ? 'manual: registrado' : 'manual: sem registro';
       else if (codigo === null || !testesDoCodigo(codigo, clausula.arquivo).some((t) => t.titulo === clausula.titulo)) resultado = 'sem teste';
       else resultado = { passou: 'passou', falhou: 'falhou', pulado: 'pulado' }[resultados.get(`${clausula.arquivo}${SEPARADOR}${clausula.titulo}`)] ?? 'não rodou';

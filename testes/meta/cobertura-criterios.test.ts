@@ -83,8 +83,11 @@ describe('CA-G.13: manifesto de critérios', () => {
       resultados: comRelatorios ? lerResultados(resolve('saida', 'relatorios'), RAIZ) : null,
       auditorias: lerAuditorias(resolve('docs', 'produto', 'auditorias')),
       pulados: new Set((JSON.parse(readFileSync(resolve('testes', 'pulados.json'), 'utf8')) as { pulados: string[] }).pulados),
+      // O verificar passa o modo; rodado à mão com os relatórios e sem modo, vale o mais estrito.
+      modo: (process.env['MIMIC_COBERTURA_MODO'] ?? 'entrega') as 'normal' | 'entrega',
     });
-    expect(problemas.map(descreverProblema)).toEqual([]);
+    for (const aviso of problemas.filter((p) => p.aviso)) console.warn(descreverProblema(aviso));
+    expect(problemas.filter((p) => !p.aviso).map(descreverProblema)).toEqual([]);
   });
 });
 
@@ -185,6 +188,45 @@ describe('autoteste do verificador de cobertura', () => {
     expect(codigos(conferir(new Set([9]), { manifesto: manual(), lerFonte: roteiro, auditorias: [{ nome: 'notas.md', texto: 'CA-X.1 testes/manuais/CA-X.1.md ok' }] }))).toEqual(['manual-sem-registro CA-X.1: roteiro']);
     expect(conferir(new Set([9]), { manifesto: manual(), lerFonte: roteiro, auditorias: [{ nome: '2026-11-20-fatia-09-1.md', texto: 'CA-X.1 (testes/manuais/CA-X.1.md): executado, passou' }] })).toEqual([]);
     expect(conferir(new Set([9]), { manifesto: manual('o Windows desta máquina não suspende'), lerFonte: roteiro })).toEqual([]);
+  });
+
+  it('modo normal: entrada-real e longo que não rodaram viram aviso; os demais tipos continuam reprovando', () => {
+    const fonteBoa = ["it('CA-X.1: real', () => { expect(1).toBe(1); });", "it('CA-X.1: longo', () => { expect(1).toBe(1); });", "it('CA-X.1: e2e', () => { expect(1).toBe(1); });"].join('\n');
+    const clausula = (t: string, tipo: 'entrada-real' | 'longo' | 'e2e') => ({ texto: t, tipo, arquivo: 'e.spec.ts', titulo: `CA-X.1: ${t}`, fatia: 9 });
+    const entrada = (modo: 'normal' | 'entrega') => ({
+      manifesto: { 'CA-X.1': { fechaNaFatia: 9, clausulas: [clausula('real', 'entrada-real'), clausula('longo', 'longo'), clausula('e2e', 'e2e')] }, 'CA-X.2': { fechaNaFatia: 12, clausulas: [] } },
+      lerFonte: () => fonteBoa,
+      resultados: new Map<string, 'passou' | 'pulado' | 'falhou'>(),
+      modo,
+    });
+    const normal = conferir(new Set([9]), entrada('normal'));
+    expect(normal.filter((p) => !p.aviso).map((p) => `${p.codigo} ${p.titulo}`)).toEqual(['nao-rodou CA-X.1: e2e']);
+    expect(normal.filter((p) => p.aviso).map((p) => `${p.codigo} ${p.titulo}`).sort()).toEqual(['nao-rodou CA-X.1: longo', 'nao-rodou CA-X.1: real']);
+    const entrega = conferir(new Set([9]), entrada('entrega'));
+    expect(entrega.filter((p) => p.aviso)).toEqual([]);
+    expect(codigos(entrega)).toEqual(['nao-rodou CA-X.1: e2e', 'nao-rodou CA-X.1: longo', 'nao-rodou CA-X.1: real']);
+    // Falhar ou ser pulado reprova também no modo normal, mesmo nos grupos da entrega.
+    const falhou = conferir(new Set([9]), { ...entrada('normal'), resultados: new Map([['e.spec.ts > CA-X.1: real', 'falhou'], ['e.spec.ts > CA-X.1: longo', 'passou'], ['e.spec.ts > CA-X.1: e2e', 'passou']]) });
+    expect(codigos(falhou)).toEqual(['falhou CA-X.1: real']);
+    expect(() => conferir(new Set(), { modo: 'rapido' as never })).toThrow(/modo/);
+  });
+
+  it('lacuna só vale para cláusula manual: em teste automático é acusada e não desculpa a falta do teste', () => {
+    const comLacuna = (tipo: 'e2e' | 'manual') => ({
+      'CA-X.1': { fechaNaFatia: 9, clausulas: [{ texto: 'x', tipo, arquivo: 'falta.spec.ts', titulo: 'CA-X.1: x', fatia: 9, lacuna: 'não deu' }] },
+      'CA-X.2': { fechaNaFatia: 12, clausulas: [] },
+    });
+    expect(codigos(conferir(new Set(), { manifesto: comLacuna('e2e') }))).toEqual(['lacuna-fora-de-manual CA-X.1: x']);
+    expect(codigos(conferir(new Set([9]), { manifesto: comLacuna('e2e') }))).toEqual(['lacuna-fora-de-manual CA-X.1: x', 'sem-teste CA-X.1: x']);
+    expect(conferir(new Set([9]), { manifesto: comLacuna('manual') })).toEqual([]);
+  });
+
+  it('cláusula de fatia anterior ainda aberta é conferida quando a fatia do critério fecha', () => {
+    const manifesto: Manifesto = {
+      'CA-X.1': { fechaNaFatia: 9, clausulas: [{ texto: 'cedo', tipo: 'unitario', arquivo: 'exemplo.test.ts', titulo: 'CA-X.1: não existe', fatia: 4 }] },
+      'CA-X.2': { fechaNaFatia: 12, clausulas: [] },
+    };
+    expect(codigos(conferir(new Set([9]), { manifesto }))).toEqual(['sem-teste CA-X.1: não existe']);
   });
 
   it('teste pulado listado em testes/pulados.json continua acusado quando cobre uma cláusula', () => {

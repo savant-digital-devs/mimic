@@ -1140,7 +1140,7 @@ Consequências: regressão cruzada entre tarefas só aparece na verificação do
 Custo de reverter: nenhum.
 Status: vigente
 
-## D-115 — axe-core 4.14.0 no rastreador de telas, com exceção de licença
+## D-117 — axe-core 4.14.0 no rastreador de telas, com exceção de licença
 Data: 2026-11-12
 Decidido por: Claude (regra de versões da D-044 e da tarefa 1 do plano 01; plano 03, tarefa 3, auditoria I16)
 Contexto: o rastreador de telas (`testes/apoio/rastreador.ts`) precisa da verificação automática de acessibilidade de CA-06.7; o `axe-core` estava na stack do plano 01 e não tinha sido instalado.
