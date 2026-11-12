@@ -1,5 +1,5 @@
 # Estado do produto — Mimic
-Fase atual: 4 — Planos de desenvolvimento (índice e planos 01 e 02 na versão 2, depois da auditoria; D-094)
+Fase atual: 5 — Desenvolvimento, plano 01 (fundação), branch `fatia/01-fundacao`. Tarefas 1 e 2 concluídas e revisadas; tarefa 3 (empacotamento) com prova negativa, PARADA aguardando decisão do Eduardo
 Fatia em andamento: nenhuma
 Pasta do projeto: `C:\Users\hiper\Desktop\projetos\mimic`
 Feito: `visao.md`; decisões D-001 a D-094 (D-044 a D-055 técnicas dos gaps; D-056 a D-070 do Eduardo na rodada 7; D-071 paleta e preferências do editor); `spec.md` versão 3.4 (F-01 a F-16, requisitos gerais, critérios complementares), aprovada em D-093; relatórios de gaps em `auditorias/`; prova técnica do Smart App Control aprovada em modo de desenvolvimento; mockups: direções visuais (https://claude.ai/artifact/Bn8UjJNW7bDyvQGPRDYgPL, arquivo `mockups/direcoes-visuais.html`, republicar passando a URL) e telas da v1 com as 8 cores e o ícone (https://claude.ai/artifact/1tWZJVvzRq6wzjnFGu86B7, arquivo `mockups/telas-v1.html`)
@@ -13,6 +13,6 @@ Reconferência da v3.2 concluída e tratada (versões 3.3 e 3.4, D-091 e D-092);
 Planos: `planos/00-indice.md` (os 218 critérios fechando cada um em uma de 16 fatias, conferido por script), `planos/01-fundacao.md`, `planos/02-prova-inteligencia.md`. Os planos 03 a 16 são detalhados quando a fatia anterior fechar, porque dependem das provas.
 Os dois links publicados dos mockups foram apagados (não pela sessão); os arquivos seguem em `mockups/`; não republicar sem pedido do Eduardo.
 Próximo passo: o Eduardo confirma que os planos refletem o que quer; então fase 5, plano 01, tarefa 1, com `superpowers:subagent-driven-development` e `superpowers:test-driven-development`
-Perguntas abertas ao Eduardo: citação nominal da "Verificação adaptada a aplicativo desktop" (ele respondeu "aprovo vamo aí" ao pedido conjunto, sem citar o item; fechar antes da primeira auditoria de entrega); se quer link novo do mockup
+Perguntas abertas ao Eduardo: (1) empacotamento: o Smart App Control bloqueia o `Mimic.exe` com ícone ou travas próprias (variantes A e B); só o `electron.exe` original passa (C e D), sem travas: seguir com o original e proteções no código, assinar o executável (custo), ou outra saída (D-096 pendente); (2) reorganizar as fatias para uso mais cedo (IntelliSense só de TypeScript primeiro; painel depois); (3) citação nominal da "Verificação adaptada"; (4) confirmação das duas chamadas de rede da tarefa 7; (5) apagar ou não `%APPDATA%\mimic` criada pelo modo de desenvolvimento
 Pendentes de rodadas anteriores (entregas seguintes, não travam a v1): rodada 6 Q1 a Q10 (aba de git, credenciais, ClickUp, modos, Ask Kaiser, troca de conta manual, uso dos limites, histórico único); quantas contas de Claude e de ChatGPT
 Última auditoria: `auditorias/2026-11-11-gaps-spec-v1.md` — sete vereditos "reprovado" sobre o rascunho; conferência da versão 2 concluída e tratada
