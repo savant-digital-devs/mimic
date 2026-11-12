@@ -1019,3 +1019,13 @@ Alternativas descartadas: deixar de ignorar `.superpowers/` na branch de trabalh
 Consequências: a branch `processo/continuidade` não se atualiza sozinha; precisa ser regravada e enviada antes de trocar de máquina de novo. A máquina de referência das medições passa a ser uma pergunta aberta (pergunta 7 do `ESTADO.md`): os números já registrados são do notebook.
 Custo de reverter: baixo — apagar o repositório remoto ou as branches extras.
 Status: vigente
+
+## D-103 — Casca da janela antes do resto da fundação
+Data: 2026-11-12
+Decidido por: Eduardo (escolheu a opção recomendada: "Casca da janela primeiro")
+Contexto: na máquina nova o Eduardo pediu para ver as telas do mockup `telas-v1.html` dentro do programa, e não só no HTML. Pela ordem do plano 01, a casca da janela (fatia 02) só começava depois das tarefas 6, 7 e 11 a 16 da fundação, e as tarefas 6 e 7 estão paradas à espera de respostas dele.
+Decisão: depois da verificação completa devida (tarefas 8 e 10), a fundação faz primeiro só o que a tela precisa: tarefa 13 (tokens, contraste e `tokens.md`) e tarefa 11 (log). Em seguida entra a fatia 02 (barra de título, seletor de visão, Dividir, regiões e foco, barra de projetos, abrir, trocar, fechar e configurar projeto). As tarefas 6, 7, 12, 14, 15 e 16 ficam para depois, e a fundação não é dada como fechada sem elas. O processo continua o mesmo (TDD, revisão por tarefa, verificação completa e auditoria de entrega).
+Alternativas descartadas: seguir o plano como está → as telas apareceriam bem mais tarde e dependem de duas respostas pendentes; abrir só o que existe hoje → não mostra as telas.
+Consequências: o plano da fatia 02 precisa ser detalhado (fase 4) antes de começar, com auditoria do `produto-arquiteto` e do `produto-qa`. O que a fatia 02 tomar emprestado das tarefas 14 a 16 (dados de teste, manifesto de critérios, rastreador de telas) entra como dependência explícita no plano dela.
+Custo de reverter: baixo — é só ordem de execução.
+Status: vigente
