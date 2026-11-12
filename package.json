@@ -25,7 +25,8 @@
     "empacotar": "node scripts/empacotar.mjs",
     "instalar": "node scripts/instalar.mjs",
     "gerar-icone": "node scripts/gerar-icone.mjs",
-    "gerar-inventario": "node scripts/gerar-inventario.mjs"
+    "gerar-inventario": "node scripts/gerar-inventario.mjs",
+    "gerar-matriz": "node scripts/gerar-matriz.mjs"
   },
   "dependencies": {
     "@parcel/watcher": "2.6.0",
@@ -47,6 +48,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitest/eslint-plugin": "1.6.28",
+    "axe-core": "4.14.0",
     "electron": "45.3.0",
     "electron-vite": "6.0.0",
     "eslint": "10.13.0",

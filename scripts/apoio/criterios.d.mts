@@ -1,0 +1,67 @@
+export type TipoDeClausula = 'unitario' | 'integracao' | 'e2e' | 'entrada-real' | 'artefato-diario' | 'longo' | 'manual';
+export interface Clausula {
+  texto: string;
+  tipo: TipoDeClausula;
+  arquivo: string;
+  titulo: string;
+  fatia: number;
+  parcial?: string;
+  lacuna?: string;
+}
+export interface Criterio {
+  fechaNaFatia: number;
+  clausulas: Clausula[];
+}
+export type Manifesto = Record<string, Criterio>;
+export interface EstadoDasFatias {
+  descricao: string;
+  fatias: Record<string, { nome: string; fechada: boolean; auditoria: string | null }>;
+}
+export type Resultado = 'passou' | 'pulado' | 'falhou';
+export interface TesteDoCodigo {
+  titulo: string;
+  pulado: boolean;
+  temAssercao: boolean;
+}
+export interface Problema {
+  codigo: string;
+  ca: string;
+  titulo?: string;
+  arquivo?: string;
+  detalhe?: string;
+}
+export interface Auditoria {
+  nome: string;
+  texto: string;
+}
+export interface EntradaDaConferencia {
+  ids: Map<string, string>;
+  manifesto: Manifesto;
+  fechadas: Set<number>;
+  lerFonte(arquivo: string): string | null;
+  resultados: Map<string, Resultado> | null;
+  auditorias: Auditoria[];
+  pulados: Set<string>;
+}
+export interface LinhaDaMatriz {
+  ca: string;
+  fechaNaFatia: number | null;
+  clausula: string;
+  tipo: string;
+  teste: string;
+  fatia: number | null;
+  resultado: string;
+  parcial: string;
+}
+export const TIPOS_DE_CLAUSULA: readonly TipoDeClausula[];
+export const NUMERO_DE_FATIAS: number;
+export function idsDaSpec(textoDaSpec: string): Map<string, string>;
+export function fatiasDoIndice(textoDoIndice: string, ids: Map<string, string>): Map<string, number>;
+export function lerEstadoDasFatias(texto: string): EstadoDasFatias;
+export function lerFatiasFechadas(textoDoEstado: string, ambiente: Record<string, string | undefined>): Set<number>;
+export function testesDoCodigo(codigo: string, nomeDoArquivo?: string): TesteDoCodigo[];
+export function lerResultados(pasta: string, raiz: string): Map<string, Resultado>;
+export function lerAuditorias(pasta: string): Auditoria[];
+export function conferirCobertura(entrada: EntradaDaConferencia): Problema[];
+export function descreverProblema(problema: Problema): string;
+export function montarMatriz(entrada: Omit<EntradaDaConferencia, 'fechadas' | 'pulados' | 'resultados'> & { resultados: Map<string, Resultado> }): LinhaDaMatriz[];

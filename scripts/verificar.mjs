@@ -140,6 +140,18 @@ const etapas = [
           rodar(node, [bin('vitest/vitest.mjs'), 'run', '--project', 'integracao', '-t', '@tempo', `--outputFile.json=${join(RELATORIOS, `repeticao-tempo-vitest-${vez}.json`)}`]),
       }))
     : []),
+  // Cobertura dos critérios com os relatórios desta verificação (00-indice.md): na etapa meta só valem as regras estáticas, porque
+  // os relatórios ainda não existem; aqui, cláusula de fatia fechada (ou de MIMIC_FATIA_FECHANDO) cujo teste não rodou, falhou ou
+  // foi pulado reprova. O relatório desta etapa não começa com "vitest-" e não entra como resultado de critério.
+  {
+    nome: 'cobertura dos critérios (com os relatórios)',
+    executar: () =>
+      rodar(
+        node,
+        [bin('vitest/vitest.mjs'), 'run', '--project', 'meta', join('testes', 'meta', 'cobertura-criterios.test.ts'), `--outputFile.json=${join(RELATORIOS, 'cobertura-criterios.json')}`],
+        { MIMIC_COBERTURA_RELATORIOS: '1' },
+      ),
+  },
   { nome: 'registro da verificação', executar: gravarVerificado },
 ];
 

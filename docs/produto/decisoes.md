@@ -1139,3 +1139,13 @@ Alternativas descartadas: cortar a revisão por tarefa → erros se acumulam at�
 Consequências: regressão cruzada entre tarefas só aparece na verificação do fim da fatia; o fechamento da fatia pode exigir uma rodada de correção maior.
 Custo de reverter: nenhum.
 Status: vigente
+
+## D-115 — axe-core 4.14.0 no rastreador de telas, com exceção de licença
+Data: 2026-11-12
+Decidido por: Claude (regra de versões da D-044 e da tarefa 1 do plano 01; plano 03, tarefa 3, auditoria I16)
+Contexto: o rastreador de telas (`testes/apoio/rastreador.ts`) precisa da verificação automática de acessibilidade de CA-06.7; o `axe-core` estava na stack do plano 01 e não tinha sido instalado.
+Decisão: `axe-core` 4.14.0, a estável mais recente publicada há pelo menos duas semanas (5 de outubro de 2026; a 4.14.0-canary é pré-lançamento), como dependência de desenvolvimento com versão exata, instalada com `--ignore-scripts` (é JavaScript puro, nada compila). A licença é MPL-2.0, fora da lista permitida: entra como exceção nomeada em `scripts/licencas.mjs`, porque é usada sem modificação e só nos testes, injetada na página pelo Playwright; não vai para o artefato nem para o instalador. O rastreador roda as regras WCAG 2.0, 2.1 e 2.2 A e AA (sem as de boas práticas).
+Alternativas descartadas: escrever as regras de acessibilidade à mão → cobertura muito menor que a do axe; Lighthouse → muito maior e com rede.
+Consequências: atualizar o axe-core muda o conjunto de regras; uma tela que passava pode passar a ter achado, o que se trata como achado novo.
+Custo de reverter: baixo — o axe fica atrás de `rastrear`.
+Status: vigente

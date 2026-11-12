@@ -1,0 +1,22 @@
+{
+  "descricao": "Estado das fatias da v1 (00-indice.md). Uma fatia só é marcada \"fechada\" depois da auditoria de entrega, com \"auditoria\" apontando a evidência (caminho relativo a docs/produto/). A fatia em fechamento conta como fechada pela variável MIMIC_FATIA_FECHANDO=<n>, sem mudar este arquivo. Lido por scripts/apoio/criterios.mjs (cobertura dos critérios) e por testes/apoio/montador.ts.",
+  "fatias": {
+    "1": { "nome": "Fundação e provas técnicas", "fechada": false, "auditoria": null },
+    "2": { "nome": "Casca da janela e projetos", "fechada": false, "auditoria": null },
+    "3": { "nome": "Árvore e ícones", "fechada": false, "auditoria": null },
+    "4": { "nome": "Branch na barra de status", "fechada": false, "auditoria": null },
+    "5": { "nome": "Terminal", "fechada": false, "auditoria": null },
+    "6": { "nome": "Editor, abas, salvar e localizar", "fechada": false, "auditoria": null },
+    "7": { "nome": "Alteração externa, conflito, salvamento automático e configurações do Mimic", "fechada": false, "auditoria": null },
+    "8": { "nome": "Recuperação e fechamento", "fechada": false, "auditoria": null },
+    "9": { "nome": "Abrir pelo nome e preview de Markdown", "fechada": false, "auditoria": null },
+    "10": { "nome": "Janela completa e primeira entrega de uso diário", "fechada": false, "auditoria": null },
+    "11": { "nome": "Painel de contexto", "fechada": false, "auditoria": null },
+    "12": { "nome": "Prova da inteligência de linguagem", "fechada": false, "auditoria": null },
+    "13": { "nome": "Inteligência: CSS, HTML, JSON, TypeScript e JavaScript", "fechada": false, "auditoria": null },
+    "14": { "nome": "Inteligência: navegação, renomear, correções e formatar", "fechada": false, "auditoria": null },
+    "15": { "nome": "Inteligência: YAML, Python e PowerShell", "fechada": false, "auditoria": null },
+    "16": { "nome": "Inteligência: confiança na pasta, ESLint e Tailwind", "fechada": false, "auditoria": null },
+    "17": { "nome": "Fechamento da v1", "fechada": false, "auditoria": null }
+  }
+}
