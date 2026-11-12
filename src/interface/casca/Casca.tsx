@@ -1,20 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
-import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, REGIAO_BARRA_DE_STATUS, REGIAO_PROJETOS, tituloDaJanela } from '../../compartilhado/textos';
+import { REGIAO_BARRA_DE_STATUS, REGIAO_PROJETOS, tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { Avisos } from '../avisos/Avisos';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
+import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
 import { BarraDeTitulo } from './BarraDeTitulo';
 import { BotaoAbrirProjeto } from './BotaoAbrirProjeto';
 import { TelaInicial } from './TelaInicial';
 import './casca.css';
 
 interface Propriedades {
-  /**
-   * A área de terminais da fundação (provisória até a tarefa 12): aparece na área principal enquanto houver terminal
-   * criado pela ponte de teste, com ou sem projeto. `null` quando não há nenhum.
-   */
-  terminaisProvisorios: ReactNode | null;
   /** A caixa de texto de medição do artefato de teste, no pé da janela. */
   caixaDeTeste?: ReactNode;
 }
@@ -25,7 +22,7 @@ interface Propriedades {
  * teclado da janela para os atalhos (atalhos.ts), põe a cor do projeto ativo no <html> (`data-cor`, que define `--pc`;
  * sem projeto, o neutro de tokens.css) e o título da janela.
  */
-export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
+export function Casca({ caixaDeTeste }: Propriedades) {
   const loja = useLoja();
   const estado = useEstadoDaLoja();
   const ativo = estado.projetos.projetos.find((p) => p.id === estado.projetos.ativoId) ?? null;
@@ -64,13 +61,11 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
     return () => document.removeEventListener('focusin', aoFocar);
   }, [loja]);
 
-  const comArea = ativo !== null || terminaisProvisorios !== null;
-  const arvoreVisivel = ativo !== null && ativo.interface.arvore[ativo.interface.visao];
+  const trocarVisao = useTrocarVisao(ativo);
 
   return (
     <div className="casca">
-      {/* O seletor de visão entra na tarefa 12 (`seletor`). */}
-      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} />
+      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} seletor={ativo ? <SeletorDeVisao visao={ativo.interface.visao} aoEscolher={trocarVisao} /> : undefined} />
       <div className="casca__corpo">
         <nav className="barra-de-projetos" aria-label={REGIAO_PROJETOS} data-regiao="barra-de-projetos">
           {/* A lista de projetos (ícones, Ctrl+1 a Ctrl+9) é da tarefa 11; "Configurações" entra na fatia 07 (D-104). */}
@@ -79,18 +74,8 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
             <BotaoAbrirProjeto variante="icone" />
           </div>
         </nav>
-        {arvoreVisivel && (
-          <aside className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
-            <p className="arvore__rotulo">{ativo.nome}</p>
-          </aside>
-        )}
-        {comArea ? (
-          <main className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-regiao={terminaisProvisorios !== null || ativo?.interface.visao === 'terminal' ? 'terminal' : 'editor'}>
-            {terminaisProvisorios}
-          </main>
-        ) : (
-          estado.carregado && <TelaInicial />
-        )}
+        {/* Árvore e área principal com as visões (tarefa 12): visoes/AreaPrincipal.tsx. */}
+        {ativo ? <AreaPrincipal ativo={ativo} /> : estado.carregado && <TelaInicial />}
       </div>
       {ativo && (
         <footer className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status">
