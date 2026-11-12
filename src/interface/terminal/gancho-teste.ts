@@ -1,6 +1,8 @@
 // Gancho de teste da interface: entrega à ponte de teste (preload/ponte-teste.ts) o que só a página enxerga (o texto do
 // xterm, tamanhos, marcas de tempo). Só é usado sob `if (__MIMIC_TESTE__)`; no build de uso diário nada daqui entra.
 import type { VisaoParaTeste } from '../../preload/ponte-teste';
+import type { Aviso } from '../estado/contrato';
+import type { FonteDaLoja } from '../estado/fonte';
 import { SessaoDeTerminal } from './sessao-terminal';
 
 // eslint-disable-next-line no-control-regex
@@ -40,6 +42,25 @@ const marcas: { nome: string; ms: number }[] = [];
 let aMostrar: ((terminalId: string | null) => void) | undefined;
 let troca: { terminalId: string; inicio: number } | undefined;
 let ultimaTecla = 0;
+const ouvintesDeAvisoDeTeste = new Set<(aviso: Aviso) => void>();
+
+/**
+ * A fonte da loja com uma entrada a mais de `avisos.novo`: a ponte de teste (`simularAvisoNovo`) entrega um aviso à loja
+ * pelo mesmo caminho do evento do principal. Só no artefato de teste (main.tsx).
+ */
+export function comAvisosDeTeste(fonte: FonteDaLoja): FonteDaLoja {
+  return {
+    ...fonte,
+    aoNovoAviso(ouvinte) {
+      const desligar = fonte.aoNovoAviso(ouvinte);
+      ouvintesDeAvisoDeTeste.add(ouvinte);
+      return () => {
+        desligar();
+        ouvintesDeAvisoDeTeste.delete(ouvinte);
+      };
+    },
+  };
+}
 
 function depoisDeDoisQuadros(acao: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(acao));
@@ -131,6 +152,7 @@ export const ganchoTeste = {
       },
       escrever: (id, dados) => sessao(id).escrever(dados),
       remontar: (id) => ganchoTeste.remontarSessao(id),
+      simularAviso: (aviso) => ouvintesDeAvisoDeTeste.forEach((ouvinte) => ouvinte({ ...aviso })),
     };
     window.mimicTeste?.registrar(visao);
   },

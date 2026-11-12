@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ABRA_UMA_PASTA, DADOS_DESCARTADOS, LISTA_REINICIADA, MOTIVO_RAIZ_DE_DISCO } from '../../../src/compartilhado/textos';
+import { ABRA_UMA_PASTA, LISTA_REINICIADA, MOTIVO_RAIZ_DE_DISCO } from '../../../src/compartilhado/textos';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarDadosDoMimic } from '../../apoio/dados-do-mimic';
 import { pastaTemporaria } from '../../apoio/temporaria';
@@ -13,11 +13,13 @@ const botaoDaTela = (janela: Page) => telaInicial(janela).getByRole('button', { 
 const botaoDaBarra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' }).getByRole('button', { name: 'Abrir projeto' });
 const seletoresAbertos = async (janela: Page) => (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta').length;
 
-/** Instala o relógio falso da página (antes da carga, como o Playwright pede) e o para num instante conhecido. */
+/**
+ * Instala o relógio falso na página já carregada e o para. Sem recarregar: só os temporizadores criados depois daqui
+ * (indicador de 200 ms, prazo do aviso) são falsos, e cada teste dispara a sua ação só depois de o relógio parar.
+ */
 async function relogioParado(janela: Page): Promise<void> {
-  await janela.clock.install();
-  await janela.reload();
   await expect(botaoDaTela(janela)).toBeVisible();
+  await janela.clock.install();
   const agora = await janela.evaluate(() => Date.now());
   await janela.clock.pauseAt(agora + 1_000);
 }
@@ -42,7 +44,7 @@ test('sem dados: ícone, "Abra uma pasta para começar" e "Abrir projeto" com o 
 
     await expect(janela.getByRole('complementary', { name: 'Árvore de arquivos' })).toHaveCount(0);
     await expect(janela.getByRole('main', { name: 'Área principal' })).toHaveCount(0);
-    await expect(janela.getByRole('status', { name: 'Barra de status' })).toHaveCount(0);
+    await expect(janela.getByRole('contentinfo', { name: 'Barra de status' })).toHaveCount(0);
     // A barra de projetos fica, com "Abrir projeto" no pé e sem "Configurações" (D-104).
     await expect(botaoDaBarra(janela)).toBeVisible();
     await expect(janela.getByRole('navigation', { name: 'Projetos' }).getByRole('button')).toHaveCount(1);
@@ -157,7 +159,7 @@ test('Ctrl+Alt+O e AltGr+O não abrem o seletor; Ctrl+O abre (R-06.7, I11)', asy
   }
 });
 
-test('erro na pilha de avisos continua aos 60 s até "Fechar"', async () => {
+test('erro dado pelo principal (recusa da raiz de disco) continua aos 60 s até "Fechar"', async () => {
   const mimic = await abrirMimic();
   const { janela } = mimic;
   try {
@@ -176,24 +178,32 @@ test('erro na pilha de avisos continua aos 60 s até "Fechar"', async () => {
   }
 });
 
-test('aviso de nível "aviso" some aos 8 s', async () => {
-  // Fonte do aviso: valores inválidos descartados na carga (D-104, DADOS_DESCARTADOS). Se, na junção das tarefas 8 e 15,
-  // esse aviso tiver outro nível, trocar aqui pela fonte de nível "aviso" que existir; a regra testada é a da casca.
-  const pastaDados = pastaTemporaria('mimic-teste-aviso-');
-  const dados = await criarDadosDoMimic('icone-invalido', pastaDados);
-  const mimic = await abrirMimic({ pastaDados });
+test('aviso de nível "aviso" some aos 8 s; erro continua aos 60 s até "Fechar"', async () => {
+  // O prazo é contado na interface (D-120), a partir de quando o aviso chega a ela. O aviso entra pelo mesmo caminho de
+  // `avisos.novo` (ponte de teste), depois de o relógio parar: não depende de fonte de aviso do principal nem do prazo
+  // que o principal conta em tempo real na lista dele.
+  const mimic = await abrirMimic();
   const { janela } = mimic;
   try {
     await relogioParado(janela);
-    const aviso = janela.getByRole('status').filter({ hasText: DADOS_DESCARTADOS });
+    await janela.evaluate(() => {
+      window.mimicTeste!.simularAvisoNovo({ id: 'teste-aviso', nivel: 'aviso', texto: 'Aviso de teste que passa' });
+      window.mimicTeste!.simularAvisoNovo({ id: 'teste-erro', nivel: 'erro', texto: 'Erro de teste que fica' });
+    });
+    const aviso = janela.getByRole('status').filter({ hasText: 'Aviso de teste que passa' });
+    const erro = janela.getByRole('alert').filter({ hasText: 'Erro de teste que fica' });
     await expect(aviso).toBeVisible();
-    await janela.clock.runFor(7_999);
+    await expect(erro).toBeVisible();
+    await janela.clock.runFor(7_000);
     await expect(aviso).toBeVisible();
-    await janela.clock.runFor(1);
+    await janela.clock.runFor(2_000);
     await expect(aviso).toHaveCount(0);
+    await janela.clock.runFor(51_000);
+    await expect(erro).toBeVisible();
+    await erro.getByRole('button', { name: 'Fechar' }).click();
+    await expect(erro).toHaveCount(0);
   } finally {
     await mimic.fechar();
-    for (const pasta of [pastaDados, ...dados.pastas]) rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 

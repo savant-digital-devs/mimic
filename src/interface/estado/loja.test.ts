@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { falha, ok, type Resultado } from '../../compartilhado/erros';
+import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
+import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
 import type { Aviso, InterfaceDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from './contrato';
 import type { FonteDaLoja } from './fonte';
 import { criarLoja } from './loja';
@@ -59,6 +60,41 @@ describe('loja da interface', () => {
     expect(loja.obter().carregado).toBe(false);
     await loja.iniciar();
     expect(loja.obter()).toMatchObject({ projetos: visao, avisos: [aviso], administrador: true, carregado: true });
+  });
+
+  it('canal que rejeita na carga não trava a tela: carregado vira verdadeiro, o resto vale e um erro aparece', async () => {
+    const aviso: Aviso = { id: 'v1', nivel: 'erro', texto: 'do principal' };
+    const falsa = fonteFalsa({ avisos: [aviso], administrador: true });
+    falsa.fonte.listarProjetos.mockRejectedValueOnce(new Error('canal caiu'));
+    const loja = criarLoja(falsa.fonte);
+    await expect(loja.iniciar()).resolves.toBeUndefined();
+    const estado = loja.obter();
+    expect(estado.carregado).toBe(true);
+    expect(estado.administrador).toBe(true);
+    expect(estado.avisos[0]).toEqual(aviso);
+    expect(estado.avisos.filter((a) => a.nivel === 'erro' && a.texto === cargaDaInterfaceFalhou(motivoDe('INESPERADO')))).toHaveLength(1);
+  });
+
+  it('carga com resposta de erro (sem rejeitar) também mostra o erro, com o motivo do código', async () => {
+    const falsa = fonteFalsa();
+    falsa.fonte.listarAvisos.mockResolvedValueOnce(falha('TEMPO_ESGOTADO'));
+    falsa.fonte.estadoDoApp.mockRejectedValueOnce(new Error('x'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    expect(loja.obter().carregado).toBe(true);
+    // Um aviso só, mesmo com dois canais falhando: o primeiro motivo vale.
+    expect(loja.obter().avisos.map((a) => a.texto)).toEqual([cargaDaInterfaceFalhou(motivoDe('TEMPO_ESGOTADO'))]);
+  });
+
+  it('dispensar o erro de carga (local) não chama o principal', async () => {
+    const falsa = fonteFalsa();
+    falsa.fonte.listarProjetos.mockRejectedValueOnce(new Error('x'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const [erro] = loja.obter().avisos;
+    await loja.dispensarAviso(erro!.id);
+    expect(loja.obter().avisos).toEqual([]);
+    expect(falsa.fonte.dispensarAviso).not.toHaveBeenCalled();
   });
 
   it('projetos.mudou substitui a visão inteira', async () => {
@@ -152,6 +188,35 @@ describe('loja da interface', () => {
     expect(loja.obter().projetos.projetos[0]!.interface).toMatchObject({ visao: 'dividir', divisoria: 0.4 });
     await gravando;
     expect(loja.obter().projetos.projetos[0]!.interface).toEqual(INTERFACE_PADRAO);
+  });
+
+  it('duas gravações que falham em sequência (a mais nova primeiro) deixam na tela o último valor confirmado', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const primeira = adiada<Resultado<null>>();
+    const segunda = adiada<Resultado<null>>();
+    falsa.fonte.guardarInterface.mockReturnValueOnce(primeira.promessa).mockReturnValueOnce(segunda.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const a = loja.mudarInterface('a', { visao: 'terminal' });
+    const b = loja.mudarInterface('a', { visao: 'dividir' });
+    segunda.resolver(falha('DISCO_CHEIO'));
+    await b;
+    primeira.resolver(falha('DISCO_CHEIO'));
+    await a;
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('editor');
+  });
+
+  it('gravação antiga confirmada e a mais nova falhando: volta ao valor confirmado, não ao de antes de tudo', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const segunda = adiada<Resultado<null>>();
+    falsa.fonte.guardarInterface.mockResolvedValueOnce(ok(null)).mockReturnValueOnce(segunda.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.mudarInterface('a', { visao: 'terminal' });
+    const b = loja.mudarInterface('a', { visao: 'dividir' });
+    segunda.resolver(falha('DISCO_CHEIO'));
+    await b;
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('terminal');
   });
 
   it('a falha de uma gravação antiga não desfaz uma mudança mais nova do mesmo campo', async () => {

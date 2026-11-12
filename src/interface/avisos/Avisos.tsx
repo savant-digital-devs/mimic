@@ -12,17 +12,20 @@ export function Avisos() {
   const { avisos } = useEstadoDaLoja();
   return (
     <section className="avisos" aria-label={REGIAO_AVISOS}>
-      {avisos.map((aviso) => (
-        <div key={aviso.id} className={`aviso aviso--${aviso.nivel}`} role={aviso.nivel === 'erro' ? 'alert' : 'status'}>
-          <span className="aviso__marca" aria-hidden="true">
-            !
-          </span>
-          <p className="aviso__texto">{aviso.texto}</p>
-          <button type="button" className="botao aviso__fechar" onClick={() => void loja.dispensarAviso(aviso.id)}>
-            {FECHAR}
-          </button>
-        </div>
-      ))}
+      {/* Contêiner vivo fixo: existe antes dos avisos, para cada um que entra ser anunciado (o erro também por role="alert"). */}
+      <div className="avisos__lista" aria-live="polite" aria-relevant="additions text">
+        {avisos.map((aviso) => (
+          <div key={aviso.id} className={`aviso aviso--${aviso.nivel}`} role={aviso.nivel === 'erro' ? 'alert' : 'status'}>
+            <span className="aviso__marca" aria-hidden="true">
+              !
+            </span>
+            <p className="aviso__texto">{aviso.texto}</p>
+            <button type="button" className="botao aviso__fechar" onClick={() => void loja.dispensarAviso(aviso.id)}>
+              {FECHAR}
+            </button>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

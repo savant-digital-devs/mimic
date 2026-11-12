@@ -15,6 +15,13 @@
   width: min(380px, calc(100vw - 2 * var(--espaco-6)));
   pointer-events: none;
 }
+.avisos__lista {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+  width: 100%;
+}
 .aviso {
   pointer-events: auto;
   box-sizing: border-box;

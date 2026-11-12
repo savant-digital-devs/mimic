@@ -101,7 +101,7 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
         )}
       </div>
       {ativo && (
-        <footer className="barra-de-status" role="status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status">
+        <footer className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status">
           <span className="barra-de-status__item">{ativo.caminho}</span>
         </footer>
       )}
