@@ -36,7 +36,7 @@ export const discoReal: DiscoDoArmazem = {
   },
 };
 
-export interface OpcoesDoArmazem {
+export interface OpcoesDoArmazem<T> {
   disco?: DiscoDoArmazem;
   /** Relógio dos nomes das cópias `.corrompido`. */
   agora?: () => Date;
@@ -44,6 +44,18 @@ export interface OpcoesDoArmazem {
   esperar?: (ms: number) => Promise<void>;
   /** Atraso que funde as alterações antes de gravar. */
   atrasoMs?: number;
+  /**
+   * Saneamento entre arquivos, aplicado depois do esquema e antes de decidir se regrava: o que ele corrige já sai limpo na primeira
+   * gravação (arquivo e `.bak`). Recebe e devolve os caminhos descartados.
+   */
+  sanear?: (valor: T, descartados: string[]) => { valor: T; descartados: string[] };
+}
+
+/** Resultado da leitura. `descartados`: caminhos (como `projetos[2].cor`) cujo valor lido foi trocado ou tirado; nunca o valor. */
+export interface Leitura<T> {
+  valor: T;
+  aviso?: AvisoDoArmazem;
+  descartados: string[];
 }
 
 const ATRASO_DA_GRAVACAO_MS = 500;
@@ -74,7 +86,68 @@ function iguais(a: unknown, b: unknown): boolean {
   return false;
 }
 
-type Analise<T> = { tipo: 'ok'; valor: T; extras: Record<string, unknown>; migrou: boolean; versaoOriginal: number; sujo: boolean } | { tipo: 'mais-nova' } | { tipo: 'invalido' };
+/** Nome de campo que entra no caminho; outro (vindo do disco, talvez enorme ou hostil) vira `?`. */
+const CAMPO_SIMPLES = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const juntar = (caminho: string, campo: string): string => {
+  const nome = CAMPO_SIMPLES.test(campo) ? campo : '?';
+  return caminho === '' ? nome : `${caminho}.${nome}`;
+};
+const JANELA_DE_CASAMENTO = 64;
+const mesmoId = (a: unknown, b: unknown): boolean => eObjetoSimples(a) && eObjetoSimples(b) && Object.hasOwn(a, 'id') && a.id === b.id;
+
+/**
+ * Acrescenta a `saida` os caminhos em que o valor lido (`bruto`) difere do resultado do esquema (`lido`): valor trocado pelo
+ * padrão, campo tirado, elemento de lista tirado. Campo ausente no bruto e preenchido pelo esquema não conta: nada do disco
+ * foi perdido. Só caminhos, nunca valores.
+ */
+function compararCampos(bruto: unknown, lido: unknown, caminho: string, saida: string[]): void {
+  if (iguais(bruto, lido)) return;
+  if (Array.isArray(bruto) && Array.isArray(lido)) {
+    compararListas(bruto, lido, caminho, saida);
+    return;
+  }
+  if (eObjetoSimples(bruto) && eObjetoSimples(lido)) {
+    for (const campo of Object.keys(bruto)) {
+      if (Object.hasOwn(lido, campo)) compararCampos(bruto[campo], lido[campo], juntar(caminho, campo), saida);
+      else saida.push(juntar(caminho, campo));
+    }
+    return;
+  }
+  saida.push(caminho === '' ? '?' : caminho);
+}
+
+/**
+ * Listas: o esquema só tira elementos (lista tolerante), então os índices do resultado andam atrás dos do bruto. Cada elemento do
+ * resultado é casado com o primeiro do bruto, dentro da folga de elementos tirados, que for igual a ele; senão, com o primeiro de
+ * mesmo `id`; senão, com o próximo. Os pulados são os tirados e aparecem pelo índice do bruto.
+ */
+function compararListas(bruto: unknown[], lido: unknown[], caminho: string, saida: string[]): void {
+  let folga = bruto.length - lido.length;
+  if (folga < 0) {
+    bruto.forEach((item, i) => compararCampos(item, lido[i], `${caminho}[${i}]`, saida));
+    return;
+  }
+  let j = 0;
+  for (let i = 0; i < bruto.length; i += 1) {
+    if (j >= lido.length) {
+      saida.push(`${caminho}[${i}]`);
+      continue;
+    }
+    if (folga > 0) {
+      // Janela limitada: um arquivo hostil com milhares de elementos inválidos não deixa a comparação quadrática.
+      const candidatos = Array.from({ length: Math.min(folga, JANELA_DE_CASAMENTO) + 1 }, (_, k) => i + k);
+      const par = candidatos.find((k) => iguais(bruto[k], lido[j])) ?? candidatos.find((k) => mesmoId(bruto[k], lido[j])) ?? i;
+      for (; i < par; i += 1, folga -= 1) saida.push(`${caminho}[${i}]`);
+    }
+    compararCampos(bruto[i], lido[j], `${caminho}[${i}]`, saida);
+    j += 1;
+  }
+}
+
+type Analise<T> =
+  | { tipo: 'ok'; valor: T; extras: Record<string, unknown>; migrou: boolean; versaoOriginal: number; sujo: boolean; descartados: string[] }
+  | { tipo: 'mais-nova' }
+  | { tipo: 'invalido' };
 
 /**
  * Um arquivo JSON versionado do Mimic: leitura com recuperação e migração, gravação atômica com atraso.
@@ -86,6 +159,7 @@ export class Armazem<T extends object> {
   private readonly agora: () => Date;
   private readonly esperar: (ms: number) => Promise<void>;
   private readonly atrasoMs: number;
+  private readonly sanear: OpcoesDoArmazem<T>['sanear'];
   private readonly base: string;
   private valor: T;
   /** Campos do arquivo que o esquema não conhece: voltam intactos na próxima gravação. */
@@ -102,8 +176,9 @@ export class Armazem<T extends object> {
     private readonly padrao: T,
     private readonly versaoAtual: number,
     private readonly migracoes: Record<number, (antigo: unknown) => unknown>,
-    opcoes: OpcoesDoArmazem = {},
+    opcoes: OpcoesDoArmazem<T> = {},
   ) {
+    this.sanear = opcoes.sanear;
     this.disco = opcoes.disco ?? discoReal;
     this.agora = opcoes.agora ?? (() => new Date());
     this.esperar = opcoes.esperar ?? esperarDeVerdade;
@@ -116,7 +191,7 @@ export class Armazem<T extends object> {
     this.ouvintes.push(fn);
   }
 
-  async ler(): Promise<{ valor: T; aviso?: AvisoDoArmazem }> {
+  async ler(): Promise<Leitura<T>> {
     await this.disco.criarPasta(dirname(this.arquivo)).catch(() => undefined);
     await this.disco.apagar(this.temporario()).catch(() => undefined);
 
@@ -126,38 +201,23 @@ export class Armazem<T extends object> {
     } catch {
       this.bloqueado = true;
       this.valor = this.padrao;
-      return { valor: this.valor, aviso: 'ilegivel' };
+      return { valor: this.valor, aviso: 'ilegivel', descartados: [] };
     }
     if (bytes === undefined) {
       this.valor = this.padrao;
-      return { valor: this.valor };
+      return { valor: this.valor, descartados: [] };
     }
 
     const analise = this.analisar(bytes);
     if (analise.tipo === 'ok') {
       this.adotar(analise);
-      if (analise.migrou) {
-        // A cópia da versão anterior vem antes de qualquer gravação. Sem ela o arquivo não é tocado.
-        const copiou = await this.gravarAtomico(`${this.base}.v${analise.versaoOriginal}.json`, bytes);
-        if (copiou) await this.gravarAgora();
-        else this.bloqueado = true;
-      } else if (analise.sujo) {
-        await this.gravarAgora();
-      } else {
-        await this.gravarAtomico(`${this.arquivo}.bak`, bytes);
-      }
-      return { valor: this.valor };
+      if (analise.migrou) await this.migrarGravando(analise, bytes);
+      else if (analise.sujo) await this.gravarAgora();
+      else await this.gravarAtomico(`${this.arquivo}.bak`, bytes);
+      return { valor: this.valor, descartados: analise.descartados };
     }
 
-    if (analise.tipo === 'mais-nova') {
-      // Dados de uma versão que este Mimic não conhece: nunca regravar. Vale a cópia da versão conhecida, se houver.
-      this.bloqueado = true;
-      const copia = await this.lerComTentativas(`${this.base}.v${this.versaoAtual}.json`).catch(() => undefined);
-      const daCopia = copia === undefined ? undefined : this.analisar(copia);
-      if (daCopia?.tipo === 'ok') this.adotar(daCopia);
-      else this.valor = this.padrao;
-      return { valor: this.valor, aviso: 'versao-mais-nova' };
-    }
+    if (analise.tipo === 'mais-nova') return this.lerComoVersaoMaisNova();
 
     // Inválido: tenta a cópia da última leitura boa. Ausente é undefined; preso ou ilegível nas 3 tentativas lança.
     let bak: Buffer | undefined;
@@ -168,20 +228,49 @@ export class Armazem<T extends object> {
       this.bloqueado = true;
       this.valor = this.padrao;
       this.extras = {};
-      return { valor: this.valor, aviso: 'ilegivel' };
+      return { valor: this.valor, aviso: 'ilegivel', descartados: [] };
     }
     const doBak = bak === undefined ? undefined : this.analisar(bak);
-    if (doBak?.tipo === 'ok') {
+    if (bak !== undefined && doBak?.tipo === 'ok') {
       this.adotar(doBak);
-      await this.gravarAgora();
-      return { valor: this.valor, aviso: 'recuperado' };
+      // A cópia de versão anterior também vale para o .bak: regravar arquivo e .bak migrados apagaria a única versão antiga.
+      if (doBak.migrou) await this.migrarGravando(doBak, bak);
+      else await this.gravarAgora();
+      return { valor: this.valor, aviso: 'recuperado', descartados: doBak.descartados };
+    }
+    if (doBak?.tipo === 'mais-nova') {
+      // A última leitura boa é de uma versão mais nova: o .bak nunca pode ser regravado (CA-G.9). Guarda o principal inválido
+      // e segue como versão mais nova, bloqueado.
+      await this.guardarCorrompido(bytes);
+      return this.lerComoVersaoMaisNova();
     }
 
     // Sem a cópia .corrompido o original inválido não pode ser sobrescrito.
     if (!(await this.guardarCorrompido(bytes))) this.bloqueado = true;
     this.valor = this.padrao;
     this.extras = {};
-    return { valor: this.valor, aviso: 'reiniciado' };
+    return { valor: this.valor, aviso: 'reiniciado', descartados: [] };
+  }
+
+  /** Dados de uma versão que este Mimic não conhece: nunca regravar nada. Vale a cópia da versão conhecida, se houver. */
+  private async lerComoVersaoMaisNova(): Promise<Leitura<T>> {
+    this.bloqueado = true;
+    const copia = await this.lerComTentativas(`${this.base}.v${this.versaoAtual}.json`).catch(() => undefined);
+    const daCopia = copia === undefined ? undefined : this.analisar(copia);
+    if (daCopia?.tipo === 'ok') {
+      this.adotar(daCopia);
+      return { valor: this.valor, aviso: 'versao-mais-nova', descartados: daCopia.descartados };
+    }
+    this.valor = this.padrao;
+    this.extras = {};
+    return { valor: this.valor, aviso: 'versao-mais-nova', descartados: [] };
+  }
+
+  /** A cópia da versão anterior vem antes de qualquer gravação. Sem ela nada é tocado. */
+  private async migrarGravando(analise: Extract<Analise<T>, { tipo: 'ok' }>, bytesOriginais: Buffer): Promise<void> {
+    const copiou = await this.gravarAtomico(`${this.base}.v${analise.versaoOriginal}.json`, bytesOriginais);
+    if (copiou) await this.gravarAgora();
+    else this.bloqueado = true;
   }
 
   alterar(fn: (v: T) => T): void {
@@ -310,13 +399,18 @@ export class Armazem<T extends object> {
       return { tipo: 'invalido' };
     }
 
-    const valor = this.validar(atual);
-    if (valor === undefined) return { tipo: 'invalido' };
+    const validado = this.validar(atual);
+    if (validado === undefined) return { tipo: 'invalido' };
     const extras: Record<string, unknown> = {};
-    for (const [chave, conteudo] of Object.entries(atual)) if (!Object.hasOwn(valor, chave)) extras[chave] = conteudo;
+    for (const [chave, conteudo] of Object.entries(atual)) if (!Object.hasOwn(validado, chave)) extras[chave] = conteudo;
+    const doEsquema: string[] = [];
+    compararCampos(atual, { ...extras, ...validado }, '', doEsquema);
+    let valor = validado;
+    let descartados = doEsquema;
+    if (this.sanear !== undefined) ({ valor, descartados } = this.sanear(validado, doEsquema));
     const migrou = declarada < this.versaoAtual;
     const sujo = !iguais({ ...extras, ...valor, versaoEsquema: this.versaoAtual }, atual);
-    return { tipo: 'ok', valor, extras, migrou, versaoOriginal: declarada, sujo };
+    return { tipo: 'ok', valor, extras, migrou, versaoOriginal: declarada, sujo, descartados };
   }
 
   /** Valida o objeto; campo de primeiro nível inválido volta ao valor padrão e os demais ficam. */

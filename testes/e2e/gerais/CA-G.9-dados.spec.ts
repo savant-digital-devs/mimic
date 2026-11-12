@@ -16,11 +16,22 @@ function novaPasta(): { pasta: string; dados: string; apagar(): void } {
   return { pasta, dados, apagar: () => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) };
 }
 
-const projetoValido = { id: 'p1', nomeExibicao: 'Meu projeto', cor: 'c3', pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo' }], config: {} };
+// Formato 2 de projetos.json (tarefa 5 do plano 03): a cópia íntegra já está no formato atual e volta igual.
+const projetoValido = {
+  id: 'p1',
+  nomeExibicao: 'Meu projeto',
+  cor: 'c3',
+  aberto: true,
+  interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null },
+  pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: null }],
+  config: {},
+};
+// Formato 1, para o caso hostil passar também pela migração.
+const projetoV1 = { id: 'p1', nomeExibicao: 'Meu projeto', cor: 'c3', pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo' }], config: {} };
 
 test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 1, projetoAtivoId: 'p1', projetos: [projetoValido] };
+  const copia = { versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [projetoValido] };
   writeFileSync(join(dados, 'projetos.json'), '');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -35,7 +46,7 @@ test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async (
 
 test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 1, projetoAtivoId: null, projetos: [projetoValido] };
+  const copia = { versaoEsquema: 2, projetoAtivoId: null, projetos: [projetoValido] };
   writeFileSync(join(dados, 'projetos.json'), '{"versaoEsquema":1,"projetoAtivoId":null,"proj');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -76,7 +87,7 @@ test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo r
       versaoEsquema: 1,
       projetoAtivoId: 'p1',
       projetos: [
-        { ...projetoValido, cor: corHostil, nomeExibicao: 'N'.repeat(1024 * 1024) },
+        { ...projetoV1, cor: corHostil, nomeExibicao: 'N'.repeat(1024 * 1024) },
         { id: 'p2', nomeExibicao: 'Raiz', cor: 'c2', pastas: [{ id: 'f9', caminho: 'C:\\' }, { id: 'f10', caminho: 'C:\\Users\\x\\ok' }], config: {} },
       ],
     }),
@@ -100,9 +111,11 @@ test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo r
     const bruto = readFileSync(join(dados, 'projetos.json'), 'utf8');
     expect(bruto).not.toContain('red;background');
     expect(bruto.length).toBeLessThan(10_000);
-    const projetos = JSON.parse(bruto) as { projetos: { id: string; nomeExibicao: string; cor: string; pastas: { caminho: string }[] }[] };
-    expect(projetos.projetos[0]).toMatchObject({ id: 'p1', nomeExibicao: 'Projeto', cor: 'c1' });
-    expect(projetos.projetos[1]?.pastas).toEqual([{ id: 'f10', caminho: 'C:\\Users\\x\\ok' }]);
+    const projetos = JSON.parse(bruto) as { versaoEsquema: number; projetos: { id: string; nomeExibicao: string; cor: string; pastas: { caminho: string }[] }[] };
+    // Formato 1 migrado para o 2; nome cortado em 40 (D-109); cor inválida vira nula e recebe a menor livre entre os abertos (c2 em uso).
+    expect(projetos.versaoEsquema).toBe(2);
+    expect(projetos.projetos[0]).toMatchObject({ id: 'p1', nomeExibicao: 'N'.repeat(40), cor: 'c1', aberto: true });
+    expect(projetos.projetos[1]?.pastas).toEqual([{ id: 'f10', caminho: 'C:\\Users\\x\\ok', ultimaChave: null }]);
 
     // Nenhum estilo da página (folhas, atributos de estilo, texto do documento) contém o texto da cor.
     const rastros = await mimic.janela.evaluate((cor) => {

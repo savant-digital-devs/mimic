@@ -6,10 +6,11 @@ import { pastaTemporaria } from './temporaria';
 export type CenarioDeDados = 'vazio' | '3-projetos' | '5-projetos' | '9-projetos' | 'pasta-inexistente' | 'corrompido' | 'janela-fora' | 'icone-invalido' | 'autosave-desligado';
 
 /**
- * FORMATO DOS DADOS GERADOS. Hoje é o formato 1 de `projetos.json` (o que o código lê desde a fundação). A tarefa 5 do plano 03
- * (formato 2) troca SÓ este número e a função `montarProjetosJson` logo abaixo; os cenários não conhecem o formato.
+ * FORMATO DOS DADOS GERADOS: o formato 2 de `projetos.json` (tarefa 5 do plano 03: aberto, interface por projeto e última chave
+ * por pasta). Uma mudança de formato troca SÓ este número e a função `montarProjetosJson` logo abaixo; os cenários não conhecem
+ * o formato. O meta-teste confere que o gerado passa no esquema atual sem nenhum campo descartado nem preenchido.
  */
-export const FORMATO_DE_PROJETOS = 1;
+export const FORMATO_DE_PROJETOS = 2;
 
 export interface ProjetoGerado {
   id: string;
@@ -24,7 +25,16 @@ export function montarProjetosJson(projetos: ProjetoGerado[], projetoAtivoId: st
   return {
     versaoEsquema: FORMATO_DE_PROJETOS,
     projetoAtivoId,
-    projetos: projetos.map((p) => ({ id: p.id, nomeExibicao: p.nomeExibicao, cor: p.cor, pastas: [{ id: `${p.id}-pasta`, caminho: p.pasta }], config: {} })),
+    projetos: projetos.map((p) => ({
+      id: p.id,
+      nomeExibicao: p.nomeExibicao,
+      cor: p.cor,
+      aberto: true,
+      // Padrões do mockup aprovado, escritos aqui por extenso: o dado de teste não depende do código que o lê.
+      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null },
+      pastas: [{ id: `${p.id}-pasta`, caminho: p.pasta, ultimaChave: null }],
+      config: {},
+    })),
   };
 }
 
