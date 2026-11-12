@@ -10,43 +10,7 @@
   color: var(--texto);
 }
 
-/* Barra de título (.tb): 38 px, fundo --titulo-fundo (sem projeto, o neutro a 13 %, tokens.md). */
-.barra-de-titulo {
-  flex: none;
-  box-sizing: border-box;
-  height: var(--altura-titulo);
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-5);
-  padding: 0 0 0 var(--espaco-5);
-  background: var(--titulo-fundo);
-  border-bottom: 1px solid var(--linha);
-  white-space: nowrap;
-}
-.barra-de-titulo__icone {
-  display: block;
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-.barra-de-titulo__marca {
-  flex: none;
-  font-weight: var(--peso-forte);
-  letter-spacing: 0.01em;
-}
-.barra-de-titulo__separador {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  background: var(--linha);
-}
-.barra-de-titulo__projeto {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: var(--peso-medio);
-  color: var(--texto);
-}
+/* Barra de título (.tb): barra-de-titulo.css, com a BarraDeTitulo (tarefa 10). */
 
 .casca__corpo {
   flex: 1;

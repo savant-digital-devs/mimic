@@ -99,14 +99,14 @@ const vitest = (projeto, extras = [], { aceitaSemTeste = true } = {}) => () =>
 // `relatorio` escolhe o arquivo do relatório JSON (playwright.config.ts lê MIMIC_RELATORIO_PLAYWRIGHT): cada execução tem o seu.
 // Sem `--pass-with-no-tests`: se o Playwright não achar teste nenhum, a etapa falha. Os relatórios esperados também são
 // conferidos em `conferirPulados` (existem e têm teste aprovado).
-const playwright = (extras = [], relatorio = 'playwright.json') => () =>
-  rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras], { MIMIC_RELATORIO_PLAYWRIGHT: join(RELATORIOS, relatorio) });
+const playwright = (extras = [], relatorio = 'playwright.json', env = {}) => () =>
+  rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras], { ...env, MIMIC_RELATORIO_PLAYWRIGHT: join(RELATORIOS, relatorio) });
 
 const GRUPOS_REPETIDOS = ['terminal', 'observador', 'tempo'];
 
 /** Relatórios JSON do Playwright que esta verificação precisa ter gerado, cada um com pelo menos um teste aprovado (os das repetições, não). */
 function relatoriosEsperados() {
-  return ['playwright.json', 'playwright-desempenho.json'];
+  return ['playwright.json', 'playwright-desempenho.json', ...(entrega ? ['playwright-entrada-real.json'] : [])];
 }
 
 const etapas = [
@@ -122,6 +122,12 @@ const etapas = [
   { nome: 'ponta a ponta', executar: playwright(['--project=e2e']) },
   // A prova de carga (15 terminais, cerca de 3 minutos) roda sozinha, depois dos e2e, para os tempos medidos não se misturarem com outros testes.
   { nome: 'prova de carga dos terminais (desempenho)', executar: playwright(['--project=desempenho'], 'playwright-desempenho.json') },
+  // Entrada real do sistema (SendInput): só na entrega, com a máquina ociosa, depois dos e2e e da prova de carga (00-indice.md).
+  // O apoio confere, antes de cada entrada, que o Mimic está em primeiro plano e sob o ponto; se não estiver, o teste falha sem clicar.
+  // O projeto só existe com MIMIC_ENTRADA_REAL=1 (playwright.config.ts), que só esta etapa define (D-124).
+  ...(entrega
+    ? [{ nome: 'entrada real do sistema (máquina ociosa)', executar: playwright(['--project=entrada-real'], 'playwright-entrada-real.json', { MIMIC_ENTRADA_REAL: '1' }) }]
+    : []),
   { nome: 'artefato de uso diário', executar: vitest('artefato-diario') },
   { nome: 'testes pulados', executar: conferirPulados },
   ...(entrega

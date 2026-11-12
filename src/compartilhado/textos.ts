@@ -31,6 +31,8 @@ export const NOME_DO_APLICATIVO = 'Mimic';
 /** D-076 e R-06.12: o título da janela termina sempre em "Mimic". */
 export const tituloDaJanela = (projeto: string | null): string => (projeto === null ? NOME_DO_APLICATIVO : `${projeto} — ${NOME_DO_APLICATIVO}`);
 export const ABRIR_PROJETO = 'Abrir projeto';
+/** RG-5 e R-06.12: o Mimic iniciado como administrador mostra isto na barra de título. */
+export const ADMINISTRADOR = 'Administrador';
 export const FECHAR = 'Fechar';
 export const REGIAO_BARRA_DE_TITULO = 'Barra de título';
 export const REGIAO_PROJETOS = 'Projetos';

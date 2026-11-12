@@ -1,19 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import iconeDoMimic from '../../../recursos/icone/mimic.svg';
-import {
-  NOME_DO_APLICATIVO,
-  REGIAO_AREA_PRINCIPAL,
-  REGIAO_ARVORE,
-  REGIAO_BARRA_DE_STATUS,
-  REGIAO_BARRA_DE_TITULO,
-  REGIAO_PROJETOS,
-  tituloDaJanela,
-} from '../../compartilhado/textos';
+import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, REGIAO_BARRA_DE_STATUS, REGIAO_PROJETOS, tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { Avisos } from '../avisos/Avisos';
-import type { ProjetoNaBarra } from '../estado/contrato';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { BarraDeTitulo } from './BarraDeTitulo';
 import { BotaoAbrirProjeto } from './BotaoAbrirProjeto';
 import { TelaInicial } from './TelaInicial';
 import './casca.css';
@@ -78,7 +69,8 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
 
   return (
     <div className="casca">
-      <RegiaoDoTitulo ativo={ativo} />
+      {/* O seletor de visão entra na tarefa 12 (`seletor`). */}
+      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} />
       <div className="casca__corpo">
         <nav className="barra-de-projetos" aria-label={REGIAO_PROJETOS} data-regiao="barra-de-projetos">
           {/* A lista de projetos (ícones, Ctrl+1 a Ctrl+9) é da tarefa 11; "Configurações" entra na fatia 07 (D-104). */}
@@ -108,25 +100,5 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
       {caixaDeTeste}
       <Avisos />
     </div>
-  );
-}
-
-/**
- * A região da barra de título como no mockup (ícone, "Mimic" sempre visível, D-076, e o nome do projeto ativo). Os
- * controles da janela, o arrasto, o seletor de visão e o tingimento por `corDaBarraDeTitulo` são da tarefa 10, que troca
- * esta região por `BarraDeTitulo`.
- */
-function RegiaoDoTitulo({ ativo }: { ativo: ProjetoNaBarra | null }) {
-  return (
-    <header className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo">
-      <img className="barra-de-titulo__icone" src={iconeDoMimic} alt="" width={20} height={20} />
-      <span className="barra-de-titulo__marca">{NOME_DO_APLICATIVO}</span>
-      {ativo && (
-        <>
-          <span className="barra-de-titulo__separador" aria-hidden="true" />
-          <span className="barra-de-titulo__projeto">{ativo.nome}</span>
-        </>
-      )}
-    </header>
   );
 }

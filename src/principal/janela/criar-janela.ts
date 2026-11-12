@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, Menu, nativeImage, screen } from 'electron';
 import type { Janela } from '../dados/esquemas';
 import { posicaoVisivel } from '../dados/posicao-da-janela';
+import { sobreposicaoDaBarraDeTitulo } from './barra-de-titulo';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
@@ -44,7 +45,14 @@ export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
     minHeight: 500,
     title: 'Mimic',
     show: false,
-    autoHideMenuBar: true,
+    // Sem barra de menus visível, nem pelo Alt: o menu de desenvolvimento (artefato de teste e dev) só vale pelos atalhos.
+    // Com `autoHideMenuBar` o Alt mostraria a barra por baixo da barra de título própria e deslocaria a interface.
+    autoHideMenuBar: false,
+    // Barra de título própria (R-06.4, D-123): sem a moldura nativa em cima, com os controles do sistema (minimizar,
+    // maximizar, fechar e o menu de encaixe) desenhados sobre a área da interface. Começa neutra; o principal troca a cor
+    // pelo projeto ativo com `aplicarCorDaBarraDeTitulo`. Em tela cheia o Electron esconde a sobreposição.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: sobreposicaoDaBarraDeTitulo(null),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -57,6 +65,7 @@ export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
       devTools: ferramentasDeDesenvolvimento,
     },
   });
+  janela.setMenuBarVisibility(false);
   if (salvo?.maximizada) janela.maximize();
   janela.once('ready-to-show', () => janela.show());
 
