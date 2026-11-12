@@ -13,6 +13,11 @@ export interface OpcoesAbrirMimic {
    * casam com algum prefixo vão para o arquivo que a preparação global confere.
    */
   barradasEsperadas?: string[];
+  /**
+   * Prefixos de "diretiva endereço-bloqueado" (ex.: "script-src") de violações da política de conteúdo que o
+   * teste provoca de propósito. Só as demais reprovam a suíte.
+   */
+  violacoesEsperadas?: string[];
 }
 
 export interface MimicAberto {
@@ -20,7 +25,7 @@ export interface MimicAberto {
   janela: Page;
   pastaDados: string;
   requisicoesBarradas(): string[];
-  /** Mensagens de violação da política de conteúdo vistas no console da página. */
+  /** Violações da política de conteúdo (evento securitypolicyviolation) como "diretiva endereço", todas, esperadas ou não. */
   violacoesDePolitica(): string[];
   fechar(): Promise<void>;
 }
@@ -98,9 +103,13 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
     // O Playwright só se conecta depois de o Electron iniciar e a janela pode já ter começado a carregar:
     // não há como instalar o filtro antes do primeiro carregamento sem pôr gancho de teste no principal.
     // Recarrega, com o coletor de violações ligado, para que a página testada passe toda pelo filtro.
-    janela.on('console', (mensagem) => {
-      const texto = mensagem.text();
-      if (/Content Security Policy|Refused to /.test(texto)) violacoes.push(texto);
+    // Coleta pelo evento da própria página; a função exposta e o script de início valem para cada documento novo.
+    await janela.exposeFunction('__mimicViolacao', (texto: string) => violacoes.push(texto));
+    await janela.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (evento) => {
+        const registrar = (window as unknown as { __mimicViolacao?: (texto: string) => void }).__mimicViolacao;
+        registrar?.(`${evento.effectiveDirective} ${evento.blockedURI}`);
+      });
     });
     await janela.reload();
     await janela.waitForLoadState('load');
@@ -121,8 +130,10 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
       try {
         await app.close();
       } finally {
-        if (violacoes.length > 0) {
-          appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes })}\n`);
+        const politicaEsperada = opcoes.violacoesEsperadas ?? [];
+        const politicaInesperada = violacoes.filter((v) => !politicaEsperada.some((prefixo) => v.startsWith(prefixo)));
+        if (politicaInesperada.length > 0) {
+          appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes: politicaInesperada })}\n`);
         }
         const esperadas = opcoes.barradasEsperadas ?? [];
         const inesperadas = barradas.filter((url) => !esperadas.some((prefixo) => url.startsWith(prefixo)));

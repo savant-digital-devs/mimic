@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolverCaminhoDoBundle } from './protocolo-app';
+import { resolverCaminhoDoBundle } from './caminho-bundle';
 
 const raiz = resolve('C:/mimic/interface');
 

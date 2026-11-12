@@ -1,11 +1,9 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, Menu } from 'electron';
+import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
 const ferramentasDeDesenvolvimento = __MIMIC_TESTE__ || !app.isPackaged;
-
-// Em desenvolvimento o electron-vite serve a interface por esta variável; num build empacotado ela é ignorada.
-const enderecoDesenvolvimento = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
 
 export const RAIZ_DA_INTERFACE = join(__dirname, '../interface');
 
@@ -36,6 +34,9 @@ export function criarJanela(): BrowserWindow {
   });
   janela.once('ready-to-show', () => janela.show());
 
-  void janela.loadURL(enderecoDesenvolvimento ?? 'app://bundle/index.html');
+  janela.loadURL(enderecoDesenvolvimento() ?? 'app://bundle/index.html').catch((erro: unknown) => {
+    // Navegação interrompida (ERR_ABORTED) acontece ao fechar a janela durante a carga; o resto é falha real.
+    if ((erro as { code?: string }).code !== 'ERR_ABORTED') console.error('Falha ao carregar a interface:', erro);
+  });
   return janela;
 }

@@ -1,4 +1,5 @@
 import { app, type WebContents } from 'electron';
+import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 export interface ContagemDeBloqueios {
   navegacoes: number;
@@ -17,8 +18,13 @@ if (__MIMIC_TESTE__) {
 /** Na interface empacotada só o app://bundle/ é destino de navegação; em desenvolvimento, também o servidor do Vite. */
 function destinoPermitido(url: string): boolean {
   if (url.startsWith('app://bundle/')) return true;
-  const desenvolvimento = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
-  return desenvolvimento !== undefined && url.startsWith(desenvolvimento);
+  const desenvolvimento = enderecoDesenvolvimento();
+  if (desenvolvimento === undefined) return false;
+  try {
+    return new URL(url).origin === new URL(desenvolvimento).origin;
+  } catch {
+    return false;
+  }
 }
 
 const sessoesProtegidas = new WeakSet<object>();

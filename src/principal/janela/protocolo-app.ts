@@ -1,10 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { extname, resolve, sep } from 'node:path';
+import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { protocol, session } from 'electron';
+import { ESQUEMA, resolverCaminhoDoBundle } from './caminho-bundle';
 
-const ESQUEMA = 'app';
-const HOST = 'bundle';
 const MARCADOR_NONCE = '__MIMIC_NONCE__';
 
 const TIPOS: Record<string, string> = {
@@ -13,6 +12,7 @@ const TIPOS: Record<string, string> = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -38,36 +38,6 @@ export function politicaDeConteudo(nonce: string): string {
   ].join('; ');
 }
 
-/**
- * Converte um endereço `app://bundle/...` no caminho do arquivo dentro de `raiz`, ou devolve null se o
- * endereço não for do pacote ou tentar sair dele (subida de pasta, contrabarra, unidade, UNC, byte nulo).
- */
-export function resolverCaminhoDoBundle(raiz: string, url: string): string | null {
-  let endereco: URL;
-  try {
-    endereco = new URL(url);
-  } catch {
-    return null;
-  }
-  if (endereco.protocol !== `${ESQUEMA}:` || endereco.hostname !== HOST) return null;
-
-  let caminho: string;
-  try {
-    caminho = decodeURIComponent(endereco.pathname);
-  } catch {
-    return null;
-  }
-  if (caminho === '/') caminho = '/index.html';
-  if (!caminho.startsWith('/') || /[\\:\0]/.test(caminho)) return null;
-
-  const partes = caminho.slice(1).split('/');
-  if (partes.some((parte) => parte === '' || parte === '.' || parte === '..')) return null;
-
-  const base = resolve(raiz);
-  const alvo = resolve(base, ...partes);
-  return alvo.startsWith(base + sep) ? alvo : null;
-}
-
 /** Declara o esquema app:// como padrão e seguro. Tem de rodar antes do evento `ready`. */
 export function declararEsquemaApp(): void {
   protocol.registerSchemesAsPrivileged([
@@ -91,24 +61,31 @@ function leitorDoPacote(): Electron.Session {
   return session.fromPartition('mimic-leitura-do-pacote');
 }
 
-/** Serve `raiz` em app://bundle/. A página inicial leva um nonce novo a cada carga (meta `mimic-nonce`). */
+function naoEncontrado(nonce: string, status = 404): Response {
+  const cabecalho = cabecalhos('.txt', nonce);
+  return new Response('Não encontrado', { status, headers: cabecalho });
+}
+/** Serve a pasta do pacote em app://bundle/. A página inicial leva um nonce novo a cada carga (meta mimic-nonce). */
 export function registrarProtocoloApp(raiz: string): void {
   protocol.handle(ESQUEMA, async (pedido) => {
-    const caminho = resolverCaminhoDoBundle(raiz, pedido.url);
-    if (caminho === null) return new Response('Não encontrado', { status: 404 });
-
     const nonce = randomBytes(16).toString('base64');
+    if (pedido.method !== 'GET' && pedido.method !== 'HEAD') return naoEncontrado(nonce, 405);
+
+    const caminho = resolverCaminhoDoBundle(raiz, pedido.url);
+    // Sem extensão = pasta (o pacote só tem arquivos com extensão): nunca lista diretório.
+    if (caminho === null || extname(caminho) === '') return naoEncontrado(nonce);
+
     try {
       const arquivo = await leitorDoPacote().fetch(pathToFileURL(caminho).href, { bypassCustomProtocolHandlers: true });
-      if (!arquivo.ok) return new Response('Não encontrado', { status: 404 });
+      if (!arquivo.ok) return naoEncontrado(nonce);
       const cabecalho = cabecalhos(caminho, nonce);
       if (extname(caminho).toLowerCase() === '.html') {
         const texto = (await arquivo.text()).replaceAll(MARCADOR_NONCE, nonce);
-        return new Response(texto, { status: 200, headers: cabecalho });
+        return new Response(pedido.method === 'HEAD' ? null : texto, { status: 200, headers: cabecalho });
       }
-      return new Response(arquivo.body, { status: 200, headers: cabecalho });
+      return new Response(pedido.method === 'HEAD' ? null : arquivo.body, { status: 200, headers: cabecalho });
     } catch {
-      return new Response('Não encontrado', { status: 404 });
+      return naoEncontrado(nonce);
     }
   });
 }
