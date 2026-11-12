@@ -26,7 +26,7 @@ test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async (
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     expect(JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8'))).toEqual(copia);
-    expect(eventosDoLog(pasta, 'dados.aviso')).toMatchObject([{ arquivo: 'projetos', aviso: 'recuperado' }]);
+    expect(eventosDoLog(pasta, 'dados.aviso')).toMatchObject([{ operacao: 'projetos', estado: 'recuperado' }]);
   } finally {
     await mimic.fechar();
     apagar();
@@ -61,7 +61,7 @@ test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o 
   try {
     for (const nome of ['projetos.json', 'configuracoes.json', 'janela.json']) expect(readFileSync(join(dados, nome), 'utf8')).toBe(original);
     expect(readdirSync(dados).sort()).toEqual(['configuracoes.json', 'janela.json', 'projetos.json']);
-    expect(eventosDoLog(pasta, 'dados.aviso').map((l) => l.aviso)).toEqual(['versao-mais-nova', 'versao-mais-nova', 'versao-mais-nova']);
+    expect(eventosDoLog(pasta, 'dados.aviso').map((l) => l.estado)).toEqual(['versao-mais-nova', 'versao-mais-nova', 'versao-mais-nova']);
   } finally {
     apagar();
   }

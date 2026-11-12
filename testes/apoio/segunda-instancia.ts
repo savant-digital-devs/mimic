@@ -39,7 +39,7 @@ export async function iniciarSegundaInstancia(mimic: MimicAberto, argumentos: st
   return { pid: filho.pid, saiu };
 }
 
-/** Linhas do log do Mimic (`<dados>\logs\mimic.log`) cujo evento é `evento`. */
+/** Linhas do log do Mimic (`<dados>\logs\mimic.log`) cujo `codigo` é `evento`. */
 export function eventosDoLog(pastaDados: string, evento: string): Record<string, unknown>[] {
   const arquivo = join(pastaDados, 'logs', 'mimic.log');
   if (!existsSync(arquivo)) return [];
@@ -47,7 +47,7 @@ export function eventosDoLog(pastaDados: string, evento: string): Record<string,
     .split('\n')
     .filter((linha) => linha.trim() !== '')
     .map((linha) => JSON.parse(linha) as Record<string, unknown>)
-    .filter((linha) => linha.evento === evento);
+    .filter((linha) => linha.codigo === evento);
 }
 
 /** Amostra a porta enquanto a segunda instância vive. Verdadeiro se em algum momento houve escuta nela. */

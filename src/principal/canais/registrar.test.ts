@@ -33,7 +33,7 @@ function montar(opcoes: { remetenteValido?: (e: EventoDoIpc) => boolean; alvos?:
   const registro = criarRegistro({
     ipc: { handle: (nome, ouvinte) => void registrados.push({ nome, ouvinte }) },
     remetenteValido: opcoes.remetenteValido ?? ((e) => e.senderFrame?.parent === null && e.senderFrame.url.startsWith('app://bundle/')),
-    registrarLog: (nivel, evento, dados) => void logs.push({ nivel, evento, dados }),
+    registrarLog: ({ nivel, codigo, dados }) => void logs.push({ nivel, evento: codigo, dados: dados ?? {} }),
     alvosDeEvento: () => opcoes.alvos ?? [],
   });
   const chamar = (nome: string, entrada: unknown, evento: EventoDoIpc = eventoDe()) => {
@@ -165,7 +165,7 @@ describe('registrarCanal: tratador', () => {
     expect(JSON.stringify(logs)).not.toContain(SEGREDO);
     expect(JSON.stringify(logs)).not.toContain('segredo.txt');
     const registrado = logs.find((l) => l.evento === 'canal.excecao');
-    expect(registrado).toMatchObject({ nivel: 'erro', dados: { canal: 'teste.eco', nome: 'Error', codigo: 'EACCES' } });
+    expect(registrado).toMatchObject({ nivel: 'erro', dados: { canal: 'teste.eco', estado: 'Error EACCES' } });
   });
 
   it('rejeição assíncrona do tratador também vira INESPERADO', async () => {

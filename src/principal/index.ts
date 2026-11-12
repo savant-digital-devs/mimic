@@ -1,14 +1,13 @@
 import './seguranca/recusar-depuracao';
 import { app } from 'electron';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
-import { registrar as registrarNoLog } from './arquivos/registro-minimo';
 import { instalarCanais } from './canais/instalar';
 import { criarRegistroDoPrincipal } from './canais/principal';
 import { lerProjetosDeTeste } from './canais/projetos-de-teste';
 import { abrirDadosDoMimic } from './dados/dados-do-mimic';
 import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
-import { iniciarLog } from './log/log';
+import { iniciarLog, registrar } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
@@ -23,7 +22,7 @@ const pastaDados = prepararPastaDeDados();
 iniciarLog(pastaDados);
 
 // A trava é por pasta de dados, pedida antes de ler qualquer dado. A segunda instância sai sem abrir nada.
-const instanciaDona = pedirInstanciaUnica(() => registrarNoLog(pastaDados, 'info', 'instancia.foco_pedido'));
+const instanciaDona = pedirInstanciaUnica(() => registrar({ nivel: 'info', origem: 'instancia', codigo: 'instancia.foco_pedido' }));
 if (!instanciaDona) app.exit(0);
 
 // Identificador próprio do aplicativo: a barra de tarefas agrupa as janelas e usa o ícone do Mimic, não o do Electron.
@@ -35,8 +34,8 @@ instalarBloqueios();
 if (instanciaDona) void app.whenReady().then(async () => {
   const dados = await abrirDadosDoMimic(pastaDados, {
     // Só o nome do arquivo e o aviso vão ao log, nunca o conteúdo.
-    aoAvisar: (arquivo, aviso) => registrarNoLog(pastaDados, 'erro', 'dados.aviso', { arquivo, aviso }),
-    aoFalharGravacao: (arquivo, motivo) => registrarNoLog(pastaDados, 'erro', 'dados.falha_de_gravacao', { arquivo, motivo }),
+    aoAvisar: (arquivo, aviso) => registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.aviso', dados: { operacao: arquivo, estado: aviso } }),
+    aoFalharGravacao: (arquivo, motivo) => registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.falha_de_gravacao', dados: { operacao: arquivo, estado: motivo } }),
   });
   // Grava o que estiver pendente antes de sair.
   let dadosGravados = false;
@@ -46,7 +45,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     dadosGravados = true;
     void dados.descarregar().finally(() => app.quit());
   });
-  testeDeFumacaDosNativos(app.getPath('userData'));
+  testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   const supervisor = new Supervisor({
     pastaDados: app.getPath('userData'),
@@ -56,8 +55,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   });
   supervisor.instalarEncerramento(app);
   // O detalhe das falhas de disco (só o código do contrato e o errno) vai para o log; a interface nunca o vê.
-  aoFalharDeDisco(({ codigo, errno }) => registrarNoLog(app.getPath('userData'), 'erro', 'arquivos.falha_de_disco', { codigo, errno }));
-  instalarCanais(criarRegistroDoPrincipal(app.getPath('userData')), {
+  aoFalharDeDisco(({ codigo, errno }) => registrar({ nivel: 'erro', origem: 'arquivos', codigo: 'arquivos.falha_de_disco', dados: { estado: `${codigo} ${errno}` } }));
+  instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
     supervisor,
     contagemDeBarradas: () => {

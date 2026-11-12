@@ -27,8 +27,6 @@ const cortar = (valor: string | number): string | number => (typeof valor === 's
 export interface Log {
   registrar(evento: EventoDeLog): void;
   registrarErro(origem: string, codigo: string, erro: unknown): void;
-  /** Só para os chamadores antigos (`arquivos/registro-minimo`): campo `evento` e dados livres, com o mesmo corte e a mesma rotação. */
-  registrarLegado(nivel: 'info' | 'erro', evento: string, dados: Record<string, string | number | boolean>): void;
 }
 
 export function criarLog(pastaDados: string): Log {
@@ -89,16 +87,15 @@ export function criarLog(pastaDados: string): Log {
       const codigoDoErro = typeof (erro as { code?: unknown } | null)?.code === 'string' ? (erro as { code: string }).code : undefined;
       gravar({ nivel: 'erro', origem: cortar(origem), codigo: cortar(codigo), estado: cortar([nome, codigoDoErro].filter(Boolean).join(' ')) });
     },
-    registrarLegado(nivel, evento, dados) {
-      const cortados = Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, typeof v === 'string' ? cortar(v) : v]));
-      gravar({ nivel, evento, ...cortados });
-    },
   };
 }
 
 let ativo: Log | undefined;
 
-/** Aponta o log do processo para a pasta de dados. Chamado uma vez, logo depois de `prepararPastaDeDados`. */
+/**
+ * Aponta o log do processo para a pasta de dados. Chamado uma vez, logo depois de `prepararPastaDeDados`. Todo caminho de
+ * escrita de produção usa esta única instância (um cache de tamanho só); `criarLog` direto é para teste.
+ */
 export function iniciarLog(pastaDados: string): void {
   ativo = criarLog(pastaDados);
 }

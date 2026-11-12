@@ -3,7 +3,7 @@ export interface CopiaAberta {
   pid: number | undefined;
   abriu: boolean;
   titulo: string | undefined;
-  nativos: { nodePty: string; parcelWatcher: string } | undefined;
+  nativos: { codigo: string; versao: string } | undefined;
   tempoMs: number;
   saiu: { codigo: number | null } | undefined;
   erroDeInicio: string | undefined;

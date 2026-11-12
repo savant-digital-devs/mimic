@@ -60,7 +60,7 @@ describe('CA-G.12: a ponte de teste não existe no artefato de uso diário', () 
     try {
       expect(copia.abriu).toBe(true);
       expect(copia.titulo).toBe('Mimic');
-      expect(lerLog(doArquivo).some((linha) => linha.evento === 'nativos.carregados')).toBe(true);
+      expect(lerLog(doArquivo).some((linha) => linha.codigo === 'nativos.carregados')).toBe(true);
     } finally {
       await copia.fechar();
     }
