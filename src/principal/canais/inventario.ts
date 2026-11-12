@@ -120,7 +120,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map() });
+  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

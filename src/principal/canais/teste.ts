@@ -2,8 +2,9 @@
 // No produto criar e encerrar terminal é só do principal (R-05.15). Este módulo só é importado sob `if (__MIMIC_TESTE__)`
 // e some do build de uso diário.
 import { definirCanaisDeTeste } from '../../compartilhado/canais-teste';
-import { falha, ok } from '../../compartilhado/erros';
+import { falha, ok, type Resultado } from '../../compartilhado/erros';
 import { lerNoProjeto } from '../arquivos/operacoes';
+import type { ControleDoSistemaDeTeste } from '../sistema/sistema-de-teste';
 import { PROJETO_PROVISORIO } from '../terminais/ipc';
 import type { Supervisor } from '../terminais/supervisor';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -13,9 +14,11 @@ export interface DependenciasDeTeste {
   supervisor: Supervisor;
   contagemDeBarradas(): number;
   projetos: ProjetosDeTeste;
+  /** O controle do Sistema de teste (seletor de pasta, chamadas); ausente fora do artefato de teste. */
+  controleDoSistema?: ControleDoSistemaDeTeste | undefined;
 }
 
-export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeBarradas, projetos }: DependenciasDeTeste): void {
+export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeBarradas, projetos, controleDoSistema }: DependenciasDeTeste): void {
   const canais = definirCanaisDeTeste();
 
   registro.registrarCanal(canais.lerRelativo, async ({ projetoId, pastaId, relativo }) => {
@@ -39,6 +42,13 @@ export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeB
     await supervisor.encerrar(terminalId);
     return ok(null);
   });
+
+  // Controle do Sistema de teste: quem escolhe a pasta é o teste. Sem o controle (não deveria ocorrer no artefato de teste), falha.
+  const comControle = <T>(usar: (controle: ControleDoSistemaDeTeste) => T): Resultado<T> => (controleDoSistema ? ok(usar(controleDoSistema)) : falha('INESPERADO'));
+  registro.registrarCanal(canais.sistemaProximaPasta, ({ caminho }) => comControle((c) => (c.proximaPasta(caminho), null)));
+  registro.registrarCanal(canais.sistemaSegurarSeletor, () => comControle((c) => (c.segurarSeletor(), null)));
+  registro.registrarCanal(canais.sistemaLiberarSeletor, ({ caminho }) => comControle((c) => (c.liberarSeletor(caminho), null)));
+  registro.registrarCanal(canais.sistemaChamadas, () => comControle((c) => ({ chamadas: c.chamadas() })));
 
   registro.registrarCanal(canais.barradas, () => ok({ total: contagemDeBarradas() }));
 }
