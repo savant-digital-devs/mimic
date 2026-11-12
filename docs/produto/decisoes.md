@@ -1139,3 +1139,13 @@ Alternativas descartadas: cortar a revisão por tarefa → erros se acumulam at�
 Consequências: regressão cruzada entre tarefas só aparece na verificação do fim da fatia; o fechamento da fatia pode exigir uma rodada de correção maior.
 Custo de reverter: nenhum.
 Status: vigente
+
+## D-115 — Campos descartados do armazém e carga saneada antes da primeira gravação
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: tarefa 5 do plano 03 (I4, I6). O plano manda o `Armazem` devolver os caminhos em que o valor lido difere do resultado do esquema e a carga sanear `projetos.json`, mas não diz como contar campo ausente, como achar o elemento tirado de uma lista nem em que momento o saneamento chega ao disco.
+Decisão: (1) Campo ausente no arquivo e preenchido pelo padrão do esquema não entra em `descartados` (nada do disco foi perdido; `ultimaChave` é opcional pela D-107). (2) Elemento tirado de lista aparece pelo índice lido (`projetos[1]`); para achá-lo, cada elemento do resultado casa com o primeiro do arquivo, dentro da folga de tirados (no máximo 64 à frente), que for igual a ele, senão com o de mesmo `id`, senão com o próximo; os seguintes não são acusados. Nome de campo que não é identificador simples de até 64 caracteres entra como `?`; valores nunca entram. Os caminhos que `sanearProjetos` acrescenta usam o índice da lista já lida pelo esquema. (3) O `Armazem` aceita a opção `sanear`, aplicada depois do esquema e antes de decidir se regrava; `projetos.json` a usa com `sanearProjetos`, então nome de 1 MB, cor nula de aberto e conflitos já saem corrigidos na primeira gravação, no arquivo e no `.bak`. O serviço (tarefa 7) aplica `sanearProjetos` de novo sem efeito e trata a pasta de dados do Mimic. (4) Recuperar de um `.bak` de versão anterior guarda antes a cópia `<base>.v<N>.json` desse `.bak`, como na migração direta; sem ela nada é gravado.
+Alternativas descartadas: acusar campo ausente → todo arquivo antigo daria o aviso de descartados sem ter perdido nada; comparar listas posição a posição → um elemento tirado acusaria todos os seguintes; sanear só no serviço → o arquivo e o `.bak` ficariam com o nome de 1 MB até a próxima alteração; recuperar de `.bak` antigo sem cópia → a regravação do `.bak` apagaria a única versão anterior.
+Consequências: o casamento de listas é heurístico; num caso raro (dois elementos sem `id` e diferentes do resultado, ou mais de 64 inválidos seguidos) pode acusar o índice vizinho, mas a lista acusada nunca fica vazia quando algo foi tirado.
+Custo de reverter: baixo — a comparação e a opção `sanear` ficam no `Armazem`, atrás de `ler()`.
+Status: vigente

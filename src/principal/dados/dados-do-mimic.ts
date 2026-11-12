@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { Armazem, type AvisoDoArmazem } from './armazem';
+import { saneamentoNaLeitura } from './carga-de-projetos';
 import { ConfiguracoesPadrao, EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos, JanelaPadrao, ProjetosPadrao, type Configuracoes, type Janela, type Projetos } from './esquemas';
 import { MIGRACOES_CONFIGURACOES, MIGRACOES_JANELA, MIGRACOES_PROJETOS, VERSAO_CONFIGURACOES, VERSAO_JANELA, VERSAO_PROJETOS } from './migracoes';
 import { pastaDosArquivosDoProduto } from './pasta-dados';
@@ -9,8 +10,10 @@ export interface DadosDoMimic {
   projetos: Armazem<Projetos>;
   configuracoes: Armazem<Configuracoes>;
   janela: Armazem<Janela>;
-  /** Valores lidos na partida. */
+  /** Valores lidos na partida; `projetos` já passou por `sanearProjetos`. */
   inicial: { projetos: Projetos; configuracoes: Configuracoes; janela: Janela };
+  /** Caminhos descartados na leitura de cada arquivo (do esquema e, em projetos, da carga saneada); só caminhos, nunca valores. */
+  descartados: { projetos: string[]; configuracoes: string[]; janela: string[] };
   /** Grava o que estiver pendente. */
   descarregar(): Promise<void>;
 }
@@ -24,7 +27,7 @@ export interface OuvintesDeDados {
 /** Abre os três arquivos do produto em `<dados>\dados\`. */
 export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDeDados): Promise<DadosDoMimic> {
   const pasta = pastaDosArquivosDoProduto(pastaDados);
-  const projetos = new Armazem(join(pasta, 'projetos.json'), EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, MIGRACOES_PROJETOS);
+  const projetos = new Armazem(join(pasta, 'projetos.json'), EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, MIGRACOES_PROJETOS, { sanear: saneamentoNaLeitura });
   const configuracoes = new Armazem(join(pasta, 'configuracoes.json'), EsquemaConfiguracoes, ConfiguracoesPadrao, VERSAO_CONFIGURACOES, MIGRACOES_CONFIGURACOES);
   const janela = new Armazem(join(pasta, 'janela.json'), EsquemaJanela, JanelaPadrao, VERSAO_JANELA, MIGRACOES_JANELA);
 
@@ -44,6 +47,7 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
     configuracoes,
     janela,
     inicial: { projetos: p.valor, configuracoes: c.valor, janela: j.valor },
+    descartados: { projetos: p.descartados, configuracoes: c.descartados, janela: j.descartados },
     async descarregar() {
       await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar()]);
     },

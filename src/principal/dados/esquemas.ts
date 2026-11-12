@@ -1,6 +1,7 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
+import { EsquemaInterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
 
 // Esquemas dos arquivos do Mimic. Dados vindos do disco são hostis até prova em contrário: cada campo inválido volta ao seu
 // padrão (`.catch`) e os demais ficam; elementos de lista sem conserto são descartados. Campo desconhecido é preservado
@@ -32,12 +33,25 @@ const caminhoDePasta = z
     return win32.parse(normalizado).root !== normalizado;
   });
 
-const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta });
+/** D-107: chave canônica da última verificação disponível da pasta; ausente ou inválida, `null`. Só no arquivo, nunca no log. */
+const ultimaChave = z
+  .string()
+  .min(1)
+  .max(32767)
+  .refine((chave) => !chave.includes('\0'))
+  .nullable()
+  .catch(null);
 
+const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave });
+
+// Formato 2. `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
+// `cor` nula = sem cor; a carga aplica a regra única da cor aos abertos. Fechado e removido ficam `aberto: false` (D-064).
 const Projeto = z.looseObject({
   id: identificador,
-  nomeExibicao: z.string().min(1).max(200).catch('Projeto'),
-  cor: z.enum(CORES_DE_PROJETO).catch('c1'),
+  nomeExibicao: z.string().catch(''),
+  cor: z.enum(CORES_DE_PROJETO).nullable().catch(null),
+  aberto: z.boolean().catch(true),
+  interface: EsquemaInterfaceDoProjeto,
   pastas: listaTolerante(Pasta),
   config: z.record(z.string(), z.unknown()).catch({}),
 });
@@ -48,7 +62,8 @@ export const EsquemaProjetos = z.looseObject({
   projetos: listaTolerante(Projeto),
 });
 export type Projetos = z.infer<typeof EsquemaProjetos>;
-export const ProjetosPadrao: Projetos = { versaoEsquema: 1, projetoAtivoId: null, projetos: [] };
+export type ProjetoGravado = Projetos['projetos'][number];
+export const ProjetosPadrao: Projetos = { versaoEsquema: 2, projetoAtivoId: null, projetos: [] };
 
 export const EsquemaConfiguracoes = z.looseObject({
   versaoEsquema: z.number().int(),

@@ -1,11 +1,37 @@
-// Migrações dos arquivos do Mimic. A chave N é a migração da versão N para a N+1; todos os arquivos estão na versão 1,
-// então ainda não há nenhuma. Quando um formato mudar: suba a versão, escreva a migração e o teste a partir da anterior.
+import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
+
+// Migrações dos arquivos do Mimic. A chave N é a migração da versão N para a N+1. Quando um formato mudar: suba a versão,
+// escreva a migração e o teste a partir de cada versão anterior. A migração só acrescenta e renomeia; validar é do esquema, e o
+// armazém guarda a cópia `<base>.v<N>.json` antes de gravar o resultado.
 export type Migracoes = Record<number, (antigo: unknown) => unknown>;
 
-export const VERSAO_PROJETOS = 1;
+export const VERSAO_PROJETOS = 2;
 export const VERSAO_CONFIGURACOES = 1;
 export const VERSAO_JANELA = 1;
 
-export const MIGRACOES_PROJETOS: Migracoes = {};
+const eObjeto = (valor: unknown): valor is Record<string, unknown> => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+
+/** Aplica `fn` a cada elemento objeto da lista; o que não é lista ou não é objeto passa como veio (o esquema decide). */
+const cadaObjeto = (lista: unknown, fn: (item: Record<string, unknown>) => Record<string, unknown>): unknown =>
+  Array.isArray(lista) ? lista.map((item) => (eObjeto(item) ? fn(item) : item)) : lista;
+
+/**
+ * Projetos 1 → 2: todo projeto da versão 1 estava na barra, então fica `aberto: true`; ganha a interface padrão do mockup; cada
+ * pasta ganha `ultimaChave: null` (D-107), preenchida na próxima verificação. Campo desconhecido é preservado.
+ */
+function projetosDe1Para2(antigo: unknown): unknown {
+  if (!eObjeto(antigo)) return antigo;
+  return {
+    ...antigo,
+    projetos: cadaObjeto(antigo.projetos, (projeto) => ({
+      ...projeto,
+      aberto: true,
+      interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore } },
+      ...(Array.isArray(projeto.pastas) ? { pastas: cadaObjeto(projeto.pastas, (pasta) => ({ ...pasta, ultimaChave: null })) } : {}),
+    })),
+  };
+}
+
+export const MIGRACOES_PROJETOS: Migracoes = { 1: projetosDe1Para2 };
 export const MIGRACOES_CONFIGURACOES: Migracoes = {};
 export const MIGRACOES_JANELA: Migracoes = {};

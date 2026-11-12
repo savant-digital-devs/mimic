@@ -3,7 +3,9 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSyn
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { sanearProjetos } from '../../src/principal/dados/carga-de-projetos';
 import { EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos } from '../../src/principal/dados/esquemas';
+import { VERSAO_PROJETOS } from '../../src/principal/dados/migracoes';
 import { ARQUIVO_NAO_GERADO, ARQUIVOS_DE_ICONE, ARQUIVOS_DE_LINGUAGEM, NOMES_HOSTIS, NOMES_INVISIVEIS, PASTAS_BASICO, segmentosDoCaminhoLongo } from '../dados/gerar.mjs';
 import { criarDadosDoMimic, FORMATO_DE_PROJETOS, type CenarioDeDados } from '../apoio/dados-do-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
@@ -164,12 +166,17 @@ describe('criarDadosDoMimic', () => {
     return { pastaDados, pastas };
   }
 
-  it.each(cenarios.filter((c) => c !== 'corrompido'))('%s passa no esquema atual de projetos', async (cenario) => {
+  it('o formato gerado é o formato atual do código', () => {
+    expect(FORMATO_DE_PROJETOS).toBe(VERSAO_PROJETOS);
+  });
+
+  it.each(cenarios.filter((c) => c !== 'corrompido'))('%s passa no esquema atual de projetos sem nada descartado, preenchido nem saneado', async (cenario) => {
     const { pastaDados } = await gerar(cenario);
     const bruto = ler(pastaDados, 'projetos.json') as { projetos: unknown[] };
     const lido = EsquemaProjetos.parse(bruto);
     expect(lido.versaoEsquema).toBe(FORMATO_DE_PROJETOS);
-    expect(lido.projetos).toHaveLength(bruto.projetos.length);
+    expect(lido).toEqual(bruto);
+    expect(sanearProjetos(lido, [])).toMatchObject({ descartados: [], mudou: false });
   });
 
   it('vazio não tem projeto nenhum', async () => {

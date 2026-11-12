@@ -1,36 +1,92 @@
 import { describe, expect, it } from 'vitest';
+import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
 import { ConfiguracoesPadrao, EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos, JanelaPadrao, ProjetosPadrao } from './esquemas';
 
-const projeto = { id: 'p1', nomeExibicao: 'Meu', cor: 'c3', pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo' }], config: {} };
+const interfaceGravada = { visao: 'dividir', arvore: { editor: true, terminal: true, dividir: false }, divisoria: 0.4 };
+const projeto = {
+  id: 'p1',
+  nomeExibicao: 'Meu',
+  cor: 'c3',
+  aberto: true,
+  interface: interfaceGravada,
+  pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: 'c:\\users\\x\\codigo' }],
+  config: {},
+};
+const ler = (p: object) => EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [p] }).projetos[0];
 
-describe('esquema de projetos', () => {
-  it('aceita um projeto válido e preserva campo desconhecido', () => {
-    const lido = EsquemaProjetos.parse({ versaoEsquema: 1, projetoAtivoId: 'p1', projetos: [{ ...projeto, futuro: 1 }] });
-    expect(lido.projetos[0]).toMatchObject({ ...projeto, futuro: 1 });
+describe('esquema de projetos (formato 2)', () => {
+  it('aceita um projeto válido sem mudar nada e preserva campo desconhecido', () => {
+    const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [{ ...projeto, futuro: 1 }] });
+    expect(lido.projetos[0]).toEqual({ ...projeto, futuro: 1 });
   });
 
-  it.each(['red;background:url(x)', 'c9', 7, null])('cor hostil %j volta ao padrão e o resto do projeto fica', (cor) => {
-    const lido = EsquemaProjetos.parse({ versaoEsquema: 1, projetoAtivoId: null, projetos: [{ ...projeto, cor }] });
-    expect(lido.projetos[0]).toMatchObject({ id: 'p1', nomeExibicao: 'Meu', cor: 'c1' });
+  it.each(['red;background:url(x)', 'c9', 7, ''])('cor hostil %j vira null e os demais campos do projeto ficam', (cor) => {
+    expect(ler({ ...projeto, cor })).toEqual({ ...projeto, cor: null });
   });
 
-  it('nome de 1 MB volta ao padrão', () => {
-    const lido = EsquemaProjetos.parse({ versaoEsquema: 1, projetoAtivoId: null, projetos: [{ ...projeto, nomeExibicao: 'x'.repeat(1024 * 1024) }] });
-    expect(lido.projetos[0]?.nomeExibicao).toBe('Projeto');
+  it('cor null é aceita (projeto fechado guarda a cor que tiver)', () => {
+    expect(ler({ ...projeto, cor: null })?.cor).toBeNull();
   });
 
-  it.each(['C:\\', 'c:/', '\\\\servidor\\compartilhamento\\', 'relativo\\pasta', 'C:', '', 'C:\\a\0b'])('pasta com caminho %j é descartada', (caminho) => {
-    const lido = EsquemaProjetos.parse({ versaoEsquema: 1, projetoAtivoId: null, projetos: [{ ...projeto, pastas: [{ id: 'f1', caminho }, projeto.pastas[0]] }] });
+  it('nome que não é texto vira texto vazio (a carga aplica nomeSeguro); nome longo passa como veio', () => {
+    expect(ler({ ...projeto, nomeExibicao: 42 })?.nomeExibicao).toBe('');
+    expect(ler({ ...projeto, nomeExibicao: 'x'.repeat(1024 * 1024) })?.nomeExibicao).toHaveLength(1024 * 1024);
+  });
+
+  it('projeto sem "aberto" lê como aberto; "aberto" que não é booleano também', () => {
+    const semAberto: Record<string, unknown> = { ...projeto };
+    delete semAberto.aberto;
+    expect(ler(semAberto)?.aberto).toBe(true);
+    expect(ler({ ...projeto, aberto: 'nao' })?.aberto).toBe(true);
+    expect(ler({ ...projeto, aberto: false })?.aberto).toBe(false);
+  });
+
+  it('visao "x" volta a editor e a árvore lida fica', () => {
+    expect(ler({ ...projeto, interface: { ...interfaceGravada, visao: 'x' } })?.interface).toEqual({ ...interfaceGravada, visao: 'editor' });
+  });
+
+  it('cada campo da árvore inválido volta ao seu padrão e os outros ficam (arvore.terminal lido fica)', () => {
+    const lido = ler({ ...projeto, interface: { ...interfaceGravada, arvore: { editor: 'sim', terminal: true, dividir: 3 } } });
+    expect(lido?.interface.arvore).toEqual({ editor: true, terminal: true, dividir: false });
+  });
+
+  it.each([-5, 3, 0, 1, 0.04, 0.96, '0.5'])('divisoria %j fora de 0,05 a 0,95 vira null', (divisoria) => {
+    expect(ler({ ...projeto, interface: { ...interfaceGravada, divisoria } })?.interface).toEqual({ ...interfaceGravada, divisoria: null });
+  });
+
+  it.each([0.05, 0.5, 0.95])('divisoria %j fica', (divisoria) => {
+    expect(ler({ ...projeto, interface: { ...interfaceGravada, divisoria } })?.interface.divisoria).toBe(divisoria);
+  });
+
+  it.each([undefined, null, 'x', [], 5])('interface %j vira a padrão do mockup', (valor) => {
+    expect(ler({ ...projeto, interface: valor })?.interface).toEqual(INTERFACE_PADRAO);
+  });
+
+  it('a interface padrão é a do mockup aprovado', () => {
+    expect(INTERFACE_PADRAO).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null });
+  });
+
+  it('pasta sem ultimaChave lê null e o caminho fica', () => {
+    expect(ler({ ...projeto, pastas: [{ id: 'f1', caminho: 'C:\\a\\b' }] })?.pastas).toEqual([{ id: 'f1', caminho: 'C:\\a\\b', ultimaChave: null }]);
+  });
+
+  it.each([7, '', 'a\u0000b', 'x'.repeat(40000)])('ultimaChave inválida %# vira null e a pasta fica', (ultimaChave) => {
+    expect(ler({ ...projeto, pastas: [{ id: 'f1', caminho: 'C:\\a\\b', ultimaChave }] })?.pastas).toEqual([{ id: 'f1', caminho: 'C:\\a\\b', ultimaChave: null }]);
+  });
+
+  it.each(['C:\\', 'c:/', '\\\\servidor\\compartilhamento\\', 'relativo\\pasta', 'C:', '', 'C:\\a\u0000b'])('pasta com caminho %j é descartada', (caminho) => {
+    const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [{ ...projeto, pastas: [{ id: 'f1', caminho }, projeto.pastas[0]] }] });
     expect(lido.projetos[0]?.pastas).toEqual([projeto.pastas[0]]);
   });
 
   it('projeto sem id utilizável é descartado e os outros ficam', () => {
-    const lido = EsquemaProjetos.parse({ versaoEsquema: 1, projetoAtivoId: null, projetos: [{ ...projeto, id: '../x' }, 5, projeto] });
+    const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [{ ...projeto, id: '../x' }, 5, projeto] });
     expect(lido.projetos.map((p) => p.id)).toEqual(['p1']);
   });
 
-  it('o padrão é válido', () => {
+  it('o padrão é válido e está no formato 2', () => {
     expect(EsquemaProjetos.parse(ProjetosPadrao)).toEqual(ProjetosPadrao);
+    expect(ProjetosPadrao.versaoEsquema).toBe(2);
   });
 });
 
