@@ -21,6 +21,8 @@ const FASE_MINIMIZADA_MS = 60_000;
 const LIMITE_TROCA_MS = 200;
 const LIMITE_TECLA_MS = 50;
 const MIB = 1024 * 1024;
+/** Prazo para uma rajada de ~3 MiB (acima do limite de 1 MiB da contrapressão) ser confirmada com a janela minimizada. */
+const PRAZO_DA_RAJADA_MINIMIZADA_MS = 15_000;
 
 test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimizado e memória', async () => {
   test.setTimeout(600_000);
@@ -69,7 +71,16 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
     await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.minimize());
     expect(await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMinimized())).toBe(true);
     const linhasAntes = await Promise.all(ids.map((id) => janela.evaluate((i) => window.mimicTeste!.lacunasDoTerminal(i).ultima, id)));
-    await janela.waitForTimeout(FASE_MINIMIZADA_MS);
+    // Rajada acima de 1 MiB num terminal, com a janela minimizada: a contrapressão pausa o pty e só retoma quando o xterm
+    // confirma a leitura (`consumido`). Com a limitação de segundo plano ligada, os temporizadores do xterm atrasam e isto estoura o prazo.
+    const caracteresAntes = await janela.evaluate((i) => window.mimicTeste!.lacunasDoTerminal(i).caracteres, ids[0]!);
+    const inicioDaRajada = Date.now();
+    await janela.evaluate((i) => window.mimicTeste!.escreverNoTerminal(i, 'd\r'), ids[0]!);
+    await expect
+      .poll(async () => (await janela.evaluate((i) => window.mimicTeste!.lacunasDoTerminal(i).caracteres, ids[0]!)) - caracteresAntes, { timeout: PRAZO_DA_RAJADA_MINIMIZADA_MS, intervals: [250] })
+      .toBeGreaterThanOrEqual(3 * MIB);
+    const rajadaMinimizadaMs = Date.now() - inicioDaRajada;
+    await janela.waitForTimeout(Math.max(0, FASE_MINIMIZADA_MS - rajadaMinimizadaMs));
     await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.restore());
     await janela.waitForTimeout(2000);
 
@@ -91,6 +102,7 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
       trocas: { quantas: trocas.length, p50: percentil(trocas, 50), p95: percentil(trocas, 95), max: Math.max(...trocas) },
       atrasoDeTecla: { quantas: teclasMs.length, p50: percentil(teclasMs, 50), p95: percentil(teclasMs, 95), max: Math.max(...teclasMs) },
       atrasoDeTeclaAtePintura: { quantas: teclasPinturaMs.length, p50: percentil(teclasPinturaMs, 50), p95: percentil(teclasPinturaMs, 95), max: Math.max(...teclasPinturaMs) },
+      rajadaMinimizadaMs,
       lacunas: numeracao.map((n) => n.lacunas),
       repetidas: numeracao.map((n) => n.repetidas),
       ultimaLinha: numeracao.map((n) => n.ultima),
@@ -113,6 +125,7 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
     expect(resultado.trocas.p95, 'troca de terminal, percentil 95 (ms)').toBeLessThanOrEqual(LIMITE_TROCA_MS);
     expect(teclasMs.length, 'teclas medidas').toBeGreaterThanOrEqual(100);
     expect(resultado.atrasoDeTecla.p95, 'atraso de tecla, percentil 95 (ms)').toBeLessThanOrEqual(LIMITE_TECLA_MS);
+    expect(resultado.atrasoDeTeclaAtePintura.p95, 'atraso de tecla até a pintura, percentil 95 (ms)').toBeLessThanOrEqual(LIMITE_TECLA_MS);
     expect(resultado.lacunas, 'lacunas na numeração de cada terminal').toEqual(Array(TERMINAIS).fill(0));
     // A saída chegou de fato durante o minimizado (60 s a 100/s = 6000, com folga) e a numeração seguiu inteira.
     for (const quantas of resultado.linhasNoPeriodoMinimizado) expect(quantas).toBeGreaterThanOrEqual(5000);

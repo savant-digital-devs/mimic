@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('mimic', {
   terminais: {
     listar: (): Promise<TerminalResumido[]> => ipcRenderer.invoke(CANAIS.listarTerminais) as Promise<TerminalResumido[]>,
     /** Pede ao principal uma porta direta com o processo de terminais; ela chega pela mensagem MARCADOR_DE_PORTA. */
-    pedirPorta: (terminalId: string): Promise<void> => ipcRenderer.invoke(CANAIS.pedirPorta, terminalId) as Promise<void>,
+    pedirPorta: (terminalId: string, pedidoId: string): Promise<void> => ipcRenderer.invoke(CANAIS.pedirPorta, terminalId, pedidoId) as Promise<void>,
     aoMudar: (ouvinte: (terminal: TerminalResumido) => void): (() => void) => {
       const tratar = (_evento: unknown, terminal: TerminalResumido) => ouvinte(terminal);
       ipcRenderer.on(CANAIS.terminalMudou, tratar);
@@ -19,8 +19,8 @@ contextBridge.exposeInMainWorld('mimic', {
 });
 
 // O MessagePort não atravessa o contextBridge: o preload o entrega à página por uma mensagem da própria janela.
-ipcRenderer.on(CANAIS.portaConcedida, (evento, terminalId: unknown) => {
-  window.postMessage({ marcador: MARCADOR_DE_PORTA, terminalId }, window.location.origin, [...evento.ports]);
+ipcRenderer.on(CANAIS.portaConcedida, (evento, concessao: { terminalId?: unknown; pedidoId?: unknown }) => {
+  window.postMessage({ marcador: MARCADOR_DE_PORTA, terminalId: concessao.terminalId, pedidoId: concessao.pedidoId }, window.location.origin, [...evento.ports]);
 });
 
 if (__MIMIC_TESTE__) instalarPonteDeTeste();

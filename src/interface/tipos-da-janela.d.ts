@@ -7,7 +7,7 @@ declare global {
     mimic: {
       terminais: {
         listar(): Promise<TerminalResumido[]>;
-        pedirPorta(terminalId: string): Promise<void>;
+        pedirPorta(terminalId: string, pedidoId: string): Promise<void>;
         aoMudar(ouvinte: (terminal: TerminalResumido) => void): () => void;
       };
     };
@@ -18,10 +18,11 @@ declare global {
       textoDoTerminal(terminalId: string): string;
       tamanhoDoTerminal(terminalId: string): { colunas: number; linhas: number } | null;
       contarRedimensionamentos(terminalId: string): number;
-      lacunasDoTerminal(terminalId: string): { ultima: number; lacunas: number; repetidas: number; linhas: number };
+      lacunasDoTerminal(terminalId: string): { ultima: number; lacunas: number; repetidas: number; linhas: number; caracteres: number };
       marcas(): { nome: string; ms: number }[];
       mostrarTerminal(terminalId: string | null): void;
       escreverNoTerminal(terminalId: string, dados: string): void;
+      remontarSessao(terminalId: string): Promise<string>;
       barradas(): Promise<number>;
       criarTerminal(args: string[]): Promise<{ id: string }>;
       encerrarTerminal(terminalId: string): Promise<void>;

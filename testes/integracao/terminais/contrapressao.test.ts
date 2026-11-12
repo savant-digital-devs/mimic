@@ -15,7 +15,31 @@ const area = mkdtempSync(join(tmpdir(), 'mimic-contrapressao-'));
 const PROGRAMAS = copiarProgramas(area);
 afterAll(() => rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 
+type Resposta = { tipo: string; motivo?: string }[];
+
 describe('contrapressão da saída do terminal', () => {
+  it('`consumido` forjado (negativo, zero, acima de 16 MiB, de terminal não concedido) é recusado e nada trava', async () => {
+    const resultado = await comElectron(CENARIO, async (ponte) => {
+      await ponte.chamar('iniciar', { pastaProjeto: area });
+      const a = (await ponte.chamar('criar', { args: ['-NoProfile', '-NoLogo'] })) as { id: string };
+      const b = (await ponte.chamar('criar', { args: ['-NoProfile', '-NoLogo'] })) as { id: string };
+      const enviar = async (mensagem: unknown) => (await ponte.chamar('enviarPelaInterface', a.id, mensagem)) as Resposta;
+      const recusas = {
+        negativo: await enviar({ tipo: 'consumido', terminalId: a.id, bytes: -1 }),
+        zero: await enviar({ tipo: 'consumido', terminalId: a.id, bytes: 0 }),
+        enorme: await enviar({ tipo: 'consumido', terminalId: a.id, bytes: 16_777_217 }),
+        naoConcedido: await enviar({ tipo: 'consumido', terminalId: b.id, bytes: 10 }),
+      };
+      // Válido, mas sem nada pendente: aceito e sem efeito (a fila nunca fica negativa).
+      const valido = await enviar({ tipo: 'consumido', terminalId: a.id, bytes: 16_777_216 });
+      await ponte.chamar('escrever', a.id, '"AINDA-" + "VIVO"' + String.fromCharCode(13));
+      return { recusas, valido, vivo: await ponte.chamar('esperarTexto', a.id, 'AINDA-VIVO', 20_000) };
+    });
+    for (const [nome, recusa] of Object.entries(resultado.recusas)) expect(recusa.map((r) => r.tipo), nome).toEqual(['recusada']);
+    expect(resultado.valido).toEqual([]);
+    expect(resultado.vivo).toBe(true);
+  }, 120_000);
+
   it('sem confirmação de leitura o terminal para perto de 1 MiB; confirmando, a rajada de 16 MiB chega inteira', async () => {
     const resultado = await comElectron(
       CENARIO,

@@ -1,13 +1,12 @@
+import './seguranca/aplicar-nonce';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xterm/xterm/css/xterm.css';
 import './estilos.css';
 import { App } from './App';
-import { aplicarNonceNosEstilos } from './seguranca/nonce-de-estilos';
 import { ganchoTeste } from './terminal/gancho-teste';
 
-// Antes de qualquer biblioteca: todo <style> criado em tempo de execução (o xterm cria alguns) leva o nonce desta carga.
-aplicarNonceNosEstilos();
+// O nonce dos estilos é aplicado por './seguranca/aplicar-nonce', o primeiro import (a ordem dos imports é a da avaliação).
 if (__MIMIC_TESTE__) ganchoTeste.instalar();
 
 const raiz = document.getElementById('raiz');

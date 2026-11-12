@@ -11,10 +11,12 @@ export interface VisaoParaTeste {
   texto(terminalId: string): string;
   tamanho(terminalId: string): { colunas: number; linhas: number } | null;
   redimensionamentos(terminalId: string): number;
-  lacunas(terminalId: string): { ultima: number; lacunas: number; repetidas: number; linhas: number };
+  lacunas(terminalId: string): { ultima: number; lacunas: number; repetidas: number; linhas: number; caracteres: number };
   marcas(): { nome: string; ms: number }[];
   mostrar(terminalId: string | null): void;
   escrever(terminalId: string, dados: string): void;
+  /** Monta, desmonta e monta de novo uma sessão (como o StrictMode) e devolve o começo da saída que a segunda recebeu. */
+  remontar(terminalId: string): Promise<string>;
 }
 
 export function instalarPonteDeTeste(): void {
@@ -35,6 +37,7 @@ export function instalarPonteDeTeste(): void {
     marcas: () => exigir().marcas(),
     mostrarTerminal: (terminalId: string | null): void => exigir().mostrar(terminalId),
     escreverNoTerminal: (terminalId: string, dados: string): void => exigir().escrever(terminalId, dados),
+    remontarSessao: (terminalId: string): Promise<string> => exigir().remontar(terminalId),
     barradas: (): Promise<number> => ipcRenderer.invoke(CANAIS_DE_TESTE.barradas) as Promise<number>,
     criarTerminal: (args: string[]): Promise<{ id: string }> => ipcRenderer.invoke(CANAIS_DE_TESTE.criarTerminal, args) as Promise<{ id: string }>,
     encerrarTerminal: (terminalId: string): Promise<void> => ipcRenderer.invoke(CANAIS_DE_TESTE.encerrarTerminal, terminalId) as Promise<void>,

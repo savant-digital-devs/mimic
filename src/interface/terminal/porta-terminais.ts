@@ -32,14 +32,17 @@ function interpretar(dados: unknown): RespostaDaPorta | undefined {
 
 /** Pede ao principal a porta do terminal e espera ela chegar (o preload a entrega por uma mensagem da janela). */
 export async function abrirPorta(terminalId: string): Promise<PortaDoTerminal> {
+  // Um identificador por pedido: dois pedidos do mesmo terminal (a visão montada duas vezes, como no StrictMode) não
+  // podem receber a mesma porta, e a sessão descartada não pode fechar a porta da viva.
+  const pedidoId = crypto.randomUUID();
   const recebida = new Promise<MessagePort>((resolver, rejeitar) => {
     const limite = setTimeout(() => {
       window.removeEventListener('message', ouvir);
       rejeitar(new Error('o principal não entregou a porta do terminal'));
     }, PRAZO_DA_PORTA_MS);
     const ouvir = (evento: MessageEvent) => {
-      const dados = evento.data as { marcador?: unknown; terminalId?: unknown } | null;
-      if (evento.source !== window || dados?.marcador !== MARCADOR_DE_PORTA || dados.terminalId !== terminalId) return;
+      const dados = evento.data as { marcador?: unknown; terminalId?: unknown; pedidoId?: unknown } | null;
+      if (evento.source !== window || dados?.marcador !== MARCADOR_DE_PORTA || dados.terminalId !== terminalId || dados.pedidoId !== pedidoId) return;
       const porta = evento.ports[0];
       if (!porta) return;
       clearTimeout(limite);
@@ -48,7 +51,9 @@ export async function abrirPorta(terminalId: string): Promise<PortaDoTerminal> {
     };
     window.addEventListener('message', ouvir);
   });
-  await window.mimic.terminais.pedirPorta(terminalId);
+  // Se o pedido falhar, o ouvinte e o prazo não podem ficar para trás (rejeição sem ninguém esperando).
+  recebida.catch(() => undefined);
+  await window.mimic.terminais.pedirPorta(terminalId, pedidoId);
   const porta = await recebida;
 
   let ouvinte: (resposta: RespostaDaPorta) => void = () => undefined;

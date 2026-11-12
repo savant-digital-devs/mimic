@@ -14,10 +14,12 @@ test('CA-G.6: a janela abre isolada, sem Node na interface e com política de co
           sandbox: p.sandbox,
           nodeIntegration: p.nodeIntegration,
           webviewTag: p.webviewTag ?? false,
+          // O terminal precisa continuar drenando a saída com a janela minimizada (a contrapressão depende disso).
+          backgroundThrottling: (janela.webContents as unknown as { getBackgroundThrottling(): boolean }).getBackgroundThrottling(),
         };
       }),
     );
-    expect(preferencias).toEqual([{ contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false }]);
+    expect(preferencias).toEqual([{ contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, backgroundThrottling: false }]);
 
     const globais = await mimic.janela.evaluate(() => {
       const w = window as unknown as Record<string, unknown>;

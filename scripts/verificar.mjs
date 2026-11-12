@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { hashDaPasta } from './apoio/hash.mjs';
+import { problemasDeRelatorios } from './apoio/relatorios.mjs';
 
 const entrega = process.argv.includes('--entrega');
 const node = process.execPath;
@@ -22,6 +23,12 @@ function npmRun(script) {
 
 /** Testes pulados em relatório precisam estar listados em testes/pulados.json. */
 function conferirPulados() {
+  const ausentes = problemasDeRelatorios(RELATORIOS, relatoriosEsperados());
+  if (ausentes.length > 0) {
+    console.error('Relatórios do Playwright que a verificação exige:');
+    for (const item of ausentes) console.error(`- ${item}`);
+    return false;
+  }
   const permitidos = new Set(JSON.parse(readFileSync(join('testes', 'pulados.json'), 'utf8')).pulados);
   const pulados = [];
 
@@ -90,10 +97,17 @@ const vitest = (projeto, extras = []) => () =>
     ...extras,
   ]);
 // `relatorio` escolhe o arquivo do relatório JSON (playwright.config.ts lê MIMIC_RELATORIO_PLAYWRIGHT): cada execução tem o seu.
+// Sem `--pass-with-no-tests`: se o Playwright não achar teste nenhum, a etapa falha. Os relatórios esperados também são
+// conferidos em `conferirPulados` (existem e têm teste aprovado).
 const playwright = (extras = [], relatorio = 'playwright.json') => () =>
-  rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras, '--pass-with-no-tests'], { MIMIC_RELATORIO_PLAYWRIGHT: join(RELATORIOS, relatorio) });
+  rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras], { MIMIC_RELATORIO_PLAYWRIGHT: join(RELATORIOS, relatorio) });
 
 const GRUPOS_REPETIDOS = ['terminal', 'observador', 'tempo'];
+
+/** Relatórios JSON do Playwright que esta verificação precisa ter gerado, cada um com pelo menos um teste aprovado (os das repetições, não). */
+function relatoriosEsperados() {
+  return ['playwright.json', 'playwright-desempenho.json'];
+}
 
 const etapas = [
   { nome: 'lint', executar: () => npmRun('lint') },
@@ -111,7 +125,8 @@ const etapas = [
   ...(entrega
     ? GRUPOS_REPETIDOS.map((grupo) => ({
         nome: `5 repetições do grupo ${grupo}`,
-        executar: playwright(['--project=e2e', '--grep', `@${grupo}`, '--repeat-each', '5'], `playwright-repeticao-${grupo}.json`),
+        // Os grupos repetidos ainda não têm teste marcado: aqui, e só aqui, "nenhum teste" é aceito.
+        executar: playwright(['--project=e2e', '--grep', `@${grupo}`, '--repeat-each', '5', '--pass-with-no-tests'], `playwright-repeticao-${grupo}.json`),
       }))
     : []),
   { nome: 'registro da verificação', executar: gravarVerificado },

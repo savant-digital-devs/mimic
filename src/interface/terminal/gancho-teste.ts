@@ -1,7 +1,7 @@
 // Gancho de teste da interface: entrega à ponte de teste (preload/ponte-teste.ts) o que só a página enxerga (o texto do
 // xterm, tamanhos, marcas de tempo). Só é usado sob `if (__MIMIC_TESTE__)`; no build de uso diário nada daqui entra.
 import type { VisaoParaTeste } from '../../preload/ponte-teste';
-import type { SessaoDeTerminal } from './sessao-terminal';
+import { SessaoDeTerminal } from './sessao-terminal';
 
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
@@ -12,9 +12,12 @@ export class VerificadorDeLinhas {
   lacunas = 0;
   repetidas = 0;
   linhas = 0;
+  /** Total de caracteres de saída que chegaram (conta também o que não é "linha N"). */
+  caracteres = 0;
   private resto = '';
 
   alimentar(dados: string): void {
+    this.caracteres += dados.length;
     const partes = (this.resto + dados).split('\n');
     this.resto = partes.pop() ?? '';
     for (const parte of partes) {
@@ -79,6 +82,27 @@ export const ganchoTeste = {
     const referencia = ultimaTecla;
     requestAnimationFrame(() => marcas.push({ nome: 'atraso-tecla-pintura', ms: performance.now() - referencia }));
   },
+  /**
+   * Reproduz o que o StrictMode faz em desenvolvimento: monta uma sessão, desmonta e monta outra no mesmo instante, antes
+   * de qualquer porta chegar. Devolve o trecho da saída (a partir de "linha ") que a segunda sessão recebeu, ou 'sem saída'.
+   */
+  remontarSessao(terminalId: string): Promise<string> {
+    const primeira = new SessaoDeTerminal(terminalId, document.createElement('div'));
+    primeira.iniciar().catch(() => undefined);
+    primeira.dispose();
+    const segunda = new SessaoDeTerminal(terminalId, document.createElement('div'));
+    return new Promise<string>((resolver) => {
+      const limite = setTimeout(() => resolver('sem saída'), 8000);
+      let recebido = '';
+      segunda.aoReceberDados = (dados) => {
+        recebido += dados;
+        if (!recebido.includes('linha ')) return;
+        clearTimeout(limite);
+        resolver(recebido.slice(recebido.indexOf('linha '), recebido.indexOf('linha ') + 40));
+      };
+      segunda.iniciar().catch(() => resolver('erro ao abrir'));
+    }).finally(() => segunda.dispose());
+  },
   /** Liga a ponte de teste do preload a esta página. */
   instalar(): void {
     const visao: VisaoParaTeste = {
@@ -90,7 +114,7 @@ export const ganchoTeste = {
       redimensionamentos: (id) => sessao(id).redimensionamentos,
       lacunas: (id) => {
         const v = verificadores.get(id);
-        return { ultima: v?.ultima ?? 0, lacunas: v?.lacunas ?? 0, repetidas: v?.repetidas ?? 0, linhas: v?.linhas ?? 0 };
+        return { ultima: v?.ultima ?? 0, lacunas: v?.lacunas ?? 0, repetidas: v?.repetidas ?? 0, linhas: v?.linhas ?? 0, caracteres: v?.caracteres ?? 0 };
       },
       marcas: () => marcas.map((m) => ({ ...m })),
       mostrar: (id) => {
@@ -98,6 +122,7 @@ export const ganchoTeste = {
         aMostrar?.(id);
       },
       escrever: (id, dados) => sessao(id).escrever(dados),
+      remontar: (id) => ganchoTeste.remontarSessao(id),
     };
     window.mimicTeste?.registrar(visao);
   },

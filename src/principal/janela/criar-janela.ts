@@ -34,6 +34,9 @@ export function criarJanela(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       webviewTag: false,
+      // Minimizada ou oculta, a janela continua processando a saída dos terminais: com a limitação ligada o Chromium
+      // atrasa os temporizadores do xterm, a confirmação de leitura não sai e a contrapressão deixa o terminal parado.
+      backgroundThrottling: false,
       devTools: ferramentasDeDesenvolvimento,
     },
   });
