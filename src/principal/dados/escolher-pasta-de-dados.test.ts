@@ -41,19 +41,23 @@ describe('pasta de dados por artefato', () => {
 
 describe('pasta de dados final', () => {
   it('uso diário sem configuração usa Mimic no AppData', () => {
-    expect(resolverPastaDeDados(entrada({}))).toBe(join(APPDATA, 'Mimic'));
+    expect(resolverPastaDeDados(entrada({}))).toEqual({ tipo: 'pasta', pasta: join(APPDATA, 'Mimic') });
   });
 
   it('uso diário com variável ainda usa Mimic no AppData: a variável é ignorada', () => {
-    expect(resolverPastaDeDados(entrada({ env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toBe(join(APPDATA, 'Mimic'));
+    expect(resolverPastaDeDados(entrada({ env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toEqual({ tipo: 'pasta', pasta: join(APPDATA, 'Mimic') });
   });
 
-  it('artefato de teste sem nenhuma pasta usa Mimic no AppData; com variável, a variável', () => {
-    expect(resolverPastaDeDados(entrada({ teste: true }))).toBe(join(APPDATA, 'Mimic'));
-    expect(resolverPastaDeDados(entrada({ teste: true, env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toBe(DO_AMBIENTE);
+  it('artefato de teste sem nenhuma pasta recusa (nunca cai em a pasta Mimic do AppData); com variável ou arquivo, usa a escolhida', () => {
+    const recusa = resolverPastaDeDados(entrada({ teste: true }));
+    expect(recusa.tipo).toBe('recusa');
+    expect(JSON.stringify(recusa)).not.toContain(join(APPDATA, 'Mimic'));
+    expect(resolverPastaDeDados(entrada({ teste: true, env: { MIMIC_PASTA_DADOS: '' } })).tipo).toBe('recusa');
+    expect(resolverPastaDeDados(entrada({ teste: true, env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toEqual({ tipo: 'pasta', pasta: DO_AMBIENTE });
+    expect(resolverPastaDeDados(entrada({ teste: true, configuracaoDeTeste: { pastaDados: DO_ARQUIVO } }))).toEqual({ tipo: 'pasta', pasta: DO_ARQUIVO });
   });
 
   it('desenvolvimento usa Mimic-dev', () => {
-    expect(resolverPastaDeDados(entrada({ desenvolvimento: true }))).toBe(join(APPDATA, 'Mimic-dev'));
+    expect(resolverPastaDeDados(entrada({ desenvolvimento: true }))).toEqual({ tipo: 'pasta', pasta: join(APPDATA, 'Mimic-dev') });
   });
 });

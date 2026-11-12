@@ -136,6 +136,43 @@ describe('leitura', () => {
     expect(copias[4]).toContain('2026-11-07');
   });
 
+  it('principal truncado e .bak íntegro mas preso (EBUSY nas 3 leituras): "ilegivel" e nenhum dos dois arquivos é tocado', async () => {
+    const truncado = '{"versaoEsquema":1,"nome":"x","tam';
+    const bak = JSON.stringify({ versaoEsquema: 1, nome: 'bom', tamanho: 7 });
+    gravar(truncado);
+    gravar(bak, `${arquivo}.bak`);
+    const { disco, chamadas } = discoComDefeitos({
+      ler: (c) => {
+        if (c === `${arquivo}.bak`) throw codigo('EBUSY');
+      },
+    });
+    const armazem = criar({ disco });
+    const r = await armazem.ler();
+    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel' });
+    expect(chamadas.ler).toBe(1 + 3);
+    armazem.alterar((v) => ({ ...v, nome: 'novo' }));
+    await armazem.descarregar();
+    expect(readFileSync(arquivo, 'utf8')).toBe(truncado);
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bak);
+    expect(readdirSync(pasta).filter((n) => n.includes('corrompido'))).toEqual([]);
+  });
+
+  it('cópia .corrompido que não foi gravada bloqueia a gravação: o original inválido não é sobrescrito', async () => {
+    const lixo = 'isto nao e json';
+    gravar(lixo);
+    const { disco } = discoComDefeitos({
+      renomear: (_de, para) => {
+        if (para.includes('corrompido')) throw codigo('EBUSY');
+      },
+    });
+    const armazem = criar({ disco });
+    const r = await armazem.ler();
+    expect(r.aviso).toBe('reiniciado');
+    armazem.alterar((v) => ({ ...v, nome: 'novo' }));
+    await armazem.descarregar();
+    expect(readFileSync(arquivo, 'utf8')).toBe(lixo);
+  });
+
   it.each(['EBUSY', 'EPERM'])('%s na leitura: tenta 3 vezes e devolve "ilegivel"; alterar não grava por cima', async (code) => {
     const original = JSON.stringify({ versaoEsquema: 1, nome: 'intacto', tamanho: 3 });
     gravar(original);

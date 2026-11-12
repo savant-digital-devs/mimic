@@ -30,7 +30,17 @@ export function escolherPastaDeDados(entrada: EntradaPastaDeDados): string | und
   return entrada.configuracaoDeTeste?.pastaDados;
 }
 
-/** A pasta de dados definitiva: a escolhida ou, sem nenhuma, a do uso diário (`%APPDATA%\Mimic`). */
-export function resolverPastaDeDados(entrada: EntradaPastaDeDados): string {
-  return escolherPastaDeDados(entrada) ?? join(entrada.appData, 'Mimic');
+export type PastaDeDadosResolvida = { tipo: 'pasta'; pasta: string } | { tipo: 'recusa'; motivo: string };
+
+/**
+ * A pasta de dados definitiva: a escolhida ou, sem nenhuma, a do uso diário (`%APPDATA%Mimic`).
+ * O artefato de teste sem pasta escolhida recusa (falha fechada): ele nunca pode tocar os dados nem a trava do uso diário.
+ */
+export function resolverPastaDeDados(entrada: EntradaPastaDeDados): PastaDeDadosResolvida {
+  const escolhida = escolherPastaDeDados(entrada);
+  if (escolhida !== undefined) return { tipo: 'pasta', pasta: escolhida };
+  if (entrada.teste && !entrada.desenvolvimento) {
+    return { tipo: 'recusa', motivo: 'O artefato de teste exige MIMIC_PASTA_DADOS (ou ' + NOME_CONFIGURACAO_DE_TESTE + ' ao lado do executável); recusado para não usar a pasta de dados do uso diário.' };
+  }
+  return { tipo: 'pasta', pasta: join(entrada.appData, 'Mimic') };
 }

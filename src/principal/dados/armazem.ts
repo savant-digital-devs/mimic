@@ -159,8 +159,17 @@ export class Armazem<T extends object> {
       return { valor: this.valor, aviso: 'versao-mais-nova' };
     }
 
-    // Inválido: tenta a cópia da última leitura boa.
-    const bak = await this.lerComTentativas(`${this.arquivo}.bak`).catch(() => undefined);
+    // Inválido: tenta a cópia da última leitura boa. Ausente é undefined; preso ou ilegível nas 3 tentativas lança.
+    let bak: Buffer | undefined;
+    try {
+      bak = await this.lerComTentativas(`${this.arquivo}.bak`);
+    } catch {
+      // A única cópia recuperável está inacessível agora: nada é gravado por cima de nenhum dos dois arquivos.
+      this.bloqueado = true;
+      this.valor = this.padrao;
+      this.extras = {};
+      return { valor: this.valor, aviso: 'ilegivel' };
+    }
     const doBak = bak === undefined ? undefined : this.analisar(bak);
     if (doBak?.tipo === 'ok') {
       this.adotar(doBak);
@@ -168,7 +177,8 @@ export class Armazem<T extends object> {
       return { valor: this.valor, aviso: 'recuperado' };
     }
 
-    await this.guardarCorrompido(bytes);
+    // Sem a cópia .corrompido o original inválido não pode ser sobrescrito.
+    if (!(await this.guardarCorrompido(bytes))) this.bloqueado = true;
     this.valor = this.padrao;
     this.extras = {};
     return { valor: this.valor, aviso: 'reiniciado' };
@@ -328,10 +338,11 @@ export class Armazem<T extends object> {
     return segunda.success ? segunda.data : undefined;
   }
 
-  private async guardarCorrompido(bytes: Buffer): Promise<void> {
+  /** Devolve se a cópia foi gravada. */
+  private async guardarCorrompido(bytes: Buffer): Promise<boolean> {
     const data = this.agora().toISOString().replaceAll(':', '-').replaceAll('.', '-');
     // O nome da data não leva ":" nem outro caractere que o Windows recuse.
-    await this.gravarAtomico(`${this.base}.corrompido-${data}.json`, bytes);
+    const gravou = await this.gravarAtomico(`${this.base}.corrompido-${data}.json`, bytes);
     try {
       const prefixo = `${basename(this.base)}.corrompido-`;
       const copias = (await this.disco.listar(dirname(this.arquivo))).filter((n) => n.startsWith(prefixo) && n.endsWith('.json')).sort();
@@ -341,6 +352,7 @@ export class Armazem<T extends object> {
     } catch {
       // Limpar as cópias antigas é conforto; a leitura já tem o que precisa.
     }
+    return gravou;
   }
 }
 

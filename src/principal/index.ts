@@ -22,13 +22,16 @@ const pastaDados = prepararPastaDeDados();
 
 // A trava é por pasta de dados, pedida antes de ler qualquer dado. A segunda instância sai sem abrir nada.
 const instanciaDona = pedirInstanciaUnica(() => registrarNoLog(pastaDados, 'info', 'instancia.foco_pedido'));
-if (!instanciaDona) app.exit(0);
+if (!instanciaDona) {
+  // A segunda instância só sai: nada mais do módulo roda nela.
+  app.exit(0);
+} else {
+  // Identificador próprio do aplicativo: a barra de tarefas agrupa as janelas e usa o ícone do Mimic, não o do Electron.
+  app.setAppUserModelId(ID_DO_APLICATIVO);
 
-// Identificador próprio do aplicativo: a barra de tarefas agrupa as janelas e usa o ícone do Mimic, não o do Electron.
-app.setAppUserModelId(ID_DO_APLICATIVO);
-
-declararEsquemaApp();
-instalarBloqueios();
+  declararEsquemaApp();
+  instalarBloqueios();
+}
 
 if (instanciaDona) void app.whenReady().then(async () => {
   const dados = await abrirDadosDoMimic(pastaDados, {

@@ -12,7 +12,7 @@ export function pastaDosArquivosDoProduto(pastaDados: string): string {
 /**
  * Define a pasta de dados do ambiente e aponta `userData`, `sessionData` e `crashDumps` do Electron para dentro dela. Tem de
  * rodar antes do `ready` e antes de pedir a trava de instância (a trava é por `userData`). Devolve a pasta.
- * Uso diário: `%APPDATA%\Mimic`; desenvolvimento: `%APPDATA%\Mimic-dev`; teste: a pasta temporária de `MIMIC_PASTA_DADOS`
+ * Uso diário: `%APPDATA%\Mimic`; desenvolvimento: `%APPDATA%\Mimic-dev`; teste: a pasta temporária de `MIMIC_PASTA_DADOS` (sem ela o artefato de teste sai com erro)
  * (a variável só vale no artefato de teste e em desenvolvimento; no uso diário só vale o arquivo ao lado do executável).
  */
 export function prepararPastaDeDados(): string {
@@ -24,13 +24,19 @@ export function prepararPastaDeDados(): string {
     console.error(erro instanceof Error ? erro.message : erro);
     process.exit(2);
   }
-  const pastaDados = resolverPastaDeDados({
+  const resolvida = resolverPastaDeDados({
     teste: __MIMIC_TESTE__,
     desenvolvimento: __MIMIC_DEV__,
     env: process.env,
     configuracaoDeTeste,
     appData: app.getPath('appData'),
   });
+  if (resolvida.tipo === 'recusa') {
+    // Antes de tocar qualquer pasta de dados e antes de pedir a trava de instância.
+    console.error(resolvida.motivo);
+    process.exit(2);
+  }
+  const pastaDados = resolvida.pasta;
   mkdirSync(pastaDosArquivosDoProduto(pastaDados), { recursive: true });
   app.setPath('userData', pastaDados);
   app.setPath('sessionData', join(pastaDados, 'sessao'));
