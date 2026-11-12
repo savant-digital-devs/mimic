@@ -1,11 +1,4 @@
-:root {
-  color-scheme: dark;
-  --fundo: #0f1115;
-  --superficie: #171a21;
-  --borda: #2a2f3a;
-  --texto: #d7dae0;
-  --destaque: #5b9dff;
-}
+/* Estilo da tela mínima de terminais. Cores, fontes e medidas vêm de estilo/tokens.css (importado antes deste arquivo). */
 html,
 body,
 #raiz {
@@ -15,7 +8,7 @@ body,
 body {
   background: var(--fundo);
   color: var(--texto);
-  font: 14px/1.4 'Segoe UI', system-ui, sans-serif;
+  font: var(--tamanho-interface)/var(--altura-linha-interface) var(--fonte-interface);
 }
 .tela {
   display: flex;
@@ -27,8 +20,8 @@ body {
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
-  background: var(--superficie);
-  border-bottom: 1px solid var(--borda);
+  background: var(--painel);
+  border-bottom: 1px solid var(--linha);
 }
 .barra nav {
   display: flex;
@@ -38,14 +31,14 @@ body {
 .barra button {
   background: transparent;
   color: var(--texto);
-  border: 1px solid var(--borda);
+  border: 1px solid var(--borda-controle);
   border-radius: 4px;
   padding: 2px 8px;
   cursor: pointer;
 }
 .barra button.ativo {
-  border-color: var(--destaque);
-  color: var(--destaque);
+  border-color: var(--pc);
+  color: var(--pc);
 }
 .area-de-terminais {
   position: relative;
@@ -67,10 +60,10 @@ body {
   opacity: 0.7;
 }
 .caixa-de-teste {
-  background: var(--superficie);
+  background: var(--painel);
   color: var(--texto);
   border: 0;
-  border-top: 1px solid var(--borda);
+  border-top: 1px solid var(--linha);
   padding: 4px 8px;
   resize: none;
 }
