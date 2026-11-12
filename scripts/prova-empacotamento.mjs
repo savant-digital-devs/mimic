@@ -67,7 +67,7 @@ for (let i = 1; i <= aberturas; i += 1) {
   const alvo = gerados.diario;
   const copia = await abrirCopia({ executavel: alvo.executavel, argumentos: alvo.argumentos, pastaDados });
   const { codigoDeSaida } = await copia.fechar();
-  const nativos = copia.nativos ? { nodePty: copia.nativos.nodePty, parcelWatcher: copia.nativos.parcelWatcher } : null;
+  const nativos = copia.nativos ? { versao: copia.nativos.versao } : null;
   resultado.aberturasDiario.push({
     n: i,
     abriu: copia.abriu,

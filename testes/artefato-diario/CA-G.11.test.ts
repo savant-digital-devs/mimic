@@ -90,12 +90,12 @@ describe('CA-G.11: entrega pelo atalho com o Smart App Control ligado', () => {
     while (Date.now() < limite && !(titulo && nativos)) {
       await esperar(500);
       titulo ??= pidsDaPasta(destino).map((pid) => tituloDaJanela(pid)).find((t) => t === 'Mimic');
-      nativos ??= lerLog(dados).find((linha) => linha.evento === 'nativos.carregados');
+      nativos ??= lerLog(dados).find((linha) => linha.codigo === 'nativos.carregados');
     }
     expect(titulo).toBe('Mimic');
-    expect(nativos).toMatchObject({ evento: 'nativos.carregados' });
-    expect(typeof nativos?.nodePty).toBe('string');
-    expect(typeof nativos?.parcelWatcher).toBe('string');
+    expect(nativos).toMatchObject({ codigo: 'nativos.carregados' });
+    // As duas versões vão juntas em `versao` (a única chave do log que cabe uma versão): "node-pty X; @parcel/watcher Y".
+    expect(nativos?.versao).toMatch(/^node-pty \S+; @parcel\/watcher \S+$/);
     expect(lerLog(dados).filter((linha) => linha.nivel === 'erro')).toEqual([]);
 
     // Ícone da janela (o que o Windows associa a ela): é o do Mimic e não o do executável (o do Electron).

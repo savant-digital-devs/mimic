@@ -1,6 +1,6 @@
 // A ligação do registro de canais com o Electron: ipcMain, as janelas, a conferência do remetente e o log.
 import { BrowserWindow, ipcMain, type MessagePortMain, type WebContents } from 'electron';
-import { registrar as registrarNoLog } from '../arquivos/registro-minimo';
+import { registrar } from '../log/log';
 import { quadroPrincipalDaInterface } from './remetente';
 import { criarRegistro, type AlvoDeEvento, type Registro } from './registrar';
 
@@ -11,14 +11,14 @@ const comoAlvo = (conteudo: WebContents): AlvoDeEvento => ({
 });
 
 /** O registro do principal: IPC de verdade, só o quadro principal da interface como remetente, log em `<dados>\logs\mimic.log`. */
-export function criarRegistroDoPrincipal(pastaDados: string): Registro {
+export function criarRegistroDoPrincipal(): Registro {
   return criarRegistro({
     ipc: {
       handle: (canal, ouvinte) =>
         ipcMain.handle(canal, (evento, entrada: unknown) => ouvinte({ sender: comoAlvo(evento.sender), senderFrame: evento.senderFrame }, entrada)),
     },
     remetenteValido: quadroPrincipalDaInterface,
-    registrarLog: (nivel, evento, dados) => registrarNoLog(pastaDados, nivel, evento, dados),
+    registrarLog: registrar,
     alvosDeEvento: () => BrowserWindow.getAllWindows().filter((janela) => !janela.isDestroyed()).map((janela) => comoAlvo(janela.webContents)),
   });
 }

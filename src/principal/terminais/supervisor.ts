@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { MessageChannelMain, utilityProcess, type App, type MessagePortMain, type UtilityProcess } from 'electron';
 import { transicao } from '../../terminais/maquina-estados';
 import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
-import { registrar } from '../arquivos/registro-minimo';
+import { registrar, registrarErro, type DadosDeLog } from '../log/log';
 import { montarAmbiente } from './ambiente';
 import type { Terminal } from './entidade';
 import { resolverShell } from './resolver-shell';
@@ -256,9 +256,9 @@ export class Supervisor {
     }
   }
 
-  private log(nivel: 'info' | 'erro', evento: string, dados: Record<string, string | number | boolean> = {}): void {
+  private log(nivel: 'info' | 'erro', codigo: string, dados: DadosDeLog = {}): void {
     try {
-      registrar(this.opcoes.pastaDados, nivel, evento, dados);
+      registrar({ nivel, origem: 'terminais', codigo, dados });
     } catch {
       // Falha de log nunca derruba o terminal.
     }
@@ -332,16 +332,16 @@ export class Supervisor {
     createInterface({ input: filho.stdout! }).on('line', (linha) => {
       try {
         const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number };
-        if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { motivo: evento.motivo ?? '', raizes: evento.raizes ?? 0, arvores: evento.arvores ?? 0 });
-        else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { motivo: evento.motivo ?? '' });
+        if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
+        else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { estado: evento.motivo ?? '' });
       } catch {
         // Linha que não é JSON: ignorada.
       }
     });
-    filho.on('error', (erro) => this.log('erro', 'vigia.erro', { mensagem: erro.message.slice(0, 200) }));
+    filho.on('error', (erro) => registrarErro('terminais', 'vigia.erro', erro));
     filho.on('exit', (codigo) => {
       if (this.vigia === filho) this.vigia = undefined;
-      this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { codigo: codigo ?? -1 });
+      this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { estado: String(codigo ?? -1) });
       if (!this.encerrado && this.vigia === undefined) this.religarVigia();
     });
     this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid, desde: Date.now() - process.uptime() * 1000 - FOLGA_DE_RELOGIO_MS, ate: Date.now() });
@@ -368,7 +368,7 @@ export class Supervisor {
 
   private aoReceber(resposta: RespostaAoPrincipal): void {
     if (resposta.tipo === 'recusada') {
-      this.log('erro', 'terminais.recusada', { motivo: resposta.motivo });
+      this.log('erro', 'terminais.recusada', { estado: resposta.motivo });
       return;
     }
     if (resposta.tipo === 'pronto') return;
@@ -397,12 +397,12 @@ export class Supervisor {
         // O pedido veio antes de haver PID: o reforço do vigia também só pode ser acionado agora.
         if (this.mecanismos.vigia) this.avisarVigia({ t: 'varrer', pid: resposta.pid });
       }
-      this.log('info', 'terminal.criado', { shell: terminal.metadados.shell ?? '', pid: resposta.pid });
+      this.log('info', 'terminal.criado', { operacao: terminal.metadados.shell ?? '', pid: resposta.pid });
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));
     } else if (resposta.tipo === 'falhou') {
       terminal.estado = transicao(terminal.estado, 'falhou');
-      this.log('erro', 'terminal.falhou', { motivo: resposta.motivo });
+      this.log('erro', 'terminal.falhou', { estado: resposta.motivo });
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error(resposta.motivo)));
       registro.concluir();
@@ -410,7 +410,7 @@ export class Supervisor {
       terminal.estado = transicao(terminal.estado, 'saiu');
       terminal.codigoSaida = resposta.codigo;
       if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
-      this.log('info', 'terminal.encerrado', { codigo: resposta.codigo });
+      this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
       this.notificar(terminal);
       registro.concluir();
     }
@@ -427,7 +427,7 @@ export class Supervisor {
   /** O processo de terminais morreu: todo terminal que dependia dele falha. O vigia cuida das árvores. */
   private aoSairUtilidade(utilidade: UtilityProcess, codigo: number | undefined): void {
     if (this.utilidade === utilidade) this.utilidade = undefined;
-    this.log('info', 'terminais.processo-saiu', { codigo: codigo ?? -1 });
+    this.log('info', 'terminais.processo-saiu', { estado: String(codigo ?? -1) });
     for (const registro of this.registros.values()) {
       const { terminal } = registro;
       if (terminal.estado === 'encerrado' || terminal.estado === 'falha') continue;

@@ -7,6 +7,7 @@
 // `criarRegistro`, o que deixa tudo testável sem janela e deixa o inventário ser montado fora do Electron.
 import type { Canal, Evento, QualquerCanal } from '../../compartilhado/definir';
 import { falha, mensagemPadrao, type Resultado } from '../../compartilhado/erros';
+import type { DadosDeLog, EventoDeLog } from '../log/log';
 import { cabeNoOrcamento } from './orcamento';
 
 /** Para onde o principal manda eventos e portas: o `webContents` de uma janela. */
@@ -22,13 +23,12 @@ export interface EventoDoIpc {
   readonly senderFrame: { readonly url: string; readonly parent: unknown } | null;
 }
 
-export type DadosDeLog = Record<string, string | number | boolean>;
 
 export interface DependenciasDoRegistro {
   ipc: { handle(canal: string, ouvinte: (evento: EventoDoIpc, entrada: unknown) => unknown): void };
   /** Verdadeiro só para o quadro principal da janela do Mimic, servida por app://. */
   remetenteValido(evento: EventoDoIpc): boolean;
-  registrarLog(nivel: 'info' | 'erro', evento: string, dados: DadosDeLog): void;
+  registrarLog(evento: EventoDeLog): void;
   /** As janelas que recebem os eventos dirigidos a todas. */
   alvosDeEvento(): readonly AlvoDeEvento[];
 }
@@ -62,9 +62,9 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
   const canais = new Map<string, QualquerCanal>();
   const eventos = new Map<string, Evento>();
 
-  const log = (nivel: 'info' | 'erro', evento: string, dados: DadosDeLog): void => {
+  const log = (nivel: 'info' | 'erro', codigo: string, dados: DadosDeLog): void => {
     try {
-      dependencias.registrarLog(nivel, evento, dados);
+      dependencias.registrarLog({ nivel, origem: 'canais', codigo, dados });
     } catch {
       // O log nunca muda a resposta à interface.
     }
@@ -89,7 +89,7 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
       // O limite vale para a mensagem inteira, em bytes UTF-8, antes de qualquer outra coisa. A medição tem orçamento e
       // aborta ao passar do limite: medir com JSON.stringify amplificaria um array esparso de poucos bytes em centenas de MB.
       if (!cabeNoOrcamento(bruto, canal.limiteBytes)) {
-        log('erro', 'canal.entrada_invalida', { canal: canal.nome, motivo: 'acima-do-limite-ou-tipo-nao-aceito', limite: canal.limiteBytes });
+        log('erro', 'canal.entrada_invalida', { canal: canal.nome, estado: 'acima-do-limite-ou-tipo-nao-aceito' });
         return falha('ENTRADA_INVALIDA');
       }
 
@@ -97,7 +97,7 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
       if (!analise.success) {
         // Só o tipo de cada problema vai ao log: os nomes de campo e os valores são da interface e não são confiáveis.
         const motivos = [...new Set(analise.error.issues.map((problema) => problema.code))].join(',');
-        log('erro', 'canal.entrada_invalida', { canal: canal.nome, motivo: cortar(motivos) });
+        log('erro', 'canal.entrada_invalida', { canal: canal.nome, estado: cortar(motivos) });
         return falha('ENTRADA_INVALIDA');
       }
 
@@ -106,7 +106,7 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
         if (!resultado.ok) return mensagemSegura(resultado);
         const saida = canal.saida.safeParse(resultado.valor);
         if (!saida.success) {
-          log('erro', 'canal.saida_invalida', { canal: canal.nome, motivo: cortar([...new Set(saida.error.issues.map((problema) => problema.code))].join(',')) });
+          log('erro', 'canal.saida_invalida', { canal: canal.nome, estado: cortar([...new Set(saida.error.issues.map((problema) => problema.code))].join(',')) });
           return falha('INESPERADO');
         }
         return { ok: true, valor: saida.data };
@@ -115,8 +115,7 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
         const { name, code } = (erro ?? {}) as { name?: unknown; code?: unknown };
         log('erro', 'canal.excecao', {
           canal: canal.nome,
-          nome: typeof name === 'string' ? cortar(name) : 'desconhecido',
-          codigo: typeof code === 'string' ? cortar(code) : 'sem-codigo',
+          estado: `${typeof name === 'string' ? cortar(name) : 'desconhecido'} ${typeof code === 'string' ? cortar(code) : 'sem-codigo'}`,
         });
         return falha('INESPERADO');
       }
@@ -132,13 +131,13 @@ export function criarRegistro(dependencias: DependenciasDoRegistro): Registro {
         else alvo.send(evento.nome, dados);
       } catch (erro) {
         // Janela destruída no meio do envio: as outras ainda recebem.
-        log('erro', 'evento.envio_falhou', { evento: evento.nome, nome: erro instanceof Error ? cortar(erro.name) : 'desconhecido' });
+        log('erro', 'evento.envio_falhou', { canal: evento.nome, estado: erro instanceof Error ? cortar(erro.name) : 'desconhecido' });
       }
     };
     const conferir = (dados: D): boolean => {
       const analise = evento.dados.safeParse(dados);
       if (analise.success) return true;
-      log('erro', 'evento.dados_invalidos', { evento: evento.nome, motivo: cortar([...new Set(analise.error.issues.map((problema) => problema.code))].join(',')) });
+      log('erro', 'evento.dados_invalidos', { canal: evento.nome, estado: cortar([...new Set(analise.error.issues.map((problema) => problema.code))].join(',')) });
       return false;
     };
 
