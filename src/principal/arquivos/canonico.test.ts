@@ -41,7 +41,8 @@ describe('chave canônica', () => {
     ['barra normal', () => proj.replaceAll('\\', '/')],
     ['barra final', () => `${proj}\\`],
     ['barra normal final', () => `${proj.replaceAll('\\', '/')}/`],
-    ['a\\..\\a', () => join(proj, 'Sub', '..', 'Sub', '..')],
+    // Montado por texto: com path.join o ".." seria normalizado antes de chegar à função.
+    ['a\\..\\a (o .. chega à função)', () => `${proj}\\Sub\\..\\Sub\\..`],
     ['prefixo \\\\?\\', () => `\\\\?\\${proj}`],
     ['nome curto 8.3', () => caminhoCurto(proj)],
     ['junção para a mesma pasta', () => juncao],

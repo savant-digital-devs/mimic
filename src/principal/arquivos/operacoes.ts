@@ -1,16 +1,18 @@
 import { open, readdir, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { caminhoRealNativo, chaveDeCaminhoReal, estaDentro, normalizarParaExibicao } from './canonico';
+import { caminhoExato, caminhoRealNativo, estaDentro, normalizarParaExibicao } from './canonico';
 import { validarRelativo } from './confinar';
 import { falha, ok, type Resultado } from './resultado';
 
 /**
- * Ponto de injeção só para teste: roda entre a validação e a abertura, e é onde o teste troca uma pasta por uma
- * junção. Só as funções deste módulo recebem esse parâmetro; nenhum manipulador de IPC o repassa, e o que vem da
+ * Pontos de injeção só para teste. `aoAbrir` roda entre a validação e a abertura (é onde o teste troca uma pasta por
+ * uma junção); `depoisDeAbrir` roda logo depois da abertura e antes da reconferência (é onde o teste restaura a pasta
+ * ou injeta uma falha). Só as funções deste módulo recebem esse parâmetro; nenhum manipulador de IPC o repassa, e o que vem da
  * interface (projetoId + pastaId + relativo) nunca o carrega.
  */
 export interface OpcoesDeTeste {
   aoAbrir?: () => void | Promise<void>;
+  depoisDeAbrir?: () => void | Promise<void>;
 }
 
 export interface EntradaDeListagem {
@@ -43,22 +45,35 @@ async function resolverReal(caminho: string): Promise<{ real: string } | { erro:
  * diverge. Em ambos os casos recusa. A janela restante (trocar e voltar entre as duas leituras) exigiria um
  * invasor com escrita na pasta do projeto, fora do modelo de ameaça.
  */
-async function confirmarDentro(identificador: FileHandle, caminho: string, chaveRaiz: string): Promise<Resultado<string>> {
+async function confirmarDentro(identificador: FileHandle, caminho: string, raiz: string): Promise<Resultado<string>> {
   const aberto = await identificador.stat({ bigint: true });
   const resolvido = await resolverReal(caminho);
   if ('erro' in resolvido) return foraDoProjeto();
-  if (!estaDentro(chaveRaiz, chaveDeCaminhoReal(resolvido.real))) return foraDoProjeto();
+  if (!estaDentro(raiz, caminhoExato(resolvido.real))) return foraDoProjeto();
   const porNome = await stat(resolvido.real, { bigint: true });
   if (porNome.ino !== aberto.ino || porNome.dev !== aberto.dev) return foraDoProjeto();
   return ok(resolvido.real);
 }
 
 /** Antes de abrir nada: a pasta tem de existir e resolver para dentro do projeto. */
-async function pastaDentro(pasta: string, chaveRaiz: string): Promise<Resultado<string>> {
+async function pastaDentro(pasta: string, raiz: string): Promise<Resultado<string>> {
   const resolvido = await resolverReal(pasta);
   if ('erro' in resolvido) return erroDeDisco(resolvido.erro);
-  if (!estaDentro(chaveRaiz, chaveDeCaminhoReal(resolvido.real))) return foraDoProjeto();
+  if (!estaDentro(raiz, caminhoExato(resolvido.real))) return foraDoProjeto();
   return ok(resolvido.real);
+}
+
+/**
+ * A raiz precisa ser caminho absoluto (unidade ou UNC); texto vazio, relativo ou `C:` virariam o diretório de trabalho.
+ * É resolvida pelo sistema como o alvo, para os dois lados compararem a caixa gravada em disco, sem dobrar caixa.
+ */
+async function resolverRaiz(raizReal: string): Promise<Resultado<string>> {
+  if (typeof raizReal !== 'string' || !/^(?:[a-zA-Z]:[\\/]|\\\\[^\\/?.])/.test(raizReal)) {
+    return falha('CAMINHO_INVALIDO', 'A raiz do projeto precisa ser um caminho absoluto.');
+  }
+  const resolvida = await resolverReal(raizReal);
+  if ('erro' in resolvida) return erroDeDisco(resolvida.erro);
+  return ok(caminhoExato(resolvida.real));
 }
 
 export async function lerNoProjeto(
@@ -68,12 +83,15 @@ export async function lerNoProjeto(
 ): Promise<Resultado<{ bytes: Uint8Array; caminhoReal: string }>> {
   const valido = validarRelativo(relativo);
   if (!valido.ok) return valido;
-  const chaveRaiz = chaveDeCaminhoReal(raizReal);
+  const raizOk = await resolverRaiz(raizReal);
+  if (!raizOk.ok) return raizOk;
+  const chaveRaiz = raizOk.valor;
   const caminho = join(raizReal, valido.valor);
   let identificador: FileHandle | undefined;
   try {
     await opcoes.aoAbrir?.();
     identificador = await open(caminho, 'r');
+    await opcoes.depoisDeAbrir?.();
     const confirmado = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!confirmado.ok) return confirmado;
     if ((await identificador.stat()).isDirectory()) return falha('ERRO_DE_DISCO', 'O caminho é uma pasta, não um arquivo.');
@@ -99,15 +117,18 @@ export async function abrirParaGravarNoProjeto(
   const valido = validarRelativo(relativo);
   if (!valido.ok) return valido;
   if (valido.valor === '') return falha('CAMINHO_INVALIDO', 'Caminho inválido: é a própria raiz.');
-  const chaveRaiz = chaveDeCaminhoReal(raizReal);
+  const raizOk = await resolverRaiz(raizReal);
+  if (!raizOk.ok) return raizOk;
+  const chaveRaiz = raizOk.valor;
   const caminho = join(raizReal, valido.valor);
   let identificador: FileHandle | undefined;
   let criado = false;
+  let entregue = false;
   try {
     const paiOk = await pastaDentro(join(caminho, '..'), chaveRaiz);
     if (!paiOk.ok) return paiOk;
     const existente = await resolverReal(caminho);
-    if (!('erro' in existente) && !estaDentro(chaveRaiz, chaveDeCaminhoReal(existente.real))) return foraDoProjeto();
+    if (!('erro' in existente) && !estaDentro(chaveRaiz, caminhoExato(existente.real))) return foraDoProjeto();
     await opcoes.aoAbrir?.();
     try {
       identificador = await open(caminho, 'r+');
@@ -116,14 +137,13 @@ export async function abrirParaGravarNoProjeto(
       identificador = await open(caminho, 'wx');
       criado = true;
     }
+    await opcoes.depoisDeAbrir?.();
     const confirmado = await confirmarDentro(identificador, caminho, chaveRaiz);
-    if (!confirmado.ok) {
-      if (criado) await removerCriado(identificador, caminho);
-      await identificador.close().catch(() => undefined);
-      return confirmado;
-    }
+    if (!confirmado.ok) return confirmado;
+    if ((await identificador.stat()).isDirectory()) return falha('CAMINHO_INVALIDO', 'O caminho é uma pasta, não um arquivo.');
     const aberto = identificador;
     let fechado = false;
+    entregue = true;
     return ok({
       async gravar(bytes: Uint8Array): Promise<Resultado<void>> {
         try {
@@ -142,8 +162,13 @@ export async function abrirParaGravarNoProjeto(
       },
     });
   } catch (e) {
-    await identificador?.close().catch(() => undefined);
     return erroDeDisco(e);
+  } finally {
+    // Qualquer saída sem entregar o handle (recusa, pasta, exceção): só remove o que ESTA chamada criou com `wx`.
+    if (!entregue && identificador) {
+      if (criado) await removerCriado(identificador, caminho);
+      await identificador.close().catch(() => undefined);
+    }
   }
 }
 
@@ -167,12 +192,15 @@ export async function listarNoProjeto(
 ): Promise<Resultado<EntradaDeListagem[]>> {
   const valido = validarRelativo(relativo);
   if (!valido.ok) return valido;
-  const chaveRaiz = chaveDeCaminhoReal(raizReal);
+  const raizOk = await resolverRaiz(raizReal);
+  if (!raizOk.ok) return raizOk;
+  const chaveRaiz = raizOk.valor;
   const caminho = join(raizReal, valido.valor);
   let identificador: FileHandle | undefined;
   try {
     await opcoes.aoAbrir?.();
     identificador = await open(caminho, 'r');
+    await opcoes.depoisDeAbrir?.();
     const confirmado = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!confirmado.ok) return confirmado;
     const entradas = await readdir(confirmado.valor, { withFileTypes: true });

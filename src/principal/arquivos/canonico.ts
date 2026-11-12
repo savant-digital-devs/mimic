@@ -14,6 +14,15 @@ function semBarraFinal(caminho: string): string {
 }
 
 /**
+ * Forma exata de um caminho já resolvido pelo sistema (sem prefixo, sem barra final, letra da unidade maiúscula),
+ * preservando a caixa gravada em disco. É a base do confinamento: raiz e alvo vêm do `realpath.native`, então
+ * comparam sem dobrar caixa (dobrar confundiria, por exemplo, K e o sinal de Kelvin, que o NTFS distingue).
+ */
+export function caminhoExato(caminhoReal: string): string {
+  return normalizarParaExibicao(caminhoReal);
+}
+
+/**
  * Reduz um caminho já resolvido pelo sistema à forma comparável: sem prefixo `\\?\`, barras invertidas,
  * sem barra final e sem diferença de caixa (NTFS ignora a caixa).
  */

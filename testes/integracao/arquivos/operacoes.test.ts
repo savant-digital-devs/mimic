@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrirParaGravarNoProjeto, lerNoProjeto, listarNoProjeto } from '../../../src/principal/arquivos/operacoes';
 import { caminhoCurto, criarJuncao } from '../../apoio/disco-windows';
 
@@ -83,6 +84,7 @@ describe('operações confinadas ao projeto', () => {
       const r = await lerNoProjeto(proj, 'pasta\\alvo.txt', { aoAbrir: trocarPastaPorJuncao });
       expect(r).toMatchObject({ ok: false, erro: { codigo: 'FORA_DO_PROJETO' } });
       expect(r).not.toHaveProperty('valor');
+      expect(JSON.stringify(r)).not.toContain('alvo-fora');
     });
 
     it('arquivo inexistente devolve NAO_ENCONTRADO', async () => {
@@ -156,6 +158,109 @@ describe('operações confinadas ao projeto', () => {
 
     it('pasta inexistente devolve NAO_ENCONTRADO', async () => {
       expect(await listarNoProjeto(proj, 'nao-existe')).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    });
+  });
+  /** Corrida em duas pontas: antes de abrir a pasta vira junção para fora; logo depois de abrir, volta ao normal. */
+  const corridaDeIda = () => ({
+    aoAbrir: () => {
+      renameSync(join(proj, 'pasta'), join(proj, 'pasta-guardada'));
+      criarJuncao(join(proj, 'pasta'), fora);
+    },
+    depoisDeAbrir: () => {
+      rmdirSync(join(proj, 'pasta'));
+      renameSync(join(proj, 'pasta-guardada'), join(proj, 'pasta'));
+    },
+  });
+
+  describe('identidade do que foi aberto (troca restaurada antes da reconferência)', () => {
+    it('ler: abriu o arquivo de fora, o nome voltou a apontar para dentro; FORA_DO_PROJETO e nenhuma leitura', async () => {
+      const sonda = await open(join(proj, 'sub', 'dentro.txt'));
+      const prototipo = Object.getPrototypeOf(sonda) as { readFile: unknown; read: unknown };
+      await sonda.close();
+      const lerArquivo = vi.spyOn(prototipo as { readFile: () => unknown }, 'readFile');
+      const lerBytes = vi.spyOn(prototipo as { read: () => unknown }, 'read');
+      try {
+        const r = await lerNoProjeto(proj, 'pasta\\alvo.txt', corridaDeIda());
+        expect(r).toMatchObject({ ok: false, erro: { codigo: 'FORA_DO_PROJETO' } });
+        expect(JSON.stringify(r)).not.toContain('alvo-fora');
+        expect(lerArquivo).not.toHaveBeenCalled();
+        expect(lerBytes).not.toHaveBeenCalled();
+      } finally {
+        lerArquivo.mockRestore();
+        lerBytes.mockRestore();
+      }
+    });
+
+    it('gravar: abriu o arquivo de fora, o nome voltou para dentro; FORA_DO_PROJETO e nada gravado em lugar nenhum', async () => {
+      const r = await abrirParaGravarNoProjeto(proj, 'pasta\\alvo.txt', corridaDeIda());
+      expect(r).toMatchObject({ ok: false, erro: { codigo: 'FORA_DO_PROJETO' } });
+      expect(readFileSync(join(fora, 'alvo.txt'), 'utf8')).toBe('alvo-fora');
+      expect(readFileSync(join(proj, 'pasta', 'alvo.txt'), 'utf8')).toBe('original-dentro');
+    });
+
+    it('listar: abriu a pasta de fora, o nome voltou para dentro; FORA_DO_PROJETO e sem lista', async () => {
+      const r = await listarNoProjeto(proj, 'pasta', corridaDeIda());
+      expect(r).toMatchObject({ ok: false, erro: { codigo: 'FORA_DO_PROJETO' } });
+      expect(r).not.toHaveProperty('valor');
+    });
+  });
+
+  describe('limpeza quando a reconferência lança', () => {
+    const lancar = () => {
+      throw new Error('falha injetada depois da abertura');
+    };
+
+    it('arquivo criado por esta chamada é removido', async () => {
+      const r = await abrirParaGravarNoProjeto(proj, 'pasta\\novo.txt', { depoisDeAbrir: lancar });
+      expect(r.ok).toBe(false);
+      expect(existsSync(join(proj, 'pasta', 'novo.txt'))).toBe(false);
+    });
+
+    it('arquivo que já existia nunca é removido nem truncado', async () => {
+      const r = await abrirParaGravarNoProjeto(proj, 'pasta\\alvo.txt', { depoisDeAbrir: lancar });
+      expect(r.ok).toBe(false);
+      expect(readFileSync(join(proj, 'pasta', 'alvo.txt'), 'utf8')).toBe('original-dentro');
+    });
+  });
+
+  describe('pasta no lugar de arquivo', () => {
+    it('abrir uma pasta para gravar é recusado na abertura', async () => {
+      const r = await abrirParaGravarNoProjeto(proj, 'sub');
+      expect(r).toMatchObject({ ok: false, erro: { codigo: 'CAMINHO_INVALIDO' } });
+    });
+  });
+
+  describe('raiz que não é caminho absoluto', () => {
+    it.each(['', '.', 'projeto', '..\\fora', 'C:', 'C:projeto'])('recusa a raiz %j nas três operações', async (raizRuim) => {
+      const antes = process.cwd();
+      for (const r of [
+        await lerNoProjeto(raizRuim, 'package.json'),
+        await abrirParaGravarNoProjeto(raizRuim, 'novo-de-teste.txt'),
+        await listarNoProjeto(raizRuim, ''),
+      ]) {
+        expect(r).toMatchObject({ ok: false, erro: { codigo: 'CAMINHO_INVALIDO' } });
+      }
+      const vazou = existsSync(join(antes, 'novo-de-teste.txt'));
+      rmSync(join(antes, 'novo-de-teste.txt'), { force: true });
+      expect(vazou).toBe(false);
+    });
+  });
+
+  describe('confinamento sem dobrar caixa', () => {
+    it('raiz passada com outra caixa pelo chamador ainda lê dentro do projeto', async () => {
+      const r = await lerNoProjeto(proj.toUpperCase(), 'sub\\dentro.txt');
+      expect(r.ok && texto(r.valor.bytes)).toBe('dentro');
+    });
+
+    it('junção para pasta irmã que só difere pelo sinal de Kelvin (U+212A) contra k é FORA_DO_PROJETO', async () => {
+      const kelvin = join(base, 'Kelvin-raiz');
+      const minuscula = join(base, 'kelvin-raiz');
+      mkdirSync(kelvin);
+      mkdirSync(minuscula);
+      writeFileSync(join(minuscula, 'segredo.txt'), 'segredo-kelvin');
+      criarJuncao(join(kelvin, 'irmao'), minuscula);
+      const r = await lerNoProjeto(kelvin, 'irmao\\segredo.txt');
+      expect(r).toMatchObject({ ok: false, erro: { codigo: 'FORA_DO_PROJETO' } });
     });
   });
 });
