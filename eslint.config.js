@@ -30,6 +30,42 @@ function blocosDaCercaDeIpc() {
   ];
 }
 
+const PADRAO_DE_FS = { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/, dados/ e log/ podem importar fs.' };
+
+/**
+ * Fronteiras de importação entre camadas (plano 03, tarefa 4): compartilhado não importa principal nem interface; interface não
+ * importa principal; a sonda só importa compartilhado e principal/arquivos/verificar-pasta. A regra no-restricted-imports não se
+ * soma entre blocos (vale o último que casa), por isso o bloco de código repete o padrão do fs. Casa pelo texto do import (regex).
+ */
+function blocosDeFronteiras() {
+  const naSonda = 'src/sonda/ só importa src/compartilhado/ e src/principal/arquivos/verificar-pasta.ts.';
+  const camadas = [
+    {
+      pasta: 'src/compartilhado',
+      proibidos: [
+        { regex: '(^|/)principal(/|$)', message: 'src/compartilhado/ não importa src/principal/.' },
+        { regex: '(^|/)interface(/|$)', message: 'src/compartilhado/ não importa src/interface/.' },
+      ],
+    },
+    {
+      pasta: 'src/interface',
+      proibidos: [{ regex: '(^|/)principal(/|$)', message: 'src/interface/ não importa src/principal/ (só pelo contrato em src/compartilhado/).' }],
+    },
+    {
+      pasta: 'src/sonda',
+      proibidos: [
+        { regex: '(^|/)principal/(?!arquivos/verificar-pasta$)', message: naSonda },
+        { regex: '(^|/)principal$', message: naSonda },
+        { regex: '(^|/)interface(/|$)', message: naSonda },
+      ],
+    },
+  ];
+  return camadas.flatMap(({ pasta, proibidos }) => [
+    { files: [`${pasta}/**/*.{ts,tsx}`], ignores: ['src/**/*.test.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [PADRAO_DE_FS, ...proibidos] }] } },
+    { files: [`${pasta}/**/*.test.ts`], rules: { 'no-restricted-imports': ['error', { patterns: proibidos }] } },
+  ]);
+}
+
 export default tseslint.config(
   { ignores: ['saida/**', 'node_modules/**', 'test-results/**', 'docs/**', '.superpowers/**'] },
   js.configs.recommended,
@@ -61,6 +97,7 @@ export default tseslint.config(
       ],
     },
   },
+  ...blocosDeFronteiras(),
   ...blocosDaCercaDeIpc(),
   {
     files: ['src/**/*.test.ts', 'testes/integracao/**/*.ts', 'testes/meta/**/*.ts', 'testes/artefato-diario/**/*.ts'],
