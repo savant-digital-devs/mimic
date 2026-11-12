@@ -176,16 +176,16 @@ test.describe('CA-G.7: carga iniciada pelo principal', () => {
   });
 });
 
-test('CA-G.7: ELECTRON_RENDERER_URL é ignorada nos builds de teste e de uso diário, mesmo rodados pelo electron.exe', async () => {
+// A metade de uso diário desta prova fica em testes/artefato-diario/CA-G.7-url-de-desenvolvimento.test.ts: aquele artefato
+// ignora MIMIC_PASTA_DADOS e, aberto aqui, tocaria %APPDATA%\Mimic (CA-G.10).
+test('CA-G.7: ELECTRON_RENDERER_URL é ignorada no build de teste, mesmo rodado pelo electron.exe', async () => {
   const destino = await servidorContador();
   try {
-    for (const artefato of ['teste', 'diario'] as const) {
-      const mimic = await abrirMimic({ artefato, env: { ELECTRON_RENDERER_URL: destino.url } });
-      try {
-        expect(mimic.janela.url()).toMatch(/^app:\/\/bundle\//);
-      } finally {
-        await mimic.fechar();
-      }
+    const mimic = await abrirMimic({ artefato: 'teste', env: { ELECTRON_RENDERER_URL: destino.url } });
+    try {
+      expect(mimic.janela.url()).toMatch(/^app:\/\/bundle\//);
+    } finally {
+      await mimic.fechar();
     }
     expect(destino.pedidos()).toBe(0);
   } finally {

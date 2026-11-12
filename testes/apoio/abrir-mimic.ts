@@ -51,6 +51,8 @@ const PREFIXO_REGISTRO = '[mimic-barrada] ';
  */
 export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAberto> {
   const artefato = opcoes.artefato ?? 'teste';
+  // O de uso diário ignora MIMIC_PASTA_DADOS: aberto aqui, tocaria %APPDATA%\Mimic (CA-G.10).
+  if (artefato === 'diario') throw new Error('abrirMimic: o artefato de uso diário só abre pelo grupo testes/artefato-diario (cópia com mimic.teste.json).');
   if (opcoes.empacotado && artefato !== 'teste') throw new Error('abrirMimic: "empacotado" só vale para o artefato de teste.');
   const pastaBuild = resolve('saida', `build-${artefato}`);
   const principal = join(pastaBuild, 'principal', 'index.cjs');
