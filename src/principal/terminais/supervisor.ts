@@ -61,6 +61,8 @@ const FOLGA_DE_RELOGIO_MS = 2000;
 /** Religações do vigia aceitas por minuto antes de desistir (evita laço se ele não consegue subir). */
 const RELIGACOES_POR_MINUTO = 3;
 const PRAZO_DE_ENCERRAMENTO_MS = 10_000;
+/** Espera máxima pela confirmação do vigia de que deixou de consultar o console de um shell que vai ser encerrado. */
+const PRAZO_DE_DESOBSERVAR_MS = 1000;
 const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 const TASKKILL = join(SISTEMA, 'taskkill.exe');
 
@@ -77,6 +79,11 @@ export class Supervisor {
   private readonly registros = new Map<string, Registro>();
   private readonly pendentes = new Map<string, Pendente>();
   private readonly ouvintes: ((terminal: Terminal) => void)[] = [];
+  private readonly ouvintesEmExecucao: ((terminalId: string, valor: boolean) => void)[] = [];
+  /** Terminais cujo "em execução" o vigia observa: reenviados se o vigia for religado. */
+  private readonly observados = new Set<string>();
+  /** Quem espera o vigia confirmar que deixou de consultar o console de um shell (PID -> confirmações pendentes). */
+  private readonly esperandoDesobservar = new Map<number, (() => void)[]>();
   private readonly mecanismos: Mecanismos;
   private utilidade: UtilityProcess | undefined;
   private subindoUtilidade: Promise<UtilityProcess> | undefined;
@@ -106,6 +113,22 @@ export class Supervisor {
 
   aoMudar(ouvinte: (terminal: Terminal) => void): void {
     this.ouvintes.push(ouvinte);
+  }
+
+  /** Avisa quando um terminal observado passa a ter (ou deixa de ter) programa rodando no shell. */
+  aoEmExecucao(ouvinte: (terminalId: string, valor: boolean) => void): void {
+    this.ouvintesEmExecucao.push(ouvinte);
+  }
+
+  /**
+   * Pede ao vigia para observar se o shell do terminal está rodando algum programa (R-01.9). O primeiro aviso chega logo;
+   * depois, só mudanças, com no máximo 1 s de atraso. Precisa do vigia ligado; terminal sem shell vivo é ignorado.
+   */
+  observar(id: string): void {
+    const registro = this.registros.get(id);
+    if (!registro || registro.pid === undefined || registro.terminal.estado !== 'vivo') return;
+    this.observados.add(id);
+    this.avisarVigia({ t: 'observar', pid: registro.pid });
   }
 
   listar(projetoId: string): Terminal[] {
@@ -210,6 +233,8 @@ export class Supervisor {
     terminal.estado = transicao(terminal.estado, 'pediu-encerrar');
     this.notificar(terminal);
     const pid = registro.pid;
+    // Fechar o pseudoterminal fecha o console; se o vigia estiver anexado a ele nesse instante, o Windows o encerra junto.
+    if (pid !== undefined && this.observados.delete(id)) await this.desobservar(pid);
     if (this.mecanismos.taskkill && pid !== undefined) await this.encerrarArvoreDoShell(pid);
     if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
     if (this.mecanismos.vigia && pid !== undefined) this.avisarVigia({ t: 'varrer', pid });
@@ -253,6 +278,39 @@ export class Supervisor {
       this.vigia?.stdin?.write(`${JSON.stringify(mensagem)}\n`);
     } catch {
       // O vigia pode ter caído; o log já registrou quando isso aconteceu.
+    }
+  }
+
+  /** Pede ao vigia para deixar de consultar o console do shell e espera a confirmação (ou o prazo, ou o vigia cair). */
+  private desobservar(pid: number): Promise<void> {
+    if (!this.vigia?.stdin?.writable) return Promise.resolve();
+    return new Promise<void>((resolver) => {
+      const limite = setTimeout(concluir, PRAZO_DE_DESOBSERVAR_MS);
+      const lista = this.esperandoDesobservar.get(pid) ?? [];
+      lista.push(concluir);
+      this.esperandoDesobservar.set(pid, lista);
+      this.avisarVigia({ t: 'desobservar', pid });
+      function concluir(): void {
+        clearTimeout(limite);
+        resolver();
+      }
+    });
+  }
+
+  private confirmarDesobservar(pid: number | undefined): void {
+    if (pid === undefined) {
+      for (const lista of this.esperandoDesobservar.values()) for (const concluir of lista) concluir();
+      this.esperandoDesobservar.clear();
+      return;
+    }
+    for (const concluir of this.esperandoDesobservar.get(pid) ?? []) concluir();
+    this.esperandoDesobservar.delete(pid);
+  }
+
+  private aoAvisoDeExecucao(pid: number, valor: boolean): void {
+    for (const [id, registro] of this.registros) {
+      if (registro.pid !== pid || !this.observados.has(id) || registro.terminal.estado !== 'vivo') continue;
+      for (const ouvinte of this.ouvintesEmExecucao) ouvinte(id, valor);
     }
   }
 
@@ -331,8 +389,12 @@ export class Supervisor {
     filho.stdin?.on('error', () => undefined);
     createInterface({ input: filho.stdout! }).on('line', (linha) => {
       try {
-        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number };
-        if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
+        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number; pid?: unknown; valor?: unknown };
+        if (evento.t === 'em-execucao') {
+          if (typeof evento.pid === 'number' && typeof evento.valor === 'boolean') this.aoAvisoDeExecucao(evento.pid, evento.valor);
+        } else if (evento.t === 'desobservado') {
+          if (typeof evento.pid === 'number') this.confirmarDesobservar(evento.pid);
+        } else if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
         else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { estado: evento.motivo ?? '' });
       } catch {
         // Linha que não é JSON: ignorada.
@@ -341,6 +403,8 @@ export class Supervisor {
     filho.on('error', (erro) => registrarErro('terminais', 'vigia.erro', erro));
     filho.on('exit', (codigo) => {
       if (this.vigia === filho) this.vigia = undefined;
+      // O vigia que caiu já não consulta console nenhum: quem esperava a confirmação segue.
+      this.confirmarDesobservar(undefined);
       this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { estado: String(codigo ?? -1) });
       if (!this.encerrado && this.vigia === undefined) this.religarVigia();
     });
@@ -362,6 +426,7 @@ export class Supervisor {
     for (const registro of this.registros.values()) {
       const vivo = registro.terminal.estado === 'vivo' || registro.terminal.estado === 'encerrando';
       if (vivo && registro.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'shell', pid: registro.pid, desde: registro.desde, ate: Date.now() });
+      if (registro.terminal.estado === 'vivo' && registro.pid !== undefined && this.observados.has(registro.terminal.id)) this.avisarVigia({ t: 'observar', pid: registro.pid });
     }
     this.log('info', 'vigia.religado');
   }
@@ -410,6 +475,7 @@ export class Supervisor {
       terminal.estado = transicao(terminal.estado, 'saiu');
       terminal.codigoSaida = resposta.codigo;
       if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
+      this.observados.delete(terminal.id);
       this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
       this.notificar(terminal);
       registro.concluir();
@@ -428,6 +494,7 @@ export class Supervisor {
   private aoSairUtilidade(utilidade: UtilityProcess, codigo: number | undefined): void {
     if (this.utilidade === utilidade) this.utilidade = undefined;
     this.log('info', 'terminais.processo-saiu', { estado: String(codigo ?? -1) });
+    this.observados.clear();
     for (const registro of this.registros.values()) {
       const { terminal } = registro;
       if (terminal.estado === 'encerrado' || terminal.estado === 'falha') continue;
