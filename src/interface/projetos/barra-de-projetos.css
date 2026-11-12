@@ -1,0 +1,160 @@
+/*
+ * Barra de projetos (plano 03, tarefa 11): o .rail e o .pj do mockup (docs/produto/mockups/telas-v1.html) e a linha
+ * "ícone de projeto" de docs/produto/tokens.md. Só tokens; a cor de cada ícone vem do `data-cor` dele (tokens.css define
+ * --pc e os derivados ali). Medidas sem token (fonte da sigla, exclamação) seguem o mockup em px (D-122).
+ */
+
+/* .rail: 54 px no --painel; a lista rola e o pé fica fixo (R-01.13). */
+.barra-de-projetos {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--largura-barra-projetos);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--painel);
+  border-right: 1px solid var(--linha);
+}
+/*
+ * A lista rola por dentro, com folga em volta dos ícones para o anel do ativo e o anel de foco não serem cortados pela
+ * borda de rolagem. Sem barra de rolagem visível: numa coluna de 54 px ela empurraria os ícones (pergunta visual no
+ * relatório da tarefa 11).
+ */
+.barra-de-projetos__lista {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--espaco-5) 0 var(--espaco-4);
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Rolar até um ícone (ativado ou focado) deixa o anel dele inteiro à vista. */
+  scroll-padding-block: var(--espaco-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.barra-de-projetos__item {
+  display: flex;
+  justify-content: center;
+  flex: none;
+}
+.barra-de-projetos__pe {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) 0 var(--espaco-5);
+}
+
+/* .pj: repouso (inativo) — fundo --projeto-inativo-fundo (30% da cor sobre a base), sigla --texto. */
+.icone-projeto {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--icone-projeto);
+  height: var(--icone-projeto);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-grande);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  color: var(--texto);
+  background: var(--projeto-inativo-fundo);
+  cursor: pointer;
+}
+/* Sobre: contorno de 1 px --borda-controle (a dica abre pelo Tooltip). */
+.icone-projeto:hover {
+  box-shadow: inset 0 0 0 1px var(--borda-controle);
+}
+/* Pressionado: desce 1 px. */
+.icone-projeto:active {
+  transform: translateY(1px);
+}
+/* Foco: o anel duplo de estilos.css; aqui só para o contorno de sobre não apagar a parte escura. */
+.icone-projeto:focus-visible {
+  box-shadow: 0 0 0 2px var(--foco-interno);
+}
+.icone-projeto:hover:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--borda-controle), 0 0 0 2px var(--foco-interno);
+}
+
+/* .pj.on: ativo — fundo --pc, sigla --sobre-cor e o anel de 2 px --pc afastado 2 px (segundo sinal além da cor). */
+.icone-projeto[aria-current='true'] {
+  color: var(--sobre-cor);
+  background: var(--pc);
+  box-shadow: 0 0 0 2px var(--painel), 0 0 0 4px var(--pc);
+}
+.icone-projeto[aria-current='true']:hover {
+  box-shadow: inset 0 0 0 1px var(--borda-controle), 0 0 0 2px var(--painel), 0 0 0 4px var(--pc);
+}
+/*
+ * Foco no ativo: o anel duplo vai por fora do anel do ativo (2 px escuros colados a ele, 2 px claros por fora), para os
+ * dois sinais continuarem visíveis (pergunta visual no relatório da tarefa 11).
+ */
+.icone-projeto[aria-current='true']:focus-visible {
+  outline-offset: 6px;
+  box-shadow: 0 0 0 2px var(--painel), 0 0 0 4px var(--pc), 0 0 0 6px var(--foco-interno);
+}
+.icone-projeto[aria-current='true']:hover:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--borda-controle), 0 0 0 2px var(--painel), 0 0 0 4px var(--pc), 0 0 0 6px var(--foco-interno);
+}
+
+/*
+ * Indisponível (pode ser o ativo, R-01.11): sigla --texto sobre o fundo de inativo (4,5:1, tokens.md), traço diagonal
+ * --esmaecido sobre o ícone (3:1) e a exclamação no canto (.al do mockup). O estado vai em texto na dica.
+ */
+.icone-projeto[data-estado='indisponivel'] {
+  color: var(--texto);
+  background: var(--projeto-inativo-fundo);
+}
+.icone-projeto[data-estado='indisponivel']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--icone-projeto) * 1.2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--esmaecido);
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+.icone-projeto__alerta {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  pointer-events: none;
+}
+
+/* Verificando ("carregando", depois de 200 ms): anel tracejado --esmaecido em volta, girando; parado com movimento reduzido. */
+.icone-projeto[aria-busy='true']::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  box-sizing: border-box;
+  border: 2px dashed var(--esmaecido);
+  border-radius: calc(var(--raio-grande) + 4px);
+  animation: girar 2.4s linear infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icone-projeto[aria-busy='true']::before {
+    animation: none;
+  }
+}

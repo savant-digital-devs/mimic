@@ -1,11 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, REGIAO_BARRA_DE_STATUS, REGIAO_PROJETOS, tituloDaJanela } from '../../compartilhado/textos';
+import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, REGIAO_BARRA_DE_STATUS, tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { Avisos } from '../avisos/Avisos';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
 import { BarraDeTitulo } from './BarraDeTitulo';
-import { BotaoAbrirProjeto } from './BotaoAbrirProjeto';
 import { TelaInicial } from './TelaInicial';
 import './casca.css';
 
@@ -72,13 +72,7 @@ export function Casca({ terminaisProvisorios, caixaDeTeste }: Propriedades) {
       {/* O seletor de visão entra na tarefa 12 (`seletor`). */}
       <BarraDeTitulo ativo={ativo} administrador={estado.administrador} />
       <div className="casca__corpo">
-        <nav className="barra-de-projetos" aria-label={REGIAO_PROJETOS} data-regiao="barra-de-projetos">
-          {/* A lista de projetos (ícones, Ctrl+1 a Ctrl+9) é da tarefa 11; "Configurações" entra na fatia 07 (D-104). */}
-          <div className="barra-de-projetos__lista" />
-          <div className="barra-de-projetos__pe">
-            <BotaoAbrirProjeto variante="icone" />
-          </div>
-        </nav>
+        <BarraDeProjetos />
         {arvoreVisivel && (
           <aside className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
             <p className="arvore__rotulo">{ativo.nome}</p>

@@ -1,0 +1,63 @@
+import { rm } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { abrirMimic } from '../apoio/abrir-mimic';
+import { criarDadosDoMimic } from '../apoio/dados-do-mimic';
+import { entradaDoSistema, exigirEntradaRealLiberada } from '../apoio/entrada-do-sistema';
+import { pastaTemporaria } from '../apoio/temporaria';
+
+// Plano 03, tarefa 11, passo 2 (auditoria I11; grupo entrada-real: só no verificar:entrega, máquina ociosa, um teste por
+// vez). AltGr de verdade por SendInput, com o layout ABNT2 (00010416) instalado na sessão de teste: no Windows o AltGr
+// chega à página como Ctrl+Alt, e Ctrl+2 é atalho de projeto; AltGr+2 ("²" no ABNT2) não pode trocar de projeto (R-06.7).
+// Antes da entrada, o apoio confere que a janela do Mimic está em primeiro plano e sob o ponto; senão lança sem teclar.
+
+// Sem MIMIC_ENTRADA_REAL=1 o grupo falha antes de abrir o Mimic (trava redundante com a do playwright.config.ts).
+test.beforeAll(() => exigirEntradaRealLiberada());
+
+test('AltGr+2 real, com layout ABNT2 e o foco na barra de projetos, não troca de projeto', async () => {
+  const pastaDados = pastaTemporaria('mimic-altgr-');
+  const { pastas } = await criarDadosDoMimic('3-projetos', pastaDados);
+  const mimic = await abrirMimic({ pastaDados });
+  const { janela } = mimic;
+  try {
+    const barra = janela.getByRole('navigation', { name: 'Projetos' });
+    const icones = barra.locator('button.icone-projeto');
+    await expect(icones).toHaveCount(3);
+    await expect(icones.nth(0)).toHaveAttribute('aria-current', 'true');
+
+    await mimic.app.evaluate(({ BrowserWindow }) => {
+      const j = BrowserWindow.getAllWindows()[0]!;
+      if (j.isMaximized()) j.unmaximize();
+      j.setBounds({ x: 120, y: 80, width: 1100, height: 700 });
+    });
+    const entrada = entradaDoSistema(mimic.app);
+    await entrada.trazerParaFrente();
+    await icones.nth(0).focus();
+    await expect(icones.nth(0)).toBeFocused();
+
+    // Registra as teclas que chegam à página, para provar que a entrada real aconteceu (sem isso o teste passaria vazio).
+    await janela.evaluate(() => {
+      const teclas: Array<{ code: string; key: string; ctrl: boolean; alt: boolean; altGraph: boolean }> = [];
+      (window as unknown as { __teclas: typeof teclas }).__teclas = teclas;
+      window.addEventListener('keydown', (e) => teclas.push({ code: e.code, key: e.key, ctrl: e.ctrlKey, alt: e.altKey, altGraph: e.getModifierState('AltGraph') }), true);
+    });
+
+    const caixa = (await icones.nth(0).boundingBox())!;
+    const { layoutPedido, layoutAtivo } = await entrada.altGrTecla({ x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 });
+    expect(layoutAtivo).toBe(layoutPedido);
+
+    const teclas = await janela.evaluate(() => (window as unknown as { __teclas: Array<{ code: string; key: string; ctrl: boolean; alt: boolean; altGraph: boolean }> }).__teclas);
+    const digito = teclas.find((t) => t.code === 'Digit2');
+    expect(digito, JSON.stringify(teclas)).toBeDefined();
+    // ABNT2: AltGr+2 produz "²", com AltGr presente (Ctrl+Alt ou AltGraph, conforme o Chromium entrega).
+    expect(digito!.key).toBe('²');
+    expect(digito!.altGraph || (digito!.ctrl && digito!.alt)).toBe(true);
+
+    // Nenhuma troca: nem na tela nem no principal.
+    await expect(icones.nth(0)).toHaveAttribute('aria-current', 'true');
+    const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));
+    expect(visao.ok && visao.valor.ativoId).toBe('p1');
+  } finally {
+    await mimic.fechar();
+    for (const pasta of [pastaDados, ...pastas]) await rm(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

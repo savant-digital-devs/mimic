@@ -32,3 +32,22 @@
   left: 50%;
   transform: translateX(-50%);
 }
+/* Posição fixa na janela (âncora dentro de área que rola): --tooltip-x e --tooltip-y vêm da âncora, pelo CSSOM. */
+.tooltip--fixa {
+  position: fixed;
+  left: calc(var(--tooltip-x, 0px) + var(--espaco-4));
+  top: var(--tooltip-y, 0px);
+  max-width: 420px;
+}
+/* Texto com linhas de detalhe (nome do projeto, caminho e estado): o caminho quebra em qualquer ponto em vez de vazar. */
+.tooltip__linhas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+.tooltip__detalhe {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--esmaecido);
+}
