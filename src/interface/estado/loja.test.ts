@@ -1,0 +1,310 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
+import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
+import type { Aviso, InterfaceDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from './contrato';
+import type { FonteDaLoja } from './fonte';
+import { criarLoja } from './loja';
+
+const INTERFACE_PADRAO: InterfaceDoProjeto = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null };
+
+function projeto(id: string, extra: Partial<ProjetoNaBarra> = {}): ProjetoNaBarra {
+  return { id, pastaId: 'p0', nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE_PADRAO, ...extra };
+}
+
+/** Promessa que o teste resolve quando quiser. */
+function adiada<T>() {
+  let resolver!: (valor: T) => void;
+  const promessa = new Promise<T>((r) => (resolver = r));
+  return { promessa, resolver };
+}
+
+/** Fonte falsa: cada chamada pode ser trocada pelo teste; os eventos são disparados à mão. */
+function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; administrador?: boolean } = {}) {
+  const aoMudar = new Set<(visao: VisaoDosProjetos) => void>();
+  const aoAviso = new Set<(aviso: Aviso) => void>();
+  const fonte = {
+    listarProjetos: vi.fn(async (): Promise<Resultado<VisaoDosProjetos>> => ok(inicial.visao ?? { projetos: [], ativoId: null })),
+    listarAvisos: vi.fn(async (): Promise<Resultado<Aviso[]>> => ok(inicial.avisos ?? [])),
+    estadoDoApp: vi.fn(async (): Promise<Resultado<{ administrador: boolean }>> => ok({ administrador: inicial.administrador ?? false })),
+    abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | null>> => ok(null)),
+    dispensarAviso: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
+    guardarInterface: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
+    aoMudarProjetos: (ouvinte: (visao: VisaoDosProjetos) => void) => {
+      aoMudar.add(ouvinte);
+      return () => aoMudar.delete(ouvinte);
+    },
+    aoNovoAviso: (ouvinte: (aviso: Aviso) => void) => {
+      aoAviso.add(ouvinte);
+      return () => aoAviso.delete(ouvinte);
+    },
+  } satisfies FonteDaLoja;
+  return {
+    fonte,
+    mudou: (visao: VisaoDosProjetos) => aoMudar.forEach((o) => o(visao)),
+    novoAviso: (aviso: Aviso) => aoAviso.forEach((o) => o(aviso)),
+    ouvintes: () => aoMudar.size + aoAviso.size,
+  };
+}
+
+describe('loja da interface', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('iniciar lê projetos, avisos e o estado do app do principal', async () => {
+    const visao = { projetos: [projeto('a')], ativoId: 'a' };
+    const aviso: Aviso = { id: 'v1', nivel: 'erro', texto: 'falhou' };
+    const { fonte } = fonteFalsa({ visao, avisos: [aviso], administrador: true });
+    const loja = criarLoja(fonte);
+    expect(loja.obter().carregado).toBe(false);
+    await loja.iniciar();
+    expect(loja.obter()).toMatchObject({ projetos: visao, avisos: [aviso], administrador: true, carregado: true });
+  });
+
+  it('canal que rejeita na carga não trava a tela: carregado vira verdadeiro, o resto vale e um erro aparece', async () => {
+    const aviso: Aviso = { id: 'v1', nivel: 'erro', texto: 'do principal' };
+    const falsa = fonteFalsa({ avisos: [aviso], administrador: true });
+    falsa.fonte.listarProjetos.mockRejectedValueOnce(new Error('canal caiu'));
+    const loja = criarLoja(falsa.fonte);
+    await expect(loja.iniciar()).resolves.toBeUndefined();
+    const estado = loja.obter();
+    expect(estado.carregado).toBe(true);
+    expect(estado.administrador).toBe(true);
+    expect(estado.avisos[0]).toEqual(aviso);
+    expect(estado.avisos.filter((a) => a.nivel === 'erro' && a.texto === cargaDaInterfaceFalhou(motivoDe('INESPERADO')))).toHaveLength(1);
+  });
+
+  it('carga com resposta de erro (sem rejeitar) também mostra o erro, com o motivo do código', async () => {
+    const falsa = fonteFalsa();
+    falsa.fonte.listarAvisos.mockResolvedValueOnce(falha('TEMPO_ESGOTADO'));
+    falsa.fonte.estadoDoApp.mockRejectedValueOnce(new Error('x'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    expect(loja.obter().carregado).toBe(true);
+    // Um aviso só, mesmo com dois canais falhando: o primeiro motivo vale.
+    expect(loja.obter().avisos.map((a) => a.texto)).toEqual([cargaDaInterfaceFalhou(motivoDe('TEMPO_ESGOTADO'))]);
+  });
+
+  it('dispensar o erro de carga (local) não chama o principal', async () => {
+    const falsa = fonteFalsa();
+    falsa.fonte.listarProjetos.mockRejectedValueOnce(new Error('x'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const [erro] = loja.obter().avisos;
+    await loja.dispensarAviso(erro!.id);
+    expect(loja.obter().avisos).toEqual([]);
+    expect(falsa.fonte.dispensarAviso).not.toHaveBeenCalled();
+  });
+
+  it('projetos.mudou substitui a visão inteira', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a'), projeto('b')], ativoId: 'a' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const nova = { projetos: [projeto('c')], ativoId: 'c' };
+    falsa.mudou(nova);
+    expect(loja.obter().projetos).toEqual(nova);
+  });
+
+  it('projetos.mudou que chega antes da resposta de projetos.listar vale; a resposta antiga é descartada', async () => {
+    const falsa = fonteFalsa();
+    const resposta = adiada<Resultado<VisaoDosProjetos>>();
+    falsa.fonte.listarProjetos.mockReturnValueOnce(resposta.promessa);
+    const loja = criarLoja(falsa.fonte);
+    const iniciando = loja.iniciar();
+    const nova = { projetos: [projeto('novo')], ativoId: 'novo' };
+    falsa.mudou(nova);
+    resposta.resolver(ok({ projetos: [], ativoId: null }));
+    await iniciando;
+    expect(loja.obter().projetos).toEqual(nova);
+  });
+
+  it('avisos.novo acrescenta no fim; o mesmo id não entra duas vezes', async () => {
+    const primeiro: Aviso = { id: 'v1', nivel: 'erro', texto: 'um' };
+    const falsa = fonteFalsa({ avisos: [primeiro] });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const segundo: Aviso = { id: 'v2', nivel: 'erro', texto: 'dois' };
+    falsa.novoAviso(segundo);
+    falsa.novoAviso(segundo);
+    expect(loja.obter().avisos).toEqual([primeiro, segundo]);
+  });
+
+  it('aviso que chega pelo evento antes de avisos.listar responder não some nem duplica', async () => {
+    const falsa = fonteFalsa();
+    const resposta = adiada<Resultado<Aviso[]>>();
+    falsa.fonte.listarAvisos.mockReturnValueOnce(resposta.promessa);
+    const loja = criarLoja(falsa.fonte);
+    const iniciando = loja.iniciar();
+    const antigo: Aviso = { id: 'v1', nivel: 'erro', texto: 'antes da carga' };
+    const novo: Aviso = { id: 'v2', nivel: 'erro', texto: 'durante a carga' };
+    falsa.novoAviso(novo);
+    resposta.resolver(ok([antigo, novo]));
+    await iniciando;
+    expect(loja.obter().avisos).toEqual([antigo, novo]);
+  });
+
+  it('aviso de nível "aviso" sai aos 8 s; erro continua aos 60 s', async () => {
+    const falsa = fonteFalsa();
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    falsa.novoAviso({ id: 'a', nivel: 'aviso', texto: 'passageiro' });
+    falsa.novoAviso({ id: 'e', nivel: 'erro', texto: 'fica' });
+    vi.advanceTimersByTime(7_999);
+    expect(loja.obter().avisos.map((a) => a.id)).toEqual(['a', 'e']);
+    vi.advanceTimersByTime(1);
+    expect(loja.obter().avisos.map((a) => a.id)).toEqual(['e']);
+    vi.advanceTimersByTime(52_000);
+    expect(loja.obter().avisos.map((a) => a.id)).toEqual(['e']);
+  });
+
+  it('dispensarAviso tira só aquele, na hora, e avisa o principal', async () => {
+    const falsa = fonteFalsa({ avisos: [{ id: 'e1', nivel: 'erro', texto: 'um' }, { id: 'e2', nivel: 'erro', texto: 'dois' }] });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const dispensando = loja.dispensarAviso('e1');
+    expect(loja.obter().avisos.map((a) => a.id)).toEqual(['e2']);
+    await dispensando;
+    expect(falsa.fonte.dispensarAviso).toHaveBeenCalledWith({ id: 'e1' });
+  });
+
+  it('mudarInterface muda na hora e grava em segundo plano (D-108)', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const gravando = loja.mudarInterface('a', { visao: 'terminal' });
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('terminal');
+    await gravando;
+    expect(falsa.fonte.guardarInterface).toHaveBeenCalledWith({ projetoId: 'a', visao: 'terminal' });
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('terminal');
+  });
+
+  it('mudarInterface com guardarInterface falhando volta ao valor anterior', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    falsa.fonte.guardarInterface.mockResolvedValueOnce(falha('DISCO_CHEIO'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const gravando = loja.mudarInterface('a', { visao: 'dividir', divisoria: 0.4 });
+    expect(loja.obter().projetos.projetos[0]!.interface).toMatchObject({ visao: 'dividir', divisoria: 0.4 });
+    await gravando;
+    expect(loja.obter().projetos.projetos[0]!.interface).toEqual(INTERFACE_PADRAO);
+  });
+
+  it('duas gravações que falham em sequência (a mais nova primeiro) deixam na tela o último valor confirmado', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const primeira = adiada<Resultado<null>>();
+    const segunda = adiada<Resultado<null>>();
+    falsa.fonte.guardarInterface.mockReturnValueOnce(primeira.promessa).mockReturnValueOnce(segunda.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const a = loja.mudarInterface('a', { visao: 'terminal' });
+    const b = loja.mudarInterface('a', { visao: 'dividir' });
+    segunda.resolver(falha('DISCO_CHEIO'));
+    await b;
+    primeira.resolver(falha('DISCO_CHEIO'));
+    await a;
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('editor');
+  });
+
+  it('gravação antiga confirmada e a mais nova falhando: volta ao valor confirmado, não ao de antes de tudo', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const segunda = adiada<Resultado<null>>();
+    falsa.fonte.guardarInterface.mockResolvedValueOnce(ok(null)).mockReturnValueOnce(segunda.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.mudarInterface('a', { visao: 'terminal' });
+    const b = loja.mudarInterface('a', { visao: 'dividir' });
+    segunda.resolver(falha('DISCO_CHEIO'));
+    await b;
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('terminal');
+  });
+
+  it('a falha de uma gravação antiga não desfaz uma mudança mais nova do mesmo campo', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const primeira = adiada<Resultado<null>>();
+    falsa.fonte.guardarInterface.mockReturnValueOnce(primeira.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const gravandoPrimeira = loja.mudarInterface('a', { visao: 'terminal' });
+    await loja.mudarInterface('a', { visao: 'dividir' });
+    primeira.resolver(falha('DISCO_CHEIO'));
+    await gravandoPrimeira;
+    expect(loja.obter().projetos.projetos[0]!.interface.visao).toBe('dividir');
+  });
+
+  it('mudarInterface de projeto desconhecido não muda nada nem chama o principal', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const antes = loja.obter();
+    await loja.mudarInterface('x', { visao: 'terminal' });
+    expect(loja.obter()).toBe(antes);
+    expect(falsa.fonte.guardarInterface).not.toHaveBeenCalled();
+  });
+
+  it('abrirProjeto: um pedido por vez; marca "abrindo" enquanto o seletor está aberto (R-06.10)', async () => {
+    const falsa = fonteFalsa();
+    const seletor = adiada<Resultado<{ projetoId: string } | null>>();
+    falsa.fonte.abrirProjeto.mockReturnValueOnce(seletor.promessa);
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const primeiro = loja.abrirProjeto();
+    const segundo = loja.abrirProjeto();
+    expect(loja.obter().abrindo).toBe(true);
+    seletor.resolver(ok(null));
+    await Promise.all([primeiro, segundo]);
+    expect(falsa.fonte.abrirProjeto).toHaveBeenCalledTimes(1);
+    expect(loja.obter().abrindo).toBe(false);
+  });
+
+  it('abrirProjeto que rejeita também libera o botão', async () => {
+    const falsa = fonteFalsa();
+    falsa.fonte.abrirProjeto.mockRejectedValueOnce(new Error('canal caiu'));
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.abrirProjeto();
+    expect(loja.obter().abrindo).toBe(false);
+  });
+
+  it('assinar avisa a cada mudança; sem mudança o retrato é o mesmo objeto (useSyncExternalStore)', async () => {
+    const falsa = fonteFalsa();
+    const loja = criarLoja(falsa.fonte);
+    const ouvinte = vi.fn();
+    const desfazer = loja.assinar(ouvinte);
+    await loja.iniciar();
+    const chamadas = ouvinte.mock.calls.length;
+    expect(chamadas).toBeGreaterThan(0);
+    expect(loja.obter()).toBe(loja.obter());
+    falsa.novoAviso({ id: 'e', nivel: 'erro', texto: 'x' });
+    expect(ouvinte).toHaveBeenCalledTimes(chamadas + 1);
+    desfazer();
+    falsa.novoAviso({ id: 'e2', nivel: 'erro', texto: 'y' });
+    expect(ouvinte).toHaveBeenCalledTimes(chamadas + 1);
+  });
+
+  it('guardarFoco guarda a região e o elemento por projeto (R-06.9)', async () => {
+    const loja = criarLoja(fonteFalsa().fonte);
+    await loja.iniciar();
+    loja.guardarFoco('a', { regiao: 'arvore', elemento: 'src' });
+    loja.guardarFoco('b', { regiao: 'editor', elemento: null });
+    expect(loja.obter().focoPorProjeto.get('a')).toEqual({ regiao: 'arvore', elemento: 'src' });
+    expect(loja.obter().focoPorProjeto.get('b')).toEqual({ regiao: 'editor', elemento: null });
+  });
+
+  it('encerrar desliga os eventos e os temporizadores', async () => {
+    const falsa = fonteFalsa();
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    expect(falsa.ouvintes()).toBe(2);
+    loja.encerrar();
+    expect(falsa.ouvintes()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('nada vai para localStorage nem sessionStorage (D-049)', () => {
+    for (const arquivo of ['loja.ts', 'usar-loja.ts', 'fonte.ts']) {
+      const fonte = readFileSync(fileURLToPath(new URL(`./${arquivo}`, import.meta.url)), 'utf8');
+      expect(fonte, arquivo).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    }
+  });
+});

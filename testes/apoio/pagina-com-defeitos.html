@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Página com defeitos</title>
+    <!--
+      Página de teste do rastreador (testes/e2e/fundacao/rastreador.spec.ts). Tem seis defeitos plantados e, ao lado de cada um,
+      um controle certo, que não pode ser acusado: botão sem efeito (e um que conta; um relógio vivo ao lado não pode servir de
+      "efeito" ao botão morto; um botão que avisa em role=status tem efeito, e um que só mexe num aria-live que já pulsava, não),
+      campo sem rótulo (e um com rótulo), erro de
+      console, violação do axe (lista com filho inválido), rolagem horizontal só em 800 px (bloco de 1000 px) e texto cortado sem
+      reticências (e um com reticências). Sem cor nenhuma: só o padrão do navegador.
+    -->
+    <style>
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+      .linha {
+        white-space: nowrap;
+        overflow: hidden;
+        width: 80px;
+      }
+      .com-reticencias {
+        text-overflow: ellipsis;
+      }
+      #largo {
+        width: 1000px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Página com defeitos</h1>
+      <!-- Relógio vivo (sem aria-live): muda sozinho a cada 100 ms; o botão morto ao lado continua acusado como sem efeito. -->
+      <p>Relógio: <span id="relogio">0</span></p>
+      <button id="morto" type="button">Não faz nada</button>
+      <!-- Região viva: o aviso novo em role=status conta como efeito; o pulso aria-live, que já mudava sozinho, não. -->
+      <button id="avisar" type="button">Avisar</button>
+      <div id="avisos" role="status"></div>
+      <button id="pulsar" type="button">Pulsar</button>
+      <p>Pulso: <span id="pulso" aria-live="polite">0</span></p>
+      <button id="vivo" type="button">Contar</button>
+      <output id="contagem">0</output>
+
+      <label for="com-rotulo">Nome</label>
+      <input id="com-rotulo" type="text" />
+      <input id="sem-rotulo" type="text" />
+
+      <ul id="lista-errada">
+        <div>item fora de li</div>
+      </ul>
+
+      <p id="cortado" class="linha">Um texto comprido demais para caber aqui</p>
+      <p id="com-reticencias" class="linha com-reticencias" title="Outro texto comprido demais para caber aqui">Outro texto comprido demais para caber aqui</p>
+
+      <div id="largo">Bloco de 1000 px: cabe em 1280 px, não em 800 px.</div>
+    </main>
+    <script>
+      console.error('defeito plantado: erro de console');
+      let tique = 0;
+      setInterval(() => {
+        tique += 1;
+        document.getElementById('relogio').textContent = String(tique);
+      }, 100);
+      let pulso = 0;
+      const pulsar = () => {
+        pulso += 1;
+        document.getElementById('pulso').textContent = String(pulso);
+      };
+      setInterval(pulsar, 100);
+      // Só mexe no pulso que já mudava sozinho: não é efeito que se veja como resposta ao botão.
+      document.getElementById('pulsar').addEventListener('click', pulsar);
+      document.getElementById('avisar').addEventListener('click', () => {
+        const aviso = document.createElement('p');
+        aviso.textContent = 'Aviso dado';
+        document.getElementById('avisos').append(aviso);
+      });
+      let contagem = 0;
+      document.getElementById('vivo').addEventListener('click', () => {
+        contagem += 1;
+        document.getElementById('contagem').textContent = String(contagem);
+      });
+    </script>
+  </body>
+</html>

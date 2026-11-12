@@ -8,6 +8,8 @@ const PERMITIDAS = ['MIT', 'APACHE-2.0', 'BSD', 'ISC', '0BSD', 'CC0', 'BLUEOAK']
 const EXCECOES = new Map([
   ['lightningcss', 'MPL-2.0: usado sem modificação como ferramenta de build do vite'],
   ['caniuse-lite', 'CC-BY-4.0: dados do browserslist, só de build'],
+  // Só de teste: o rastreador de telas injeta o axe-core na página testada; não entra no artefato nem no instalador (D-117).
+  ['axe-core', 'MPL-2.0: usado sem modificação, só nos testes (rastreador de telas)'],
 ]);
 
 // Os binários por plataforma do lightningcss (lightningcss-<plataforma>) herdam a exceção do pacote.

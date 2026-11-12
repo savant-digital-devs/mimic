@@ -26,7 +26,7 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
 // `teste.lerRelativo` e `teste.criarTerminal` são canais do contrato só de teste (no principal e na API gerada do preload) e
 // `lerRelativo` é o nome da função na API; `MIMIC_PROJETOS_DE_TESTE` é a tabela de projetos de teste do principal;
 // `atraso-tecla` é o gancho da interface (caixa de texto de teste).
-const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas'];
+const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas', 'simularAvisoNovo'];
 
 const pastas: string[] = [];
 afterEach(() => {
