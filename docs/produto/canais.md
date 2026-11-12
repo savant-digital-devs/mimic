@@ -138,3 +138,51 @@ Estes canais não existem no artefato de uso diário: são eliminados em tempo d
 - Saída: `{ tamanho: inteiro (a partir de 0), texto: texto }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
+
+### `teste.sistemaChamadas`
+
+- API: `window.mimic.teste.sistemaChamadas(entrada)`
+- Entrada: `{}`
+- Saída: `{ chamadas: lista de { acao: texto (até 64 caracteres), valor: texto (até 4096 caracteres) } (até 10000 itens) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `teste.sistemaLiberarSeletor`
+
+- API: `window.mimic.teste.sistemaLiberarSeletor(entrada)`
+- Entrada: `{ caminho: texto (1 a 4096 caracteres) | nulo }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `teste.sistemaProximaPasta`
+
+- API: `window.mimic.teste.sistemaProximaPasta(entrada)`
+- Entrada: `{ caminho: texto (1 a 4096 caracteres) | nulo }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `teste.sistemaSegurarSeletor`
+
+- API: `window.mimic.teste.sistemaSegurarSeletor(entrada)`
+- Entrada: `{}`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
