@@ -1,0 +1,140 @@
+// Lado do supervisor da observação de "em execução" (D-112, D-116): quais terminais o vigia observa, repasse dos avisos,
+// o handshake desobservar/desobservado antes de fechar um console observado e a reação quando o vigia para sozinho.
+import type { EstadoTerminal } from '../../terminais/maquina-estados';
+
+export interface TerminalObservavel {
+  pid?: number;
+  estado: EstadoTerminal;
+}
+
+export interface DependenciasDaObservacao {
+  /** Uma linha para o vigia. */
+  enviar(mensagem: Record<string, string | number>): void;
+  /** O vigia está de pé para receber e responder. */
+  vigiaLigado(): boolean;
+  terminal(id: string): TerminalObservavel | undefined;
+  terminais(): Iterable<TerminalObservavel & { id: string }>;
+  log(codigo: string): void;
+  /** Padrão: 1000 ms. */
+  prazoDeDesobservarMs?: number;
+}
+
+const PRAZO_DE_DESOBSERVAR_MS = 1000;
+
+export class ObservacaoDosTerminais {
+  private readonly observados = new Set<string>();
+  /** Terminais que já tiveram um "observar de novo" depois de o vigia parar sozinho, sem aviso bom desde então. */
+  private readonly tentouDeNovo = new Set<string>();
+  private readonly ouvintes: ((terminalId: string, valor: boolean) => void)[] = [];
+  /** PID -> quem espera o vigia confirmar que deixou de consultar aquele console. */
+  private readonly esperando = new Map<number, (() => void)[]>();
+
+  constructor(private readonly dependencias: DependenciasDaObservacao) {}
+
+  aoEmExecucao(ouvinte: (terminalId: string, valor: boolean) => void): void {
+    this.ouvintes.push(ouvinte);
+  }
+
+  /** Pede ao vigia para observar o terminal; só terminal vivo com PID. */
+  observar(id: string): void {
+    const terminal = this.dependencias.terminal(id);
+    if (!terminal || terminal.pid === undefined || terminal.estado !== 'vivo') return;
+    this.observados.add(id);
+    this.tentouDeNovo.delete(id);
+    this.dependencias.enviar({ t: 'observar', pid: terminal.pid });
+  }
+
+  /**
+   * Chamado antes de fechar o pseudoterminal: fechar o console com o vigia anexado a ele encerra o vigia junto
+   * (0xC000013A, D-116). Se o terminal é observado, manda `desobservar` e espera `desobservado`, o vigia cair ou o prazo.
+   */
+  antesDeEncerrar(id: string): Promise<void> {
+    const pid = this.dependencias.terminal(id)?.pid;
+    const observado = this.observados.delete(id);
+    this.tentouDeNovo.delete(id);
+    if (!observado || pid === undefined || !this.dependencias.vigiaLigado()) return Promise.resolve();
+    return new Promise<void>((resolver) => {
+      const limite = setTimeout(() => {
+        this.dependencias.log('vigia.desobservar-sem-confirmacao');
+        concluir();
+      }, this.dependencias.prazoDeDesobservarMs ?? PRAZO_DE_DESOBSERVAR_MS);
+      const concluir = (): void => {
+        clearTimeout(limite);
+        resolver();
+      };
+      const lista = this.esperando.get(pid) ?? [];
+      lista.push(concluir);
+      this.esperando.set(pid, lista);
+      this.dependencias.enviar({ t: 'desobservar', pid });
+    });
+  }
+
+  /** Eventos do vigia que dizem respeito à observação; os demais são ignorados aqui. */
+  aoEvento(evento: { t?: unknown; pid?: unknown; valor?: unknown; motivo?: unknown }): void {
+    if (typeof evento.pid !== 'number') return;
+    const pid = evento.pid;
+    if (evento.t === 'em-execucao' && typeof evento.valor === 'boolean') {
+      for (const id of this.observadosVivosDoPid(pid)) {
+        this.tentouDeNovo.delete(id);
+        this.notificar(id, evento.valor);
+      }
+    } else if (evento.t === 'desobservado') {
+      for (const concluir of this.esperando.get(pid) ?? []) concluir();
+      this.esperando.delete(pid);
+    } else if (evento.t === 'observacao-parou') {
+      this.aoPararSozinho(pid);
+    }
+  }
+
+  /** O vigia caiu: não está anexado a console nenhum, quem esperava confirmação segue. */
+  vigiaCaiu(): void {
+    for (const lista of this.esperando.values()) for (const concluir of lista) concluir();
+    this.esperando.clear();
+  }
+
+  /** Vigia religado: pede de novo a observação dos terminais observados que seguem vivos. */
+  reenviar(): void {
+    for (const id of this.observados) {
+      const terminal = this.dependencias.terminal(id);
+      if (terminal?.pid !== undefined && terminal.estado === 'vivo') this.dependencias.enviar({ t: 'observar', pid: terminal.pid });
+    }
+  }
+
+  aoTerminalSair(id: string): void {
+    this.observados.delete(id);
+    this.tentouDeNovo.delete(id);
+  }
+
+  /** O processo de terminais caiu: todo terminal falhou, nenhum é observado. */
+  esquecerTudo(): void {
+    this.observados.clear();
+    this.tentouDeNovo.clear();
+  }
+
+  /** O vigia deixou de observar sem pedido: tenta de novo uma vez se o terminal está vivo; senão limpa o indicador. */
+  private aoPararSozinho(pid: number): void {
+    for (const id of [...this.observados]) {
+      const terminal = this.dependencias.terminal(id);
+      if (terminal?.pid !== pid) continue;
+      if (terminal.estado === 'vivo' && !this.tentouDeNovo.has(id)) {
+        this.tentouDeNovo.add(id);
+        this.dependencias.enviar({ t: 'observar', pid });
+        continue;
+      }
+      this.observados.delete(id);
+      this.tentouDeNovo.delete(id);
+      this.notificar(id, false);
+    }
+  }
+
+  private observadosVivosDoPid(pid: number): string[] {
+    return [...this.observados].filter((id) => {
+      const terminal = this.dependencias.terminal(id);
+      return terminal?.pid === pid && terminal.estado === 'vivo';
+    });
+  }
+
+  private notificar(id: string, valor: boolean): void {
+    for (const ouvinte of this.ouvintes) ouvinte(id, valor);
+  }
+}

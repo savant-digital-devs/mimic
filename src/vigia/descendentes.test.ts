@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emExecucao, ObservadorDeDescendentes } from './descendentes';
+import { ControleDeObservacao, emExecucao, ObservadorDeDescendentes, type OpcoesDoObservador } from './descendentes';
 
 const SHELL = 100;
 const VIGIA = 7;
@@ -109,12 +109,165 @@ describe('ObservadorDeDescendentes', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('desistir avisa quem pediu (aoDesistir) com o PID', () => {
+    const desistencias: number[] = [];
+    const outro = new ObservadorDeDescendentes({
+      listar: () => {
+        throw new Error('AttachConsole failed');
+      },
+      avisar: () => undefined,
+      aoDesistir: (pid) => desistencias.push(pid),
+      falhasParaDesistir: 3,
+    });
+    outro.observar(SHELL);
+    vi.advanceTimersByTime(1000);
+    expect(desistencias).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(desistencias).toEqual([SHELL]);
+    expect(outro.quantos).toBe(0);
+  });
+
   it('pararTudo esquece todos', () => {
     consoles.set(200, [VIGIA, 200]);
     observador.observar(SHELL);
     observador.observar(200);
     observador.pararTudo();
     expect(observador.quantos).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () => {
+  type Evento = Record<string, string | number | boolean>;
+  let eventos: Evento[];
+  let consoles: Map<number, number[] | 'falha'>;
+  let conferencias: Map<number, (ok: boolean) => void>;
+  let criacoes: number;
+  let controle: ControleDeObservacao;
+
+  function criar(semBinario = false): ControleDeObservacao {
+    return new ControleDeObservacao({
+      conferir: (pid) => new Promise<boolean>((resolver) => conferencias.set(pid, resolver)),
+      criarObservador: (opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir'>) => {
+        criacoes++;
+        if (semBinario) return null;
+        return new ObservadorDeDescendentes({
+          ...opcoes,
+          listar: (pid) => {
+            const lista = consoles.get(pid);
+            if (lista === undefined || lista === 'falha') throw new Error('AttachConsole failed');
+            return lista;
+          },
+          pidProprio: VIGIA,
+          falhasParaDesistir: 3,
+        });
+      },
+      avisar: (evento) => eventos.push(evento),
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    eventos = [];
+    consoles = new Map([[SHELL, [VIGIA, SHELL]]]);
+    conferencias = new Map();
+    criacoes = 0;
+    controle = criar();
+  });
+
+  afterEach(() => {
+    controle.pararTudo();
+    vi.useRealTimers();
+  });
+
+  it('observar só começa depois de a data do shell ser conferida', async () => {
+    const pedido = controle.observar(SHELL);
+    expect(eventos).toEqual([]);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    expect(eventos).toEqual([{ t: 'em-execucao', pid: SHELL, valor: false }]);
+  });
+
+  it('shell sem data conferida (PID solto ou reaproveitado) não é observado', async () => {
+    const pedido = controle.observar(SHELL);
+    conferencias.get(SHELL)!(false);
+    await pedido;
+    expect(eventos).toEqual([]);
+    expect(criacoes).toBe(0);
+    expect(controle.pedidosEmVigor).toBe(0);
+  });
+
+  it('desobservar durante a conferência cancela o pedido e confirma na hora', async () => {
+    const pedido = controle.observar(SHELL);
+    controle.desobservar(SHELL, true);
+    expect(eventos).toEqual([{ t: 'desobservado', pid: SHELL }]);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    vi.advanceTimersByTime(3000);
+    expect(eventos).toEqual([{ t: 'desobservado', pid: SHELL }]);
+  });
+
+  it('desobservar de PID nunca observado também confirma (o supervisor nunca fica esperando à toa)', () => {
+    controle.desobservar(4242, true);
+    expect(eventos).toEqual([{ t: 'desobservado', pid: 4242 }]);
+  });
+
+  it('depois de desobservar confirmado, aquele console não é mais consultado', async () => {
+    const pedido = controle.observar(SHELL);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    consoles.set(SHELL, [VIGIA, 555, SHELL]);
+    controle.desobservar(SHELL, true);
+    vi.advanceTimersByTime(3000);
+    expect(eventos).toEqual([
+      { t: 'em-execucao', pid: SHELL, valor: false },
+      { t: 'desobservado', pid: SHELL },
+    ]);
+  });
+
+  it('remover (sem resposta) para de observar sem confirmar', async () => {
+    const pedido = controle.observar(SHELL);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    controle.desobservar(SHELL, false);
+    vi.advanceTimersByTime(3000);
+    expect(eventos).toEqual([{ t: 'em-execucao', pid: SHELL, valor: false }]);
+  });
+
+  it('o observador que desiste avisa observacao-parou e esquece o pedido', async () => {
+    const pedido = controle.observar(SHELL);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    consoles.set(SHELL, 'falha');
+    vi.advanceTimersByTime(3000);
+    expect(eventos.at(-1)).toEqual({ t: 'observacao-parou', pid: SHELL, motivo: 'consulta-falhou' });
+    expect(controle.pedidosEmVigor).toBe(0);
+  });
+
+  it('sem o binário da lista do console: falha registrada uma vez e observacao-parou para cada pedido', async () => {
+    controle = criar(true);
+    const primeiro = controle.observar(SHELL);
+    conferencias.get(SHELL)!(true);
+    await primeiro;
+    const segundo = controle.observar(200);
+    conferencias.get(200)!(true);
+    await segundo;
+    expect(criacoes).toBe(1);
+    expect(eventos).toEqual([
+      { t: 'falha', motivo: 'lista do console indisponível', alvo: 'observar' },
+      { t: 'observacao-parou', pid: SHELL, motivo: 'lista-indisponivel' },
+      { t: 'observacao-parou', pid: 200, motivo: 'lista-indisponivel' },
+    ]);
+    expect(controle.pedidosEmVigor).toBe(0);
+  });
+
+  it('pararTudo cancela pedidos pendentes e para as consultas', async () => {
+    const pedido = controle.observar(SHELL);
+    controle.pararTudo();
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    vi.advanceTimersByTime(3000);
+    expect(eventos).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

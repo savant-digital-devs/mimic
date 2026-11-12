@@ -15,6 +15,8 @@ const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const SEM_PERFIL = ['-NoProfile', '-NoLogo'];
 const LIMITE_DE_LATENCIA_MS = 2000;
 const LIMITE_DE_CPU = 0.03;
+const CICLOS = 20;
+const POR_CICLO = 4;
 const area = pastaTemporaria('mimic-descendentes-');
 const pasta = join(area, 'pasta com espaço e ação');
 mkdirSync(pasta);
@@ -70,11 +72,18 @@ describe('detecção de "em execução"', () => {
         await ponte.chamar('esperarTexto', id, 'FIM-DO-DORME', 20_000);
         const fim = await agora(ponte);
         const desceu = await esperarAviso(ponte, id, false, inicio, 10_000);
-        return { subiuMs: subiu === null ? null : subiu - inicio, desceuMs: desceu === null ? null : Math.max(0, desceu - fim) };
+        const historico = (await ponte.chamar('historicoEmExecucao', id)) as { valor: boolean; em: number }[];
+        // Desde o início: `true` e depois `false`, sem nada no meio, e o `false` só depois dos 5 s do dorme. Um `false`
+        // piscando no meio do dorme daria uma latência de descida falsa (zero).
+        const sequencia = historico.filter((aviso) => aviso.em >= inicio).map((aviso) => aviso.valor);
+        const desceuDepoisDoDorme = desceu !== null && desceu >= inicio + 5000;
+        return { subiuMs: subiu === null ? null : subiu - inicio, desceuMs: desceu === null ? null : Math.max(0, desceu - fim), sequencia, desceuDepoisDoDorme };
       },
       { marcadores: [PROGRAMAS] },
     );
     console.log(`latência: true em ${r.subiuMs} ms, false em ${r.desceuMs} ms`);
+    expect(r.sequencia).toEqual([true, false]);
+    expect(r.desceuDepoisDoDorme, 'o "false" chegou antes de o dorme terminar').toBe(true);
     expect(r.subiuMs, 'o aviso de "em execução" não chegou').not.toBeNull();
     expect(r.subiuMs).toBeLessThanOrEqual(LIMITE_DE_LATENCIA_MS);
     expect(r.desceuMs, 'o aviso de "parado" não chegou').not.toBeNull();
@@ -87,7 +96,7 @@ describe('detecção de "em execução"', () => {
       async (ponte) => {
         await ponte.chamar('iniciar', { pastaProjeto: pasta, mecanismos: { vigia: true } });
         const antes = ((await ponte.chamar('pids')) as Pids).vigia;
-        const ciclos = (await ponte.chamar('ciclosDeEncerrar', 20, 4, `node "${DORME}" 600000`)) as { vigias: number[]; avisos: number };
+        const ciclos = (await ponte.chamar('ciclosDeEncerrar', CICLOS, POR_CICLO, `node "${DORME}" 600000`)) as { vigias: number[]; avisos: number; semPrimeiroAviso: number };
         // Depois dos ciclos, um terminal novo ainda é detectado pelo mesmo vigia.
         const { id } = (await ponte.chamar('criar', { args: SEM_PERFIL })) as { id: string };
         await ponte.chamar('observar', id);
@@ -104,7 +113,9 @@ describe('detecção de "em execução"', () => {
     expect(r.antes).not.toBeNull();
     expect(r.ciclos.vigias, 'o vigia caiu e foi religado durante os encerramentos').toEqual([r.antes]);
     expect(r.depois).toBe(r.antes);
-    expect(r.ciclos.avisos).toBeGreaterThan(0);
+    // Todo terminal foi de fato consultado (anexado) antes de ser encerrado.
+    expect(r.ciclos.semPrimeiroAviso, 'terminal encerrado antes de o vigia começar a consultar o console dele').toBe(0);
+    expect(r.ciclos.avisos).toBeGreaterThanOrEqual(CICLOS * POR_CICLO);
     expect(r.subiu, 'depois dos encerramentos, o dorme não foi detectado').not.toBeNull();
   }, 300_000);
 
@@ -116,7 +127,9 @@ describe('detecção de "em execução"', () => {
       const vigia = ((await ponte.chamar('pids')) as Pids).vigia ?? 0;
       await dormir(5000);
 
-      // 60 s sem observar (referência dos hospedeiros de console e do WmiPrvSE.exe).
+      // 60 s sem observar (referência dos hospedeiros de console e do WmiPrvSE.exe). O brief diz "sem o vigia"; aqui o
+      // vigia está vivo mas ocioso (não consulta console nem WMI), o que dá a mesma referência para hospedeiros e WmiPrvSE.
+      // A CPU do vigia na janela observando entra inteira no total, sem desconto da ociosa: a conta fica mais rígida.
       const a0 = lerCpu();
       await dormir(60_000);
       const a1 = lerCpu();

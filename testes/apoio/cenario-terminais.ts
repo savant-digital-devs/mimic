@@ -258,11 +258,21 @@ export async function criarVarios(quantos: number): Promise<string[]> {
  * em metade deles e encerra todos (o pseudoterminal fecha o console enquanto o vigia o consulta a cada segundo).
  * Devolve os PIDs do vigia vistos a cada ciclo (precisa ser um só) e quantos avisos de "em execução" chegaram.
  */
-export async function ciclosDeEncerrar(ciclos: number, porCiclo: number, programa: string): Promise<{ vigias: number[]; avisos: number }> {
+export async function ciclosDeEncerrar(ciclos: number, porCiclo: number, programa: string): Promise<{ vigias: number[]; avisos: number; semPrimeiroAviso: number }> {
   const vigias = new Set<number>();
+  const todos: string[] = [];
+  let semPrimeiroAviso = 0;
   for (let ciclo = 0; ciclo < ciclos; ciclo++) {
     const ids = await criarVarios(porCiclo);
+    todos.push(...ids);
     for (const id of ids) observar(id);
+    // O primeiro aviso de cada terminal prova que o vigia já está consultando aquele console (anexando a cada segundo):
+    // só a partir daí o encerramento exercita o risco. Sem isso, o desobservar cancelaria o pedido ainda na conferência.
+    for (const id of ids) {
+      const limite = Date.now() + 15_000;
+      while (historicoEmExecucao(id).length === 0 && Date.now() < limite) await dormir(10);
+      if (historicoEmExecucao(id).length === 0) semPrimeiroAviso++;
+    }
     ids.forEach((id, i) => {
       if (i % 2 === 0) escrever(id, `${programa}\r`);
     });
@@ -272,7 +282,8 @@ export async function ciclosDeEncerrar(ciclos: number, porCiclo: number, program
     const vigia = atual().pidVigia;
     if (vigia !== undefined) vigias.add(vigia);
   }
-  return { vigias: [...vigias], avisos: [...emExecucao.values()].reduce((soma, lista) => soma + lista.length, 0) };
+  // Só os avisos dos terminais destes ciclos (cada um tem pelo menos o primeiro).
+  return { vigias: [...vigias], avisos: todos.reduce((soma, id) => soma + historicoEmExecucao(id).length, 0), semPrimeiroAviso };
 }
 
 export function instante(): number {

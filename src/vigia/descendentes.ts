@@ -39,6 +39,8 @@ export interface OpcoesDoObservador {
   intervaloMs?: number;
   /** Consultas seguidas que falham antes de deixar de observar (o shell sumiu). Padrão: 3. */
   falhasParaDesistir?: number;
+  /** Chamado quando o observador desiste de um shell por falhas seguidas (quem pediu precisa saber: o indicador congelaria). */
+  aoDesistir?: (pid: number) => void;
 }
 
 interface Observado {
@@ -97,7 +99,10 @@ export class ObservadorDeDescendentes {
       lista = this.opcoes.listar(pid);
     } catch {
       // Shell saindo ou já morto: sem aviso; depois de algumas falhas seguidas, deixa de observar.
-      if (++observado.falhas >= this.falhasParaDesistir) this.parar(pid);
+      if (++observado.falhas >= this.falhasParaDesistir && this.observados.get(pid) === observado) {
+        this.parar(pid);
+        this.opcoes.aoDesistir?.(pid);
+      }
       return;
     }
     observado.falhas = 0;
@@ -105,5 +110,82 @@ export class ObservadorDeDescendentes {
     if (valor === observado.valor) return;
     observado.valor = valor;
     this.opcoes.avisar(pid, valor);
+  }
+}
+
+export type EventoDoVigia = Record<string, string | number | boolean>;
+
+export interface DependenciasDoControle {
+  /** Espera a data de criação do PID ser conferida; true só se é um shell registrado com data conferida. */
+  conferir(pid: number): Promise<boolean>;
+  /** Cria o observador na primeira vez que alguém é observado; null se o binário da lista do console não carregar. */
+  criarObservador(opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir'>): ObservadorDeDescendentes | null;
+  /** Uma linha de evento para o principal. */
+  avisar(evento: EventoDoVigia): void;
+}
+
+/**
+ * As mensagens `observar` e `desobservar` do vigia. Eventos produzidos:
+ * - `{t:'em-execucao', pid, valor}`: primeiro valor e cada mudança;
+ * - `{t:'desobservado', pid}`: resposta a `desobservar` (sempre, mesmo de PID nunca observado). Quando sai, o vigia não
+ *   está nem volta a ficar anexado àquele console (a consulta é síncrona e o vigia tem uma thread só);
+ * - `{t:'observacao-parou', pid, motivo}`: o vigia deixou de observar sem ninguém pedir (consultas falhando, ou o binário
+ *   não carregou), para o supervisor decidir se pede de novo ou limpa o indicador.
+ */
+export class ControleDeObservacao {
+  /** Pedidos em vigor: um `desobservar` que chega enquanto a data é conferida cancela o pedido. */
+  private readonly pedidos = new Set<number>();
+  private observador: ObservadorDeDescendentes | null | undefined;
+
+  constructor(private readonly dependencias: DependenciasDoControle) {}
+
+  get pedidosEmVigor(): number {
+    return this.pedidos.size;
+  }
+
+  async observar(pidDoShell: number): Promise<void> {
+    this.pedidos.add(pidDoShell);
+    const conferido = await this.dependencias.conferir(pidDoShell);
+    if (!this.pedidos.has(pidDoShell)) return;
+    if (!conferido) {
+      this.pedidos.delete(pidDoShell);
+      return;
+    }
+    const observador = this.obterObservador();
+    if (!observador) {
+      this.pedidos.delete(pidDoShell);
+      this.dependencias.avisar({ t: 'observacao-parou', pid: pidDoShell, motivo: 'lista-indisponivel' });
+      return;
+    }
+    observador.observar(pidDoShell);
+  }
+
+  /** Para de observar. `responder`: confirma com `desobservado` (o supervisor espera isso antes de fechar o console). */
+  desobservar(pid: number, responder: boolean): void {
+    this.pedidos.delete(pid);
+    this.observador?.parar(pid);
+    if (responder) this.dependencias.avisar({ t: 'desobservado', pid });
+  }
+
+  pararTudo(): void {
+    this.pedidos.clear();
+    this.observador?.pararTudo();
+  }
+
+  private obterObservador(): ObservadorDeDescendentes | null {
+    if (this.observador !== undefined) return this.observador;
+    try {
+      this.observador = this.dependencias.criarObservador({
+        avisar: (pid, valor) => this.dependencias.avisar({ t: 'em-execucao', pid, valor }),
+        aoDesistir: (pid) => {
+          this.pedidos.delete(pid);
+          this.dependencias.avisar({ t: 'observacao-parou', pid, motivo: 'consulta-falhou' });
+        },
+      });
+    } catch {
+      this.observador = null;
+    }
+    if (this.observador === null) this.dependencias.avisar({ t: 'falha', motivo: 'lista do console indisponível', alvo: 'observar' });
+    return this.observador;
   }
 }

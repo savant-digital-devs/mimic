@@ -3,7 +3,8 @@
 // Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde, ate}, remover {pid}, varrer {pid},
 // observar {pid}, desobservar {pid}. `observar(pidDoShell)` vale só para shell registrado com data de criação conferida;
 // o vigia avisa {t:'em-execucao', pid, valor} no primeiro instante e a cada mudança (consulta de 1 s pela lista de
-// processos do console, D-112). `desobservar` responde {t:'desobservado', pid} quando o vigia já não consulta aquele console.
+// processos do console, D-112). `desobservar` responde {t:'desobservado', pid} quando o vigia já não consulta aquele console;
+// se o vigia desistir sozinho de um shell, avisa {t:'observacao-parou', pid, motivo} (ver ControleDeObservacao).
 // `desde` é o instante (ms) antes do qual o processo não pode ter nascido. A data de criação é lida na primeira
 // fotografia depois do registro, e nenhuma varredura acontece antes disso: nunca se mata por PID sem data conferida.
 // Se o principal morrer (o stdin fecha ou o PID some), encerra as árvores dos shells e o processo de terminais.
@@ -12,7 +13,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { carregarListaDoConsole, ObservadorDeDescendentes } from './descendentes';
+import { carregarListaDoConsole, ControleDeObservacao, ObservadorDeDescendentes } from './descendentes';
 import { identificar, lerFotografia, topoDasArvores, type Processo, type Raiz } from './varredura';
 
 type Papel = 'principal' | 'terminais' | 'shell';
@@ -36,9 +37,6 @@ const PRAZO_DE_COMANDO_MS = 10_000;
 const alvos = new Map<number, Alvo>();
 let varrendo = false;
 let consultaEmCurso: Promise<void> | undefined;
-let observador: ObservadorDeDescendentes | null | undefined;
-/** Shells com pedido de observar em vigor (um `desobservar` que chega enquanto a data é conferida cancela o pedido). */
-const pedidosDeObservar = new Set<number>();
 
 function avisar(evento: Record<string, string | number | boolean>): void {
   process.stdout.write(`${JSON.stringify(evento)}\n`);
@@ -83,30 +81,19 @@ async function esperarConsultas(): Promise<void> {
   }
 }
 
-/** O observador de "em execução", criado na primeira vez; `null` se o binário do node-pty não carregar. */
-function obterObservador(): ObservadorDeDescendentes | null {
-  if (observador !== undefined) return observador;
-  try {
-    observador = new ObservadorDeDescendentes({ listar: carregarListaDoConsole(), avisar: (pid, valor) => avisar({ t: 'em-execucao', pid, valor }) });
-  } catch {
-    observador = null;
-    avisar({ t: 'falha', motivo: 'lista do console indisponível', alvo: 'observar' });
-  }
-  return observador;
-}
-
-/** Observa o shell só se ele é um shell registrado e a data de criação dele foi conferida (nunca por PID solto). */
-async function observar(pidDoShell: number): Promise<void> {
-  pedidosDeObservar.add(pidDoShell);
-  await esperarConsultas();
-  const alvo = alvos.get(pidDoShell);
-  if (!pedidosDeObservar.has(pidDoShell) || varrendo || !alvo || alvo.papel !== 'shell' || alvo.criado === undefined) return;
-  obterObservador()?.observar(pidDoShell);
-}
+/** Observação de "em execução": só shell registrado com data de criação conferida (nunca por PID solto). */
+const observacao = new ControleDeObservacao({
+  conferir: async (pid) => {
+    await esperarConsultas();
+    const alvo = alvos.get(pid);
+    return !varrendo && alvo?.papel === 'shell' && alvo.criado !== undefined;
+  },
+  criarObservador: (opcoes) => new ObservadorDeDescendentes({ ...opcoes, listar: carregarListaDoConsole() }),
+  avisar,
+});
 
 function desobservar(pid: number): void {
-  pedidosDeObservar.delete(pid);
-  observador?.parar(pid);
+  observacao.desobservar(pid, false);
 }
 
 function vivo(pid: number): boolean {
@@ -144,8 +131,7 @@ function doPapel(papel: Papel): Alvo[] {
 async function principalMorreu(motivo: string): Promise<void> {
   if (varrendo) return;
   varrendo = true;
-  pedidosDeObservar.clear();
-  observador?.pararTudo();
+  observacao.pararTudo();
   await encerrarArvores([...doPapel('shell'), ...doPapel('terminais')], motivo);
   process.exit(0);
 }
@@ -190,11 +176,10 @@ function aoReceber(linha: string): void {
       desobservar(pid);
       break;
     case 'observar':
-      void observar(pid);
+      void observacao.observar(pid);
       break;
     case 'desobservar':
-      desobservar(pid);
-      avisar({ t: 'desobservado', pid });
+      observacao.desobservar(pid, true);
       break;
     case 'varrer': {
       const alvo = alvos.get(pid);
