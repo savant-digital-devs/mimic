@@ -8,6 +8,7 @@ import { lerProjetosDeTeste } from './canais/projetos-de-teste';
 import { abrirDadosDoMimic } from './dados/dados-do-mimic';
 import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
+import { iniciarLog } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
@@ -19,6 +20,7 @@ const ID_DO_APLICATIVO = 'br.com.mimic.app';
 
 // Primeira coisa do principal: a pasta de dados do ambiente (antes do `ready` e da trava de instância).
 const pastaDados = prepararPastaDeDados();
+iniciarLog(pastaDados);
 
 // A trava é por pasta de dados, pedida antes de ler qualquer dado. A segunda instância sai sem abrir nada.
 const instanciaDona = pedirInstanciaUnica(() => registrarNoLog(pastaDados, 'info', 'instancia.foco_pedido'));

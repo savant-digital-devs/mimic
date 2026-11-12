@@ -21,7 +21,7 @@ export function testeDeFumacaDosNativos(pastaDados: string): void {
   } catch (erro) {
     // Se nem o log puder ser gravado, a janela ainda precisa abrir: a falha do registro não sobe.
     try {
-      registrar(pastaDados, 'erro', 'nativos.falha', { mensagem: erro instanceof Error ? erro.message : String(erro) });
+      registrar(pastaDados, 'erro', 'nativos.falha', { erro: erro instanceof Error ? erro.name : typeof erro });
     } catch (erroDoRegistro) {
       console.error('Não foi possível registrar nativos.falha:', erroDoRegistro instanceof Error ? erroDoRegistro.message : erroDoRegistro);
     }

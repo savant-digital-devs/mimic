@@ -1,13 +1,12 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { criarLog, type Log } from '../log/log';
 
-/**
- * Registro mínimo e provisório: uma linha JSON em `<pasta de dados>\logs\mimic.log`. Só o principal chama.
- * A tarefa 11 substitui por rotação e redação; até lá, nunca passe conteúdo de arquivo, de terminal,
- * da área de transferência nem variáveis de ambiente.
- */
+// Adaptador dos chamadores antigos (evento + dados livres) para o log de `../log/log`: mesmo arquivo, mesma rotação e mesmo
+// corte. Os chamadores migram aos poucos para `registrar({ nivel, origem, codigo, dados })`; os testes de ponta a ponta
+// ainda leem o campo `evento` e as chaves livres destas linhas.
+const logs = new Map<string, Log>();
+
 export function registrar(pastaDados: string, nivel: 'info' | 'erro', evento: string, dados: Record<string, string | number | boolean> = {}): void {
-  const pasta = join(pastaDados, 'logs');
-  mkdirSync(pasta, { recursive: true });
-  appendFileSync(join(pasta, 'mimic.log'), `${JSON.stringify({ t: new Date().toISOString(), nivel, evento, ...dados })}\n`);
+  let log = logs.get(pastaDados);
+  if (!log) logs.set(pastaDados, (log = criarLog(pastaDados)));
+  log.registrarLegado(nivel, evento, dados);
 }
