@@ -4,7 +4,7 @@ Escrito em 2026-11-12, quando o trabalho saiu do notebook de referência (i5-133
 
 ## O que está no repositório
 
-- `master` e `fatia/01-fundacao`: código, spec, planos, decisões, auditorias e mockups. O trabalho corrente está em `fatia/01-fundacao`.
+- `fatia/01-fundacao` (branch padrão do repositório): código, spec, planos, decisões, auditorias e mockups. A `master` local não foi enviada (o gancho de proteção bloqueia push direto nela); ela é o commit `c55c2ab`, ancestral desta branch, e pode ser recriada com `git branch master c55c2ab`.
 - `wip/t6-deteccao-wmi`: o trabalho parado da tarefa 6 (era o stash `t6-wip-wmi`). É o commit de stash original; não é para dar merge.
 - `processo/continuidade`: branch sem código, com o que fica fora do git no dia a dia:
   - `.superpowers/`: área de trabalho do processo (ledger `progress.md`, resumos, relatórios e revisões de cada tarefa, pacotes de revisão, experimentos);
@@ -17,7 +17,7 @@ Não estão no repositório: `node_modules/`, `saida/` (gerados) e a transcriç�
 1. Clonar e entrar na branch de trabalho:
 
    ```
-   git clone git@github.com:JorgeEduardoSilveiraDev/mimic.git
+   git clone https://github.com/JorgeEduardoSilveiraDev/mimic.git
    cd mimic
    git checkout fatia/01-fundacao
    git config core.hooksPath .githooks
