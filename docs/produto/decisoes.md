@@ -959,3 +959,13 @@ Alternativas descartadas: adotar C ou D por conta própria → perde as travas e
 Consequências: `npm run empacotar` exige `--variante` ou `MIMIC_VARIANTE` enquanto nada for adotado; as etapas "empacotar" e "artefato de uso diário" de `npm run verificar` só rodam com `MIMIC_VARIANTE`. O Eduardo decide entre C, D ou outra saída (por exemplo, uma variante A que não mude o hash a cada commit exigiria desligar a integridade do asar, o que o critério não admite). `npm run instalar` foi implementado e testado só em pasta temporária; a instalação padrão não foi rodada.
 Custo de reverter: baixo.
 Status: pendente do dono
+
+## D-097 — Entrega da v1 em partes, do mais simples ao maior, com a inteligência de linguagem por último
+Data: 2026-11-11
+Decidido por: Eduardo ("vamos dividir em partes"; "colocamos o intellisense depois, pega as coisas mais fáceis para as mais complicadas e maiores, então ajusta aí os planos")
+Contexto: ele perguntou quanto falta; a sessão estimou dias de execução para a v1 inteira e apontou a inteligência de linguagem como o maior bloco.
+Decisão: a v1 é entregue em três partes, sem corte de escopo: parte 1, Mimic utilizável no dia a dia (projetos, árvore, branch, terminal, editor com salvamento seguro, abrir pelo nome, preview de Markdown, janela completa); parte 2, painel de task e PR; parte 3, inteligência de linguagem (TypeScript e JavaScript primeiro, depois navegação e correções, demais linguagens, confiança com ESLint e Tailwind). Dentro da parte 1 a ordem vai do mais simples ao maior. O Eduardo passa a usar o Mimic ao fim da parte 1.
+Alternativas descartadas: v1 inteira antes do primeiro uso (D-081) → primeiro uso distante demais.
+Consequências: substitui a ordem da D-094 e ajusta a D-081 (IntelliSense e painel continuam na v1, mas depois do primeiro uso). A prova da inteligência de linguagem (plano 02) passa a anteceder a parte 3; a prova do fim de linha por linha vai para o começo da fatia do editor. O risco de a prova da inteligência falhar passa a ser conhecido só depois do editor pronto: se falhar, a troca para Monaco custaria refazer o editor (custo alto, D-083); aceito ao priorizar o uso mais cedo, e dito ao Eduardo. Índice na versão 3, com 17 fatias.
+Custo de reverter: baixo — reordenação.
+Status: vigente
