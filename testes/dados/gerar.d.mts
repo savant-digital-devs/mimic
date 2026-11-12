@@ -12,4 +12,5 @@ export function marcarSomenteLeitura(pasta: string, ligado: boolean): void;
 export function gerarHostil(base: string): string;
 export function removerJuncoes(pasta: string): void;
 export function consegueLinkDeArquivo(base: string): boolean;
-export function registrarNoReadme(base: string): void;
+export const ARQUIVO_NAO_GERADO: string;
+export function registrarNaoGerado(base: string): void;

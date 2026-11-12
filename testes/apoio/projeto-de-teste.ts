@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { NOME_DA_PASTA_HOSTIL, comPrefixoLongo, gerarBasico, gerarHostil, marcarSomenteLeitura, registrarNoReadme, removerJuncoes } from '../dados/gerar.mjs';
+import { NOME_DA_PASTA_HOSTIL, comPrefixoLongo, gerarBasico, gerarHostil, marcarSomenteLeitura, registrarNaoGerado, removerJuncoes } from '../dados/gerar.mjs';
 import { pastaTemporaria } from './temporaria';
 
 export type TipoDeProjeto = 'basico' | 'estados' | 'grande' | 'hostil' | 'markdown' | `git:${string}`;
@@ -28,7 +28,7 @@ export async function criarProjeto(tipo: TipoDeProjeto, opcoes: OpcoesDeProjeto 
   const base = pastaTemporaria(`mimic-${tipo}-`);
   if (!readmeRegistrado) {
     readmeRegistrado = true;
-    registrarNoReadme(base);
+    registrarNaoGerado(base);
   }
   let pasta: string;
   try {

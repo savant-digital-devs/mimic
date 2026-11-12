@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos } from '../../src/principal/dados/esquemas';
-import { ARQUIVOS_DE_ICONE, ARQUIVOS_DE_LINGUAGEM, NOMES_HOSTIS, NOMES_INVISIVEIS, PASTAS_BASICO, segmentosDoCaminhoLongo } from '../dados/gerar.mjs';
+import { ARQUIVO_NAO_GERADO, ARQUIVOS_DE_ICONE, ARQUIVOS_DE_LINGUAGEM, NOMES_HOSTIS, NOMES_INVISIVEIS, PASTAS_BASICO, segmentosDoCaminhoLongo } from '../dados/gerar.mjs';
 import { criarDadosDoMimic, FORMATO_DE_PROJETOS, type CenarioDeDados } from '../apoio/dados-do-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
 import { pastaTemporaria } from '../apoio/temporaria';
@@ -120,18 +120,27 @@ describe('projeto hostil', () => {
     expect(para('ciclo\\volta')).toBe(pasta);
   });
 
-  it('limpar apaga a pasta e o alvo externo sem seguir as junções', async () => {
+  it('limpar apaga a pasta e não segue junção para pasta de fora', async () => {
     const criado = await criarProjeto('hostil');
-    const fora = realpathSync.native(join(criado.pasta, 'juncao-para-fora'));
+    const sentinelaBase = pastaTemporaria('mimic-sentinela-');
+    aLimpar.push(() => rm(sentinelaBase, { recursive: true, force: true }));
+    const sentinela = join(sentinelaBase, 'nao-apague.txt');
+    writeFileSync(sentinela, 'viva\n');
+    symlinkSync(sentinelaBase, join(criado.pasta, 'juncao-extra'), 'junction');
     await criado.limpar();
     expect(existsSync(criado.pasta)).toBe(false);
-    expect(existsSync(fora)).toBe(false);
+    expect(readFileSync(sentinela, 'utf8')).toBe('viva\n');
   });
 
-  it('o gerador registra no README o que não deu para gerar nesta máquina', () => {
+  it('o gerador registra em saida/ o que não deu para gerar nesta máquina, e o README é estático', () => {
+    const registro = readFileSync(ARQUIVO_NAO_GERADO, 'utf8');
+    expect(registro).toMatch(/Não gerável nesta máquina/);
+    expect(registro).toMatch(/link simbólico de arquivo/);
     const readme = readFileSync(join('testes', 'dados', 'README.md'), 'utf8');
     expect(readme).toMatch(/Não gerável nesta máquina/);
     expect(readme).toMatch(/link simbólico de arquivo/);
+    expect(readme).toContain('saida/dados-nao-gerados.md');
+    expect(readme).not.toContain('gerado:inicio');
   });
 });
 

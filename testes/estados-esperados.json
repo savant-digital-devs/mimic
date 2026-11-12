@@ -1,4 +1,5 @@
 {
+  "_nota": "provisório: semeado por inferência; a tarefa 3 reconcilia os nomes",
   "estados": [
     { "nome": "projeto: ativo", "fatia": 2, "grupo": "projeto" },
     { "nome": "projeto: indisponível", "fatia": 2, "grupo": "projeto" },

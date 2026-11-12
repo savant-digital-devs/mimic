@@ -1,12 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Geradores dos projetos de teste (parte A da tarefa 14 do plano 01, D-111): `basico` e `hostil`. Nada aqui lê ou grava fora
-// da pasta recebida (e, para o README, fora de testes/dados). Os demais tipos (estados, grande, markdown, git:*) são da parte B.
-
-const AQUI = dirname(fileURLToPath(import.meta.url));
+// da pasta recebida (e, só para o registro do que não é gerável, em saida/). Os demais tipos (estados, grande, markdown, git:*) são da parte B.
 
 /** Prefixo que o Windows exige para caminhos acima de 260 caracteres. */
 export const comPrefixoLongo = (caminho) => (caminho.startsWith('\\\\?\\') ? caminho : `\\\\?\\${resolve(caminho)}`);
@@ -196,15 +194,42 @@ export function gerarHostil(base) {
   return pasta;
 }
 
-/** Desfaz as junções antes de apagar, para que nenhuma remoção as atravesse. */
+function acharLinks(pasta, achados) {
+  let entradas;
+  try {
+    entradas = readdirSync(comPrefixoLongo(pasta), { withFileTypes: true });
+  } catch {
+    return achados; // Pasta inexistente.
+  }
+  for (const entrada of entradas) {
+    const caminho = join(pasta, entrada.name);
+    if (entrada.isSymbolicLink()) achados.push(caminho);
+    else if (entrada.isDirectory()) acharLinks(caminho, achados);
+  }
+  return achados;
+}
+
+/**
+ * Desfaz todas as junções e links da árvore (os do gerador e os que o teste acrescentar) antes de apagar, sem atravessar
+ * nenhuma. Lança se alguma continuar existindo, para que nenhuma remoção a seguir chegue a uma pasta de fora.
+ */
 export function removerJuncoes(pasta) {
-  for (const caminho of [join(pasta, 'ciclo', 'volta'), join(pasta, 'juncao-para-dentro'), join(pasta, 'juncao-para-fora')]) {
+  const links = acharLinks(pasta, []);
+  for (const caminho of links) {
     try {
-      if (lstatSync(caminho).isSymbolicLink()) rmSync(caminho, { recursive: false, force: true });
+      rmSync(caminho, { recursive: false, force: true });
     } catch {
-      // Não existe ou já foi removida.
+      // A conferência abaixo decide.
     }
   }
+  const restantes = links.filter((caminho) => {
+    try {
+      return lstatSync(caminho).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  });
+  if (restantes.length > 0) throw new Error(`Não foi possível remover ${restantes.length} junção(ões) antes de apagar; apagar seguiria para fora da pasta.`);
 }
 
 // ----------------------------------------------------------------------------------------------------- o que não é gerável
@@ -226,24 +251,23 @@ export function consegueLinkDeArquivo(base) {
   }
 }
 
-const MARCA_INICIO = '<!-- gerado:inicio -->';
-const MARCA_FIM = '<!-- gerado:fim -->';
+/** Onde o gerador registra o que não deu para gerar nesta máquina (saida/ é ignorada pelo git; o README versionado fica estático). */
+export const ARQUIVO_NAO_GERADO = resolve('saida', 'dados-nao-gerados.md');
 
 /**
- * Reescreve, no README, o trecho entre as marcas com o que não deu para gerar nesta máquina. Só grava se o trecho mudou.
+ * Grava em `saida/dados-nao-gerados.md` o que não deu para gerar nesta máquina. Só grava se o conteúdo mudou, por arquivo
+ * temporário e renomeação, para que trabalhadores paralelos nunca leiam um arquivo pela metade.
  * `base` é uma pasta temporária onde o teste de capacidade pode criar arquivos.
  */
-export function registrarNoReadme(base) {
-  const arquivo = join(AQUI, 'README.md');
+export function registrarNaoGerado(base) {
   const faltas = [];
   if (!consegueLinkDeArquivo(base)) faltas.push('- link simbólico de arquivo (`link-de-arquivo.txt` no projeto `hostil`): a conta não tem permissão para criar; o item fica fora do projeto gerado.');
-  const trecho = `${MARCA_INICIO}\n${faltas.length > 0 ? faltas.join('\n') : '- Nada além das limitações fixas acima: tudo o que o gerador tenta foi gerado nesta máquina.'}\n${MARCA_FIM}`;
-  const atual = readFileSync(arquivo, 'utf8');
-  const inicio = atual.indexOf(MARCA_INICIO);
-  const fim = atual.indexOf(MARCA_FIM);
-  if (inicio < 0 || fim < inicio) throw new Error('README.md de testes/dados sem as marcas do trecho gerado.');
-  const novo = atual.slice(0, inicio) + trecho + atual.slice(fim + MARCA_FIM.length);
-  if (novo !== atual) writeFileSync(arquivo, novo);
+  const texto = `# Não gerável nesta máquina\n\n${faltas.length > 0 ? faltas.join('\n') : '- Nada além das limitações fixas do README: tudo o que o gerador tenta foi gerado nesta máquina. (Testado: link simbólico de arquivo.)'}\n`;
+  mkdirSync(dirname(ARQUIVO_NAO_GERADO), { recursive: true });
+  if (existsSync(ARQUIVO_NAO_GERADO) && readFileSync(ARQUIVO_NAO_GERADO, 'utf8') === texto) return;
+  const temporario = `${ARQUIVO_NAO_GERADO}.${process.pid}.tmp`;
+  writeFileSync(temporario, texto);
+  renameSync(temporario, ARQUIVO_NAO_GERADO);
 }
 
 // Uso direto: `node testes/dados/gerar.mjs basico|hostil <pasta>`.

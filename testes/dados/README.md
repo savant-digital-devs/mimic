@@ -20,8 +20,8 @@ Limitações fixas:
 - Nomes com `<` ou `>` não existem no NTFS; o corpus usa o texto `&lt;img onerror&gt;` no lugar.
 - O gerador testa se consegue criar link simbólico de arquivo (no Windows exige Modo de desenvolvedor ou administrador). Junções não exigem.
 
-Resultado da última execução do gerador (reescrito pelo próprio gerador):
+O resultado do teste de capacidade desta máquina é gravado pelo gerador em `saida/dados-nao-gerados.md` (ignorado pelo git; este README não muda de máquina para máquina).
 
-<!-- gerado:inicio -->
-- link simbólico de arquivo (`link-de-arquivo.txt` no projeto `hostil`): a conta não tem permissão para criar; o item fica fora do projeto gerado.
-<!-- gerado:fim -->
+## Estados esperados
+
+`testes/estados-esperados.json` foi semeado por inferência a partir da Parte 4 da auditoria; a tarefa 3 reconcilia os nomes. O formato de `docs/produto/planos/estado.json` que o montador aceita também é provisório (tarefa 3).
