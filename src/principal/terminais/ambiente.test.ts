@@ -49,6 +49,11 @@ describe('montarAmbiente', () => {
     expect(Object.keys(env)).toEqual(['PATH']);
   });
 
+  it('NODE_OPTIONS e NODE_ENV saem só pelo nome exato; variáveis parecidas ficam', () => {
+    const env = montarAmbiente({ PATH: 'p', NODE_OPTIONS: 'a', node_env: 'b', NODE_ENVIRONMENT_X: 'c', NODE_OPTIONS_FOO: 'd' });
+    expect(Object.keys(env).sort()).toEqual(['NODE_ENVIRONMENT_X', 'NODE_OPTIONS_FOO', 'PATH']);
+  });
+
   it('acrescenta o adicional por cima e descarta valores indefinidos', () => {
     const env = montarAmbiente({ PATH: 'p', FOO: 'base', SEM_VALOR: undefined }, { FOO: 'adicional', TERM_PROGRAM: 'Mimic' });
     expect(env).toEqual({ PATH: 'p', FOO: 'adicional', TERM_PROGRAM: 'Mimic' });

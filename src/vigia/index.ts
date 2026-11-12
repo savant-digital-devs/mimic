@@ -1,6 +1,8 @@
 // Vigia: processo auxiliar único, iniciado pelo principal (electron.exe com ELECTRON_RUN_AS_NODE), que existe para
 // garantir que nenhuma árvore de shell sobre quando o principal ou o processo de terminais morre sem avisar.
-// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid}, remover {pid}, varrer {pid}.
+// Recebe pelo stdin, uma linha JSON por mensagem: registrar {papel, pid, desde}, remover {pid}, varrer {pid}.
+// `desde` é o instante (ms) antes do qual o processo não pode ter nascido. A data de criação é lida na primeira
+// fotografia depois do registro, e nenhuma varredura acontece antes disso: nunca se mata por PID sem data conferida.
 // Se o principal morrer (o stdin fecha ou o PID some), encerra as árvores dos shells e o processo de terminais.
 // Se só o processo de terminais morrer, encerra as árvores dos shells registrados e segue vigiando.
 // Nunca lê nem registra conteúdo de terminal nem variáveis de ambiente.
@@ -14,16 +16,20 @@ interface Alvo {
   papel: Papel;
   pid: number;
   criado: number | undefined;
+  desde: number;
+  /** Já houve uma fotografia depois do registro (com ou sem o processo nela). */
+  consultado: boolean;
 }
 
 const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 const POWERSHELL = join(SISTEMA, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const TASKKILL = join(SISTEMA, 'taskkill.exe');
 const INTERVALO_DE_CONFERENCIA_MS = 200;
+const PRAZO_DE_COMANDO_MS = 10_000;
 
 const alvos = new Map<number, Alvo>();
 let varrendo = false;
-let fotografiaAgendada: NodeJS.Timeout | undefined;
+let consultaEmCurso: Promise<void> | undefined;
 
 function avisar(evento: Record<string, string | number>): void {
   process.stdout.write(`${JSON.stringify(evento)}\n`);
@@ -31,7 +37,7 @@ function avisar(evento: Record<string, string | number>): void {
 
 function executar(arquivo: string, args: string[]): Promise<string | undefined> {
   return new Promise((resolver) => {
-    execFile(arquivo, args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (erro, saida) => resolver(erro ? undefined : saida));
+    execFile(arquivo, args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', timeout: PRAZO_DE_COMANDO_MS }, (erro, saida) => resolver(erro ? undefined : saida));
   });
 }
 
@@ -43,20 +49,29 @@ async function fotografar(): Promise<Processo[] | undefined> {
   return saida === undefined ? undefined : lerFotografia(saida);
 }
 
-/** Completa a data de criação dos registrados que ainda não a têm, enquanto eles estão vivos. */
-async function completarDatas(): Promise<void> {
-  if ([...alvos.values()].every((alvo) => alvo.criado !== undefined)) return;
+/** Lê a data de criação de todo registrado ainda não consultado, numa fotografia tirada agora. */
+async function consultarDatas(): Promise<void> {
+  const pendentes = [...alvos.values()].filter((alvo) => !alvo.consultado);
+  if (pendentes.length === 0) return;
   const foto = await fotografar();
   if (!foto) return;
   const porPid = new Map(foto.map((processo) => [processo.pid, processo]));
-  for (const alvo of alvos.values()) {
-    if (alvo.criado === undefined) alvo.criado = porPid.get(alvo.pid)?.criado;
+  for (const alvo of pendentes) {
+    const achado = porPid.get(alvo.pid);
+    // PID ocupado por processo anterior ao limite inferior é de outro dono: o nosso já morreu.
+    alvo.criado = achado && achado.criado >= alvo.desde ? achado.criado : undefined;
+    alvo.consultado = true;
   }
 }
 
-function agendarFotografia(): void {
-  clearTimeout(fotografiaAgendada);
-  fotografiaAgendada = setTimeout(() => void completarDatas(), 50);
+/** Espera todas as consultas pendentes terminarem (uma por vez, repetindo para o que chegou no meio). */
+async function esperarConsultas(): Promise<void> {
+  for (let volta = 0; volta < 5 && [...alvos.values()].some((alvo) => !alvo.consultado); volta++) {
+    consultaEmCurso ??= consultarDatas().finally(() => {
+      consultaEmCurso = undefined;
+    });
+    await consultaEmCurso;
+  }
 }
 
 function vivo(pid: number): boolean {
@@ -71,6 +86,8 @@ function vivo(pid: number): boolean {
 /** Encerra as árvores dos alvos dados: varredura por PID pai e data de criação, depois taskkill /T /F. */
 async function encerrarArvores(raizes: Alvo[], motivo: string): Promise<void> {
   if (raizes.length === 0) return;
+  await esperarConsultas();
+  for (const alvo of raizes) alvos.delete(alvo.pid);
   const foto = await fotografar();
   if (!foto) {
     avisar({ t: 'falha', motivo: 'fotografia indisponível', alvo: motivo });
@@ -78,7 +95,7 @@ async function encerrarArvores(raizes: Alvo[], motivo: string): Promise<void> {
   }
   const topo = topoDasArvores(
     foto,
-    raizes.map((alvo): Raiz => ({ pid: alvo.pid, criado: alvo.criado })),
+    raizes.map((alvo): Raiz => ({ pid: alvo.pid, criado: alvo.criado, desde: alvo.desde })),
   );
   if (topo.length > 0) await executar(TASKKILL, ['/T', '/F', ...topo.flatMap((pid) => ['/PID', String(pid)])]);
   avisar({ t: 'varreu', motivo, raizes: raizes.length, arvores: topo.length });
@@ -91,7 +108,6 @@ function doPapel(papel: Papel): Alvo[] {
 async function principalMorreu(motivo: string): Promise<void> {
   if (varrendo) return;
   varrendo = true;
-  await completarDatas().catch(() => undefined);
   await encerrarArvores([...doPapel('shell'), ...doPapel('terminais')], motivo);
   process.exit(0);
 }
@@ -101,7 +117,6 @@ async function terminaisMorreu(): Promise<void> {
   varrendo = true;
   const shells = doPapel('shell');
   for (const alvo of doPapel('terminais')) alvos.delete(alvo.pid);
-  for (const alvo of shells) alvos.delete(alvo.pid);
   await encerrarArvores(shells, 'terminais-morreu');
   varrendo = false;
 }
@@ -114,7 +129,7 @@ function conferirVivos(): void {
 }
 
 function aoReceber(linha: string): void {
-  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown };
+  let mensagem: { t?: unknown; papel?: unknown; pid?: unknown; desde?: unknown };
   try {
     mensagem = JSON.parse(linha) as typeof mensagem;
   } catch {
@@ -125,8 +140,10 @@ function aoReceber(linha: string): void {
   switch (mensagem.t) {
     case 'registrar':
       if (mensagem.papel === 'principal' || mensagem.papel === 'terminais' || mensagem.papel === 'shell') {
-        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined });
-        agendarFotografia();
+        const desde = typeof mensagem.desde === 'number' ? mensagem.desde : Date.now() - 2000;
+        alvos.set(pid, { papel: mensagem.papel, pid, criado: undefined, desde, consultado: false });
+        // A consulta começa já: quanto antes a fotografia, menor a chance de o processo ter morrido sem data.
+        void esperarConsultas();
       }
       break;
     case 'remover':
@@ -134,10 +151,7 @@ function aoReceber(linha: string): void {
       break;
     case 'varrer': {
       const alvo = alvos.get(pid);
-      if (alvo) {
-        alvos.delete(pid);
-        void encerrarArvores([alvo], 'pedido');
-      }
+      if (alvo) void encerrarArvores([alvo], 'pedido');
       break;
     }
   }

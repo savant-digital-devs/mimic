@@ -23,14 +23,17 @@ const REPETICOES = 5;
 const MECANISMOS = {
   a: { taskkill: false, vigia: false },
   b: { taskkill: true, vigia: false },
+  // c = vigia ligado. O pseudoterminal é sempre fechado, então medir c é medir (a) com o vigia de reforço.
   c: { taskkill: false, vigia: true },
 } as const;
 
 /**
- * Medido: (a) sozinho passa 5 de 5 nos quatro caminhos (o ConPTY leva a árvore ao fechar). A configuração entregue
- * (padrão do Supervisor) é (a) + vigia, que também passou 5 de 5; é ela que este teste exercita por padrão.
+ * Mecanismo adotado por caminho: (a), só fechar o pseudoterminal, nos quatro. É o primeiro da ordem a, b, c que passou
+ * 5 de 5 em cada caminho, e é o que este teste exige por padrão. O vigia (c) não é parte do critério: a configuração
+ * entregue o liga como reforço (alcança filho do shell fora do console), e ele é provado à parte, em
+ * supervisor.test.ts. MIMIC_MECANISMO=b|c mede os outros.
  */
-const ADOTADO: Record<Caminho, Mecanismo> = { terminal: 'c', mimic: 'c', principal: 'c', terminais: 'c' };
+const ADOTADO: Record<Caminho, Mecanismo> = { terminal: 'a', mimic: 'a', principal: 'a', terminais: 'a' };
 
 const forcado = process.env.MIMIC_MECANISMO as Mecanismo | undefined;
 const RELATORIO = resolve('saida', 'relatorios', 'arvore-medicoes.jsonl');
@@ -82,6 +85,11 @@ function criadoDe(pid: number, foto = fotografar()): number {
   return achado.criado;
 }
 
+/** O que o teste criou e precisa limpar se a repetição falhar no meio. */
+interface Rastro {
+  shell?: ProcessoConferido;
+}
+
 interface Preparo {
   terminalId: string;
   exigidos: ProcessoConferido[];
@@ -92,7 +100,7 @@ interface Preparo {
 }
 
 /** Sobe o servidor dentro de um terminal e fotografa a árvore: tudo que existe sob o shell, menos o desanexado. */
-async function prepararServidor(ponte: Ponte, porta: number): Promise<Preparo> {
+async function prepararServidor(ponte: Ponte, porta: number, rastro: Rastro): Promise<Preparo> {
   const arquivo = join(pastaProjeto, 'info.json');
   rmSync(arquivo, { force: true });
   writeFileSync(
@@ -100,6 +108,8 @@ async function prepararServidor(ponte: Ponte, porta: number): Promise<Preparo> {
     JSON.stringify({ name: 'projeto-arvore', version: '1.0.0', private: true, scripts: { servidor: `node "${servidor}" info.json ${porta}` } }, null, 2),
   );
   const criado = (await ponte.chamar('criar', { args: ['-NoProfile', '-NoLogo'] })) as { id: string; pid: number };
+  // Guarda o shell com a data já agora: se a preparação falhar adiante, é por ele que se acha o que ficou vivo.
+  rastro.shell = { pid: criado.pid, criado: criadoDe(criado.pid) };
   // npm.cmd: npm -> cmd -> node (o npm.ps1 pularia o primeiro cmd).
   await ponte.chamar('escrever', criado.id, 'npm.cmd run servidor\r');
   const limite = Date.now() + 90_000;
@@ -146,29 +156,41 @@ async function medir(preparo: Preparo, t0: number): Promise<{ ms: number | null;
   return { ms: null, sobreviventes: reais.map((p) => p.pid) };
 }
 
-/** Fecha as pontas soltas da repetição: mata (conferido) o que sobrou, inclusive o desanexado. */
-function limparSobras(preparo: Preparo): void {
-  matarConferidos([...preparo.exigidos, preparo.desanexado]);
+/** Fecha as pontas soltas da repetição: mata (PID e data conferidos) o que sobrou, inclusive o desanexado. */
+function limparSobras(preparo: Preparo | undefined, rastro: Rastro): void {
+  const alvos: ProcessoConferido[] = preparo ? [...preparo.exigidos, preparo.desanexado] : [];
+  if (rastro.shell) {
+    // Mesmo sem preparo completo, o que está sob o shell é do teste.
+    const sob = descendentes(fotografar(), rastro.shell).map((p) => ({ pid: p.pid, criado: p.criado }));
+    alvos.push(rastro.shell, ...sob);
+  }
+  matarConferidos(alvos);
 }
 
 async function repeticao(ponte: Ponte, caminho: Caminho, mecanismo: Mecanismo, numero: number): Promise<Medicao> {
-  const preparo = await prepararServidor(ponte, await portaLivre());
-  // Conferência antes de começar a contar (a fotografia custa tempo).
-  if (caminho === 'terminais') expect(aindaExistem([preparo.utilidade])).toHaveLength(1);
-  const t0 = performance.now();
-  if (caminho === 'terminal') void ponte.chamar('encerrar', preparo.terminalId).catch(() => undefined);
-  else if (caminho === 'mimic') void ponte.chamar('fecharApp').catch(() => undefined);
-  else if (caminho === 'principal') void ponte.matarPrincipal();
-  else process.kill(preparo.utilidade.pid);
-  const { ms, sobreviventes } = await medir(preparo, t0);
-  // O desanexado é só observado, 5 s depois do gatilho (o vigia leva cerca de 1 s para varrer); não entra no critério.
-  await dormir(Math.max(0, 5000 - (performance.now() - t0)));
-  const desanexado = pidVivo(preparo.desanexado.pid) && aindaExistem([preparo.desanexado]).length === 1 ? 'vivo' : 'morto';
-  limparSobras(preparo);
-  const medicao: Medicao = { caminho, mecanismo, repeticao: numero, ms, sobreviventes, desanexado, exigidos: preparo.exigidos.length };
-  mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
-  appendFileSync(RELATORIO, `${JSON.stringify(medicao)}\n`);
-  return medicao;
+  const rastro: Rastro = {};
+  let preparo: Preparo | undefined;
+  try {
+    preparo = await prepararServidor(ponte, await portaLivre(), rastro);
+    // Conferência antes de começar a contar (a fotografia custa tempo).
+    if (caminho === 'terminais') expect(aindaExistem([preparo.utilidade])).toHaveLength(1);
+    const t0 = performance.now();
+    if (caminho === 'terminal') void ponte.chamar('encerrar', preparo.terminalId).catch(() => undefined);
+    else if (caminho === 'mimic') void ponte.chamar('fecharApp').catch(() => undefined);
+    else if (caminho === 'principal') void ponte.matarPrincipal();
+    else process.kill(preparo.utilidade.pid);
+    const { ms, sobreviventes } = await medir(preparo, t0);
+    // O desanexado é só observado, 5 s depois do gatilho (o vigia leva cerca de 1 s para varrer); não entra no critério.
+    await dormir(Math.max(0, 5000 - (performance.now() - t0)));
+    const desanexado = pidVivo(preparo.desanexado.pid) && aindaExistem([preparo.desanexado]).length === 1 ? 'vivo' : 'morto';
+    const medicao: Medicao = { caminho, mecanismo, repeticao: numero, ms, sobreviventes, desanexado, exigidos: preparo.exigidos.length };
+    mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
+    appendFileSync(RELATORIO, `${JSON.stringify(medicao)}
+`);
+    return medicao;
+  } finally {
+    limparSobras(preparo, rastro);
+  }
 }
 
 /** Roda as 5 repetições de um caminho. O caminho "terminal" e o "terminais" reaproveitam o mesmo Electron; os outros reabrem. */

@@ -26,15 +26,16 @@ function dormir(ms: number): Promise<void> {
   return new Promise((resolver) => setTimeout(resolver, ms));
 }
 
-export function iniciar(opcoes: { pastaProjeto: string; mecanismos?: Partial<Mecanismos> }): void {
+export function iniciar(opcoes: { pastaProjeto: string; mecanismos?: Partial<Mecanismos>; prazoDeInicioMs?: number; caminhoTerminais?: string }): void {
   pastaProjeto = opcoes.pastaProjeto;
   supervisor = new Supervisor({
     pastaDados: app.getPath('userData'),
     pastaDoProjeto: () => pastaProjeto,
     pastasDeProjeto: () => [pastaProjeto],
-    caminhoTerminais: process.env.MIMIC_TERMINAIS_CJS,
+    caminhoTerminais: opcoes.caminhoTerminais ?? process.env.MIMIC_TERMINAIS_CJS,
     caminhoVigia: process.env.MIMIC_VIGIA_CJS,
     mecanismos: opcoes.mecanismos,
+    ...(opcoes.prazoDeInicioMs !== undefined ? { prazoDeInicioMs: opcoes.prazoDeInicioMs } : {}),
   });
   supervisor.aoMudar((terminal) => estados.set(terminal.id, { estado: terminal.estado, ...(terminal.codigoSaida !== undefined ? { codigoSaida: terminal.codigoSaida } : {}) }));
   supervisor.instalarEncerramento(app);
@@ -93,14 +94,75 @@ export async function encerrar(id: string): Promise<void> {
   await atual().encerrar(id);
 }
 
-/** Envia uma mensagem qualquer pela porta da interface do terminal `idDaPorta` e devolve o que não for dado de terminal. */
-export async function enviarPelaInterface(idDaPorta: string, mensagem: unknown, esperaMs = 500): Promise<Record<string, unknown>[]> {
+/**
+ * Envia uma mensagem qualquer pela porta da interface do terminal `idDaPorta` e devolve as respostas que não são dado
+ * de terminal. Sem espera fixa: logo depois da mensagem vai uma sentinela (escrever com dados que não são texto),
+ * cuja recusa tem um motivo (invalid_type) que nenhuma outra recusa dos testes tem; como a porta é ordenada, quando a recusa da sentinela chega, tudo que a mensagem
+ * provocou já chegou.
+ */
+export async function enviarPelaInterface(idDaPorta: string, mensagem: unknown, prazoMs = 20_000): Promise<Record<string, unknown>[]> {
   const aberto = abertos.get(idDaPorta);
   if (!aberto?.porta) throw new Error('terminal sem porta de interface');
   const antes = aberto.respostas.length;
   aberto.porta.postMessage(mensagem);
-  await dormir(esperaMs);
-  return aberto.respostas.slice(antes);
+  aberto.porta.postMessage({ tipo: 'escrever', terminalId: 'sentinela', dados: 1 });
+  const limite = Date.now() + prazoMs;
+  const daSentinela = (r: Record<string, unknown>) => typeof r.motivo === 'string' && r.motivo.includes('invalid_type');
+  while (Date.now() < limite) {
+    const novas = aberto.respostas.slice(antes);
+    const indice = novas.findIndex(daSentinela);
+    if (indice >= 0) return novas.slice(0, indice);
+    await dormir(10);
+  }
+  throw new Error('a sentinela não foi respondida a tempo');
+}
+
+/** Corrida: pede encerrar assim que o registro do terminal aparece, antes de o processo de terminais ficar pronto. */
+export async function corridaCriarEncerrar(): Promise<{ criacao: string; estado: string; shells: number[] }> {
+  const supervisor = atual();
+  const criacao = supervisor.criar('projeto-de-teste', { args: ['-NoProfile', '-NoLogo'] }).then(
+    () => 'criou',
+    (erro: Error) => erro.message,
+  );
+  let id: string | undefined;
+  while ((id = supervisor.listar('projeto-de-teste')[0]?.id) === undefined) await dormir(1);
+  await supervisor.encerrar(id);
+  const resultado = await criacao;
+  // Tempo para um shell que tenha nascido por engano aparecer.
+  await dormir(3000);
+  return { criacao: resultado, estado: supervisor.listar('projeto-de-teste')[0]?.estado ?? 'sem registro', shells: supervisor.pidsDosShells().map((s) => s.pid) };
+}
+
+/** Criação que estoura o prazo de início (use iniciar com prazoDeInicioMs pequeno). Devolve o que o supervisor mostra. */
+export async function criarEstourandoPrazo(): Promise<{ mensagem: string; estado: string; pidTardio: number | null }> {
+  const supervisor = atual();
+  const mensagem = await supervisor.criar('projeto-de-teste', { args: ['-NoProfile', '-NoLogo'] }).then(
+    () => 'criou',
+    (erro: Error) => erro.message,
+  );
+  const estado = supervisor.listar('projeto-de-teste')[0]?.estado ?? 'sem registro';
+  // O shell nasce depois do prazo: espera o início tardio ser reportado.
+  const limite = Date.now() + 20_000;
+  while (supervisor.pidsDosShells().length === 0 && Date.now() < limite) await dormir(25);
+  return { mensagem, estado, pidTardio: supervisor.pidsDosShells()[0]?.pid ?? null };
+}
+
+/** Criação com o processo de terminais impossível de subir (caminho inexistente). */
+export async function criarSemUtilidade(): Promise<{ mensagem: string; estado: string }> {
+  const supervisor = atual();
+  const mensagem = await supervisor.criar('projeto-de-teste', { args: ['-NoProfile', '-NoLogo'] }).then(
+    () => 'criou',
+    (erro: Error) => erro.message,
+  );
+  return { mensagem, estado: supervisor.listar('projeto-de-teste')[0]?.estado ?? 'sem registro' };
+}
+
+/** Derruba o vigia do supervisor (processo filho deste próprio principal). Devolve o PID que caiu. */
+export function matarVigia(): number {
+  const pid = atual().pidVigia;
+  if (pid === undefined) throw new Error('não há vigia');
+  process.kill(pid);
+  return pid;
 }
 
 export function pids(): { principal: number; terminais: number | null; vigia: number | null; shells: Record<string, number> } {

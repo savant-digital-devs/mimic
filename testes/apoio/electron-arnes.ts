@@ -26,7 +26,7 @@ const pacotes = new Map<string, Promise<Pacote>>();
 let proximo = 0;
 process.once('exit', () => rmSync(RAIZ_DOS_PACOTES, { recursive: true, force: true }));
 
-interface Pacote {
+export interface Pacote {
   pasta: string;
   principalDeTeste: string;
   modulo: string;
@@ -39,7 +39,7 @@ interface Pacote {
  * código-fonte, numa pasta dentro do repositório (para os pacotes externos, como node-pty, serem achados).
  * Um pacote por módulo, guardado enquanto o processo do Vitest viver.
  */
-function empacotar(modulo: string): Promise<Pacote> {
+export function empacotar(modulo: string): Promise<Pacote> {
   const absoluto = resolve(modulo);
   let pacote = pacotes.get(absoluto);
   if (!pacote) {
@@ -185,12 +185,15 @@ export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promi
     if ((await Promise.race([saiu.then(() => 'saiu' as const), prazo])) === 'prazo') filho.kill();
     await saiu;
     servidor.close();
-    await recolherSobras([pastaDados, RAIZ_DOS_PACOTES]);
+    await recolherSobras([pastaDados, RAIZ_DOS_PACOTES, resolve('testes', 'programas')]);
     rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
-/** O que sobrar com a pasta de dados ou o pacote do arnês na linha de comando é do teste: espera um pouco e mata. */
+/**
+ * O que sobrar com a pasta de dados, o pacote do arnês ou os programas de teste (servidor-com-neto.mjs, dorme.mjs) na
+ * linha de comando é do teste: espera um pouco e mata, sempre conferindo PID e data de criação, nunca por nome de imagem.
+ */
 async function recolherSobras(marcadores: string[]): Promise<void> {
   let sobras = comLinhaDeComando(marcadores);
   if (sobras.length === 0) return;

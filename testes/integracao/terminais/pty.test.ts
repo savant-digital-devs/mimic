@@ -112,6 +112,8 @@ describe('terminais pelo Electron', () => {
       const naoConcedido = await enviar({ tipo: 'escrever', terminalId: b.id, dados: '"NAO-" + "DEVE-APARECER"\r' });
       const campoExtra = await enviar({ tipo: 'escrever', terminalId: a.id, dados: '"CAMPO-" + "EXTRA"\r', extra: 1 });
       const lote = await enviar({ tipo: 'escrever', terminalId: a.id, dados: 'a'.repeat(1_048_576 + 1) });
+      // Fronteira: exatamente 1 MiB é aceito (nenhuma recusa antes da sentinela). Fica por último: o shell recebe 1 MiB de texto.
+      const exatamenteUmMiB = await enviar({ tipo: 'escrever', terminalId: a.id, dados: 'a'.repeat(1_048_576) });
 
       // Controle: o que é permitido continua funcionando, pela porta de cada um.
       await ponte.chamar('enviarPelaInterface', b.id, { tipo: 'escrever', terminalId: b.id, dados: '"PODE-" + "APARECER"\r' });
@@ -123,6 +125,7 @@ describe('terminais pelo Electron', () => {
         naoConcedido,
         campoExtra,
         lote,
+        exatamenteUmMiB,
         controle,
         filhosAntes,
         filhosDepois,
@@ -134,8 +137,9 @@ describe('terminais pelo Electron', () => {
     for (const recusa of [resultado.criar, resultado.encerrar, resultado.naoConcedido, resultado.campoExtra, resultado.lote]) {
       expect(recusa.map((r) => r.tipo)).toEqual(['recusada']);
       // A recusa diz o tipo do problema, nunca devolve o conteúdo recebido.
-      expect(recusa[0]?.motivo).not.toMatch(/DEVE-APARECER|EXTRA|aaaa/);
+      expect(recusa[0]?.motivo).not.toMatch(/DEVE-APARECER|EXTRA|aaaa|extra/i);
     }
+    expect(resultado.exatamenteUmMiB).toEqual([]);
     expect(resultado.controle).toBe(true);
     expect(resultado.saidaDeB).not.toContain('DEVE-APARECER');
     expect(resultado.saidaDeA).not.toContain('EXTRA');

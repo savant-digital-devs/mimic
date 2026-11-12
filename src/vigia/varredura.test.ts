@@ -4,12 +4,12 @@ import { lerFotografia, topoDasArvores } from './varredura';
 describe('topoDasArvores', () => {
   it('raiz viva com a mesma data de criação entra como ela mesma', () => {
     const foto = [{ pid: 10, ppid: 1, criado: 1000 }];
-    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000 }])).toEqual([10]);
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }])).toEqual([10]);
   });
 
   it('PID reaproveitado por outro processo (data diferente) não é raiz viva', () => {
     const foto = [{ pid: 10, ppid: 1, criado: 5000 }];
-    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000 }])).toEqual([]);
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }])).toEqual([]);
   });
 
   it('raiz morta: os filhos órfãos criados depois dela entram', () => {
@@ -18,12 +18,12 @@ describe('topoDasArvores', () => {
       { pid: 21, ppid: 10, criado: 2100 },
       { pid: 22, ppid: 99, criado: 2200 },
     ];
-    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000 }]).sort()).toEqual([20, 21]);
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }]).sort()).toEqual([20, 21]);
   });
 
   it('raiz morta: processo anterior à raiz que aponta para o mesmo PID é de outro dono e fica de fora', () => {
     const foto = [{ pid: 20, ppid: 10, criado: 500 }];
-    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000 }])).toEqual([]);
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }])).toEqual([]);
   });
 
   it('raiz morta com PID reaproveitado: só vale quem foi criado antes do novo dono', () => {
@@ -32,15 +32,23 @@ describe('topoDasArvores', () => {
       { pid: 20, ppid: 10, criado: 2000 },
       { pid: 21, ppid: 10, criado: 3500 },
     ];
-    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000 }])).toEqual([20]);
+    expect(topoDasArvores(foto, [{ pid: 10, criado: 1000, desde: 0 }])).toEqual([20]);
   });
 
-  it('raiz morta sem data conhecida não gera alvo', () => {
-    expect(topoDasArvores([{ pid: 20, ppid: 10, criado: 2000 }], [{ pid: 10, criado: undefined }])).toEqual([]);
+  it('raiz que morreu antes de a data chegar: os filhos órfãos criados depois do registro entram', () => {
+    const foto = [
+      { pid: 20, ppid: 10, criado: 2000 },
+      { pid: 21, ppid: 10, criado: 500 },
+    ];
+    expect(topoDasArvores(foto, [{ pid: 10, criado: undefined, desde: 1000 }])).toEqual([20]);
   });
 
-  it('raiz viva sem data conhecida ainda entra (o registro acabou de chegar)', () => {
-    expect(topoDasArvores([{ pid: 10, ppid: 1, criado: 1000 }], [{ pid: 10, criado: undefined }])).toEqual([10]);
+  it('sem data nunca se mata por PID: PID vivo sem data conhecida não vira alvo, nem os filhos dele', () => {
+    const foto = [
+      { pid: 10, ppid: 1, criado: 1500 },
+      { pid: 20, ppid: 10, criado: 2000 },
+    ];
+    expect(topoDasArvores(foto, [{ pid: 10, criado: undefined, desde: 1000 }])).toEqual([]);
   });
 });
 

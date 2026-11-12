@@ -36,11 +36,15 @@ export interface OpcoesSupervisor {
   /** Padrão: process.env. */
   ambienteBase?: NodeJS.ProcessEnv;
   mecanismos?: Partial<Mecanismos>;
+  /** Prazo para o shell confirmar que iniciou (padrão 30 s). */
+  prazoDeInicioMs?: number;
 }
 
 interface Registro {
   terminal: Terminal;
   pid?: number;
+  /** Limite inferior (ms) da criação do shell: o instante anterior ao pedido de criação, menos folga. */
+  desde: number;
   fim: Promise<void>;
   concluir: () => void;
 }
@@ -52,6 +56,10 @@ interface Pendente {
 }
 
 const PRAZO_DE_INICIO_MS = 30_000;
+/** Folga entre o relógio do principal e a data de criação que o Windows registra. */
+const FOLGA_DE_RELOGIO_MS = 2000;
+/** Religações do vigia aceitas por minuto antes de desistir (evita laço se ele não consegue subir). */
+const RELIGACOES_POR_MINUTO = 3;
 const PRAZO_DE_ENCERRAMENTO_MS = 10_000;
 const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 const TASKKILL = join(SISTEMA, 'taskkill.exe');
@@ -73,6 +81,9 @@ export class Supervisor {
   private utilidade: UtilityProcess | undefined;
   private subindoUtilidade: Promise<UtilityProcess> | undefined;
   private vigia: ChildProcess | undefined;
+  private encerrado = false;
+  private religacoes: number[] = [];
+  private utilidadeDesde = 0;
 
   constructor(private readonly opcoes: OpcoesSupervisor) {
     this.mecanismos = { taskkill: opcoes.mecanismos?.taskkill ?? false, vigia: opcoes.mecanismos?.vigia ?? true };
@@ -120,14 +131,31 @@ export class Supervisor {
     };
     let concluir: () => void = () => undefined;
     const fim = new Promise<void>((resolver) => (concluir = resolver));
-    this.registros.set(id, { terminal, fim, concluir });
+    const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS };
+    this.registros.set(id, registro);
 
-    const utilidade = await this.garantirUtilidade();
+    let utilidade: UtilityProcess;
+    try {
+      utilidade = await this.garantirUtilidade();
+    } catch (erro) {
+      this.falhar(registro);
+      throw erro;
+    }
+    // Um encerrar pode ter chegado enquanto o processo de terminais subia: nesse caso nem se pede o shell.
+    if (terminal.estado !== 'iniciando') {
+      terminal.estado = transicao(terminal.estado, 'saiu');
+      this.notificar(terminal);
+      registro.concluir();
+      throw new Error('o terminal foi encerrado antes de iniciar');
+    }
     const iniciado = new Promise<Terminal>((resolver, rejeitar) => {
       const limite = setTimeout(() => {
         this.pendentes.delete(id);
+        // O shell pode nascer depois do prazo: o pedido de encerrar já vai, e o início tardio é encerrado ao chegar.
+        this.falhar(registro);
+        if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
         rejeitar(new Error('o terminal não iniciou a tempo'));
-      }, PRAZO_DE_INICIO_MS);
+      }, this.opcoes.prazoDeInicioMs ?? PRAZO_DE_INICIO_MS);
       this.pendentes.set(id, { resolver, rejeitar, limite });
     });
     this.enviar(utilidade, {
@@ -141,6 +169,15 @@ export class Supervisor {
       linhas: 30,
     });
     return iniciado;
+  }
+
+  /** O terminal não vai existir: estado `falha`, aviso aos ouvintes e fim resolvido. */
+  private falhar(registro: Registro): void {
+    const { terminal } = registro;
+    if (terminal.estado === 'falha' || terminal.estado === 'encerrado') return;
+    terminal.estado = transicao(terminal.estado, 'falhou');
+    this.notificar(terminal);
+    registro.concluir();
   }
 
   /** Escreve no terminal; fora do estado vivo é ignorado. */
@@ -181,6 +218,7 @@ export class Supervisor {
 
   /** Encerra todos os terminais, o processo de terminais e o vigia. É o que o fechamento do Mimic chama. */
   async encerrarTudo(): Promise<void> {
+    this.encerrado = true;
     await Promise.all([...this.registros.keys()].map((id) => this.encerrar(id)));
     this.utilidade?.kill();
     this.vigia?.stdin?.end();
@@ -267,7 +305,8 @@ export class Supervisor {
     utilidade.on('exit', (codigo) => this.aoSairUtilidade(utilidade, codigo));
     await new Promise<void>((resolver) => utilidade.once('spawn', () => resolver()));
     this.utilidade = utilidade;
-    if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid });
+    this.utilidadeDesde = Date.now() - FOLGA_DE_RELOGIO_MS;
+    if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid, desde: this.utilidadeDesde });
     this.log('info', 'terminais.processo-iniciado', { pid: utilidade.pid ?? 0 });
     try {
       await pronto;
@@ -301,10 +340,29 @@ export class Supervisor {
     filho.on('error', (erro) => this.log('erro', 'vigia.erro', { mensagem: erro.message.slice(0, 200) }));
     filho.on('exit', (codigo) => {
       if (this.vigia === filho) this.vigia = undefined;
-      this.log('info', 'vigia.saiu', { codigo: codigo ?? -1 });
+      this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { codigo: codigo ?? -1 });
+      if (!this.encerrado && this.vigia === undefined) this.religarVigia();
     });
-    this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid });
+    this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid, desde: Date.now() - process.uptime() * 1000 - FOLGA_DE_RELOGIO_MS });
     this.log('info', 'vigia.iniciado', { pid: filho.pid ?? 0 });
+  }
+
+  /** O vigia caiu sem o Mimic estar fechando: sobe outro e reenvia o registro de principal, terminais e shells vivos. */
+  private religarVigia(): void {
+    const agora = Date.now();
+    this.religacoes = this.religacoes.filter((instante) => agora - instante < 60_000);
+    if (this.religacoes.length >= RELIGACOES_POR_MINUTO) {
+      this.log('erro', 'vigia.desistiu');
+      return;
+    }
+    this.religacoes.push(agora);
+    this.garantirVigia();
+    if (this.utilidade?.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: this.utilidade.pid, desde: this.utilidadeDesde });
+    for (const registro of this.registros.values()) {
+      const vivo = registro.terminal.estado === 'vivo' || registro.terminal.estado === 'encerrando';
+      if (vivo && registro.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'shell', pid: registro.pid, desde: registro.desde });
+    }
+    this.log('info', 'vigia.religado');
   }
 
   private aoReceber(resposta: RespostaAoPrincipal): void {
@@ -316,10 +374,24 @@ export class Supervisor {
     const registro = this.registros.get(resposta.terminalId);
     if (!registro) return;
     const { terminal } = registro;
+    if (terminal.estado === 'falha' || terminal.estado === 'encerrado') {
+      // Resposta atrasada de um terminal que já foi dado como perdido: se o shell nasceu, é encerrado agora.
+      if (resposta.tipo === 'iniciou') {
+        registro.pid = resposta.pid;
+        this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde });
+        if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: terminal.id });
+        this.log('erro', 'terminal.iniciou-tarde', { pid: resposta.pid });
+      } else if (resposta.tipo === 'saiu' && registro.pid !== undefined) {
+        this.avisarVigia({ t: 'remover', pid: registro.pid });
+      }
+      return;
+    }
     if (resposta.tipo === 'iniciou') {
       registro.pid = resposta.pid;
+      const pedidoDeEncerrar = terminal.estado === 'encerrando';
       terminal.estado = transicao(terminal.estado, 'iniciou');
-      this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid });
+      this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid, desde: registro.desde });
+      if (pedidoDeEncerrar && this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: terminal.id });
       this.log('info', 'terminal.criado', { shell: terminal.metadados.shell ?? '', pid: resposta.pid });
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));
