@@ -42,8 +42,10 @@ test('AltGr+2 real, com layout ABNT2 e o foco na barra de projetos, não troca d
     });
 
     const caixa = (await icones.nth(0).boundingBox())!;
-    const { layoutPedido, layoutAtivo } = await entrada.altGrTecla({ x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 });
-    expect(layoutAtivo).toBe(layoutPedido);
+    const layouts = await entrada.altGrTecla({ x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 });
+    expect(layouts.layoutAtivo).toBe(layouts.layoutPedido);
+    // O layout da sessão voltou ao de antes (o apoio já lança se não voltou; aqui fica registrado no resultado).
+    expect(layouts.layoutDepois).toBe(layouts.layoutAnterior);
 
     const teclas = await janela.evaluate(() => (window as unknown as { __teclas: Array<{ code: string; key: string; ctrl: boolean; alt: boolean; altGraph: boolean }> }).__teclas);
     const digito = teclas.find((t) => t.code === 'Digit2');

@@ -8,6 +8,7 @@ import { utilityProcess, type App, type UtilityProcess } from 'electron';
 import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
 import { registrar, type DadosDeLog } from '../log/log';
 import { RespostaDaSonda, type MensagemASonda } from '../../sonda/mensagens';
+import { lerPastasLentas, prazoDaVerificacao } from '../../sonda/pastas-lentas';
 
 /** Prazo padrão de cada pedido (D-105). */
 export const LIMITE_PADRAO_MS = 2000;
@@ -92,6 +93,7 @@ export class Sonda {
       this.enviar(processo, { tipo: 'verificar', id: verificacao.id, caminho });
     }
     const alvo = verificacao;
+    const prazo = this.prazoDe(caminho, limiteMs);
     return new Promise((resolver) => {
       const espera: Espera = { resolver, limite: undefined };
       espera.limite = this.relogio.setTimeout(() => {
@@ -99,9 +101,21 @@ export class Sonda {
         resolver({ estado: 'indisponivel', codigo: 'TEMPO_ESGOTADO' });
         this.log('info', 'sonda.tempo-esgotado');
         this.aposMudanca(processo);
-      }, limiteMs);
+      }, prazo);
       alvo.esperas.add(espera);
     });
+  }
+
+  /**
+   * O prazo do pedido. No artefato de teste, a pasta "lenta" (D-128) ganha a demora que a sonda vai esperar antes de
+   * verificá-la. A variável só é lida dentro do `if`: no uso diário o ramo some do código, com o nome dela (I14).
+   */
+  private prazoDe(caminho: string, limiteMs: number): number {
+    if (__MIMIC_TESTE__) {
+      const base = this.opcoes.ambienteBase?.() ?? process.env;
+      return prazoDaVerificacao(caminho, limiteMs, lerPastasLentas(base.MIMIC_TESTE_PASTAS_LENTAS));
+    }
+    return limiteMs;
   }
 
   /** Encerra a sonda agora (fechamento do Mimic). Pedidos em andamento devolvem INESPERADO. Um pedido depois disso sobe outra. */

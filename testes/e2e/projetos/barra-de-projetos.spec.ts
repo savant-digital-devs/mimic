@@ -157,7 +157,8 @@ test('a dica abre pelo foco e mostra nome, caminho e "Ctrl+2", fora da área que
     await expect(dica).toBeVisible();
     await expect(dica).toContainText(pastas[1]!);
     await expect(dica.locator('kbd')).toHaveText('Ctrl+2');
-    await expect(segundo).toHaveAccessibleDescription(new RegExp(`Blog.*Ctrl\\+2`));
+    // A descrição do leitor de tela não repete nome e caminho (já são o nome acessível): só o atalho.
+    await expect(segundo).toHaveAccessibleDescription('Ctrl+2');
     // A dica fica inteira à direita da barra (não é cortada pela lista que rola).
     const caixaDica = (await dica.boundingBox())!;
     const caixaBarra = (await barra(janela).boundingBox())!;
@@ -266,6 +267,14 @@ test('nove projetos em 800 × 500: a lista rola, Ctrl+9 ativa o nono e o traz à
     expect(pe.y + pe.height).toBeLessThanOrEqual(500);
     await expect(abrirProjetoDaBarra(janela)).toBeVisible();
 
+    // A dica do nono, no fim da janela de 500 px, não passa da borda de baixo.
+    await icones(janela).nth(8).focus();
+    const dicaDoNono = janela.getByRole('tooltip').filter({ hasText: 'Lab' });
+    await expect(dicaDoNono).toBeVisible();
+    const caixaDoNono = (await dicaDoNono.boundingBox())!;
+    expect(caixaDoNono.y + caixaDoNono.height).toBeLessThanOrEqual(500);
+    await janela.keyboard.press('Escape');
+
     // O ícone focado fora da área visível também rola para a vista: com a lista no fim, focar o primeiro o traz.
     await janela.keyboard.press('Control+Digit1');
     await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
@@ -304,8 +313,11 @@ test('projeto verificando: anel de "carregando" com aria-busy e "verificando" na
   try {
     const terceiro = icones(janela).nth(2);
     await expect(terceiro).toHaveAttribute('data-estado', 'indisponivel', { timeout: 10_000 });
-    // "Tentar de novo" pelo canal: verificação nova, que volta a "verificando" por até 2 s.
-    await janela.evaluate(() => window.mimic.projetos.tentarDeNovo({ projetoId: 'p3' }));
+    // "Tentar de novo" pelo canal, sem esperar a resposta (o canal só volta no fim da verificação, 2 s depois): verificação
+    // nova, que deixa o projeto "verificando" enquanto dura.
+    await janela.evaluate(() => {
+      void window.mimic.projetos.tentarDeNovo({ projetoId: 'p3' });
+    });
     await expect(terceiro).toHaveAttribute('data-estado', 'verificando');
     await expect(terceiro).toHaveAttribute('aria-busy', 'true');
     await expect(terceiro).toHaveAccessibleDescription(new RegExp(VERIFICANDO));
@@ -317,13 +329,19 @@ test('projeto verificando: anel de "carregando" com aria-busy e "verificando" na
   }
 });
 
-test('as montagens da barra (barra-3-projetos, barra-9-projetos, projeto-indisponivel) levam a janela ao estado', async () => {
+test('as montagens da barra (barra-3-projetos, barra-9-projetos, projeto-indisponivel, projeto-verificando) levam a janela ao estado', async () => {
   test.setTimeout(180_000);
   // O que cada estado tem de mostrar depois do `preparar`.
   const conferir: Record<string, (janela: Page) => Promise<void>> = {
     'barra-3-projetos': (janela) => expect(icones(janela)).toHaveCount(3),
     'barra-9-projetos': (janela) => expect(icones(janela).nth(8)).toHaveAttribute('aria-current', 'true'),
     'projeto-indisponivel': (janela) => expect(icones(janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel'),
+    // A pasta lenta segura o "verificando" por DEMORA_DA_PASTA_LENTA_MS: passado o prazo normal de 2 s (com folga), continua.
+    'projeto-verificando': async (janela) => {
+      await new Promise((pronto) => setTimeout(pronto, 5_000));
+      await expect(icones(janela).nth(0)).toHaveAttribute('data-estado', 'verificando');
+      await expect(icones(janela).nth(0)).toHaveAttribute('aria-busy', 'true');
+    },
   };
   const nomes = Object.keys(conferir);
   const estados = estadosDaFatia(2).filter((e) => nomes.includes(e.nome));

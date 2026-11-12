@@ -13,8 +13,8 @@ interface Propriedades {
 
 /**
  * Um projeto na barra (o .pj do mockup; estados de tokens.md): as iniciais sobre a cor do projeto, marcada pelo `data-cor`
- * do próprio botão. Nome acessível "<nome> (<caminho>)"; a dica (descrição) traz nome, caminho, o estado em texto quando
- * não está disponível e o atalho. Ativo: `aria-current`. Verificando: `aria-busy` e o anel tracejado só depois de 200 ms
+ * do próprio botão. Nome acessível "<nome> (<caminho>)"; a dica visível traz nome, caminho, o estado em texto quando não
+ * está disponível e o atalho; a descrição para o leitor de tela só o estado e o atalho (sem repetir o nome). Ativo: `aria-current`. Verificando: `aria-busy` e o anel tracejado só depois de 200 ms
  * (R-06.10). Indisponível: traço diagonal e exclamação, e pode ser ativado (R-01.11). O indicador de terminal em execução
  * (R-01.9, triângulo no canto) entra na fatia 05.
  */
@@ -23,7 +23,7 @@ export const IconeDeProjeto = forwardRef<HTMLButtonElement, Propriedades>(functi
   const [nome = '', ...detalhes] = icone.dica;
 
   return (
-    <Tooltip texto={nome} detalhes={detalhes} atalho={icone.atalho?.texto} lado="direita" fixa>
+    <Tooltip texto={nome} detalhes={detalhes} atalho={icone.atalho?.texto} descricao={icone.descricao} lado="direita" fixa>
       <button
         ref={ref}
         type="button"

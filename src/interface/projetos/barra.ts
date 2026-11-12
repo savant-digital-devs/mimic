@@ -27,6 +27,11 @@ export interface IconeDescrito {
   rotulo: string;
   /** Linhas da dica: nome, caminho e, fora do disponível, o estado em texto (R-06.2: nunca só pelo traço ou pela cor). */
   dica: string[];
+  /**
+   * Descrição para o leitor de tela: o estado em texto e o atalho, separados por vírgula (vazia sem os dois). Nome e caminho
+   * ficam fora, porque já são o nome acessível (a dica visível continua com tudo).
+   */
+  descricao: string;
   atalho: AtalhoDoProjeto | null;
 }
 
@@ -45,6 +50,7 @@ const TEXTO_DO_ESTADO: Record<EstadoDoProjeto, string | null> = {
 
 export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId: string | null): IconeDescrito {
   const estado = TEXTO_DO_ESTADO[projeto.estado];
+  const atalho = atalhoDaPosicao(posicao);
   return {
     id: projeto.id,
     iniciais: iniciais(projeto.nome),
@@ -53,7 +59,8 @@ export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId
     ativo: projeto.id === ativoId,
     rotulo: rotuloDoProjeto(projeto.nome, projeto.caminho),
     dica: estado === null ? [projeto.nome, projeto.caminho] : [projeto.nome, projeto.caminho, estado],
-    atalho: atalhoDaPosicao(posicao),
+    descricao: [estado, atalho?.texto].filter((parte): parte is string => Boolean(parte)).join(', '),
+    atalho,
   };
 }
 

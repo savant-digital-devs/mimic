@@ -27,7 +27,9 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
   return partes.join('\n');
 }
 
-const FLAGS = ['MIMIC_TESTE_PASTAS_MUDAS', 'MIMIC_TESTE_ADMINISTRADOR'];
+// `MIMIC_TESTE_PASTAS_LENTAS` (D-128, a sonda demora a responder e o principal espera o mesmo tanto) entra só na busca pelo
+// nome: o comportamento é o mesmo guarda de `MIMIC_TESTE_PASTAS_MUDAS` (`if (__MIMIC_TESTE__)` na sonda e no principal).
+const FLAGS = ['MIMIC_TESTE_PASTAS_MUDAS', 'MIMIC_TESTE_ADMINISTRADOR', 'MIMIC_TESTE_PASTAS_LENTAS'];
 
 const pastas: string[] = [];
 afterEach(() => {

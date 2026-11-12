@@ -40,6 +40,13 @@ describe('descreverIcone', () => {
     expect(VERIFICANDO).toBe('verificando');
   });
 
+  it('descrição para o leitor de tela: só o estado e o atalho (nome e caminho já estão no nome acessível)', () => {
+    expect(descreverIcone(projeto('a'), 1, null).descricao).toBe('Ctrl+2');
+    expect(descreverIcone(projeto('a', { estado: 'indisponivel' }), 2, null).descricao).toBe(`${PASTA_INDISPONIVEL_NA_BARRA}, Ctrl+3`);
+    expect(descreverIcone(projeto('a', { estado: 'verificando' }), 9, null).descricao).toBe(VERIFICANDO);
+    expect(descreverIcone(projeto('a'), 9, null).descricao).toBe('');
+  });
+
   it('nome hostil continua texto: nada é interpretado, só copiado', () => {
     const nome = '<img src=x onerror=alert(1)>';
     const icone = descreverIcone(projeto('a', { nome }), 0, null);
