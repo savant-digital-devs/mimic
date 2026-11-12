@@ -745,3 +745,13 @@ describe('somente em memória (CA-G.9)', () => {
     expect(m.alterar).not.toHaveBeenCalled();
   });
 });
+
+describe('visão publicada à interface (tarefa 8)', () => {
+  it('a interface de cada projeto sai só com os campos conhecidos: o que o disco preservou a mais não atravessa o canal', async () => {
+    const gravado = projeto('loja', 'C:\\codigo\\loja');
+    const comExtra = { ...gravado, interface: { ...gravado.interface, futuro: 1, arvore: { ...gravado.interface.arvore, outra: true } } } as unknown as ProjetoGravado;
+    const m = montar({ projetos: [comExtra] });
+    await m.servico.iniciar();
+    expect(doProjeto(m, 'loja')?.interface).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null });
+  });
+});

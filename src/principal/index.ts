@@ -1,13 +1,21 @@
 import './seguranca/recusar-depuracao';
+import { randomUUID } from 'node:crypto';
 import { app, BrowserWindow } from 'electron';
+import { chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
+import type { AvisoDoArmazem } from './dados/armazem';
+import { ehAdministrador } from './projetos/administrador';
+import { ListaDeAvisos } from './projetos/avisos';
+import { ServicoDeProjetos } from './projetos/servico';
+import { Sonda } from './projetos/sonda';
+import { criarTipoDeUnidade } from './projetos/tipo-de-unidade';
 import { instalarCanais } from './canais/instalar';
 import { criarRegistroDoPrincipal } from './canais/principal';
 import { lerProjetosDeTeste } from './canais/projetos-de-teste';
 import { abrirDadosDoMimic } from './dados/dados-do-mimic';
 import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
-import { iniciarLog, registrar } from './log/log';
+import { iniciarLog, registrar, registrarErro } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
@@ -37,9 +45,18 @@ if (!instanciaDona) {
 }
 
 if (instanciaDona) void app.whenReady().then(async () => {
+  // RG-5: a detecção (até 2 s de whoami.exe) corre em paralelo com o resto da partida; `app.estado` espera por ela.
+  const administrador = ehAdministrador().then((elevado) => {
+    registrar({ nivel: 'info', origem: 'app', codigo: 'app.administrador', dados: { estado: elevado ? 'sim' : 'nao' } });
+    return elevado;
+  });
+  let avisoDosProjetos: AvisoDoArmazem | undefined;
   const dados = await abrirDadosDoMimic(pastaDados, {
     // Só o nome do arquivo e o aviso vão ao log, nunca o conteúdo.
-    aoAvisar: (arquivo, aviso) => registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.aviso', dados: { operacao: arquivo, estado: aviso } }),
+    aoAvisar: (arquivo, aviso) => {
+      if (arquivo === 'projetos') avisoDosProjetos = aviso;
+      registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.aviso', dados: { operacao: arquivo, estado: aviso } });
+    },
     aoFalharGravacao: (arquivo, motivo) => registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.falha_de_gravacao', dados: { operacao: arquivo, estado: motivo } }),
   });
   // Grava o que estiver pendente antes de sair.
@@ -66,11 +83,37 @@ if (instanciaDona) void app.whenReady().then(async () => {
   const janelaAtual = (): BrowserWindow | null => BrowserWindow.getAllWindows()[0] ?? null;
   const sistemaDeTeste = __MIMIC_TESTE__ ? criarSistemaDeTeste(janelaAtual) : undefined;
   const sistema = sistemaDeTeste?.sistema ?? criarSistema(janelaAtual);
-  // Os canais da casca (tarefas seguintes da fatia 03) consomem o `sistema`.
-  void sistema;
+
+  // Projetos (F-01, F-07): o serviço é dono da lista; a sonda confere as pastas fora do principal (D-106). Lido como
+  // "versão mais nova" ou "ilegível", tudo vale em memória e nada é gravado por cima (CA-G.9).
+  const avisos = new ListaDeAvisos();
+  const sonda = new Sonda();
+  sonda.instalarEncerramento(app);
+  const servico = new ServicoDeProjetos({
+    armazem: dados.projetos,
+    inicial: dados.inicial.projetos,
+    descartados: dados.descartados.projetos,
+    somenteMemoria: avisoDosProjetos === 'versao-mais-nova' || avisoDosProjetos === 'ilegivel',
+    sonda,
+    tipoDeUnidade: criarTipoDeUnidade(),
+    chaveDaPastaDeDados: await chaveCanonica(pastaDados).catch(() => pastaDados.toLowerCase()),
+    terminais: supervisor,
+    avisar: (aviso) => avisos.acrescentar(aviso),
+    novoId: () => randomUUID(),
+  });
+
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
     supervisor,
+    projetos: {
+      servico,
+      sistema,
+      avisos,
+      administrador: () => administrador,
+      // TODO(tarefa 10): na junção, `aplicarCorDaBarraDeTitulo(janela, cor)` de src/principal/janela/barra-de-titulo.ts é
+      // chamado aqui, a cada `projetos.mudou`, com a cor do projeto ativo (ou o neutro sem projeto).
+      aoMudarProjetos: () => undefined,
+    },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -79,6 +122,16 @@ if (instanciaDona) void app.whenReady().then(async () => {
     projetosDeTeste: __MIMIC_TESTE__ ? lerProjetosDeTeste(process.env) : new Map(),
     controleDoSistema: sistemaDeTeste?.controle,
   });
+  // A partida verifica os abertos em segundo plano (cada um até 2 s): a janela abre com eles em "verificando". No log, só
+  // as contagens, nunca nome nem caminho.
+  void servico.iniciar().then(
+    () => {
+      const estados = servico.visao().projetos.map((p) => p.estado);
+      const contar = (estado: string): number => estados.filter((e) => e === estado).length;
+      registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.partida', dados: { estado: `disponiveis=${contar('disponivel')} indisponiveis=${contar('indisponivel')}` } });
+    },
+    (erro: unknown) => registrarErro('projetos', 'projetos.partida_falhou', erro),
+  );
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
 });
