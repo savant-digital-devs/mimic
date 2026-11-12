@@ -111,9 +111,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
       sistema,
       avisos,
       administrador: () => administrador,
-      // TODO(tarefa 10): na junção, `aplicarCorDaBarraDeTitulo(janela, cor)` de src/principal/janela/barra-de-titulo.ts é
-      // chamado aqui, a cada `projetos.mudou`, com a cor do projeto ativo (ou o neutro sem projeto).
-      aoMudarProjetos: () => undefined,
+      // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
+      aoMudarProjetos: (visao) => {
+        const janela = janelaAtual();
+        if (!janela) return;
+        const ativo = visao.projetos.find((p) => p.id === visao.ativoId);
+        aplicarCorDaBarraDeTitulo(janela, ativo?.cor ?? null);
+      },
     },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
