@@ -3,8 +3,7 @@
 // teste), depois 60 s com a janela minimizada. Critérios: troca em até 200 ms (p95), atraso de tecla até 50 ms (p95),
 // numeração sem lacuna em nenhum terminal (inclusive minimizado) e nenhum processo sobrando no fim.
 // Registra o pico de memória privada da árvore (a cada segundo): o teto dos terminais é esse pico × 1,5.
-import { mkdirSync, mkdtempSync, writeFileSync, cpSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../apoio/abrir-mimic';
@@ -12,6 +11,7 @@ import { percentil } from '../apoio/estatistica';
 import { iniciarMedicaoDeMemoria } from '../apoio/medir-memoria';
 import { descendentes, esperarSumirOuMatar, fotografar, type ProcessoConferido } from '../apoio/processos';
 import { argumentosParaPrograma, criarTerminal, esperarPonte, mostrar } from '../apoio/terminais-na-interface';
+import { pastaTemporaria } from '../apoio/temporaria';
 
 const TERMINAIS = 15;
 const LINHAS_POR_SEGUNDO = 100;
@@ -29,7 +29,7 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
 
   // Cópia própria dos programas: a linha de comando dos processos fica única e achável, mesmo se algo sobrar.
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
-  const area = mkdtempSync(join(tmpdir(), `mimic-teste-${execucao}-carga-`));
+  const area = pastaTemporaria(`mimic-teste-${execucao}-carga-`);
   const programas = join(area, 'programas');
   cpSync(resolve('testes', 'programas'), programas, { recursive: true });
 

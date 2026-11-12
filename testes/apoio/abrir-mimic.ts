@@ -1,8 +1,8 @@
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { artefatoEmpacotado } from './artefato-empacotado';
+import { pastaTemporaria } from './temporaria';
 
 export interface OpcoesAbrirMimic {
   /** Reaproveita uma pasta de dados (para reiniciar o Mimic no mesmo teste). Sem ela, cria uma temporária. */
@@ -62,7 +62,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
 
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
   const criouPasta = opcoes.pastaDados === undefined;
-  const pastaDados = opcoes.pastaDados ?? mkdtempSync(join(tmpdir(), `mimic-teste-${execucao}-`));
+  const pastaDados = opcoes.pastaDados ?? pastaTemporaria(`mimic-teste-${execucao}-`);
 
   const env: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(process.env)) {

@@ -1,8 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { rmSync } from 'node:fs';
 import { abrirCopia } from '../../scripts/apoio/abrir-copia.mjs';
 import { artefatoEmpacotado } from './artefato-empacotado';
+import { pastaTemporaria } from './temporaria';
 
 /**
  * Aquecimento compartilhado do grupo artefato-diario (globalSetup do vitest).
@@ -15,7 +14,7 @@ import { artefatoEmpacotado } from './artefato-empacotado';
 export default async function aquecer(): Promise<void> {
   for (const artefato of ['diario', 'teste'] as const) {
     const alvo = artefatoEmpacotado(artefato);
-    const pastaDados = mkdtempSync(join(tmpdir(), 'mimic-aquecimento-'));
+    const pastaDados = pastaTemporaria('mimic-aquecimento-');
     try {
       const copia = await abrirCopia({ executavel: alvo.executavel, argumentos: alvo.argumentos, pastaDados, limiteMs: 240_000 });
       await copia.fechar();

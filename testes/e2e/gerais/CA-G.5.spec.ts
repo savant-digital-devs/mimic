@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { algumaEscutaNaPorta } from '../../apoio/portas';
 import { eventosDoLog, iniciarSegundaInstancia, portaApareceuAteSair, portaLivre } from '../../apoio/segunda-instancia';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 const hash = (arquivo: string) => createHash('sha256').update(readFileSync(arquivo)).digest('hex');
 
@@ -26,7 +26,7 @@ async function minimizar(mimic: Awaited<ReturnType<typeof abrirMimic>>) {
 // Abre o Mimic com um projetos.json conhecido e reserva uma porta livre para o pedido de depuração da segunda instância.
 async function abrirComProjetos() {
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
-  const pastaDados = mkdtempSync(join(tmpdir(), `mimic-teste-${execucao}-`));
+  const pastaDados = pastaTemporaria(`mimic-teste-${execucao}-`);
   mkdirSync(join(pastaDados, 'dados'), { recursive: true });
   const projetos = join(pastaDados, 'dados', 'projetos.json');
   writeFileSync(projetos, `${JSON.stringify({ versaoEsquema: 1, projetoAtivoId: null, projetos: [] }, null, 2)}\n`);

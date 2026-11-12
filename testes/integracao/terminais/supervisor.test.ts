@@ -1,18 +1,18 @@
 // Corridas do supervisor e proteções do vigia (rodada de correção 1 da tarefa 4).
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron, copiarProgramas, empacotar } from '../../apoio/electron-arnes';
 import { aindaExistem, descendentes, dormir, fotografar, matarConferidos, pidVivo, type ProcessoConferido } from '../../apoio/processos';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const SEM_PERFIL = ['-NoProfile', '-NoLogo'];
 // Cópia própria dos programas: a linha de comando dos processos deste arquivo é só dele.
 const ALHEIO = ['-e', 'setTimeout(() => undefined, 600000)'];
-const area = mkdtempSync(join(tmpdir(), 'mimic-supervisor-'));
+const area = pastaTemporaria('mimic-supervisor-');
 const pasta = join(area, 'pasta com espaço e ação');
 mkdirSync(pasta);
 const PROGRAMAS = copiarProgramas(area);

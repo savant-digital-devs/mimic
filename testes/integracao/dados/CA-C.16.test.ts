@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { Armazem } from '../../../src/principal/dados/armazem';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 // CA-C.16: antes de migrar fica uma cópia da versão anterior; a build antiga, ao achar dados de versão mais nova, carrega
 // a cópia da versão que conhece e não grava por cima dos dados novos. Cada "build" é um Armazem com a sua versão.
@@ -16,7 +16,7 @@ const imediato = () => Promise.resolve();
 let pasta: string;
 let arquivo: string;
 beforeEach(() => {
-  pasta = mkdtempSync(join(tmpdir(), 'mimic-ca-c16-'));
+  pasta = pastaTemporaria('mimic-ca-c16-');
   arquivo = join(pasta, 'dados.json');
 });
 afterEach(() => rmSync(pasta, { recursive: true, force: true }));

@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lerLog, tituloDaJanela } from '../../scripts/apoio/abrir-copia.mjs';
@@ -10,18 +9,21 @@ import { distanciaDeCor, medirIconeDaJanela } from '../../scripts/apoio/icone-da
 import { estadoSmartAppControl, eventosDeBloqueioDesde, eventosParaPasta } from '../../scripts/apoio/integridade.mjs';
 import { instalar, lerAtalho, NOME_CONFIGURACAO_DE_TESTE } from '../../scripts/instalar.mjs';
 import { artefatoEmpacotado } from '../apoio/artefato-empacotado';
+import { pastaTemporaria } from '../apoio/temporaria';
 
 const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 
 /** PIDs de processos cujo executável está dentro de `pasta`. */
-function pidsDaPasta(pasta: string): number[] {
+function pidsDaPasta(pastaInformada: string): number[] {
+  // ExecutablePath vem no caminho longo: compara com a pasta canônica, senão a varredura não acha nada e passa em silêncio.
+  const pasta = existsSync(pastaInformada) ? realpathSync.native(pastaInformada) : pastaInformada;
   const comando = `@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith('${pasta.replaceAll("'", "''")}', [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.ProcessId }) -join ','`;
   const saida = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', comando], { encoding: 'utf8' }).stdout.trim();
   return saida === '' ? [] : saida.split(',').map(Number);
 }
 
 describe('CA-G.11: entrega pelo atalho com o Smart App Control ligado', () => {
-  const area = mkdtempSync(join(tmpdir(), 'mimic-ca-g11-'));
+  const area = pastaTemporaria('mimic-ca-g11-');
   const destino = join(area, 'destino');
   const atalhos = join(area, 'atalhos');
   const dados = join(area, 'dados');

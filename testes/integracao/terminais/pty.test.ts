@@ -1,16 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron } from '../../apoio/electron-arnes';
 import { aindaExistem, descendentes, dormir, fotografar, type ProcessoConferido } from '../../apoio/processos';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const SEM_PERFIL = ['-NoProfile', '-NoLogo'];
 
 // Pasta de trabalho com espaço e acento: é o caso que quebra quem monta linha de comando na mão.
-const area = mkdtempSync(join(tmpdir(), 'mimic-pty-'));
+const area = pastaTemporaria('mimic-pty-');
 const pasta = join(area, 'pasta com espaço e ação');
 mkdirSync(pasta);
 afterAll(() => rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));

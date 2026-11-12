@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { build } from 'vite';
 import { comLinhaDeComando, dormir, fotografar, matarConferidos } from './processos';
+import { pastaTemporaria } from './temporaria';
 
 /** O que o teste enxerga do Electron aberto pelo arnês. */
 export interface Ponte {
@@ -88,7 +88,7 @@ export function empacotar(modulo: string): Promise<Pacote> {
  */
 export async function comElectron<T>(modulo: string, fn: (ponte: Ponte) => Promise<T>, opcoes: { marcadores?: string[] } = {}): Promise<T> {
   const pacote = await empacotar(modulo);
-  const pastaDados = mkdtempSync(join(tmpdir(), `mimic-teste-${process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`}-`));
+  const pastaDados = pastaTemporaria(`mimic-teste-${process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`}-`);
   mkdirSync(pastaDados, { recursive: true });
   const nomeDoCanal = `\\\\.\\pipe\\mimic-teste-${randomUUID()}`;
 

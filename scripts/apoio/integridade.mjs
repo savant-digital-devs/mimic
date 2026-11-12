@@ -3,6 +3,7 @@
 //   3033 e 3034: arquivo carregado sem o nível de assinatura exigido (bloqueio e auditoria);
 //   3076 e 3077: política de integridade de código (inclusive a do Smart App Control) bloqueou ou auditou o arquivo.
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 
 export const EVENTOS_DE_BLOQUEIO = [3033, 3034, 3076, 3077];
 
@@ -32,6 +33,16 @@ export function eventosDeBloqueioDesde(desde) {
 
 /** Dos eventos, os que citam algum caminho dentro de `pasta` (o Windows escreve \Device\HarddiskVolumeN\... no lugar da letra). */
 export function eventosParaPasta(eventos, pasta) {
-  const semUnidade = pasta.replace(/^[A-Za-z]:/, '').replace(/\//g, '\\').toLowerCase();
+  // O log traz o caminho longo; uma pasta em formato curto 8.3 (EDUARD~1) nunca casaria e a prova passaria em silêncio.
+  const semUnidade = canonica(pasta).replace(/^[A-Za-z]:/, '').replace(/\//g, '\\').toLowerCase();
   return eventos.filter((evento) => evento.mensagem.toLowerCase().includes(semUnidade));
+}
+
+/** Caminho canônico (nome longo) se a pasta existe; senão, o próprio texto. */
+function canonica(pasta) {
+  try {
+    return realpathSync.native(pasta);
+  } catch {
+    return pasta;
+  }
 }

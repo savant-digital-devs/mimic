@@ -1,12 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abrirCopia, arvoreDeProcessos, NOME_CONFIGURACAO_DE_TESTE, tituloDaJanela } from '../../scripts/apoio/abrir-copia.mjs';
 import { artefatoEmpacotado } from '../apoio/artefato-empacotado';
 import { algumaEscutaNaPorta, portasEmEscuta } from '../apoio/portas';
+import { pastaTemporaria } from '../apoio/temporaria';
 
 async function portaLivre(): Promise<number> {
   return new Promise((resolver, rejeitar) => {
@@ -24,7 +24,7 @@ afterEach(() => {
   while (pastas.length > 0) rmSync(pastas.pop() as string, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function pastaDeDados(): string {
-  const pasta = mkdtempSync(join(tmpdir(), 'mimic-depuracao-'));
+  const pasta = pastaTemporaria('mimic-depuracao-');
   pastas.push(pasta);
   return pasta;
 }

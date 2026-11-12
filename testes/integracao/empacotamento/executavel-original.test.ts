@@ -1,14 +1,14 @@
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, cpSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { hashDoArquivo } from '../../../scripts/apoio/hash.mjs';
 import { empacotar } from '../../../scripts/empacotar.mjs';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 // D-098: o executável de cada artefato é o electron.exe original, só renomeado, com os bytes intactos. As preferências
 // das janelas (isolamento, sandbox, sem Node) são conferidas pelo CA-G.6 (testes/e2e/gerais/CA-G.6.spec.ts).
 describe('executável do artefato (variante C)', () => {
-  const area = mkdtempSync(join(tmpdir(), 'mimic-executavel-'));
+  const area = pastaTemporaria('mimic-executavel-');
   const original = resolve('node_modules', 'electron', 'dist', 'electron.exe');
   afterAll(() => {
     rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

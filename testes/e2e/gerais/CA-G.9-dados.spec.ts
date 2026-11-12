@@ -1,16 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { eventosDoLog } from '../../apoio/segunda-instancia';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 // CA-G.9 (cláusulas da fundação): arquivo de 0 byte com cópia boa recupera sem perda; arquivo de versão mais nova não é
 // sobrescrito; valores hostis são saneados. As cláusulas "recebe a próxima cor" e "o Mimic avisa" fecham na fatia 03.
 
 function novaPasta(): { pasta: string; dados: string; apagar(): void } {
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
-  const pasta = mkdtempSync(join(tmpdir(), `mimic-teste-${execucao}-`));
+  const pasta = pastaTemporaria(`mimic-teste-${execucao}-`);
   const dados = join(pasta, 'dados');
   mkdirSync(dados, { recursive: true });
   return { pasta, dados, apagar: () => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) };

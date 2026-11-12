@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abrirCopia, lerLog } from '../../scripts/apoio/abrir-copia.mjs';
 import { artefatoEmpacotado, type ArtefatoEmpacotado } from '../apoio/artefato-empacotado';
+import { pastaTemporaria } from '../apoio/temporaria';
 
 /** Texto de todo o código do aplicativo (o asar é uma concatenação sem compressão; a variante D é uma pasta). */
 function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
@@ -33,7 +33,7 @@ afterEach(() => {
   while (pastas.length > 0) rmSync(pastas.pop() as string, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const pasta = (prefixo: string): string => {
-  const criada = mkdtempSync(join(tmpdir(), prefixo));
+  const criada = pastaTemporaria(prefixo);
   pastas.push(criada);
   return criada;
 };

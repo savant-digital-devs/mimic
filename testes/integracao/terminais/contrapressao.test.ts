@@ -1,17 +1,16 @@
 // Contrapressão da saída: um terminal que despeja sem parar não enche a memória da interface. Quando uma interface
 // acumula mais de 1 MiB sem confirmar a leitura, o processo de terminais pausa o pseudoterminal; ao confirmar, ele corre.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron, copiarProgramas } from '../../apoio/electron-arnes';
 import { dormir } from '../../apoio/processos';
 import { argumentosParaPrograma } from '../../apoio/terminais-na-interface';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 const CENARIO = 'testes/apoio/cenario-terminais.ts';
 const MIB = 1024 * 1024;
 
-const area = mkdtempSync(join(tmpdir(), 'mimic-contrapressao-'));
+const area = pastaTemporaria('mimic-contrapressao-');
 const PROGRAMAS = copiarProgramas(area);
 afterAll(() => rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 

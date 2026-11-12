@@ -6,13 +6,13 @@
 // Mecanismos, nesta ordem (cada um tentado sozinho): (a) só fechar o pseudoterminal; (b) taskkill /T /F no shell;
 // (c) vigia. MIMIC_MECANISMO=a|b|c força um mecanismo em todos os caminhos (para medir); sem a variável, vale o
 // mecanismo adotado por caminho, abaixo.
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron, copiarProgramas, type Ponte } from '../../apoio/electron-arnes';
 import { aindaExistem, descendentes, dormir, fotografar, matarConferidos, pidVivo, type ProcessoConferido } from '../../apoio/processos';
+import { pastaTemporaria } from '../../apoio/temporaria';
 
 type Caminho = 'terminal' | 'mimic' | 'principal' | 'terminais';
 type Mecanismo = 'a' | 'b' | 'c';
@@ -38,7 +38,7 @@ const ADOTADO: Record<Caminho, Mecanismo> = { terminal: 'a', mimic: 'a', princip
 const forcado = process.env.MIMIC_MECANISMO as Mecanismo | undefined;
 const RELATORIO = resolve('saida', 'relatorios', 'arvore-medicoes.jsonl');
 
-const area = mkdtempSync(join(tmpdir(), 'mimic-arvore-'));
+const area = pastaTemporaria('mimic-arvore-');
 const pastaProjeto = join(area, 'projeto árvore ação');
 mkdirSync(pastaProjeto);
 // Cópia própria dos programas: a linha de comando dos processos deste arquivo é só dele.

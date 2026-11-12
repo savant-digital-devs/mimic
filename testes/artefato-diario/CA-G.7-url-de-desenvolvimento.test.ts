@@ -1,10 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { abrirCopia } from '../../scripts/apoio/abrir-copia.mjs';
 import { artefatoEmpacotado } from '../apoio/artefato-empacotado';
 import { servidorContador } from '../apoio/servidor-contador';
+import { pastaTemporaria } from '../apoio/temporaria';
 
 // A metade "teste" desta prova fica em testes/e2e/gerais/CA-G.7.spec.ts. A metade de uso diário mora aqui porque o
 // artefato de uso diário ignora MIMIC_PASTA_DADOS: só a cópia empacotada com mimic.teste.json (pasta temporária) o abre
@@ -13,7 +12,7 @@ describe('CA-G.7: o artefato de uso diário ignora ELECTRON_RENDERER_URL', () =>
   it('com ELECTRON_RENDERER_URL apontando para um servidor local, a janela abre pelo app:// e o servidor não recebe pedido', async () => {
     const destino = await servidorContador();
     const diario = artefatoEmpacotado('diario');
-    const pastaDados = mkdtempSync(join(tmpdir(), 'mimic-ca-g7-diario-'));
+    const pastaDados = pastaTemporaria('mimic-ca-g7-diario-');
     try {
       const copia = await abrirCopia({
         executavel: diario.executavel,
