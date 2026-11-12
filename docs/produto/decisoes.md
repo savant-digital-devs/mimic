@@ -969,3 +969,23 @@ Alternativas descartadas: v1 inteira antes do primeiro uso (D-081) → primeiro 
 Consequências: substitui a ordem da D-094 e ajusta a D-081 (IntelliSense e painel continuam na v1, mas depois do primeiro uso). A prova da inteligência de linguagem (plano 02) passa a anteceder a parte 3; a prova do fim de linha por linha vai para o começo da fatia do editor. O risco de a prova da inteligência falhar passa a ser conhecido só depois do editor pronto: se falhar, a troca para Monaco custaria refazer o editor (custo alto, D-083); aceito ao priorizar o uso mais cedo, e dito ao Eduardo. Índice na versão 3, com 17 fatias.
 Custo de reverter: baixo — reordenação.
 Status: vigente
+
+## D-098 — Empacotamento: executável original do Electron, renomeado e com os bytes intactos, com proteções no código
+Data: 2026-11-11
+Decidido por: Eduardo (aceitou a recomendação; "pode seguir")
+Contexto: prova da tarefa 3 do plano 01 (D-096): o Smart App Control bloqueia o `Mimic.exe` com ícone próprio (variante A: 0 de 5 aberturas, eventos 3033 e 3077 conferidos no log pela sessão principal) e, com as travas embutidas, o executável muda a cada versão e a segunda já foi bloqueada (variante B). Só o executável original do Electron passa (variantes C e D).
+Decisão: a cópia de uso diário usa o `electron.exe` original, só renomeado para `Mimic.exe` (variante C), sem alterar nenhum byte. As travas do executável não se aplicam; no lugar delas, o Mimic encerra na partida se for iniciado com opções de depuração (`--inspect`, `--remote-debugging-port` e variações). O ícone do Mimic vai na janela e no atalho, com identificador próprio do aplicativo para a barra de tarefas.
+Alternativas descartadas: assinar o executável com certificado → custo anual e elegibilidade não confirmada para pessoa física no Brasil; desligar o Smart App Control → irreversível sem reinstalar o Windows, nunca recomendado.
+Consequências: risco aceito: o executável aceita `ELECTRON_RUN_AS_NODE` e `NODE_OPTIONS` como qualquer Electron instalado, e o aplicativo fica em pasta gravável pelo usuário (já aceito na spec). CA-G.6 confere só as preferências das janelas e a recusa das opções de depuração; CA-15.23 perde a cláusula "não aceita rodar como Node". Se o ícone não aparecer na barra de tarefas, isso é dito ao Eduardo com a evidência. Resolve a D-096.
+Custo de reverter: baixo — troca-se o passo de empacotamento se um dia houver certificado.
+Status: vigente
+
+## D-099 — Inteligência de linguagem começa por uma linguagem pequena (CSS e HTML), com prova curta antes do editor
+Data: 2026-11-11
+Decidido por: Eduardo ("focando em uma intellisense específica e menor, sei lá html [...] ou css"), com a forma definida pela sessão
+Contexto: a D-097 deixou a prova da inteligência de linguagem para depois do editor, com o risco de ter de refazer o editor se a peça de ligação não servir.
+Decisão: antes da fatia do editor, uma prova curta e descartável liga o editor a um servidor de CSS e de HTML (os mais simples: não dependem do projeto nem executam nada da pasta) e confere sugestões, erros e informação ao passar o mouse, a política de conteúdo e o `node.exe` embutido sob o Smart App Control. Na parte 3, a primeira fatia de inteligência entrega CSS, HTML e JSON; TypeScript e JavaScript vêm em seguida.
+Alternativas descartadas: prova completa com TypeScript antes do editor → cerca de um dia a mais antes do primeiro uso.
+Consequências: a prova curta valida a ligação entre editor, camada do Mimic e servidores, mas não a qualidade do TypeScript (renomear em vários arquivos, correções rápidas, vários servidores no mesmo arquivo), que continua sendo provada na parte 3; o risco de troca de editor por causa do TypeScript diminui e não some.
+Custo de reverter: baixo.
+Status: vigente

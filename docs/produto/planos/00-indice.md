@@ -29,16 +29,16 @@ Cada parte termina com a auditoria de entrega do que existe e uma cópia de uso 
 - 03 Árvore e ícones (F-02). Fecham: CA-02.1 a CA-02.4, CA-02.9, CA-02.10, CA-C.3, CA-C.4, CA-09.4.
 - 04 Branch na barra de status (F-10). Fecham: CA-10.1 a CA-10.5, CA-C.14.
 - 05 Terminal (F-05). Fecham: CA-05.1 a CA-05.5, CA-05.7, CA-05.9, CA-05.11 a CA-05.14, CA-05.16, CA-01.7, CA-C.10 a CA-C.13, CA-D.2.
-- 06 Editor, abas, salvar e localizar (F-03 sem alteração externa, F-04), começando pela prova do fim de linha por linha (tarefa 3 de `02-prova-inteligencia.md`, trazida para cá). Fecham: CA-03.1 a CA-03.4, CA-03.8 a CA-03.10, CA-03.12 a CA-03.20, CA-04.1 a CA-04.5, CA-C.1, CA-C.5, CA-C.8, CA-C.9, CA-02.5 a CA-02.8, CA-02.11, CA-02.12, CA-01.2, CA-01.11, CA-05.10, CA-05.15.
+- 06 Editor, abas, salvar e localizar (F-03 sem alteração externa, F-04), começando por duas provas curtas e descartáveis: fim de linha por linha (tarefa 3 de `02-prova-inteligencia.md`) e ligação do editor a um servidor de CSS e de HTML (D-099). Fecham: CA-03.1 a CA-03.4, CA-03.8 a CA-03.10, CA-03.12 a CA-03.20, CA-04.1 a CA-04.5, CA-C.1, CA-C.5, CA-C.8, CA-C.9, CA-02.5 a CA-02.8, CA-02.11, CA-02.12, CA-01.2, CA-01.11, CA-05.10, CA-05.15.
 - 07 Alteração externa, conflito, salvamento automático e configurações do Mimic (R-03.8, R-03.9, F-08, F-09). Fecham: CA-03.5, CA-03.6, CA-03.7, CA-03.11, CA-08.1 a CA-08.8, CA-C.6, CA-C.7, CA-09.1 a CA-09.3.
 - 08 Recuperação e fechamento (F-13, F-14). Fecham: CA-13.1 a CA-13.4, CA-14.1 a CA-14.5, CA-C.2, CA-C.15, CA-01.8, CA-05.6.
 - 09 Abrir pelo nome e preview de Markdown (F-12, F-11). Fecham: CA-12.1 a CA-12.3, CA-11.1 a CA-11.5.
 - 10 Janela completa e primeira entrega de uso diário: o que atravessa as fatias anteriores, desempenho com 5 projetos e a instalação da cópia de uso diário. Fecham: CA-06.1, CA-06.2, CA-06.3, CA-06.6, CA-06.9, CA-06.10, CA-06.12, CA-D.1, CA-D.3, CA-05.8, CA-G.4, CA-05.17.
 - 11 Painel de contexto (F-16). Fecham: CA-16.1 a CA-16.20, CA-D.18 a CA-D.24, CA-06.11, CA-06.13, CA-D.4.
 - 12 Prova da inteligência de linguagem (`02-prova-inteligencia.md`, sem a tarefa do fim de linha). Sem critérios da spec; decide a D-083 e a D-085. Resultado negativo volta ao Eduardo.
-- 13 Inteligência: TypeScript e JavaScript, lista de problemas e modo restrito como padrão, com os canários do TypeScript. Fecham: CA-15.1, CA-15.2, CA-15.8, CA-15.9, CA-15.10, CA-15.19 a CA-15.22, CA-15.24, CA-D.7, CA-D.8, CA-D.11, CA-D.16.
+- 13 Inteligência: primeiro CSS, HTML e JSON (D-099); depois TypeScript e JavaScript, lista de problemas e modo restrito como padrão, com os canários do TypeScript. Fecham: CA-15.1, CA-15.2, CA-15.8, CA-15.9, CA-15.10, CA-15.19 a CA-15.22, CA-15.24, CA-D.7, CA-D.8, CA-D.11, CA-D.16.
 - 14 Inteligência: navegação, renomear, correções e formatar. Fecham: CA-15.3, CA-15.4, CA-15.5, CA-15.12, CA-15.13, CA-15.15 a CA-15.18, CA-15.25, CA-15.26, CA-D.9, CA-D.10, CA-D.12, CA-D.13, CA-D.14, CA-D.17.
-- 15 Inteligência: JSON, CSS, HTML, YAML, Python e PowerShell (cláusulas de CA-15.6 que não exigem confiança; fecha na 16).
+- 15 Inteligência: YAML, Python e PowerShell (cláusulas de CA-15.6 que não exigem confiança; fecha na 16).
 - 16 Inteligência: confiança na pasta, ESLint e Tailwind. Fecham: CA-15.6, CA-15.7, CA-15.11, CA-15.14, CA-15.23, CA-D.5, CA-D.6, CA-D.15.
 - 17 Fechamento da v1. Fecham: CA-G.1, CA-G.2, CA-G.3, CA-G.8, CA-G.13, CA-06.5, CA-06.7; roteiros manuais e de longa duração; auditoria final.
 
