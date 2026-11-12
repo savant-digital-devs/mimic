@@ -1029,3 +1029,83 @@ Alternativas descartadas: seguir o plano como está → as telas apareceriam bem
 Consequências: o plano da fatia 02 precisa ser detalhado (fase 4) antes de começar, com auditoria do `produto-arquiteto` e do `produto-qa`. O que a fatia 02 tomar emprestado das tarefas 14 a 16 (dados de teste, manifesto de critérios, rastreador de telas) entra como dependência explícita no plano dela.
 Custo de reverter: baixo — é só ordem de execução.
 Status: vigente
+
+## D-104 — Avisos dos dados do Mimic, botões sem função e projeto ativo ao fechar
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação: "Sim, as três")
+Contexto: o plano da fatia 02 encontrou três pontos que a spec não fecha.
+Decisão: (1) Textos dos avisos de CA-G.9: dados de versão mais nova = "Os dados do Mimic foram gravados por uma versão mais nova e não serão alterados por esta"; dados ilegíveis = "Não foi possível ler os dados do Mimic: <motivo>. Nada será gravado até reabrir"; valores inválidos descartados = "Alguns dados do Mimic eram inválidos e voltaram ao padrão". (2) "Configurações" só aparece na barra a partir da fatia 07, quando funciona (desvio temporário de R-07.1 e R-01.13, que pedem o botão sempre visível); "Novo terminal" e as dicas de atalho do editor aparecem só como texto até as fatias 05 e 06. (3) Ao fechar ou remover o projeto ativo, ativa o seguinte da barra; se era o último, o anterior; sem nenhum, a tela inicial.
+Alternativas descartadas: botões visíveis sem função → botão morto, que o rastreador de telas acusa; deixar o texto dos avisos para a implementação → texto de interface é decisão do Eduardo quando a spec não dá.
+Consequências: a fatia 07 precisa pôr "Configurações" na barra e fechar R-07.1 e R-01.13 inteiros; o manifesto de critérios marca essas cláusulas como antecipadas parcialmente.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-105 — Pasta de rede que cai: prazo e aviso em toda leitura de pasta de projeto
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação: "Prazo + aviso")
+Contexto: a auditoria de arquitetura do plano da fatia 02 mostrou que a sonda de pastas protege só a conferência de existência na partida, em "Tentar de novo" e ao abrir. Ler a árvore, mostrar no Explorer e, nas fatias seguintes, editor, observador e git continuam no processo principal, e uma unidade de rede que cai no meio do uso pode prender as linhas de E/S dele.
+Decisão: toda operação de E/S sobre pasta de projeto feita pelo principal ganha um prazo de 2 s; ao estourar, a operação devolve TEMPO_ESGOTADO e a interface mostra a pasta como indisponível, sem travar. A sonda continua sendo um processo descartável só para a conferência de existência. O texto da decisão da sonda declara esse escopo.
+Alternativas descartadas: mover toda a E/S de projeto para um processo isolado → proteção total, mas mudança grande de arquitetura que atrasa a casca e as fatias seguintes; nenhuma proteção extra → o Mimic congelaria com rede caída.
+Consequências: risco residual aceito: uma leitura presa no kernel continua ocupando uma linha do threadpool do principal até o Windows desistir; várias presas ao mesmo tempo podem atrasar outras operações de disco. Reavaliar se acontecer no uso real.
+Custo de reverter: médio — as operações já passam por um ponto único com prazo; trocar por processo isolado exige mudar esse ponto.
+Status: vigente
+
+## D-106 — Sonda de pastas: processo descartável só para conferir se a pasta existe
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (`auditorias/2026-11-12-plano-fatia-02.md`). Uma chamada de disco a uma pasta de rede inalcançável prende uma linha do threadpool do libuv por dezenas de segundos e não pode ser cancelada; com 4 linhas, poucas pastas mudas travam toda a E/S do processo. Escopo limitado pela D-105.
+Decisão: a conferência de existência das pastas de projeto (partida, "Tentar de novo", abrir e localizar) roda num `utilityProcess` próprio, com `UV_THREADPOOL_SIZE=16` e o ambiente do principal; prazo de 2 s por pedido; pedidos do mesmo caminho se juntam; com pedido estourado e nenhum outro em andamento, o processo é encerrado e o próximo sobe outro; ocioso por 30 s, encerra; não sobe sem pedido. O resto da E/S de pasta de projeto continua no principal, com o prazo da D-105.
+Alternativas descartadas: worker thread → o threadpool é do processo, a linha presa continua presa; usar o processo de terminais → misturaria uma falha de rede com os terminais vivos; threadpool maior no principal → não libera as linhas presas.
+Consequências: um quarto processo auxiliar (além de terminais e vigia), com custo de memória do V8 e tempo de subida na partida, medido pelo CA-G.4; o executável é o mesmo, sem binário novo sob o Smart App Control.
+Custo de reverter: baixo — a sonda fica atrás da interface `Sonda.verificar`.
+Status: vigente
+
+## D-107 — Última chave conhecida de cada pasta de projeto é gravada
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-8). Sem chave atual (projeto verificando, indisponível ou fechado), a regra de "mesma pasta" e as recusas de R-01.3 e R-01.4 caíam na comparação de texto, que junção, nome curto e unidade mapeada enganam.
+Decisão: cada pasta de `projetos.json` (formato 2) guarda `ultimaChave`, a chave canônica da última verificação disponível. A comparação usa a chave atual; sem ela, `ultimaChave`; sem as duas, o caminho de exibição sem caixa. Abrir projeto espera as verificações da partida em andamento antes de decidir.
+Alternativas descartadas: só a chave atual → abrir de novo uma pasta cujo projeto está verificando criaria projeto repetido; recalcular a chave de projetos fechados ao abrir → toca o disco de pastas que podem estar inalcançáveis.
+Consequências: a chave gravada pode estar velha (pasta movida e outra criada no lugar); a próxima verificação disponível a corrige. A chave é um caminho e fica só no arquivo de dados, nunca no log.
+Custo de reverter: baixo — campo opcional, ignorado se ausente.
+Status: vigente
+
+## D-108 — Visão e divisória mudam na tela na hora e são gravadas em segundo plano
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-10). Trocar de visão e arrastar a divisória com ida e volta ao principal antes de redesenhar atrasaria a tela e, no arrasto, geraria um evento por movimento.
+Decisão: a loja da interface aplica visão, árvore por visão e divisória na hora e chama `projetos.guardarInterface` em segundo plano; o principal não emite `projetos.mudou` por isso; se a gravação falhar, a loja volta ao valor anterior. A divisória é gravada ao soltar o arrasto e a cada tecla, como fração da área principal.
+Alternativas descartadas: estado só no principal, com eco → atraso visível e tráfego por movimento; estado só na interface → perde-se ao reabrir e contraria a D-049.
+Consequências: por um instante a interface pode estar à frente do que está gravado; a fonte da verdade continua sendo o principal na próxima leitura.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-109 — Nome de exibição longo ou invisível vindo do disco ou da pasta
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I6 e I-13). R-07.3 limita o nome a 1 a 40 caracteres visíveis no diálogo, mas um nome pode chegar pelo `projetos.json` (até 1 MB nos dados hostis do CA-G.9) ou pelo nome da pasta ao abrir, sem passar pelo campo.
+Decisão: na criação e na carga, o nome passa por `nomeSeguro`: normaliza em NFC, remove caracteres de controle e marcas de direção, tira os espaços das pontas e corta em 40 grafemas; sem grafema visível, usa o último componente da pasta tratado do mesmo jeito; sem nada, "Projeto" (o padrão que o esquema já usava). No campo, o 41º caractere não entra e a colagem maior é cortada em 40. Nome corrigido na carga conta como dado descartado e dá o aviso da D-104.
+Alternativas descartadas: recusar o projeto com nome inválido → perderia um projeto por causa do nome; aceitar o nome como veio → quebraria a barra de título e o limite da spec.
+Consequências: uma pasta com nome acima de 40 caracteres abre com o nome cortado, que o usuário pode trocar nas configurações.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-110 — Tipo da unidade: rede pela chave, removível por consulta única por letra
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (I-15). R-01.4 pede aviso para pasta em rede ou removível. O Node não expõe o tipo da unidade; rodar `powershell.exe` a cada abertura custa centenas de milissegundos e falha em silêncio.
+Decisão: rede é decidida pela chave canônica (UNC depois de resolver junção, `subst` e unidade mapeada), sem processo. Removível é consultada uma vez por letra de unidade na sessão, por `powershell.exe` com caminho absoluto, sem shell, limite de 2 s, em paralelo com a sonda, com cache. Resultado `desconhecida` abre sem aviso e vai ao log.
+Alternativas descartadas: `powershell.exe` a cada abertura → custo repetido; módulo nativo com `GetDriveType` → binário novo sob o Smart App Control; `fsutil` → saída traduzida pelo idioma do Windows.
+Consequências: um pendrive inserido numa letra já consultada na sessão como fixa só é reconhecido ao reabrir o Mimic; aceito, porque o aviso é informativo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-111 — Tarefa 14 do plano 01 dividida: parte A na fatia 02, parte B antes da fatia 03
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: auditoria do plano da fatia 02 (M-7). A tarefa 14 do plano 01 gera, entre outros, 20.000 arquivos, projetos de Markdown e 11 repositórios git, que a casca não usa; trazê-la inteira atrasaria as telas que a D-103 pôs na frente.
+Decisão: a parte A (assinatura completa de `criarProjeto` com `basico` e `hostil`, `criarDadosDoMimic` e o montador de cenário) vira a tarefa 2 do plano 03; a parte B (`estados`, `grande`, `markdown`, `git:*` e as asserções das listas 1 a 6 que dependem deles) continua na tarefa 14 do plano 01, feita antes da fatia 03, e a fundação não fecha sem ela.
+Alternativas descartadas: trazer a tarefa inteira → mais um dia antes das telas, sem uso nesta fatia; gerar dentro de cada teste → espalharia geradores e quebraria a regra do plano 01.
+Consequências: os tipos ainda não gerados lançam erro claro até a parte B; a revisão da tarefa 14 acontece em duas vezes.
+Custo de reverter: baixo.
+Status: vigente

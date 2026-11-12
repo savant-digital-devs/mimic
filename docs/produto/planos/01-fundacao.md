@@ -225,6 +225,8 @@ Versão 2, depois da auditoria dos planos (`auditorias/2026-11-11-planos-1.md`, 
 
 ### Tarefa 12: Módulo de sistema — escolher pasta, mostrar no Explorer, abrir link
 
+> Passou para o plano 03 (`03-casca-e-projetos.md`, tarefa 1) pela D-103, com acréscimos marcados lá (prazo de E/S, `conferirPastaLocal`, seletor seguro no substituto, fotografia de `%APPDATA%` no Vitest). O texto abaixo é o original.
+
 **Arquivos:**
 - Criar: `src/principal/sistema/sistema.ts`, `src/principal/sistema/sistema-de-teste.ts` (só no artefato de teste)
 - Testes: `src/principal/sistema/sistema.test.ts`, `testes/artefato-diario/sem-substitutos.test.ts`
@@ -254,6 +256,8 @@ Versão 2, depois da auditoria dos planos (`auditorias/2026-11-11-planos-1.md`, 
 
 ### Tarefa 14: Dados de teste e montador de cenário
 
+> Dividida pela D-111. Parte A (`basico`, `hostil`, `criarDadosDoMimic`, montador) passou para o plano 03, tarefa 2, pela D-103. Parte B (`estados`, `grande`, `markdown` e os repositórios `git:*`, com as asserções das listas 1 a 6 que dependem deles) continua aqui e é feita antes da fatia 03; a fundação não fecha sem ela. O texto abaixo é o original.
+
 **Arquivos:**
 - Criar: `testes/dados/gerar.mjs`, `testes/dados/README.md`, `testes/apoio/projeto-de-teste.ts`, `testes/apoio/dados-do-mimic.ts`, `testes/apoio/montador.ts`
 - Testes: `testes/meta/dados-de-teste.test.ts`, `testes/meta/montador.test.ts`
@@ -268,6 +272,8 @@ Versão 2, depois da auditoria dos planos (`auditorias/2026-11-11-planos-1.md`, 
 - [ ] **Passo 3:** rodar (falham), implementar, rodar (passam). Commit `test(dados): geradores e montador de cenário`.
 
 ### Tarefa 15: Manifesto de critérios e rastreador de telas
+
+> Passou para o plano 03 (`03-casca-e-projetos.md`, tarefa 3) pela D-103, com acréscimos marcados lá (`axe-core`, modo `MIMIC_FATIA_FECHANDO`, rastreador que remonta o estado, critérios da fatia 02). O texto abaixo é o original.
 
 **Arquivos:**
 - Criar: `testes/criterios.json`, `docs/produto/planos/estado.json`, `scripts/gerar-matriz.mjs`, `testes/meta/cobertura-criterios.test.ts`, `testes/apoio/rastreador.ts`, `testes/apoio/pagina-com-defeitos.html`, `testes/e2e/fundacao/rastreador.spec.ts`
