@@ -1,0 +1,31 @@
+/* Tela inicial (mockup ".center" da "Tela inicial, sem projeto"): tudo centrado na área ao lado da barra de projetos. */
+.tela-inicial {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8);
+  text-align: center;
+  color: var(--esmaecido);
+}
+.tela-inicial__icone {
+  display: block;
+  width: 72px;
+  height: 72px;
+}
+.tela-inicial__titulo {
+  margin: 0;
+  color: var(--texto);
+  font-size: var(--tamanho-destaque);
+  font-weight: var(--peso-forte);
+}
+.tela-inicial__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-4);
+}

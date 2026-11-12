@@ -65,6 +65,14 @@ export const ganchoTeste = {
   registrarTela(mostrar: (terminalId: string | null) => void): void {
     aMostrar = mostrar;
   },
+  /**
+   * Marca `pronto` (CA-G.4), em ms desde a época, uma vez por carga: a tela inicial chama quando está desenhada. A tarefa
+   * 12 passa a marcar também quando a barra de projetos e a árvore do projeto ativo estão desenhadas.
+   */
+  marcarPronto(): void {
+    if (marcas.some((m) => m.nome === 'pronto')) return;
+    marcas.push({ nome: 'pronto', ms: performance.timeOrigin + performance.now() });
+  },
   /** Chamado pela visão quando um terminal acaba de ficar visível: fecha a medição da troca no quadro seguinte à pintura. */
   aoMostrar(terminalId: string): void {
     if (troca?.terminalId !== terminalId) return;

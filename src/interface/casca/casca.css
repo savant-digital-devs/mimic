@@ -1,0 +1,137 @@
+/*
+ * Grade da casca, do mockup aprovado (docs/produto/mockups/telas-v1.html): .tb, .rail, .tree, .main e .st. Só tokens de
+ * tokens.css; os ajustes de contraste de tokens.md valem sobre o mockup (borda de controle, barra de título sem projeto).
+ */
+.casca {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+/* Barra de título (.tb): 38 px, fundo --titulo-fundo (sem projeto, o neutro a 13 %, tokens.md). */
+.barra-de-titulo {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--altura-titulo);
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+  padding: 0 0 0 var(--espaco-5);
+  background: var(--titulo-fundo);
+  border-bottom: 1px solid var(--linha);
+  white-space: nowrap;
+}
+.barra-de-titulo__icone {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.barra-de-titulo__marca {
+  flex: none;
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.01em;
+}
+.barra-de-titulo__separador {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--linha);
+}
+.barra-de-titulo__projeto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+
+.casca__corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Barra de projetos (.rail): 54 px, --painel; a lista rola e o pé fica fixo (R-01.13). */
+.barra-de-projetos {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--largura-barra-projetos);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-5) 0;
+  background: var(--painel);
+  border-right: 1px solid var(--linha);
+}
+.barra-de-projetos__lista {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.barra-de-projetos__pe {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+/* Árvore (.tree): 214 px, --painel; o rótulo no topo (.lab). O conteúdo é da tarefa 12. */
+.arvore {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--largura-arvore);
+  padding: var(--espaco-4) var(--espaco-3);
+  overflow: hidden;
+  background: var(--painel);
+  border-right: 1px solid var(--linha);
+}
+.arvore__rotulo {
+  margin: 0;
+  padding: var(--espaco-2) var(--espaco-4) var(--espaco-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tamanho-rotulo);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+}
+
+/* Área principal (.main). */
+.area-principal {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Barra de status (.st): 26 px, --painel, texto pequeno esmaecido. */
+.barra-de-status {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--altura-status);
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-7);
+  padding: 0 var(--espaco-6);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  background: var(--painel);
+  border-top: 1px solid var(--linha);
+  white-space: nowrap;
+}
+.barra-de-status__item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -44,7 +44,7 @@ describe('montador de cenário', () => {
     expect(new Set(esperados.map((e) => e.nome)).size).toBe(esperados.length);
     for (const e of esperados) {
       expect(Number.isInteger(e.fatia) && e.fatia > 0, e.nome).toBe(true);
-      expect(['aba', 'projeto', 'terminal', 'dialogo', 'painel'], e.nome).toContain(e.grupo);
+      expect(['aba', 'projeto', 'terminal', 'dialogo', 'painel', 'casca'], e.nome).toContain(e.grupo);
     }
   });
 

@@ -25,7 +25,7 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
   try {
     await esperarPonte(janela);
     const id = await criarTerminal(janela, argumentosParaPrograma(PASTA_DOS_PROGRAMAS, 'tela-cheia.mjs'));
-    await expect.poll(() => janela.locator('button').count()).toBe(1);
+    await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count()).toBe(1);
 
     /** Espera a moldura do tamanho que o xterm tem agora, inteira, nas últimas linhas do buffer. */
     const esperarMoldura = async (despejos: number) => {
@@ -75,7 +75,7 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
     await janela.reload();
     await janela.waitForLoadState('load');
     await esperarPonte(janela);
-    await expect.poll(() => janela.locator('button').count()).toBe(1);
+    await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count()).toBe(1);
     await mostrar(janela, id);
     await esperarMoldura(1);
 

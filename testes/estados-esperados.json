@@ -1,6 +1,8 @@
 {
   "_nota": "provisório: semeado por inferência; a tarefa 3 reconcilia os nomes",
   "estados": [
+    { "nome": "tela-inicial", "fatia": 2, "grupo": "casca" },
+    { "nome": "aviso-erro", "fatia": 2, "grupo": "casca" },
     { "nome": "projeto: ativo", "fatia": 2, "grupo": "projeto" },
     { "nome": "projeto: indisponível", "fatia": 2, "grupo": "projeto" },
     { "nome": "projeto: em segundo plano com comando", "fatia": 5, "grupo": "projeto" },

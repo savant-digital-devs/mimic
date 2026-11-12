@@ -45,7 +45,7 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
     const ids = await Promise.all(
       Array.from({ length: TERMINAIS }, () => criarTerminal(janela, argumentosParaPrograma(programas, 'linhas.mjs', 20_000, LINHAS_POR_SEGUNDO))),
     );
-    await expect.poll(() => janela.locator('button').count(), { timeout: 60_000 }).toBe(TERMINAIS);
+    await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count(), { timeout: 60_000 }).toBe(TERMINAIS);
     await expect
       .poll(async () => (await Promise.all(ids.map((id) => janela.evaluate((i) => window.mimicTeste!.lacunasDoTerminal(i).linhas, id)))).filter((n) => n > 0).length, { timeout: 60_000 })
       .toBe(TERMINAIS);
