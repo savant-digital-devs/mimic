@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { abrirMimic, type MimicAberto } from '../apoio/abrir-mimic';
-import { areaDaBarra, barraDeTitulo, estadoDaJanela, retanguloDaJanela } from '../apoio/barra-de-titulo';
-import { centrosDosControles, EntradaRecusada, entradaDoSistema, type Ponto } from '../apoio/entrada-do-sistema';
+import { areaDaBarra, barraDeTitulo, diferencaDeRetangulos, estadoDaJanela, retanguloDaJanela } from '../apoio/barra-de-titulo';
+import { centrosDosControles, EntradaRecusada, entradaDoSistema, exigirEntradaRealLiberada, type Ponto } from '../apoio/entrada-do-sistema';
 
 // Plano 03, tarefa 10, passo 3 (grupo entrada-real: só no verificar:entrega, máquina ociosa, um teste por vez). Mouse de
 // verdade por SendInput sobre os controles do sistema (titleBarOverlay) e a faixa livre da barra de título. Antes de cada
 // entrada, o apoio confere que a janela do Mimic está em primeiro plano e sob o ponto; senão lança sem clicar.
+
+// Sem MIMIC_ENTRADA_REAL=1 o grupo falha antes de abrir o Mimic (trava redundante com a do playwright.config.ts).
+test.beforeAll(() => exigirEntradaRealLiberada());
 
 const LARGURA = 1100;
 const ALTURA = 700;
@@ -57,7 +60,7 @@ test('CA-06.8: clicar em maximizar maximiza e clicar de novo restaura', async ()
     await entrada.trazerParaFrente();
     await entrada.clicar((await controles(mimic)).maximizar);
     await expect.poll(async () => (await estadoDaJanela(mimic)).maximizada).toBe(false);
-    expect(await retanguloDaJanela(mimic)).toEqual(antes);
+    expect(diferencaDeRetangulos(await retanguloDaJanela(mimic), antes), 'a janela mudou de lugar ou de tamanho').toBeLessThanOrEqual(1);
   } finally {
     await mimic.fechar();
   }
@@ -90,7 +93,7 @@ test('CA-06.8: duplo clique na faixa livre maximiza e de novo restaura', async (
     await entrada.trazerParaFrente();
     await entrada.duploClique(await pontoDaFaixa(mimic));
     await expect.poll(async () => (await estadoDaJanela(mimic)).maximizada).toBe(false);
-    expect(await retanguloDaJanela(mimic)).toEqual(antes);
+    expect(diferencaDeRetangulos(await retanguloDaJanela(mimic), antes), 'a janela mudou de lugar ou de tamanho').toBeLessThanOrEqual(1);
   } finally {
     await mimic.fechar();
   }
@@ -116,7 +119,7 @@ test('com outra janela na frente, a entrada real lança e nada é clicado', asyn
       await expect(entrada.arrastar(faixa, { x: faixa.x + 200, y: faixa.y })).rejects.toBeInstanceOf(EntradaRecusada);
       // Nada foi clicado: a janela do Mimic não minimizou, não maximizou e não se moveu.
       expect(await estadoDaJanela(mimic)).toEqual({ minimizada: false, maximizada: false, visivel: true });
-      expect(await retanguloDaJanela(mimic)).toEqual(antes);
+      expect(diferencaDeRetangulos(await retanguloDaJanela(mimic), antes), 'a janela mudou de lugar ou de tamanho').toBeLessThanOrEqual(1);
     } finally {
       await mimic.app.evaluate(() => (globalThis as { __janelaDeTeste?: Electron.BrowserWindow }).__janelaDeTeste?.destroy());
     }

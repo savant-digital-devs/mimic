@@ -30,6 +30,8 @@
 /* Ícone, "Mimic", "Administrador" e projeto: nunca encolhem, exceto o nome do projeto (R-06.12). */
 .barra-de-titulo__identidade {
   flex: 0 1 auto;
+  /* Item flex com texto nowrap dentro: sem min-width: 0 o mínimo seria o nome inteiro e ele nunca ganharia reticências. */
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--espaco-5);
@@ -62,6 +64,13 @@
 .barra-de-titulo__identidade > .tooltip-ancora {
   flex: 0 1 auto;
 }
+/*
+ * Nome longo: a âncora do Tooltip (inline-flex) encolhe até o piso de 8 caracteres e as reticências, e o nome encolhe
+ * junto com ela. Nome curto (até 8) fica com o mínimo automático, o texto inteiro: nunca é cortado.
+ */
+.barra-de-titulo__identidade > .tooltip-ancora:has(> .barra-de-titulo__projeto--longo) {
+  min-width: 9ch;
+}
 .barra-de-titulo__projeto {
   min-width: 0;
   font-weight: var(--peso-medio);
@@ -69,7 +78,7 @@
 }
 /* Nome com mais de 8 caracteres: reticências, sem passar de 8 caracteres e as reticências. */
 .barra-de-titulo__projeto--longo {
-  min-width: 9ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

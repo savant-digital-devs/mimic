@@ -111,14 +111,22 @@ test('em 800 px, nome de 40 caracteres ganha reticências com o completo no Tool
   try {
     const { janela } = mimic;
     await expect(nomeDoProjeto(janela)).toHaveText(NOME_LONGO);
+    // 800 px de janela com escala de 150 % (CA-06.11): sem o seletor (tarefa 12), 800 px a 100 % ainda cabem o nome
+    // inteiro; a 150 % a área útil cai para cerca de 533 px CSS e o nome de 40 caracteres não cabe.
     await redimensionarJanela(mimic, 800, 500);
-    await expect.poll(() => janela.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(800);
+    await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomFactor(1.5));
+    await expect.poll(() => janela.evaluate(() => document.documentElement.clientWidth)).toBeLessThanOrEqual(540);
 
     // Os controles do sistema estão sobre a página e a barra os deixa livres.
     const area = await areaDaBarra(janela);
     expect(area.visivel).toBe(true);
     expect(area.larguraDaPagina - (area.x + area.largura)).toBeGreaterThan(0);
     const limiteDireito = area.x + area.largura;
+
+    // Premissa: com o nome inteiro, a barra passaria do limite dos controles (início do nome + largura natural dele + folga
+    // de 10 px + 48 px de arrasto). Sem isso, o corte não seria provado e o teste para aqui com a medida.
+    const natural = await nomeDoProjeto(janela).evaluate((e) => ({ inicio: e.getBoundingClientRect().left, largura: e.scrollWidth }));
+    expect(natural.inicio + natural.largura + 10 + 48, `premissa: o nome inteiro (${natural.largura} px a partir de ${natural.inicio}) caberia antes de ${limiteDireito}`).toBeGreaterThan(limiteDireito);
     const direitas = await barraDeTitulo(janela)
       .locator('*')
       .evaluateAll((elementos) => elementos.filter((e) => !e.closest('[role="tooltip"]')).map((e) => ({ classe: e.className, direita: e.getBoundingClientRect().right })));

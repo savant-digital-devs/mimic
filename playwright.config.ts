@@ -16,6 +16,8 @@ export default defineConfig({
     { name: 'desempenho', testDir: 'testes/desempenho', workers: 1 },
     // Entrada real do sistema (mouse e teclado por SendInput, 00-indice.md): fora da etapa ponta a ponta, só no
     // verificar:entrega, com a máquina ociosa, um teste por vez (o mouse e o primeiro plano são um só para a máquina).
-    { name: 'entrada-real', testDir: 'testes/entrada-real', workers: 1, fullyParallel: false },
+    // Trava estrutural (D-124): o projeto só existe com MIMIC_ENTRADA_REAL=1, que só a etapa do verificar:entrega define;
+    // `npx playwright test` sem ela nem enxerga o grupo, e `--project=entrada-real` sem ela dá "projeto não encontrado".
+    ...(process.env.MIMIC_ENTRADA_REAL === '1' ? [{ name: 'entrada-real', testDir: 'testes/entrada-real', workers: 1, fullyParallel: false }] : []),
   ],
 });

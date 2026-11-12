@@ -78,6 +78,13 @@ export async function retanguloDaJanela(mimic: MimicAberto): Promise<{ x: number
   return mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((j) => j.webContents.getURL().startsWith('app://'))!.getBounds());
 }
 
+export type Retangulo = { x: number; y: number; width: number; height: number };
+
+/** Maior diferença, em DIP, entre dois retângulos da janela (escala fracionária pode arredondar 1 DIP ao restaurar). */
+export function diferencaDeRetangulos(a: Retangulo, b: Retangulo): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
+}
+
 /** Estado da janela do Mimic pelo principal. */
 export async function estadoDaJanela(mimic: MimicAberto): Promise<{ minimizada: boolean; maximizada: boolean; visivel: boolean }> {
   return mimic.app.evaluate(({ BrowserWindow }) => {

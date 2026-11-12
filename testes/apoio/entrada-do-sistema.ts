@@ -22,6 +22,16 @@ export class EntradaRecusada extends Error {
 }
 
 const SCRIPT = resolve('testes', 'apoio', 'entrada-do-sistema.ps1');
+
+/**
+ * Trava redundante com a do playwright.config.ts (D-124): sem MIMIC_ENTRADA_REAL=1, que só a etapa do verificar:entrega
+ * define, nenhuma entrada real sai. Os testes do grupo chamam no `beforeAll`; `entradaDoSistema` chama de novo.
+ */
+export function exigirEntradaRealLiberada(): void {
+  if (process.env.MIMIC_ENTRADA_REAL !== '1') {
+    throw new Error('Grupo entrada-real só roda no verificar:entrega, com a máquina ociosa (MIMIC_ENTRADA_REAL=1). Nada foi enviado.');
+  }
+}
 const PRAZO_MS = 30_000;
 
 /** Ponto em coordenadas físicas de tela e o HWND da janela do Mimic, calculados no principal. */
@@ -63,6 +73,7 @@ function executar(acao: string, destino: Alvo, extras: string[] = []): Record<st
     dados = { saida: resultado.stdout, erro: resultado.stderr };
   }
   if (resultado.status === 3) throw new EntradaRecusada(dados);
+  if (resultado.status === 2) throw new Error(`entrada-do-sistema.ps1 (${acao}) recusou o preparo, nada foi enviado: ${JSON.stringify(dados)}`);
   if (resultado.status !== 0) throw new Error(`entrada-do-sistema.ps1 (${acao}) saiu com ${resultado.status}: ${resultado.stderr || resultado.stdout}`);
   return dados;
 }
@@ -78,6 +89,7 @@ export interface EntradaDoSistema {
 }
 
 export function entradaDoSistema(app: ElectronApplication): EntradaDoSistema {
+  exigirEntradaRealLiberada();
   return {
     async mover(ponto) {
       executar('mover', await alvo(app, ponto));

@@ -1,7 +1,7 @@
 # Entrada real do sistema para o grupo entrada-real (plano 03, tarefa 10; auditoria B1; regra do 00-indice.md).
 # Envia mouse por SendInput em coordenadas físicas de tela. ANTES de cada entrada confere que a janela de primeiro plano
 # (GetForegroundWindow) e a janela sob o ponto (WindowFromPoint, subida até a raiz) são a janela do Mimic (-Hwnd); se não
-# forem, sai com código 3 sem enviar nada. Saída: uma linha JSON com o resultado. Códigos: 0 ok, 2 argumento inválido,
+# forem, sai com código 3 sem enviar nada. Saída: uma linha JSON com o resultado. Códigos: 0 ok, 2 preparo recusado (DPI),
 # 3 recusado pela conferência (nada foi enviado, ou, num arrasto já começado, só o botão foi solto).
 param(
   [Parameter(Mandatory = $true)][ValidateSet('conferir', 'mover', 'clicar', 'duploClique', 'arrastar')][string]$Acao,
@@ -31,6 +31,8 @@ public static class EntradaMimic {
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int indice);
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr contexto);
+  [DllImport("user32.dll")] public static extern IntPtr GetThreadDpiAwarenessContext();
+  [DllImport("user32.dll")] public static extern bool AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
   [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint quantos, INPUT[] entradas, int tamanho);
 
   const uint GA_ROOT = 2;
@@ -38,7 +40,13 @@ public static class EntradaMimic {
   const uint MOUSEEVENTF_VIRTUALDESK = 0x4000, MOUSEEVENTF_ABSOLUTE = 0x8000;
 
   // Coordenadas físicas: o processo precisa ser ciente de DPI por monitor, senão o Windows escala o ponto.
-  public static void CienteDeDpi() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
+  // Devolve se o processo ficou (ou já estava) ciente de DPI por monitor v2. Se o pwsh vier com outra ciência pelo
+  // manifesto, a chamada falha e as coordenadas seriam virtualizadas: o script recusa (código 2) em vez de mirar errado.
+  public static bool CienteDeDpi() {
+    IntPtr porMonitorV2 = new IntPtr(-4);
+    SetProcessDpiAwarenessContext(porMonitorV2);
+    return AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), porMonitorV2);
+  }
 
   public static long Raiz(IntPtr hwnd) { return hwnd == IntPtr.Zero ? 0 : GetAncestor(hwnd, GA_ROOT).ToInt64(); }
   public static long PrimeiroPlano() { return Raiz(GetForegroundWindow()); }
@@ -64,7 +72,10 @@ public static class EntradaMimic {
 }
 '@
 
-[EntradaMimic]::CienteDeDpi()
+if (-not [EntradaMimic]::CienteDeDpi()) {
+  [Console]::Out.WriteLine((@{ ok = $false; motivo = 'dpi'; mensagem = 'o processo não ficou ciente de DPI por monitor (v2): coordenadas físicas não são confiáveis; nada foi enviado' } | ConvertTo-Json -Compress))
+  exit 2
+}
 
 function Sair([int]$codigo, [hashtable]$dados) {
   $dados['primeiroPlano'] = [EntradaMimic]::PrimeiroPlano()
