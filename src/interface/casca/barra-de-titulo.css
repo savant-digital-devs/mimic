@@ -1,0 +1,87 @@
+/*
+ * Barra de título (.tb do mockup): 38 px, fundo --barra-titulo (o hexadecimal de corDaBarraDeTitulo, posto pela
+ * BarraDeTitulo; antes disso, o derivado --titulo-fundo de tokens.css, que dá a mesma cor). A barra arrasta a janela;
+ * ícone, nomes e seletor não (.sem-arrasto). À direita, a faixa dos controles do sistema (titleBarOverlay, D-123) fica
+ * livre: a barra só ocupa a área que o Electron informa por env(titlebar-area-x) e env(titlebar-area-width), mais a
+ * folga de 6 px antes dos controles, como no mockup (.wc). Sem a sobreposição (tela cheia, navegador), a área é a largura toda.
+ */
+.barra-de-titulo {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--altura-titulo);
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+  padding-left: calc(env(titlebar-area-x, 0px) + var(--espaco-5));
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--espaco-3));
+  background: var(--barra-titulo, var(--titulo-fundo));
+  border-bottom: 1px solid var(--linha);
+  white-space: nowrap;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* O que se clica, se foca ou se lê com o mouse não arrasta a janela (CA-D.4). */
+.sem-arrasto {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Ícone, "Mimic", "Administrador" e projeto: nunca encolhem, exceto o nome do projeto (R-06.12). */
+.barra-de-titulo__identidade {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+}
+.barra-de-titulo__icone {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.barra-de-titulo__marca {
+  flex: none;
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.01em;
+}
+.barra-de-titulo__administrador {
+  flex: none;
+  padding: 0 var(--espaco-3);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-pequeno);
+}
+.barra-de-titulo__separador {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--linha);
+}
+.barra-de-titulo__identidade > .tooltip-ancora {
+  flex: 0 1 auto;
+}
+.barra-de-titulo__projeto {
+  min-width: 0;
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+/* Nome com mais de 8 caracteres: reticências, sem passar de 8 caracteres e as reticências. */
+.barra-de-titulo__projeto--longo {
+  min-width: 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Faixa livre de arrasto: pelo menos 48 px, sempre (R-06.12). Empurra o seletor para a direita, como o mockup. */
+.barra-de-titulo__arrasto {
+  flex: 1 0 48px;
+  align-self: stretch;
+}
+
+.barra-de-titulo__seletor {
+  flex: none;
+  display: flex;
+  align-items: center;
+}

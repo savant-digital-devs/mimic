@@ -9,6 +9,7 @@ import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
 import { iniciarLog, registrar } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
+import { aplicarCorDaBarraDeTitulo } from './janela/barra-de-titulo';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
@@ -80,7 +81,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
     controleDoSistema: sistemaDeTeste?.controle,
   });
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
-  criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
+  const janela = criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
+  // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
+  // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.
+  aplicarCorDaBarraDeTitulo(janela, null);
 });
 
 app.on('window-all-closed', () => {

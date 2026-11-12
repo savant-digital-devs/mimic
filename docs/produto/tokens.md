@@ -39,6 +39,8 @@ Derivados, todos `color-mix(in srgb, var(--pc) P%, var(base))`:
 | `--chip-borda` | 65% | `--linha` | borda do chip de contexto | `.chip` (D-087) |
 | `--projeto-inativo-fundo` | 30% | `--projeto-inativo-base` | ícone de projeto inativo | `.pj.off` |
 
+A barra de título pinta `--barra-titulo`, posta pela interface com o valor de `corDaBarraDeTitulo` (`src/compartilhado/barra-de-titulo.ts`), o mesmo hexadecimal que o principal passa aos controles da janela (`titleBarOverlay`); é o `--titulo-fundo` calculado em TS, sem `color-mix` (D-123). Os símbolos dos controles são `--esmaecido`.
+
 Usos diretos de `--pc`: sublinhado da aba ativa, barra lateral da seleção da árvore, cursor do editor, fundo do botão primário, segmento escolhido do seletor, ponto do chip, links do preview, marca da opção escolhida, interruptor ligado, anel e fundo do ícone do projeto ativo. O código e o terminal não são tingidos (D-063), exceto o cursor.
 
 ## Cores fixas

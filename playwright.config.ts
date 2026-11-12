@@ -14,5 +14,8 @@ export default defineConfig({
     { name: 'e2e', testDir: 'testes/e2e' },
     // Medições de desempenho rodam com um trabalhador só, para não competirem entre si.
     { name: 'desempenho', testDir: 'testes/desempenho', workers: 1 },
+    // Entrada real do sistema (mouse e teclado por SendInput, 00-indice.md): fora da etapa ponta a ponta, só no
+    // verificar:entrega, com a máquina ociosa, um teste por vez (o mouse e o primeiro plano são um só para a máquina).
+    { name: 'entrada-real', testDir: 'testes/entrada-real', workers: 1, fullyParallel: false },
   ],
 });

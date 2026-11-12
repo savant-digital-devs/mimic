@@ -106,7 +106,7 @@ const GRUPOS_REPETIDOS = ['terminal', 'observador', 'tempo'];
 
 /** Relatórios JSON do Playwright que esta verificação precisa ter gerado, cada um com pelo menos um teste aprovado (os das repetições, não). */
 function relatoriosEsperados() {
-  return ['playwright.json', 'playwright-desempenho.json'];
+  return ['playwright.json', 'playwright-desempenho.json', ...(entrega ? ['playwright-entrada-real.json'] : [])];
 }
 
 const etapas = [
@@ -122,6 +122,9 @@ const etapas = [
   { nome: 'ponta a ponta', executar: playwright(['--project=e2e']) },
   // A prova de carga (15 terminais, cerca de 3 minutos) roda sozinha, depois dos e2e, para os tempos medidos não se misturarem com outros testes.
   { nome: 'prova de carga dos terminais (desempenho)', executar: playwright(['--project=desempenho'], 'playwright-desempenho.json') },
+  // Entrada real do sistema (SendInput): só na entrega, com a máquina ociosa, depois dos e2e e da prova de carga (00-indice.md).
+  // O apoio confere, antes de cada entrada, que o Mimic está em primeiro plano e sob o ponto; se não estiver, o teste falha sem clicar.
+  ...(entrega ? [{ nome: 'entrada real do sistema (máquina ociosa)', executar: playwright(['--project=entrada-real'], 'playwright-entrada-real.json') }] : []),
   { nome: 'artefato de uso diário', executar: vitest('artefato-diario') },
   { nome: 'testes pulados', executar: conferirPulados },
   ...(entrega
