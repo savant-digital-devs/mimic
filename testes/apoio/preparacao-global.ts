@@ -1,36 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { ARQUIVO_BARRADAS, ARQUIVO_PROCESSOS, ARQUIVO_VIOLACOES } from './abrir-mimic';
-
-type Fotografia = Record<string, string>;
-
-function pastasProtegidas(): string[] {
-  const appdata = process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming');
-  return ['Mimic', 'Mimic-dev', 'Electron'].map((nome) => join(appdata, nome));
-}
-
-/** Nome, tamanho e data de cada arquivo e pasta (recursivo); pasta ausente vira fotografia vazia. */
-function fotografar(raiz: string, base = raiz, resultado: Fotografia = {}): Fotografia {
-  if (!existsSync(raiz)) return resultado;
-  for (const nome of readdirSync(raiz)) {
-    const caminho = join(raiz, nome);
-    const info = statSync(caminho);
-    resultado[caminho.slice(base.length)] = `${info.isDirectory() ? 'pasta' : info.size}|${info.mtimeMs}`;
-    if (info.isDirectory()) fotografar(caminho, base, resultado);
-  }
-  return resultado;
-}
-
-function diferencas(antes: Fotografia, depois: Fotografia): string[] {
-  const achadas: string[] = [];
-  for (const chave of new Set([...Object.keys(antes), ...Object.keys(depois)])) {
-    if (antes[chave] !== depois[chave]) achadas.push(chave);
-  }
-  return achadas;
-}
+import { fotografarProtegidas } from './fotografia-appdata';
 
 function processoVivo(pid: number): boolean {
   try {
@@ -72,15 +45,12 @@ export default async function preparacaoGlobal(): Promise<() => Promise<void>> {
   rmSync(ARQUIVO_PROCESSOS, { force: true });
   rmSync(ARQUIVO_VIOLACOES, { force: true });
 
-  const antes = new Map(pastasProtegidas().map((pasta) => [pasta, fotografar(pasta)]));
+  const conferirPastasProtegidas = fotografarProtegidas();
 
   return async () => {
     const falhas: string[] = [];
 
-    for (const [pasta, fotoAntes] of antes) {
-      const mudou = diferencas(fotoAntes, fotografar(pasta));
-      if (mudou.length > 0) falhas.push(`A pasta ${pasta} mudou durante a suíte: ${mudou.slice(0, 10).join(', ')}`);
-    }
+    falhas.push(...conferirPastasProtegidas());
 
     const barradas = lerLinhas(ARQUIVO_BARRADAS);
     if (barradas.length > 0) falhas.push(`Houve requisições barradas: ${JSON.stringify(barradas)}`);

@@ -5,6 +5,7 @@ import { instalarIpcDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
+import type { ControleDoSistemaDeTeste } from '../sistema/sistema-de-teste';
 import { instalarIpcDeTeste } from './teste';
 
 export interface DependenciasDoPrincipal {
@@ -13,12 +14,13 @@ export interface DependenciasDoPrincipal {
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
+  controleDoSistema?: ControleDoSistemaDeTeste | undefined;
 }
 
 export function instalarCanais(registro: Registro, dependencias: DependenciasDoPrincipal): void {
   instalarIpcDoApp(registro, dependencias.versao);
   instalarIpcDeTerminais(registro, dependencias.supervisor);
   if (__MIMIC_TESTE__) {
-    instalarIpcDeTeste(registro, { supervisor: dependencias.supervisor, contagemDeBarradas: dependencias.contagemDeBarradas, projetos: dependencias.projetosDeTeste });
+    instalarIpcDeTeste(registro, { supervisor: dependencias.supervisor, contagemDeBarradas: dependencias.contagemDeBarradas, projetos: dependencias.projetosDeTeste, controleDoSistema: dependencias.controleDoSistema });
   }
 }
