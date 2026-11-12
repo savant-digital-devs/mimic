@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { caminhoCurto, criarJuncao, montarSubst, removerSubst } from '../../../testes/apoio/disco-windows';
-import { chaveCanonica, normalizarParaExibicao } from './canonico';
+import { chaveCanonica, ehRaizDeDisco, normalizarParaExibicao } from './canonico';
 
 describe('chave canônica', () => {
   let base = '';
@@ -51,12 +51,36 @@ describe('chave canônica', () => {
     expect(await chaveCanonica(montar())).toBe(referencia);
   });
 
+  it('a raiz de uma unidade subst para proj tem a chave de proj e não é raiz de disco (D-113)', async () => {
+    const chave = await chaveCanonica(`${unidade}\\`);
+    expect(chave).toBe(referencia);
+    expect(ehRaizDeDisco(chave)).toBe(false);
+  });
+
+  it('a raiz de uma unidade de verdade é raiz de disco', async () => {
+    expect(ehRaizDeDisco(await chaveCanonica('C:\\'))).toBe(true);
+  });
+
   it('pasta cujo nome é prefixo de outra tem chave diferente', async () => {
     expect(await chaveCanonica(projOutro)).not.toBe(referencia);
   });
 
   it('caminho que não existe é recusado, não adivinhado', async () => {
     await expect(chaveCanonica(join(proj, 'nao-existe'))).rejects.toThrow();
+  });
+});
+
+describe('ehRaizDeDisco (R-01.4, D-113)', () => {
+  it.each([
+    ['c:\\', true],
+    ['c:', true],
+    ['\\\\servidor\\pasta', true],
+    ['\\\\servidor\\pasta\\', true],
+    ['\\\\servidor', true],
+    ['c:\\codigo', false],
+    ['\\\\servidor\\pasta\\proj', false],
+  ])('%s → %s', (chave, esperado) => {
+    expect(ehRaizDeDisco(chave)).toBe(esperado);
   });
 });
 

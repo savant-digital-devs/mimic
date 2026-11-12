@@ -53,6 +53,16 @@ export function normalizarParaExibicao(caminho: string): string {
   return semBarraFinal(resolve(semPrefixo(caminho))).replace(/^[a-z]:/, (unidade) => unidade.toUpperCase());
 }
 
+/**
+ * Raiz de disco para a recusa de R-01.4, pela chave (só texto): a raiz de uma letra de unidade (`c:\`) ou de um
+ * compartilhamento de rede (`\\servidor\pasta`, D-113). A raiz de uma unidade `subst` não chega aqui como raiz: a chave dela é a
+ * pasta real.
+ */
+export function ehRaizDeDisco(chave: string): boolean {
+  const c = chave.replace(/\//g, '\\');
+  return /^[a-z]:\\?$/i.test(c) || /^\\\\[^\\]+(?:\\[^\\]*)?\\?$/.test(c);
+}
+
 /** Verdadeiro se a chave `alvo` é a própria `raiz` ou está dentro dela (separador exigido: `proj` não contém `proj-outro`). */
 export function estaDentro(raiz: string, alvo: string): boolean {
   return alvo === raiz || alvo.startsWith(raiz.endsWith('\\') ? raiz : `${raiz}\\`);
