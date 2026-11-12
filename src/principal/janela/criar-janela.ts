@@ -1,5 +1,7 @@
 import { join } from 'node:path';
-import { BrowserWindow, Menu, nativeImage } from 'electron';
+import { BrowserWindow, Menu, nativeImage, screen } from 'electron';
+import type { Janela } from '../dados/esquemas';
+import { posicaoVisivel } from '../dados/posicao-da-janela';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
@@ -10,8 +12,14 @@ const CAMINHO_DO_ICONE = join(__dirname, '../recursos/mimic.ico');
 
 export const RAIZ_DA_INTERFACE = join(__dirname, '../interface');
 
+/** O que a janela guarda de si: lido na partida e atualizado quando ela se move, muda de tamanho ou maximiza. */
+export interface EstadoDaJanela {
+  salvo: Janela;
+  guardar(fn: (anterior: Janela) => Janela): void;
+}
+
 /** Cria a janela principal: isolada, sem Node na interface, com a interface vinda de app://bundle/. */
-export function criarJanela(): BrowserWindow {
+export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
   Menu.setApplicationMenu(
     ferramentasDeDesenvolvimento
       ? Menu.buildFromTemplate([{ label: 'Desenvolvimento', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] }])
@@ -19,10 +27,19 @@ export function criarJanela(): BrowserWindow {
   );
 
   const icone = nativeImage.createFromPath(CAMINHO_DO_ICONE);
+  const salvo = estado?.salvo;
+  // Posição guardada só vale se a janela aparece em algum monitor; senão abre centralizada no principal.
+  const posicao = salvo
+    ? posicaoVisivel(
+        salvo,
+        screen.getAllDisplays().map((d) => ({ x: d.workArea.x, y: d.workArea.y, largura: d.workArea.width, altura: d.workArea.height })),
+      )
+    : undefined;
   const janela = new BrowserWindow({
     ...(icone.isEmpty() ? {} : { icon: icone }),
-    width: 1280,
-    height: 800,
+    width: salvo?.largura ?? 1280,
+    height: salvo?.altura ?? 800,
+    ...(posicao ?? {}),
     minWidth: 800,
     minHeight: 500,
     title: 'Mimic',
@@ -40,7 +57,23 @@ export function criarJanela(): BrowserWindow {
       devTools: ferramentasDeDesenvolvimento,
     },
   });
+  if (salvo?.maximizada) janela.maximize();
   janela.once('ready-to-show', () => janela.show());
+
+  if (estado) {
+    const registrar = () => {
+      if (janela.isDestroyed() || janela.isMinimized()) return;
+      const maximizada = janela.isMaximized();
+      // Maximizada ou em tela cheia, o retângulo guardado é o da janela normal.
+      const { x, y, width, height } = janela.getNormalBounds();
+      estado.guardar((anterior) => ({ ...anterior, x, y, largura: width, altura: height, maximizada }));
+    };
+    janela.on('resize', registrar);
+    janela.on('move', registrar);
+    janela.on('maximize', registrar);
+    janela.on('unmaximize', registrar);
+    janela.on('close', registrar);
+  }
 
   janela.loadURL(enderecoDesenvolvimento() ?? 'app://bundle/index.html').catch((erro: unknown) => {
     // Navegação interrompida (ERR_ABORTED) acontece ao fechar a janela durante a carga; o resto é falha real.

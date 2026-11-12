@@ -29,3 +29,8 @@ export function escolherPastaDeDados(entrada: EntradaPastaDeDados): string | und
   if (entrada.teste) return doAmbiente ?? entrada.configuracaoDeTeste?.pastaDados;
   return entrada.configuracaoDeTeste?.pastaDados;
 }
+
+/** A pasta de dados definitiva: a escolhida ou, sem nenhuma, a do uso diário (`%APPDATA%\Mimic`). */
+export function resolverPastaDeDados(entrada: EntradaPastaDeDados): string {
+  return escolherPastaDeDados(entrada) ?? join(entrada.appData, 'Mimic');
+}

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { escolherPastaDeDados, type EntradaPastaDeDados } from './escolher-pasta-de-dados';
+import { escolherPastaDeDados, resolverPastaDeDados, type EntradaPastaDeDados } from './escolher-pasta-de-dados';
 
 const APPDATA = join('C:', 'Users', 'x', 'AppData', 'Roaming');
 const DO_AMBIENTE = join('C:', 'temp', 'ambiente');
@@ -36,5 +36,24 @@ describe('pasta de dados por artefato', () => {
 
   it('variável vazia conta como ausente', () => {
     expect(escolherPastaDeDados(entrada({ teste: true, env: { MIMIC_PASTA_DADOS: '' } }))).toBeUndefined();
+  });
+});
+
+describe('pasta de dados final', () => {
+  it('uso diário sem configuração usa Mimic no AppData', () => {
+    expect(resolverPastaDeDados(entrada({}))).toBe(join(APPDATA, 'Mimic'));
+  });
+
+  it('uso diário com variável ainda usa Mimic no AppData: a variável é ignorada', () => {
+    expect(resolverPastaDeDados(entrada({ env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toBe(join(APPDATA, 'Mimic'));
+  });
+
+  it('artefato de teste sem nenhuma pasta usa Mimic no AppData; com variável, a variável', () => {
+    expect(resolverPastaDeDados(entrada({ teste: true }))).toBe(join(APPDATA, 'Mimic'));
+    expect(resolverPastaDeDados(entrada({ teste: true, env: { MIMIC_PASTA_DADOS: DO_AMBIENTE } }))).toBe(DO_AMBIENTE);
+  });
+
+  it('desenvolvimento usa Mimic-dev', () => {
+    expect(resolverPastaDeDados(entrada({ desenvolvimento: true }))).toBe(join(APPDATA, 'Mimic-dev'));
   });
 });
