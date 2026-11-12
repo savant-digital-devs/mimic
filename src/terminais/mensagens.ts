@@ -27,11 +27,15 @@ export const MensagemDoPrincipal = z.discriminatedUnion('tipo', [
 ]);
 export type MensagemDoPrincipal = z.infer<typeof MensagemDoPrincipal>;
 
-/** Porta da interface: só escrever, redimensionar e anexar, e só para terminal concedido àquela porta. */
+/**
+ * Porta da interface: escrever, redimensionar e anexar, e só para terminal concedido àquela porta. `consumido` não dá
+ * poder nenhum: é a confirmação de leitura da saída, que alimenta a contrapressão (pausa do pseudoterminal).
+ */
 export const MensagemDaInterface = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('escrever'), terminalId: identificador, dados }),
   z.strictObject({ tipo: z.literal('redimensionar'), terminalId: identificador, colunas: dimensao, linhas: dimensao }),
   z.strictObject({ tipo: z.literal('anexar'), terminalId: identificador }),
+  z.strictObject({ tipo: z.literal('consumido'), terminalId: identificador, bytes: z.number().int().min(1).max(16_777_216) }),
 ]);
 export type MensagemDaInterface = z.infer<typeof MensagemDaInterface>;
 

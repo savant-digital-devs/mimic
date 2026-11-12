@@ -8,7 +8,8 @@ const saida = resolve(process.cwd(), 'saida', `build-${artefato}`);
 // Principal e preload saem em CommonJS (.cjs): o preload com sandbox não pode ser módulo ES.
 const saidaCjs = { format: 'cjs' as const, entryFileNames: 'index.cjs' };
 // O principal leva junto, na mesma pasta, o processo utilitário de terminais e o vigia: cada um vira <nome>.cjs.
-const saidaDoPrincipal = { format: 'cjs' as const, entryFileNames: '[name].cjs' };
+// Pedaços compartilhados entre as três entradas (zod, por exemplo) também saem como .cjs: o empacotamento só varre .cjs.
+const saidaDoPrincipal = { format: 'cjs' as const, entryFileNames: '[name].cjs', chunkFileNames: '[name]-[hash].cjs' };
 
 export default defineConfig(({ command }) => {
 // __MIMIC_DEV__ é verdadeira só com `electron-vite dev` (comando serve); os builds nunca a têm.

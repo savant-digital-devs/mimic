@@ -25,8 +25,10 @@ function conferirPulados() {
   const permitidos = new Set(JSON.parse(readFileSync(join('testes', 'pulados.json'), 'utf8')).pulados);
   const pulados = [];
 
-  const caminhoPlaywright = join(RELATORIOS, 'playwright.json');
-  if (existsSync(caminhoPlaywright)) {
+  // Um relatório por execução do Playwright: o dos testes ponta a ponta e o da prova de carga (etapa própria).
+  const relatoriosPlaywright = existsSync(RELATORIOS) ? readdirSync(RELATORIOS).filter((nome) => /^playwright(-.*)?\.json$/.test(nome)) : [];
+  for (const nomeDoRelatorio of relatoriosPlaywright) {
+    const caminhoPlaywright = join(RELATORIOS, nomeDoRelatorio);
     const coletar = (suite, caminho = []) => {
       const titulos = suite.title && !suite.file ? [...caminho, suite.title] : caminho;
       for (const especificacao of suite.specs ?? []) {
@@ -87,7 +89,9 @@ const vitest = (projeto, extras = []) => () =>
     `--outputFile.json=${join(RELATORIOS, `vitest-${projeto}.json`)}`,
     ...extras,
   ]);
-const playwright = (extras = []) => () => rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras, '--pass-with-no-tests']);
+// `relatorio` escolhe o arquivo do relatório JSON (playwright.config.ts lê MIMIC_RELATORIO_PLAYWRIGHT): cada execução tem o seu.
+const playwright = (extras = [], relatorio = 'playwright.json') => () =>
+  rodar(node, [bin('@playwright/test/cli.js'), 'test', ...extras, '--pass-with-no-tests'], { MIMIC_RELATORIO_PLAYWRIGHT: join(RELATORIOS, relatorio) });
 
 const GRUPOS_REPETIDOS = ['terminal', 'observador', 'tempo'];
 
@@ -99,13 +103,15 @@ const etapas = [
   { nome: 'build dos dois artefatos', executar: () => npmRun('build') },
   { nome: 'empacotar', executar: () => npmRun('empacotar') },
   { nome: 'integração', executar: vitest('integracao', entrega ? ['--sequence.shuffle'] : []) },
-  { nome: 'ponta a ponta', executar: playwright() },
+  { nome: 'ponta a ponta', executar: playwright(['--project=e2e']) },
+  // A prova de carga (15 terminais, cerca de 3 minutos) roda sozinha, depois dos e2e, para os tempos medidos não se misturarem com outros testes.
+  { nome: 'prova de carga dos terminais (desempenho)', executar: playwright(['--project=desempenho'], 'playwright-desempenho.json') },
   { nome: 'artefato de uso diário', executar: vitest('artefato-diario') },
   { nome: 'testes pulados', executar: conferirPulados },
   ...(entrega
     ? GRUPOS_REPETIDOS.map((grupo) => ({
         nome: `5 repetições do grupo ${grupo}`,
-        executar: playwright(['--grep', `@${grupo}`, '--repeat-each', '5']),
+        executar: playwright(['--project=e2e', '--grep', `@${grupo}`, '--repeat-each', '5'], `playwright-repeticao-${grupo}.json`),
       }))
     : []),
   { nome: 'registro da verificação', executar: gravarVerificado },

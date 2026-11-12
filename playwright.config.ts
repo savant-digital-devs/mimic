@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   outputDir: 'saida/playwright-resultados',
-  reporter: [['list'], ['json', { outputFile: 'saida/relatorios/playwright.json' }]],
+  reporter: [['list'], ['json', { outputFile: process.env.MIMIC_RELATORIO_PLAYWRIGHT ?? 'saida/relatorios/playwright.json' }]],
   globalSetup: './testes/apoio/preparacao-global.ts',
   projects: [
     { name: 'e2e', testDir: 'testes/e2e' },

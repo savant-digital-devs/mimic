@@ -11,15 +11,27 @@ import {
   type RespostaAInterface,
   type RespostaAoPrincipal,
 } from './mensagens';
+import { BufferCircular } from './buffer-circular';
+import { ControleDeFluxo } from './controle-de-fluxo';
 import { TerminalPty } from './terminal';
 
-/** Dados que chegam antes de alguma interface anexar ficam guardados até esse tamanho (o resto descarta o mais antigo). */
-const LIMITE_DO_BUFFER_INICIAL = 256 * 1024;
+/** Saída guardada por terminal para quem anexar (D-072). */
+const LIMITE_DO_BUFFER = 2 * 1024 * 1024;
+/** A saída vai à interface em lotes: no máximo um envio a cada 16 ms por terminal. */
+const INTERVALO_DO_LOTE_MS = 16;
+
+const codificador = new TextEncoder();
+const decodificador = new TextDecoder();
 
 interface Fluxo {
   anexadas: Set<PortaDaInterface>;
-  /** Saída anterior ao primeiro anexo; `undefined` depois que alguma interface anexou. */
-  bufferInicial: string | undefined;
+  /** Os últimos 2 MiB da saída: é o que o anexo devolve. */
+  buffer: BufferCircular;
+  /** Saída ainda não enviada às interfaces anexadas. */
+  lote: string[];
+  temporizador: NodeJS.Timeout | undefined;
+  /** Contrapressão: pausa o pseudoterminal quando uma interface acumula mais de 1 MiB sem consumir. */
+  controle: ControleDeFluxo<PortaDaInterface>;
 }
 
 interface Entrada {
@@ -69,25 +81,33 @@ function criar(mensagem: Extract<MensagemDoPrincipal, { tipo: 'criar' }>): void 
       cwd: mensagem.pasta,
       env: mensagem.env,
     });
-    const fluxo: Fluxo = { anexadas: new Set(), bufferInicial: '' };
-    const terminal = new TerminalPty(
+    const fluxo: Fluxo = {
+      anexadas: new Set(),
+      buffer: new BufferCircular(LIMITE_DO_BUFFER),
+      lote: [],
+      temporizador: undefined,
+      controle: new ControleDeFluxo<PortaDaInterface>(undefined, undefined, { pausar: () => terminal.pausar(), retomar: () => terminal.retomar() }),
+    };
+    const terminal: TerminalPty = new TerminalPty(
       {
         pid: pty.pid,
         write: (dados) => pty.write(dados),
         resize: (colunas, linhas) => pty.resize(colunas, linhas),
         kill: () => pty.kill(),
+        pause: () => pty.pause(),
+        resume: () => pty.resume(),
         onData: (ouvinte) => pty.onData(ouvinte),
         // O node-pty entrega { exitCode, signal }; o terminal só quer o código.
         onExit: (ouvinte) => pty.onExit(({ exitCode }) => ouvinte(exitCode)),
       },
       (dados) => {
-        if (fluxo.anexadas.size === 0) {
-          if (fluxo.bufferInicial !== undefined) fluxo.bufferInicial = (fluxo.bufferInicial + dados).slice(-LIMITE_DO_BUFFER_INICIAL);
-          return;
-        }
-        for (const destino of fluxo.anexadas) aInterface(destino, { tipo: 'dados', terminalId, dados });
+        fluxo.buffer.acrescentar(codificador.encode(dados));
+        if (fluxo.anexadas.size === 0) return;
+        fluxo.lote.push(dados);
+        fluxo.temporizador ??= setTimeout(() => descarregar(terminalId, fluxo), INTERVALO_DO_LOTE_MS);
       },
       (codigo) => {
+        descarregar(terminalId, fluxo);
         entradas.delete(terminalId);
         for (const destino of fluxo.anexadas) {
           aInterface(destino, { tipo: 'saiu', terminalId, codigo });
@@ -103,6 +123,19 @@ function criar(mensagem: Extract<MensagemDoPrincipal, { tipo: 'criar' }>): void 
   }
 }
 
+/** Envia o lote acumulado às interfaces anexadas. */
+function descarregar(terminalId: string, fluxo: Fluxo): void {
+  if (fluxo.temporizador) clearTimeout(fluxo.temporizador);
+  fluxo.temporizador = undefined;
+  if (fluxo.lote.length === 0) return;
+  const dados = fluxo.lote.join('');
+  fluxo.lote = [];
+  for (const destino of fluxo.anexadas) {
+    fluxo.controle.enviado(destino, dados.length);
+    aInterface(destino, { tipo: 'dados', terminalId, dados });
+  }
+}
+
 function conceder(terminalId: string, portaId: string, recebida: MessagePortMain | undefined): void {
   let destino = portas.get(portaId);
   if (!destino) {
@@ -114,7 +147,10 @@ function conceder(terminalId: string, portaId: string, recebida: MessagePortMain
     recebida.on('message', (evento) => aoReceberDaInterface(nova, evento.data));
     recebida.on('close', () => {
       portas.delete(portaId);
-      for (const entrada of entradas.values()) entrada.fluxo.anexadas.delete(nova);
+      for (const entrada of entradas.values()) {
+        entrada.fluxo.anexadas.delete(nova);
+        entrada.fluxo.controle.remover(nova);
+      }
     });
     recebida.start();
     portas.set(portaId, nova);
@@ -151,11 +187,19 @@ function aoReceberDaInterface(origem: PortaDaInterface, dados: unknown): void {
       break;
     case 'anexar': {
       const { fluxo } = entrada;
+      // Quem já está anexada recebe o que falta antes; a nova recebe o buffer inteiro, que já inclui esse lote.
+      descarregar(mensagem.terminalId, fluxo);
       fluxo.anexadas.add(origem);
-      if (fluxo.bufferInicial) aInterface(origem, { tipo: 'dados', terminalId: mensagem.terminalId, dados: fluxo.bufferInicial });
-      fluxo.bufferInicial = undefined;
+      const conteudo = decodificador.decode(fluxo.buffer.conteudo());
+      if (conteudo.length > 0) {
+        fluxo.controle.enviado(origem, conteudo.length);
+        aInterface(origem, { tipo: 'dados', terminalId: mensagem.terminalId, dados: conteudo });
+      }
       break;
     }
+    case 'consumido':
+      entrada.fluxo.controle.consumido(origem, mensagem.bytes);
+      break;
   }
 }
 

@@ -1,0 +1,76 @@
+:root {
+  color-scheme: dark;
+  --fundo: #0f1115;
+  --superficie: #171a21;
+  --borda: #2a2f3a;
+  --texto: #d7dae0;
+  --destaque: #5b9dff;
+}
+html,
+body,
+#raiz {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font: 14px/1.4 'Segoe UI', system-ui, sans-serif;
+}
+.tela {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+.barra nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.barra button {
+  background: transparent;
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.barra button.ativo {
+  border-color: var(--destaque);
+  color: var(--destaque);
+}
+.area-de-terminais {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.visao-terminal {
+  position: absolute;
+  inset: 0;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.visao-terminal.escondida {
+  display: none;
+}
+.vazio {
+  padding: 12px;
+  opacity: 0.7;
+}
+.caixa-de-teste {
+  background: var(--superficie);
+  color: var(--texto);
+  border: 0;
+  border-top: 1px solid var(--borda);
+  padding: 4px 8px;
+  resize: none;
+}

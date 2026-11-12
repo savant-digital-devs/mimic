@@ -6,6 +6,9 @@ export interface PtyMinimo {
   write(dados: string): void;
   resize(colunas: number, linhas: number): void;
   kill(): void;
+  /** Para de ler a saída do pseudoterminal (o programa bloqueia ao encher o canal). */
+  pause(): void;
+  resume(): void;
   onData(ouvinte: (dados: string) => void): unknown;
   onExit(ouvinte: (codigo: number) => void): unknown;
 }
@@ -46,6 +49,15 @@ export class TerminalPty {
     } catch {
       // O pseudoterminal pode ter acabado de fechar; redimensionar um terminal que morre não é erro.
     }
+  }
+
+  /** Contrapressão: para e retoma a leitura da saída. Num terminal que já saiu não faz nada. */
+  pausar(): void {
+    if (this._estado === 'vivo') this.pty.pause();
+  }
+
+  retomar(): void {
+    if (this._estado === 'vivo') this.pty.resume();
   }
 
   /** Pede o fim do terminal. Repetir o pedido não faz nada. */

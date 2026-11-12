@@ -24,7 +24,7 @@ function externosDoBuild(pastaBuild) {
   const achados = new Set(NATIVOS);
   for (const parte of ['principal', 'preload']) {
     const pasta = join(pastaBuild, parte);
-    for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.cjs'))) {
+    for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.cjs') || n.endsWith('.js'))) {
       for (const [, alvo] of readFileSync(join(pasta, nome), 'utf8').matchAll(/require\(["']([^"'.][^"']*)["']\)/g)) {
         if (alvo.startsWith('node:') || alvo === 'electron') continue;
         const partes = alvo.split('/');

@@ -10,6 +10,10 @@ interface Aberto {
   porta: MessagePortMain | undefined;
   saida: string;
   respostas: Record<string, unknown>[];
+  /** Caracteres de saída recebidos e ainda não confirmados com `consumido` (a interface de verdade confirma ao ler). */
+  recebidos: number;
+  confirmados: number;
+  confirmarSempre: boolean;
 }
 
 let supervisor: Supervisor | undefined;
@@ -42,22 +46,47 @@ export function iniciar(opcoes: { pastaProjeto: string; mecanismos?: Partial<Mec
 }
 
 /** Cria um terminal. Com `conceder` (padrão), abre a porta da interface e anexa, para o teste ler a saída. */
-export async function criar(opcoes: { args?: string[]; conceder?: boolean } = {}): Promise<{ id: string; pid: number | null; shell: string }> {
+export async function criar(opcoes: { args?: string[]; conceder?: boolean; leitorLento?: boolean } = {}): Promise<{ id: string; pid: number | null; shell: string }> {
   const terminal = await atual().criar('projeto-de-teste', opcoes.args ? { args: opcoes.args } : {});
-  const aberto: Aberto = { porta: undefined, saida: '', respostas: [] };
+  const aberto: Aberto = { porta: undefined, saida: '', respostas: [], recebidos: 0, confirmados: 0, confirmarSempre: !opcoes.leitorLento };
   abertos.set(terminal.id, aberto);
   if (opcoes.conceder ?? true) {
+    const id_ = terminal.id;
     const porta = await atual().conceder(terminal.id);
     aberto.porta = porta;
     porta.on('message', (evento) => {
       const mensagem = evento.data as Record<string, unknown>;
-      if (mensagem.tipo === 'dados' && typeof mensagem.dados === 'string') aberto.saida += mensagem.dados;
-      else aberto.respostas.push(mensagem);
+      if (mensagem.tipo === 'dados' && typeof mensagem.dados === 'string') {
+        aberto.saida += mensagem.dados;
+        aberto.recebidos += mensagem.dados.length;
+        if (aberto.confirmarSempre) confirmar(id_, aberto);
+      } else aberto.respostas.push(mensagem);
     });
     porta.start();
     porta.postMessage({ tipo: 'anexar', terminalId: terminal.id });
   }
   return { id: terminal.id, pid: pids().shells[terminal.id] ?? null, shell: terminal.metadados.shell ?? '' };
+}
+
+/** Confirma à porta tudo o que foi recebido e ainda não confirmado (o que a interface faz quando o xterm lê). */
+function confirmar(id: string, aberto: Aberto): void {
+  const falta = aberto.recebidos - aberto.confirmados;
+  if (falta <= 0 || !aberto.porta) return;
+  aberto.confirmados += falta;
+  aberto.porta.postMessage({ tipo: 'consumido', terminalId: id, bytes: falta });
+}
+
+/** Quanto de saída já chegou à "interface" do teste. */
+export function caracteresRecebidos(id: string): number {
+  return abertos.get(id)?.recebidos ?? 0;
+}
+
+/** O leitor lento passa a confirmar tudo, inclusive o que ficou pendente. */
+export function passarAConfirmar(id: string): void {
+  const aberto = abertos.get(id);
+  if (!aberto) return;
+  aberto.confirmarSempre = true;
+  confirmar(id, aberto);
 }
 
 export function escrever(id: string, dados: string): void {

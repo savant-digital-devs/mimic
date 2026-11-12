@@ -3,10 +3,13 @@ import { dirname, join } from 'node:path';
 import { app } from 'electron';
 import { lerConfiguracaoDeTeste } from './arquivos/configuracao-de-teste';
 import { escolherPastaDeDados, type ConfiguracaoDeTeste } from './dados/escolher-pasta-de-dados';
-import { instalarBloqueios } from './janela/bloqueios';
+import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
+import { instalarIpcDeTerminais } from './terminais/ipc';
+import { instalarIpcDeTeste } from './terminais/ipc-teste';
+import { Supervisor } from './terminais/supervisor';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
@@ -41,6 +44,16 @@ instalarBloqueios();
 
 void app.whenReady().then(() => {
   testeDeFumacaDosNativos(app.getPath('userData'));
+  // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
+  const supervisor = new Supervisor({
+    pastaDados: app.getPath('userData'),
+    // Sem cadastro de projetos ainda (outra fatia): o shell abre na pasta de dados do Mimic.
+    pastaDoProjeto: () => app.getPath('userData'),
+    pastasDeProjeto: () => [],
+  });
+  supervisor.instalarEncerramento(app);
+  instalarIpcDeTerminais(supervisor);
+  if (__MIMIC_TESTE__) instalarIpcDeTeste(supervisor, () => { const c = contagemDeBloqueios(); return c.navegacoes + c.aberturas; });
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela();
 });

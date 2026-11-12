@@ -100,11 +100,14 @@ test('CA-G.6: a política vale dentro da página (eval, rede e estilo) e as viol
       const nonce = document.querySelector('meta[name="mimic-nonce"]')!.getAttribute('content')!;
       const espaco = () => getComputedStyle(document.body).paddingTop;
       const base = espaco();
-      const semNonce = document.createElement('style');
+      // A interface põe o nonce em todo <style> que cria por document.createElement (o xterm cria os dele assim). O controle
+      // usa o createElement original do protótipo, que não passa por esse ajuste, para provar que a política barra estilo sem nonce.
+      const criarOriginal = () => (Document.prototype.createElement as unknown as (tag: string) => HTMLStyleElement).call(document, 'style');
+      const semNonce = criarOriginal();
       semNonce.textContent = 'body { padding-top: 37px; }';
       document.head.append(semNonce);
       const depoisSemNonce = espaco();
-      const comNonce = document.createElement('style');
+      const comNonce = criarOriginal();
       comNonce.nonce = nonce;
       comNonce.textContent = 'body { padding-top: 41px; }';
       document.head.append(comNonce);

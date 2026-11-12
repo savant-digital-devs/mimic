@@ -82,3 +82,15 @@ export function comLinhaDeComando(marcadores: string[], foto: InfoProcesso[] = f
 export function dormir(ms: number): Promise<void> {
   return new Promise((resolver) => setTimeout(resolver, ms));
 }
+
+/** Espera os processos sumirem (conferindo PID e data de criação); no prazo, mata os que restarem. Devolve os que sobraram vivos. */
+export async function esperarSumirOuMatar(alvos: ProcessoConferido[], prazoMs: number): Promise<ProcessoConferido[]> {
+  const limite = Date.now() + prazoMs;
+  let restantes = aindaExistem(alvos);
+  while (restantes.length > 0 && Date.now() < limite) {
+    await dormir(1000);
+    restantes = aindaExistem(restantes);
+  }
+  matarConferidos(restantes);
+  return restantes;
+}

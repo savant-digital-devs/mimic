@@ -1,0 +1,104 @@
+// Gancho de teste da interface: entrega à ponte de teste (preload/ponte-teste.ts) o que só a página enxerga (o texto do
+// xterm, tamanhos, marcas de tempo). Só é usado sob `if (__MIMIC_TESTE__)`; no build de uso diário nada daqui entra.
+import type { VisaoParaTeste } from '../../preload/ponte-teste';
+import type { SessaoDeTerminal } from './sessao-terminal';
+
+// eslint-disable-next-line no-control-regex
+const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
+
+/** Confere a numeração "linha N" na saída que chegou ao xterm: conta o que faltou e o que veio repetido. */
+export class VerificadorDeLinhas {
+  ultima = 0;
+  lacunas = 0;
+  repetidas = 0;
+  linhas = 0;
+  private resto = '';
+
+  alimentar(dados: string): void {
+    const partes = (this.resto + dados).split('\n');
+    this.resto = partes.pop() ?? '';
+    for (const parte of partes) {
+      for (const [, texto] of parte.replace(ANSI, '').matchAll(/linha (\d+)/g)) {
+        const numero = Number(texto);
+        this.linhas++;
+        if (numero === this.ultima + 1) this.ultima = numero;
+        else if (numero > this.ultima + 1) {
+          this.lacunas += numero - this.ultima - 1;
+          this.ultima = numero;
+        } else this.repetidas++;
+      }
+    }
+  }
+}
+
+const sessoes = new Map<string, SessaoDeTerminal>();
+const verificadores = new Map<string, VerificadorDeLinhas>();
+const marcas: { nome: string; ms: number }[] = [];
+let aMostrar: ((terminalId: string | null) => void) | undefined;
+let troca: { terminalId: string; inicio: number } | undefined;
+let ultimaTecla = 0;
+
+function depoisDeDoisQuadros(acao: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(acao));
+}
+
+function sessao(terminalId: string): SessaoDeTerminal {
+  const encontrada = sessoes.get(terminalId);
+  if (!encontrada) throw new Error(`terminal ${terminalId} sem sessão na interface`);
+  return encontrada;
+}
+
+export const ganchoTeste = {
+  registrarSessao(terminalId: string, nova: SessaoDeTerminal): void {
+    sessoes.set(terminalId, nova);
+    const verificador = new VerificadorDeLinhas();
+    verificadores.set(terminalId, verificador);
+    nova.aoReceberDados = (dados) => verificador.alimentar(dados);
+  },
+  removerSessao(terminalId: string): void {
+    sessoes.delete(terminalId);
+  },
+  /** A tela registra como mostrar um terminal (ou nenhum). */
+  registrarTela(mostrar: (terminalId: string | null) => void): void {
+    aMostrar = mostrar;
+  },
+  /** Chamado pela visão quando um terminal acaba de ficar visível: fecha a medição da troca no quadro seguinte à pintura. */
+  aoMostrar(terminalId: string): void {
+    if (troca?.terminalId !== terminalId) return;
+    const { inicio } = troca;
+    troca = undefined;
+    depoisDeDoisQuadros(() => marcas.push({ nome: 'troca', ms: performance.now() - inicio }));
+  },
+  aoTeclaNaCaixa(evento: { timeStamp: number }): void {
+    ultimaTecla = evento.timeStamp;
+  },
+  /** O texto chegou à caixa: atraso até o evento de entrada e, em separado, até a pintura seguinte. */
+  aoEntradaNaCaixa(): void {
+    const atraso = performance.now() - ultimaTecla;
+    marcas.push({ nome: 'atraso-tecla', ms: atraso });
+    const referencia = ultimaTecla;
+    requestAnimationFrame(() => marcas.push({ nome: 'atraso-tecla-pintura', ms: performance.now() - referencia }));
+  },
+  /** Liga a ponte de teste do preload a esta página. */
+  instalar(): void {
+    const visao: VisaoParaTeste = {
+      texto: (id) => sessao(id).texto(),
+      tamanho: (id) => {
+        const s = sessoes.get(id);
+        return s ? { colunas: s.terminal.cols, linhas: s.terminal.rows } : null;
+      },
+      redimensionamentos: (id) => sessao(id).redimensionamentos,
+      lacunas: (id) => {
+        const v = verificadores.get(id);
+        return { ultima: v?.ultima ?? 0, lacunas: v?.lacunas ?? 0, repetidas: v?.repetidas ?? 0, linhas: v?.linhas ?? 0 };
+      },
+      marcas: () => marcas.map((m) => ({ ...m })),
+      mostrar: (id) => {
+        if (id !== null) troca = { terminalId: id, inicio: performance.now() };
+        aMostrar?.(id);
+      },
+      escrever: (id, dados) => sessao(id).escrever(dados),
+    };
+    window.mimicTeste?.registrar(visao);
+  },
+};

@@ -48,6 +48,8 @@ function ptyFalso() {
     write: (dados) => void escritas.push(dados),
     resize: () => undefined,
     kill: () => undefined,
+    pause: () => undefined,
+    resume: () => undefined,
     onData: () => undefined,
     onExit: (ouvinte) => void (aoSair = ouvinte),
   };
@@ -75,6 +77,18 @@ describe('TerminalPty', () => {
     terminal.escrever('depois da saída');
     expect(escritas).toEqual([]);
     expect(codigos).toEqual([0]);
+  });
+
+  it('pausar e retomar a leitura só valem para terminal vivo', () => {
+    const chamadas: string[] = [];
+    const { pty, sair } = ptyFalso();
+    const terminal = new TerminalPty({ ...pty, pause: () => void chamadas.push('pause'), resume: () => void chamadas.push('resume') }, () => undefined, () => undefined);
+    terminal.pausar();
+    terminal.retomar();
+    sair(0);
+    terminal.pausar();
+    terminal.retomar();
+    expect(chamadas).toEqual(['pause', 'resume']);
   });
 
   it('pedir o encerramento duas vezes não lança nem mata duas vezes', () => {

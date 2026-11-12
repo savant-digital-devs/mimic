@@ -11,7 +11,7 @@ Node 24.22.x (`.nvmrc`), npm 11, git e PowerShell 7 (`pwsh`) no PATH. O Smart Ap
 - `npm run preparar`: instala as dependências sem compilar nada (`npm ci --ignore-scripts`, scripts de instalação do node-pty e do @parcel/watcher, binário do Electron, ganchos do git).
 - `npm run dev`: abre o Mimic em modo de desenvolvimento.
 - `npm run build`: gera `saida/build-teste` e `saida/build-diario`.
-- `npm run verificar`: lint, tipos, licenças, unitários, build, integração e ponta a ponta; grava `saida/verificado.json`.
+- `npm run verificar`: lint, tipos, licenças, unitários, build, integração, ponta a ponta e a prova de carga dos terminais (projeto `desempenho` do Playwright, etapa própria e sozinha, cerca de 3 minutos, depois dos e2e); grava `saida/verificado.json`.
 - `npm run verificar:entrega`: a verificação mais as repetições dos grupos `terminal`, `observador` e `tempo` e a ordem embaralhada no Vitest.
 - `npm run auditar-dependencias`: `npm audit` das dependências (precisa de rede).
 - `npm run do-zero`: clona o repositório numa pasta temporária e roda `preparar` e `verificar`.
