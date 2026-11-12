@@ -1,9 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { pastaTemporaria } from '../../../testes/apoio/temporaria';
+import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
 import { Armazem, discoReal, type DiscoDoArmazem, type OpcoesDoArmazem } from './armazem';
+import { EsquemaProjetos, ProjetosPadrao, type Projetos } from './esquemas';
+import { MIGRACOES_PROJETOS, VERSAO_PROJETOS } from './migracoes';
 
 const Esquema = z.looseObject({
   versaoEsquema: z.number().int(),
@@ -17,7 +20,7 @@ let pasta: string;
 let arquivo: string;
 
 beforeEach(() => {
-  pasta = mkdtempSync(join(tmpdir(), 'mimic-armazem-'));
+  pasta = pastaTemporaria('mimic-armazem-');
   arquivo = join(pasta, 'dados.json');
 });
 afterEach(() => {
@@ -49,7 +52,7 @@ function discoComDefeitos(defeitos: Partial<{ ler: (c: string) => void; renomear
   return { disco, chamadas };
 }
 
-function criar(opcoes: OpcoesDoArmazem = {}, migracoes: Record<number, (a: unknown) => unknown> = {}, versao = 1) {
+function criar(opcoes: OpcoesDoArmazem<Dados> = {}, migracoes: Record<number, (a: unknown) => unknown> = {}, versao = 1) {
   return new Armazem<Dados>(arquivo, Esquema, PADRAO, versao, migracoes, { esperar: sempreImediato, ...opcoes });
 }
 const gravar = (conteudo: unknown, caminho = arquivo) => writeFileSync(caminho, typeof conteudo === 'string' ? conteudo : JSON.stringify(conteudo));
@@ -58,7 +61,7 @@ const lerJson = (caminho = arquivo) => JSON.parse(readFileSync(caminho, 'utf8'))
 describe('leitura', () => {
   it('arquivo ausente devolve o padrão, sem aviso e sem criar arquivo', async () => {
     const r = await criar().ler();
-    expect(r).toEqual({ valor: PADRAO });
+    expect(r).toEqual({ valor: PADRAO, descartados: [] });
     expect(existsSync(arquivo)).toBe(false);
   });
 
@@ -111,7 +114,7 @@ describe('leitura', () => {
   it('inválido sem .bak devolve o padrão como "reiniciado" e guarda cópia .corrompido sem ":" no nome', async () => {
     gravar('isto nao e json');
     const r = await criar({ agora: () => new Date('2026-11-12T10:30:00.123Z') }).ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'reiniciado' });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'reiniciado', descartados: [] });
     const copias = readdirSync(pasta).filter((n) => n.includes('corrompido'));
     expect(copias).toEqual(['dados.corrompido-2026-11-12T10-30-00-123Z.json']);
     expect(readFileSync(join(pasta, copias[0]!), 'utf8')).toBe('isto nao e json');
@@ -148,7 +151,7 @@ describe('leitura', () => {
     });
     const armazem = criar({ disco });
     const r = await armazem.ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel' });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', descartados: [] });
     expect(chamadas.ler).toBe(1 + 3);
     armazem.alterar((v) => ({ ...v, nome: 'novo' }));
     await armazem.descarregar();
@@ -183,7 +186,7 @@ describe('leitura', () => {
     });
     const armazem = criar({ disco });
     const r = await armazem.ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel' });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', descartados: [] });
     expect(chamadas.ler).toBe(3);
     armazem.alterar((v) => ({ ...v, nome: 'novo' }));
     await armazem.descarregar();
@@ -216,7 +219,7 @@ describe('leitura', () => {
     gravar(original);
     const armazem = criar();
     const r = await armazem.ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'versao-mais-nova' });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'versao-mais-nova', descartados: [] });
     armazem.alterar((v) => ({ ...v, nome: 'x' }));
     await armazem.descarregar();
     expect(readFileSync(arquivo, 'utf8')).toBe(original);
@@ -324,5 +327,171 @@ describe('gravação', () => {
     armazem.alterar((v) => ({ ...v, nome: 'fundo' }));
     await armazem.descarregar();
     expect(lerJson()).toMatchObject({ nome: 'fundo' });
+  });
+});
+
+describe('campos descartados', () => {
+  const pastaDe = (n: number) => ({ id: `f${n}`, caminho: `C:\\codigo\\p${n}`, ultimaChave: null });
+  const projetoDe = (n: number, cor: unknown = `c${n}`) => ({ id: `p${n}`, nomeExibicao: `P${n}`, cor, aberto: true, interface: INTERFACE_PADRAO, pastas: [pastaDe(n)], config: {} });
+  const projetosArmazem = () => new Armazem<Projetos>(arquivo, EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, MIGRACOES_PROJETOS, { esperar: sempreImediato });
+
+  it('dado limpo devolve descartados vazio', async () => {
+    gravar({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2)] });
+    const r = await projetosArmazem().ler();
+    expect(r.aviso).toBeUndefined();
+    expect(r.descartados).toEqual([]);
+  });
+
+  it('cor inválida no segundo projeto devolve ["projetos[1].cor"]', async () => {
+    gravar({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2, 'red;background:url(x)')] });
+    const r = await projetosArmazem().ler();
+    expect(r.descartados).toEqual(['projetos[1].cor']);
+    expect(r.valor.projetos[1]).toMatchObject({ id: 'p2', cor: null });
+  });
+
+  it('campo ausente que o esquema preenche com o padrão não conta como descartado', async () => {
+    const antigo: Record<string, unknown> = { ...projetoDe(1), pastas: [{ id: 'f1', caminho: 'C:\\codigo\\p1' }] };
+    delete antigo.aberto;
+    delete antigo.interface;
+    gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [antigo] });
+    const r = await projetosArmazem().ler();
+    expect(r.descartados).toEqual([]);
+    expect(r.valor.projetos[0]).toMatchObject({ aberto: true, interface: INTERFACE_PADRAO, pastas: [pastaDe(1)] });
+  });
+
+  it('elemento de lista tirado aparece pelo índice lido, e os seguintes não são acusados', async () => {
+    gravar({
+      versaoEsquema: 2,
+      projetoAtivoId: null,
+      projetos: [projetoDe(1), { ...projetoDe(2), id: '../fora' }, projetoDe(3), { ...projetoDe(4), pastas: [{ id: 'f9', caminho: 'C:\\' }, pastaDe(4)] }],
+    });
+    const r = await projetosArmazem().ler();
+    expect(r.descartados).toEqual(['projetos[1]', 'projetos[3].pastas[0]']);
+    expect(r.valor.projetos.map((p) => p.id)).toEqual(['p1', 'p3', 'p4']);
+  });
+
+  it('elemento tirado com o mesmo id do seguinte: acusa o tirado, não o que ficou', async () => {
+    gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [{ ...projetoDe(1), pastas: [{ id: 'f1', caminho: 'relativo' }, pastaDe(1)] }] });
+    expect((await projetosArmazem().ler()).descartados).toEqual(['projetos[0].pastas[0]']);
+  });
+
+  it('campos aninhados e de primeiro nível: cada caminho uma vez, sem o valor', async () => {
+    gravar({
+      versaoEsquema: 2,
+      projetoAtivoId: '../x',
+      projetos: [{ ...projetoDe(1), interface: { visao: 'x', arvore: { editor: true, terminal: 'sim', dividir: false }, divisoria: 3 } }],
+    });
+    const r = await projetosArmazem().ler();
+    expect(r.descartados).toEqual(['projetoAtivoId', 'projetos[0].interface.visao', 'projetos[0].interface.arvore.terminal', 'projetos[0].interface.divisoria']);
+  });
+
+  it('o valor descartado não aparece no resultado, no console nem em nenhum arquivo além da cópia do original', async () => {
+    const marca = 'VALOR-HOSTIL-0123456789';
+    const saidas = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    const escrita = vi.spyOn(process.stdout, 'write');
+    const erro = vi.spyOn(process.stderr, 'write');
+    try {
+      gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [projetoDe(1), projetoDe(2, marca)] });
+      const r = await projetosArmazem().ler();
+      expect(JSON.stringify(r.descartados)).not.toContain(marca);
+      expect(JSON.stringify(r.valor)).not.toContain(marca);
+      for (const saida of [...saidas, escrita, erro]) expect(JSON.stringify(saida.mock.calls)).not.toContain(marca);
+      for (const nome of readdirSync(pasta)) expect(readFileSync(join(pasta, nome), 'utf8'), nome).not.toContain(marca);
+    } finally {
+      for (const saida of saidas) saida.mockRestore();
+      escrita.mockRestore();
+      erro.mockRestore();
+    }
+  });
+
+  it('esquema genérico: valor inválido no primeiro nível é acusado pelo nome do campo', async () => {
+    gravar({ versaoEsquema: 1, nome: 'a', tamanho: 9999 });
+    expect((await criar().ler()).descartados).toEqual(['tamanho']);
+  });
+
+  it('recuperado do .bak devolve os descartados da cópia', async () => {
+    gravar('');
+    gravar({ versaoEsquema: 1, nome: 'bak', tamanho: -1 }, `${arquivo}.bak`);
+    const r = await criar().ler();
+    expect(r.aviso).toBe('recuperado');
+    expect(r.descartados).toEqual(['tamanho']);
+  });
+});
+
+describe('saneamento na leitura', () => {
+  const sanear = (v: Dados, descartados: string[]) => (v.nome.length > 3 ? { valor: { ...v, nome: v.nome.slice(0, 3) }, descartados: [...descartados, 'nome'] } : { valor: v, descartados });
+
+  it('aplica o saneamento antes de gravar: o arquivo e o .bak já saem saneados e o caminho entra em descartados', async () => {
+    gravar({ versaoEsquema: 1, nome: 'comprido', tamanho: 5 });
+    const r = await criar({ sanear }).ler();
+    expect(r.valor.nome).toBe('com');
+    expect(r.descartados).toEqual(['nome']);
+    expect(lerJson()).toMatchObject({ nome: 'com' });
+    expect(lerJson(`${arquivo}.bak`)).toMatchObject({ nome: 'com' });
+  });
+
+  it('dado que o saneamento não muda é lido sem regravar', async () => {
+    const original = JSON.stringify({ versaoEsquema: 1, nome: 'ok', tamanho: 5 });
+    gravar(original);
+    const r = await criar({ sanear }).ler();
+    expect(r.descartados).toEqual([]);
+    expect(readFileSync(arquivo, 'utf8')).toBe(original);
+  });
+
+  it('versão mais nova: saneia só na memória e não toca o arquivo', async () => {
+    const original = '{"versaoEsquema":3,"nome":"futuro","tamanho":1}';
+    gravar(original);
+    gravar({ versaoEsquema: 1, nome: 'copia longa', tamanho: 5 }, join(pasta, 'dados.v1.json'));
+    const r = await criar({ sanear }).ler();
+    expect(r).toMatchObject({ aviso: 'versao-mais-nova', valor: { nome: 'cop' }, descartados: ['nome'] });
+    expect(readFileSync(arquivo, 'utf8')).toBe(original);
+  });
+});
+
+describe('recuperação com migração', () => {
+  it('.bak de versão anterior: a cópia .v<N> do .bak é guardada antes de regravar arquivo e .bak', async () => {
+    const bakAntigo = '{"versaoEsquema":1,"nome":"velho","tamanho":5}';
+    gravar('');
+    gravar(bakAntigo, `${arquivo}.bak`);
+    const migracoes = { 1: (a: unknown) => ({ ...(a as object), nome: `${(a as { nome: string }).nome}!` }) };
+    const r = await criar({}, migracoes, 2).ler();
+    expect(r.aviso).toBe('recuperado');
+    expect(r.valor).toMatchObject({ versaoEsquema: 2, nome: 'velho!' });
+    expect(readFileSync(join(pasta, 'dados.v1.json'), 'utf8')).toBe(bakAntigo);
+    expect(lerJson()).toMatchObject({ versaoEsquema: 2, nome: 'velho!' });
+  });
+});
+
+describe('principal inválido e .bak de versão mais nova (CA-G.9)', () => {
+  const bakNovo = '{"versaoEsquema":3,"nome":"do futuro","tamanho":2,"recursoNovo":[1]}';
+
+  it('vira "versao-mais-nova", guarda a .corrompido do principal, bloqueia e o .bak fica intacto byte a byte, inclusive na partida seguinte', async () => {
+    gravar('{"versaoEsquema":1,"nome":"x","tam');
+    gravar(bakNovo, `${arquivo}.bak`);
+    const armazem = criar({ agora: () => new Date('2026-11-12T10:00:00.000Z') });
+    const r = await armazem.ler();
+    expect(r).toEqual({ valor: PADRAO, aviso: 'versao-mais-nova', descartados: [] });
+    expect(readFileSync(join(pasta, 'dados.corrompido-2026-11-12T10-00-00-000Z.json'), 'utf8')).toBe('{"versaoEsquema":1,"nome":"x","tam');
+    armazem.alterar((v) => ({ ...v, nome: 'tentativa' }));
+    await armazem.descarregar();
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+    expect(readFileSync(arquivo, 'utf8')).toBe('{"versaoEsquema":1,"nome":"x","tam');
+
+    const segunda = await criar().ler();
+    expect(segunda.aviso).toBe('versao-mais-nova');
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+  });
+
+  it('com a cópia da versão conhecida (.v1), carrega dela, ainda sem gravar nada', async () => {
+    gravar('');
+    gravar(bakNovo, `${arquivo}.bak`);
+    gravar({ versaoEsquema: 1, nome: 'da cópia', tamanho: 4 }, join(pasta, 'dados.v1.json'));
+    const armazem = criar();
+    const r = await armazem.ler();
+    expect(r).toMatchObject({ aviso: 'versao-mais-nova', valor: { nome: 'da cópia' } });
+    armazem.alterar((v) => ({ ...v, nome: 'tentativa' }));
+    await armazem.descarregar();
+    expect(readFileSync(`${arquivo}.bak`, 'utf8')).toBe(bakNovo);
+    expect(readFileSync(arquivo, 'utf8')).toBe('');
   });
 });
