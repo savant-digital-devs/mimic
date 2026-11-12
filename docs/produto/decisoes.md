@@ -1029,3 +1029,23 @@ Alternativas descartadas: seguir o plano como está → as telas apareceriam bem
 Consequências: o plano da fatia 02 precisa ser detalhado (fase 4) antes de começar, com auditoria do `produto-arquiteto` e do `produto-qa`. O que a fatia 02 tomar emprestado das tarefas 14 a 16 (dados de teste, manifesto de critérios, rastreador de telas) entra como dependência explícita no plano dela.
 Custo de reverter: baixo — é só ordem de execução.
 Status: vigente
+
+## D-104 — Avisos dos dados do Mimic, botões sem função e projeto ativo ao fechar
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação: "Sim, as três")
+Contexto: o plano da fatia 02 encontrou três pontos que a spec não fecha.
+Decisão: (1) Textos dos avisos de CA-G.9: dados de versão mais nova = "Os dados do Mimic foram gravados por uma versão mais nova e não serão alterados por esta"; dados ilegíveis = "Não foi possível ler os dados do Mimic: <motivo>. Nada será gravado até reabrir"; valores inválidos descartados = "Alguns dados do Mimic eram inválidos e voltaram ao padrão". (2) "Configurações" só aparece na barra a partir da fatia 07, quando funciona (desvio temporário de R-07.1 e R-01.13, que pedem o botão sempre visível); "Novo terminal" e as dicas de atalho do editor aparecem só como texto até as fatias 05 e 06. (3) Ao fechar ou remover o projeto ativo, ativa o seguinte da barra; se era o último, o anterior; sem nenhum, a tela inicial.
+Alternativas descartadas: botões visíveis sem função → botão morto, que o rastreador de telas acusa; deixar o texto dos avisos para a implementação → texto de interface é decisão do Eduardo quando a spec não dá.
+Consequências: a fatia 07 precisa pôr "Configurações" na barra e fechar R-07.1 e R-01.13 inteiros; o manifesto de critérios marca essas cláusulas como antecipadas parcialmente.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-105 — Pasta de rede que cai: prazo e aviso em toda leitura de pasta de projeto
+Data: 2026-11-12
+Decidido por: Eduardo (aceitou a recomendação: "Prazo + aviso")
+Contexto: a auditoria de arquitetura do plano da fatia 02 mostrou que a sonda de pastas protege só a conferência de existência na partida, em "Tentar de novo" e ao abrir. Ler a árvore, mostrar no Explorer e, nas fatias seguintes, editor, observador e git continuam no processo principal, e uma unidade de rede que cai no meio do uso pode prender as linhas de E/S dele.
+Decisão: toda operação de E/S sobre pasta de projeto feita pelo principal ganha um prazo de 2 s; ao estourar, a operação devolve TEMPO_ESGOTADO e a interface mostra a pasta como indisponível, sem travar. A sonda continua sendo um processo descartável só para a conferência de existência. O texto da decisão da sonda declara esse escopo.
+Alternativas descartadas: mover toda a E/S de projeto para um processo isolado → proteção total, mas mudança grande de arquitetura que atrasa a casca e as fatias seguintes; nenhuma proteção extra → o Mimic congelaria com rede caída.
+Consequências: risco residual aceito: uma leitura presa no kernel continua ocupando uma linha do threadpool do principal até o Windows desistir; várias presas ao mesmo tempo podem atrasar outras operações de disco. Reavaliar se acontecer no uso real.
+Custo de reverter: médio — as operações já passam por um ponto único com prazo; trocar por processo isolado exige mudar esse ponto.
+Status: vigente
