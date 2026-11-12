@@ -67,7 +67,7 @@ function blocosDeFronteiras() {
 }
 
 export default tseslint.config(
-  { ignores: ['saida/**', 'node_modules/**', 'test-results/**', 'docs/**', '.superpowers/**'] },
+  { ignores: ['saida/**', 'node_modules/**', 'test-results/**', 'docs/**', '.superpowers/**', '.claude/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

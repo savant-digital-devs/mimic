@@ -1,0 +1,191 @@
+// Detecção de "em execução" (D-112): o vigia pergunta ao Windows quais processos estão ligados ao console de cada shell
+// observado, uma vez por segundo, pela lista de processos do console (`getConsoleProcessList` do binário pré-compilado
+// do node-pty, que faz AttachConsole no console do shell, lê a lista e solta). "Em execução" = há no console algum PID
+// além do próprio shell e do vigia (que aparece na lista por estar anexado durante a consulta).
+// Limite declarado: programa que se desprende do console (console próprio, `detached`) não é visto.
+// Cuidado medido: se o console fechar (pseudoterminal encerrado) no instante em que o vigia está anexado a ele, o Windows
+// encerra o vigia junto (STATUS_CONTROL_C_EXIT). Por isso o supervisor manda `desobservar` e espera a confirmação antes de
+// encerrar um terminal observado.
+import { createRequire } from 'node:module';
+
+/** PIDs ligados ao console do shell. Lança se não der para anexar (o shell já saiu, por exemplo). */
+export type ListarDoConsole = (pidDoShell: number) => number[];
+
+/** O shell está rodando algo: há no console um processo que não é ele nem quem consulta. */
+export function emExecucao(lista: readonly number[], pidDoShell: number, pidProprio: number): boolean {
+  return lista.some((pid) => pid !== pidDoShell && pid !== pidProprio);
+}
+
+/**
+ * Carrega o `conpty_console_list.node` pré-compilado do node-pty pelo mesmo carregador que o node-pty usa (procura em
+ * build/ e em prebuilds/win32-x64/). Nada é compilado (D-044) e não há dependência nova.
+ */
+export function carregarListaDoConsole(): ListarDoConsole {
+  const carregar = createRequire(__filename);
+  const utilitarios = carregar('node-pty/lib/utils') as {
+    loadNativeModule(nome: string): { module: { getConsoleProcessList(pid: number): number[] } };
+  };
+  const { getConsoleProcessList } = utilitarios.loadNativeModule('conpty_console_list').module;
+  return (pid) => getConsoleProcessList(pid);
+}
+
+export interface OpcoesDoObservador {
+  listar: ListarDoConsole;
+  /** Primeiro valor de cada shell observado e, depois, só as mudanças. */
+  avisar: (pid: number, valor: boolean) => void;
+  /** PID de quem consulta (aparece na lista durante a consulta). Padrão: process.pid. */
+  pidProprio?: number;
+  /** Padrão: 1000 ms (R-01.9: indicador em até 2 s). */
+  intervaloMs?: number;
+  /** Consultas seguidas que falham antes de deixar de observar (o shell sumiu). Padrão: 3. */
+  falhasParaDesistir?: number;
+  /** Chamado quando o observador desiste de um shell por falhas seguidas (quem pediu precisa saber: o indicador congelaria). */
+  aoDesistir?: (pid: number) => void;
+}
+
+interface Observado {
+  valor: boolean | undefined;
+  falhas: number;
+}
+
+/** Observa os shells pedidos: consulta todos a cada intervalo, só enquanto houver algum observado. */
+export class ObservadorDeDescendentes {
+  private readonly observados = new Map<number, Observado>();
+  private relogio: NodeJS.Timeout | undefined;
+  private readonly pidProprio: number;
+  private readonly intervaloMs: number;
+  private readonly falhasParaDesistir: number;
+
+  constructor(private readonly opcoes: OpcoesDoObservador) {
+    this.pidProprio = opcoes.pidProprio ?? process.pid;
+    this.intervaloMs = opcoes.intervaloMs ?? 1000;
+    this.falhasParaDesistir = opcoes.falhasParaDesistir ?? 3;
+  }
+
+  get quantos(): number {
+    return this.observados.size;
+  }
+
+  /** Passa a observar; o primeiro valor é avisado já (observar de novo repete o valor atual). */
+  observar(pidDoShell: number): void {
+    const observado: Observado = { valor: undefined, falhas: 0 };
+    this.observados.set(pidDoShell, observado);
+    this.consultar(pidDoShell, observado);
+    this.relogio ??= setInterval(() => this.consultarTodos(), this.intervaloMs);
+  }
+
+  parar(pidDoShell: number): void {
+    this.observados.delete(pidDoShell);
+    if (this.observados.size === 0) this.desligar();
+  }
+
+  pararTudo(): void {
+    this.observados.clear();
+    this.desligar();
+  }
+
+  private desligar(): void {
+    if (this.relogio) clearInterval(this.relogio);
+    this.relogio = undefined;
+  }
+
+  private consultarTodos(): void {
+    for (const [pid, observado] of [...this.observados]) this.consultar(pid, observado);
+  }
+
+  private consultar(pid: number, observado: Observado): void {
+    let lista: number[];
+    try {
+      lista = this.opcoes.listar(pid);
+    } catch {
+      // Shell saindo ou já morto: sem aviso; depois de algumas falhas seguidas, deixa de observar.
+      if (++observado.falhas >= this.falhasParaDesistir && this.observados.get(pid) === observado) {
+        this.parar(pid);
+        this.opcoes.aoDesistir?.(pid);
+      }
+      return;
+    }
+    observado.falhas = 0;
+    const valor = emExecucao(lista, pid, this.pidProprio);
+    if (valor === observado.valor) return;
+    observado.valor = valor;
+    this.opcoes.avisar(pid, valor);
+  }
+}
+
+export type EventoDoVigia = Record<string, string | number | boolean>;
+
+export interface DependenciasDoControle {
+  /** Espera a data de criação do PID ser conferida; true só se é um shell registrado com data conferida. */
+  conferir(pid: number): Promise<boolean>;
+  /** Cria o observador na primeira vez que alguém é observado; null se o binário da lista do console não carregar. */
+  criarObservador(opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir'>): ObservadorDeDescendentes | null;
+  /** Uma linha de evento para o principal. */
+  avisar(evento: EventoDoVigia): void;
+}
+
+/**
+ * As mensagens `observar` e `desobservar` do vigia. Eventos produzidos:
+ * - `{t:'em-execucao', pid, valor}`: primeiro valor e cada mudança;
+ * - `{t:'desobservado', pid}`: resposta a `desobservar` (sempre, mesmo de PID nunca observado). Quando sai, o vigia não
+ *   está nem volta a ficar anexado àquele console (a consulta é síncrona e o vigia tem uma thread só);
+ * - `{t:'observacao-parou', pid, motivo}`: o vigia deixou de observar sem ninguém pedir (consultas falhando, ou o binário
+ *   não carregou), para o supervisor decidir se pede de novo ou limpa o indicador.
+ */
+export class ControleDeObservacao {
+  /** Pedidos em vigor: um `desobservar` que chega enquanto a data é conferida cancela o pedido. */
+  private readonly pedidos = new Set<number>();
+  private observador: ObservadorDeDescendentes | null | undefined;
+
+  constructor(private readonly dependencias: DependenciasDoControle) {}
+
+  get pedidosEmVigor(): number {
+    return this.pedidos.size;
+  }
+
+  async observar(pidDoShell: number): Promise<void> {
+    this.pedidos.add(pidDoShell);
+    const conferido = await this.dependencias.conferir(pidDoShell);
+    if (!this.pedidos.has(pidDoShell)) return;
+    if (!conferido) {
+      this.pedidos.delete(pidDoShell);
+      return;
+    }
+    const observador = this.obterObservador();
+    if (!observador) {
+      this.pedidos.delete(pidDoShell);
+      this.dependencias.avisar({ t: 'observacao-parou', pid: pidDoShell, motivo: 'lista-indisponivel' });
+      return;
+    }
+    observador.observar(pidDoShell);
+  }
+
+  /** Para de observar. `responder`: confirma com `desobservado` (o supervisor espera isso antes de fechar o console). */
+  desobservar(pid: number, responder: boolean): void {
+    this.pedidos.delete(pid);
+    this.observador?.parar(pid);
+    if (responder) this.dependencias.avisar({ t: 'desobservado', pid });
+  }
+
+  pararTudo(): void {
+    this.pedidos.clear();
+    this.observador?.pararTudo();
+  }
+
+  private obterObservador(): ObservadorDeDescendentes | null {
+    if (this.observador !== undefined) return this.observador;
+    try {
+      this.observador = this.dependencias.criarObservador({
+        avisar: (pid, valor) => this.dependencias.avisar({ t: 'em-execucao', pid, valor }),
+        aoDesistir: (pid) => {
+          this.pedidos.delete(pid);
+          this.dependencias.avisar({ t: 'observacao-parou', pid, motivo: 'consulta-falhou' });
+        },
+      });
+    } catch {
+      this.observador = null;
+    }
+    if (this.observador === null) this.dependencias.avisar({ t: 'falha', motivo: 'lista do console indisponível', alvo: 'observar' });
+    return this.observador;
+  }
+}

@@ -12,6 +12,8 @@ import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/m
 import { registrar, registrarErro, type DadosDeLog } from '../log/log';
 import { montarAmbiente } from './ambiente';
 import type { Terminal } from './entidade';
+import { ObservacaoDosTerminais } from './observacao';
+import { mensagensDeReligar } from './religar-vigia';
 import { resolverShell } from './resolver-shell';
 
 /** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
@@ -47,6 +49,8 @@ interface Registro {
   desde: number;
   fim: Promise<void>;
   concluir: () => void;
+  /** Instante em que o terminal falhou pela queda do processo de terminais (reenviado ao vigia religado, D-116). */
+  caiuComUtilidadeEm?: number;
 }
 
 interface Pendente {
@@ -77,6 +81,9 @@ export class Supervisor {
   private readonly registros = new Map<string, Registro>();
   private readonly pendentes = new Map<string, Pendente>();
   private readonly ouvintes: ((terminal: Terminal) => void)[] = [];
+  private readonly observacao: ObservacaoDosTerminais;
+  /** Última queda do processo de terminais, para um vigia religado logo depois varrer os órfãos dela. */
+  private utilidadeCaida: { pid: number; desde: number; em: number } | undefined;
   private readonly mecanismos: Mecanismos;
   private utilidade: UtilityProcess | undefined;
   private subindoUtilidade: Promise<UtilityProcess> | undefined;
@@ -84,9 +91,21 @@ export class Supervisor {
   private encerrado = false;
   private religacoes: number[] = [];
   private utilidadeDesde = 0;
+  /** PID e limite inferior de criação de cada processo de terminais (o UtilityProcess perde o PID ao sair, e
+   * `utilidadeDesde` já pode ser do processo seguinte quando o `exit` do anterior chega). */
+  private readonly dadosDaUtilidade = new WeakMap<UtilityProcess, { pid: number; desde: number }>();
 
   constructor(private readonly opcoes: OpcoesSupervisor) {
     this.mecanismos = { taskkill: opcoes.mecanismos?.taskkill ?? false, vigia: opcoes.mecanismos?.vigia ?? true };
+    this.observacao = new ObservacaoDosTerminais({
+      enviar: (mensagem) => this.avisarVigia(mensagem),
+      vigiaLigado: () => this.vigia?.stdin?.writable === true,
+      terminal: (id) => {
+        const registro = this.registros.get(id);
+        return registro && { pid: registro.pid, estado: registro.terminal.estado };
+      },
+      log: (codigo) => this.log('erro', codigo),
+    });
   }
 
   /** PID do processo de terminais, se estiver de pé. */
@@ -106,6 +125,19 @@ export class Supervisor {
 
   aoMudar(ouvinte: (terminal: Terminal) => void): void {
     this.ouvintes.push(ouvinte);
+  }
+
+  /** Avisa quando um terminal observado passa a ter (ou deixa de ter) programa rodando no shell. */
+  aoEmExecucao(ouvinte: (terminalId: string, valor: boolean) => void): void {
+    this.observacao.aoEmExecucao(ouvinte);
+  }
+
+  /**
+   * Pede ao vigia para observar se o shell do terminal está rodando algum programa (R-01.9). O primeiro aviso chega logo;
+   * depois, só mudanças, com no máximo 1 s de atraso. Precisa do vigia ligado; terminal sem shell vivo é ignorado.
+   */
+  observar(id: string): void {
+    this.observacao.observar(id);
   }
 
   listar(projetoId: string): Terminal[] {
@@ -210,6 +242,8 @@ export class Supervisor {
     terminal.estado = transicao(terminal.estado, 'pediu-encerrar');
     this.notificar(terminal);
     const pid = registro.pid;
+    // Fechar o pseudoterminal fecha o console; se o vigia estiver anexado a ele nesse instante, o Windows o encerra junto.
+    await this.observacao.antesDeEncerrar(id);
     if (this.mecanismos.taskkill && pid !== undefined) await this.encerrarArvoreDoShell(pid);
     if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
     if (this.mecanismos.vigia && pid !== undefined) this.avisarVigia({ t: 'varrer', pid });
@@ -307,6 +341,9 @@ export class Supervisor {
     utilidade.on('exit', (codigo) => this.aoSairUtilidade(utilidade, codigo));
     await new Promise<void>((resolver) => utilidade.once('spawn', () => resolver()));
     this.utilidade = utilidade;
+    if (utilidade.pid !== undefined) this.dadosDaUtilidade.set(utilidade, { pid: utilidade.pid, desde: this.utilidadeDesde });
+    // Processo de terminais novo de pé: a queda anterior não pode mais ir a um vigia religado (D-116).
+    this.esquecerQueda();
     if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid, desde: this.utilidadeDesde, ate: Date.now() });
     this.log('info', 'terminais.processo-iniciado', { pid: utilidade.pid ?? 0 });
     try {
@@ -331,8 +368,9 @@ export class Supervisor {
     filho.stdin?.on('error', () => undefined);
     createInterface({ input: filho.stdout! }).on('line', (linha) => {
       try {
-        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number };
-        if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
+        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number; pid?: unknown; valor?: unknown };
+        if (evento.t === 'em-execucao' || evento.t === 'desobservado' || evento.t === 'observacao-parou') this.observacao.aoEvento(evento);
+        else if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
         else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { estado: evento.motivo ?? '' });
       } catch {
         // Linha que não é JSON: ignorada.
@@ -341,6 +379,8 @@ export class Supervisor {
     filho.on('error', (erro) => registrarErro('terminais', 'vigia.erro', erro));
     filho.on('exit', (codigo) => {
       if (this.vigia === filho) this.vigia = undefined;
+      // O vigia que caiu já não consulta console nenhum: quem esperava a confirmação segue.
+      this.observacao.vigiaCaiu();
       this.log(this.encerrado ? 'info' : 'erro', 'vigia.saiu', { estado: String(codigo ?? -1) });
       if (!this.encerrado && this.vigia === undefined) this.religarVigia();
     });
@@ -358,11 +398,19 @@ export class Supervisor {
     }
     this.religacoes.push(agora);
     this.garantirVigia();
-    if (this.utilidade?.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: this.utilidade.pid, desde: this.utilidadeDesde, ate: Date.now() });
-    for (const registro of this.registros.values()) {
-      const vivo = registro.terminal.estado === 'vivo' || registro.terminal.estado === 'encerrando';
-      if (vivo && registro.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'shell', pid: registro.pid, desde: registro.desde, ate: Date.now() });
-    }
+    const mensagens = mensagensDeReligar({
+      agora: Date.now(),
+      ...(this.utilidade?.pid !== undefined ? { utilidade: { pid: this.utilidade.pid, desde: this.utilidadeDesde } } : {}),
+      ...(this.utilidadeCaida ? { utilidadeCaida: this.utilidadeCaida } : {}),
+      shells: [...this.registros.values()].map((registro) => ({
+        ...(registro.pid !== undefined ? { pid: registro.pid } : {}),
+        desde: registro.desde,
+        estado: registro.terminal.estado,
+        ...(registro.caiuComUtilidadeEm !== undefined ? { caiuComUtilidadeEm: registro.caiuComUtilidadeEm } : {}),
+      })),
+    });
+    for (const mensagem of mensagens) this.avisarVigia(mensagem);
+    this.observacao.reenviar();
     this.log('info', 'vigia.religado');
   }
 
@@ -410,6 +458,7 @@ export class Supervisor {
       terminal.estado = transicao(terminal.estado, 'saiu');
       terminal.codigoSaida = resposta.codigo;
       if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
+      this.observacao.aoTerminalSair(terminal.id);
       this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
       this.notificar(terminal);
       registro.concluir();
@@ -424,13 +473,24 @@ export class Supervisor {
     acao(pendente);
   }
 
+  private esquecerQueda(): void {
+    this.utilidadeCaida = undefined;
+    for (const registro of this.registros.values()) delete registro.caiuComUtilidadeEm;
+  }
+
   /** O processo de terminais morreu: todo terminal que dependia dele falha. O vigia cuida das árvores. */
   private aoSairUtilidade(utilidade: UtilityProcess, codigo: number | undefined): void {
     if (this.utilidade === utilidade) this.utilidade = undefined;
     this.log('info', 'terminais.processo-saiu', { estado: String(codigo ?? -1) });
+    this.observacao.esquecerTudo();
+    const agora = Date.now();
+    const caido = this.dadosDaUtilidade.get(utilidade);
+    if (caido) this.utilidadeCaida = { ...caido, em: agora };
     for (const registro of this.registros.values()) {
       const { terminal } = registro;
       if (terminal.estado === 'encerrado' || terminal.estado === 'falha') continue;
+      // Se o vigia morrer na mesma queda e for religado, este shell é reenviado a ele com a data original.
+      if (registro.pid !== undefined) registro.caiuComUtilidadeEm = agora;
       terminal.estado = transicao(terminal.estado, 'falhou');
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error('o processo de terminais caiu')));

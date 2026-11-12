@@ -213,3 +213,79 @@ export function fecharApp(): void {
 export async function limpar(): Promise<void> {
   if (supervisor) await supervisor.encerrarTudo();
 }
+
+const emExecucao = new Map<string, { valor: boolean; em: number }[]>();
+let ouvindoEmExecucao = false;
+
+/** Passa a observar o terminal: o vigia avisa quando o console do shell ganha ou perde outro processo. */
+export function observar(id: string): void {
+  if (!ouvindoEmExecucao) {
+    ouvindoEmExecucao = true;
+    atual().aoEmExecucao((terminalId, valor) => {
+      const lista = emExecucao.get(terminalId) ?? [];
+      lista.push({ valor, em: Date.now() });
+      emExecucao.set(terminalId, lista);
+    });
+  }
+  atual().observar(id);
+}
+
+/** Valores de "em execução" avisados para o terminal, na ordem, com o instante (ms) em que chegaram. */
+export function historicoEmExecucao(id: string): { valor: boolean; em: number }[] {
+  return emExecucao.get(id) ?? [];
+}
+
+/** Espera o próximo aviso com `valor` depois de `apos` (instante, ms). Devolve o instante em que chegou, ou null no prazo. */
+export async function esperarEmExecucao(id: string, valor: boolean, apos: number, prazoMs: number): Promise<number | null> {
+  const limite = Date.now() + prazoMs;
+  while (Date.now() < limite) {
+    const achado = (emExecucao.get(id) ?? []).find((aviso) => aviso.valor === valor && aviso.em >= apos);
+    if (achado) return achado.em;
+    await dormir(10);
+  }
+  return null;
+}
+
+/** Cria `quantos` terminais (sem porta de interface) e devolve os ids. */
+export async function criarVarios(quantos: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < quantos; i++) ids.push((await criar({ args: ['-NoProfile', '-NoLogo'], conceder: false })).id);
+  return ids;
+}
+
+/**
+ * Prova de estabilidade pelo caminho real: `ciclos` vezes, cria `porCiclo` terminais observados, põe um programa rodando
+ * em metade deles e encerra todos (o pseudoterminal fecha o console enquanto o vigia o consulta a cada segundo).
+ * Devolve os PIDs do vigia vistos a cada ciclo (precisa ser um só) e quantos avisos de "em execução" chegaram.
+ */
+export async function ciclosDeEncerrar(ciclos: number, porCiclo: number, programa: string): Promise<{ vigias: number[]; avisos: number; semPrimeiroAviso: number }> {
+  const vigias = new Set<number>();
+  const todos: string[] = [];
+  let semPrimeiroAviso = 0;
+  for (let ciclo = 0; ciclo < ciclos; ciclo++) {
+    const ids = await criarVarios(porCiclo);
+    todos.push(...ids);
+    for (const id of ids) observar(id);
+    // O primeiro aviso de cada terminal prova que o vigia já está consultando aquele console (anexando a cada segundo):
+    // só a partir daí o encerramento exercita o risco. Sem isso, o desobservar cancelaria o pedido ainda na conferência.
+    for (const id of ids) {
+      const limite = Date.now() + 15_000;
+      while (historicoEmExecucao(id).length === 0 && Date.now() < limite) await dormir(10);
+      if (historicoEmExecucao(id).length === 0) semPrimeiroAviso++;
+    }
+    ids.forEach((id, i) => {
+      if (i % 2 === 0) escrever(id, `${programa}\r`);
+    });
+    // Espera variada: o encerramento cai em pontos diferentes do ciclo de 1 s de consulta.
+    await dormir(300 + ((ciclo * 137) % 900));
+    await Promise.all(ids.map((id) => encerrar(id)));
+    const vigia = atual().pidVigia;
+    if (vigia !== undefined) vigias.add(vigia);
+  }
+  // Só os avisos dos terminais destes ciclos (cada um tem pelo menos o primeiro).
+  return { vigias: [...vigias], avisos: todos.reduce((soma, id) => soma + historicoEmExecucao(id).length, 0), semPrimeiroAviso };
+}
+
+export function instante(): number {
+  return Date.now();
+}
