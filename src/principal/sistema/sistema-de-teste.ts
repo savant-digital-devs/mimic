@@ -1,6 +1,6 @@
-// Substituto do Sistema para o artefato de teste: nada de diálogo, Explorer nem navegador de verdade. Só é importado sob
-// `if (__MIMIC_TESTE__)` e some do build de uso diário (conferido por testes/artefato-diario/sem-substitutos.test.ts, que
-// procura ORIGEM_DO_SUBSTITUTO no código empacotado).
+// Substituto do Sistema para o artefato de teste: nada de diálogo, Explorer nem navegador de verdade. É usado só no ramo
+// `__MIMIC_TESTE__` do index.ts (o import é estático; quem o tira do build de uso diário é o tree-shaking, conferido por
+// testes/artefato-diario/sem-substitutos.test.ts, que procura ORIGEM_DO_SUBSTITUTO no código empacotado).
 import type { BrowserWindow } from 'electron';
 import { registrar } from '../log/log';
 import { criarSistema, type Sistema } from './sistema';

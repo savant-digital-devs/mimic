@@ -61,6 +61,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
   supervisor.instalarEncerramento(app);
   // O detalhe das falhas de disco (só o código do contrato e o errno) vai para o log; a interface nunca o vê.
   aoFalharDeDisco(({ codigo, errno }) => registrar({ nivel: 'erro', origem: 'arquivos', codigo: 'arquivos.falha_de_disco', dados: { estado: `${codigo} ${errno}` } }));
+  // Ponto único de pasta, Explorer e link. No artefato de teste é o substituto (sem diálogo, Explorer nem navegador),
+  // e o controle dele é entregue aos canais de teste (teste.sistema*).
+  const janelaAtual = (): BrowserWindow | null => BrowserWindow.getAllWindows()[0] ?? null;
+  const sistemaDeTeste = __MIMIC_TESTE__ ? criarSistemaDeTeste(janelaAtual) : undefined;
+  const sistema = sistemaDeTeste?.sistema ?? criarSistema(janelaAtual);
+  // Os canais da casca (tarefas seguintes da fatia 03) consomem o `sistema`.
+  void sistema;
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
     supervisor,
@@ -70,12 +77,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     // A tabela de projetos de teste só é lida no artefato de teste.
     projetosDeTeste: __MIMIC_TESTE__ ? lerProjetosDeTeste(process.env) : new Map(),
+    controleDoSistema: sistemaDeTeste?.controle,
   });
-  // Ponto único de pasta, Explorer e link. No artefato de teste é o substituto (sem diálogo, Explorer nem navegador).
-  const janelaAtual = (): BrowserWindow | null => BrowserWindow.getAllWindows()[0] ?? null;
-  const sistema = __MIMIC_TESTE__ ? criarSistemaDeTeste(janelaAtual).sistema : criarSistema(janelaAtual);
-  // Os canais da casca (tarefas seguintes da fatia 03) consomem o `sistema`.
-  void sistema;
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
 });

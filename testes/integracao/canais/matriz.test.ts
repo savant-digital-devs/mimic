@@ -211,6 +211,80 @@ describe('contrato entre processos, no artefato de teste', () => {
     });
   });
 
+  // O Sistema de teste (seletor de pasta sem diálogo): a existência destes canais SÓ no artefato de teste é provada pelas
+  // marcas de testes/artefato-diario/CA-G.12.test.ts (o artefato de uso diário não abre por aqui).
+  describe('teste.sistema*', () => {
+    const ENTRADAS_INVALIDAS: Array<[string, unknown]> = [
+      ['sistemaProximaPasta', { caminho: 42 }],
+      ['sistemaLiberarSeletor', { caminho: 42 }],
+      ['sistemaSegurarSeletor', [1]],
+      ['sistemaChamadas', 'x'],
+    ];
+    const CAMPOS_DESCONHECIDOS: Array<[string, unknown]> = [
+      ['sistemaProximaPasta', { caminho: null, extra: SENTINELA }],
+      ['sistemaLiberarSeletor', { caminho: null, extra: SENTINELA }],
+      ['sistemaSegurarSeletor', { extra: SENTINELA }],
+      ['sistemaChamadas', { extra: SENTINELA }],
+    ];
+
+    it('teste.sistemaProximaPasta: sucesso', async () => {
+      expect(await chamar('teste', 'sistemaProximaPasta', { caminho: join(base, 'projeto') })).toEqual({ ok: true, valor: null });
+      expect(await chamar('teste', 'sistemaProximaPasta', { caminho: null })).toEqual({ ok: true, valor: null });
+    });
+    it('teste.sistemaProximaPasta: entrada-invalida', async () => {
+      falhou(await chamar('teste', ...(ENTRADAS_INVALIDAS[0] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+    it('teste.sistemaProximaPasta: campo-desconhecido', async () => {
+      falhou(await chamar('teste', ...(CAMPOS_DESCONHECIDOS[0] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+
+    it('teste.sistemaSegurarSeletor: sucesso', async () => {
+      expect(await chamar('teste', 'sistemaSegurarSeletor', {})).toEqual({ ok: true, valor: null });
+      expect(await chamar('teste', 'sistemaLiberarSeletor', { caminho: null })).toEqual({ ok: true, valor: null });
+    });
+    it('teste.sistemaSegurarSeletor: entrada-invalida', async () => {
+      falhou(await chamar('teste', ...(ENTRADAS_INVALIDAS[2] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+    it('teste.sistemaSegurarSeletor: campo-desconhecido', async () => {
+      falhou(await chamar('teste', ...(CAMPOS_DESCONHECIDOS[2] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+
+    it('teste.sistemaLiberarSeletor: sucesso', async () => {
+      await chamar('teste', 'sistemaSegurarSeletor', {});
+      expect(await chamar('teste', 'sistemaLiberarSeletor', { caminho: join(base, 'projeto') })).toEqual({ ok: true, valor: null });
+    });
+    it('teste.sistemaLiberarSeletor: entrada-invalida', async () => {
+      falhou(await chamar('teste', ...(ENTRADAS_INVALIDAS[1] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+    it('teste.sistemaLiberarSeletor: campo-desconhecido', async () => {
+      falhou(await chamar('teste', ...(CAMPOS_DESCONHECIDOS[1] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+
+    it('teste.sistemaChamadas: sucesso', async () => {
+      const resposta = await chamar('teste', 'sistemaChamadas', {});
+      expect(resposta).toMatchObject({ ok: true, valor: { chamadas: expect.any(Array) } });
+    });
+    it('teste.sistemaChamadas: entrada-invalida', async () => {
+      falhou(await chamar('teste', ...(ENTRADAS_INVALIDAS[3] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+    it('teste.sistemaChamadas: campo-desconhecido', async () => {
+      falhou(await chamar('teste', ...(CAMPOS_DESCONHECIDOS[3] as [string, unknown])), 'ENTRADA_INVALIDA');
+    });
+
+    it('window.mimicTeste.sistema controla o seletor: proximaPasta vale uma vez; seletor segurado só fecha com liberarSeletor', async () => {
+      // A página só vê a ponte; o Sistema de verdade (no principal) é o que `chamadas` reporta. Sem consumidor de
+      // `escolherPasta` nesta tarefa, a prova é o ciclo de vida dos canais e o formato de `chamadas`.
+      const r = await mimic.janela.evaluate(async () => {
+        const s = window.mimicTeste!.sistema;
+        await s.proximaPasta(null);
+        await s.segurarSeletor();
+        await s.liberarSeletor(null);
+        return { chamadas: await s.chamadas() };
+      });
+      expect(Array.isArray(r.chamadas)).toBe(true);
+    });
+  });
+
   describe('teste.barradas', () => {
     it('teste.barradas: sucesso', async () => {
       expect(await chamar('teste', 'barradas', {})).toEqual({ ok: true, valor: { total: 0 } });

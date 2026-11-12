@@ -7,6 +7,12 @@ import { definirCanal } from './definir';
 
 const identificador = z.string().min(1).max(128);
 
+const SEM_PROJETO_NEM_ARQUIVO = {
+  'projeto-inexistente': 'não recebe projeto',
+  'fora-do-projeto': 'não toca arquivos',
+  'recurso-inexistente': 'não recebe identificador de recurso',
+} as const;
+
 let definidos: ReturnType<typeof definir> | undefined;
 
 function definir() {
@@ -32,6 +38,26 @@ function definir() {
         'projeto-inexistente': 'enquanto não há cadastro de projetos, todos os terminais são do projeto provisório',
         'fora-do-projeto': 'não toca arquivos',
       },
+    }),
+    /** Define o que o próximo seletor de pasta devolve (uma vez); `null` cancela. Quem escolhe a pasta é o teste, nunca um diálogo. */
+    sistemaProximaPasta: definirCanal('teste.sistemaProximaPasta', z.strictObject({ caminho: z.string().min(1).max(4096).nullable() }), z.null(), {
+      casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+      naoSeAplica: SEM_PROJETO_NEM_ARQUIVO,
+    }),
+    /** O próximo seletor abre e fica aberto até `sistemaLiberarSeletor` (prova o seletor único). */
+    sistemaSegurarSeletor: definirCanal('teste.sistemaSegurarSeletor', z.strictObject({}), z.null(), {
+      casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+      naoSeAplica: SEM_PROJETO_NEM_ARQUIVO,
+    }),
+    /** Fecha o seletor segurado com este caminho (ou `null`, cancelado). */
+    sistemaLiberarSeletor: definirCanal('teste.sistemaLiberarSeletor', z.strictObject({ caminho: z.string().min(1).max(4096).nullable() }), z.null(), {
+      casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+      naoSeAplica: SEM_PROJETO_NEM_ARQUIVO,
+    }),
+    /** O que o Sistema de teste recebeu: seletores abertos, pastas mostradas e links abertos, na ordem. */
+    sistemaChamadas: definirCanal('teste.sistemaChamadas', z.strictObject({}), z.strictObject({ chamadas: z.array(z.strictObject({ acao: z.string().max(64), valor: z.string().max(4096) })).max(10_000) }), {
+      casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+      naoSeAplica: SEM_PROJETO_NEM_ARQUIVO,
     }),
     barradas: definirCanal('teste.barradas', z.strictObject({}), z.strictObject({ total: z.number().int().min(0) }), {
       casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
