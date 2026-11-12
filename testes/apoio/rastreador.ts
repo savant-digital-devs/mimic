@@ -3,14 +3,15 @@ import { resolve } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
 import { contraste } from '../../src/compartilhado/estilo/tokens';
 import { abrirMimic, type MimicAberto } from './abrir-mimic';
+import { contaComoEfeito, type MudancaResumida } from './efeito';
 import { metricasDoViewport, tamanhoDoRastreio } from './viewport';
 
 // Rastreador de telas (00-indice.md, "Fechamento de cada fatia", passo 2; plano 03, tarefa 3). Para cada estado e cada largura:
 // põe a área de conteúdo no tamanho (800 × 500, 1280 × 800, 1920 × 1080, emulado por CDP, independente da tela), monta o estado (recarrega e chama `preparar`, ou reabre o Mimic
 // quando o estado pede), roda o axe e as conferências de tela, e aciona cada elemento interativo: passa o mouse, foca pelo
 // teclado e aciona (clique, tecla ou escolha), registrando se houve efeito (mudança no DOM, no foco, no valor ou chamada à API
-// de sistema do substituto). Mudanças no terminal, em regiões vivas e nos nós que já mudavam sozinhos numa linha de base ociosa
-// medida antes de acionar não contam; "foco saiu" só conta se o foco estava no elemento. Depois de cada acionamento que mudou o estado, monta o estado de novo. Durante o rastreio, o
+// de sistema do substituto). Mudanças no terminal e nos nós que já mudavam sozinhos numa linha de base ociosa medida antes de
+// acionar não contam; em região viva só conta conteúdo novo (contaComoEfeito, testes/apoio/efeito.ts); "foco saiu" só conta se o foco estava no elemento. Depois de cada acionamento que mudou o estado, monta o estado de novo. Durante o rastreio, o
 // seletor de pasta substituto (quando existe) devolve null. Contraste que o axe não decide é calculado por `contraste` do
 // compartilhado, nunca com cor literal daqui.
 
@@ -94,8 +95,8 @@ interface ApoioNaPagina {
   observar(): void;
   /** Encerra a observação ociosa e guarda os nós que mudaram sozinhos (não contam como efeito depois). */
   linhaDeBase(): void;
-  /** Encerra a observação e conta as mudanças que valem como efeito. */
-  mutacoes(): number;
+  /** Encerra a observação e devolve as mudanças resumidas (a decisão é de `contaComoEfeito`, fora da página). */
+  mutacoes(): MudancaResumida[];
 }
 type JanelaComApoio = { __rastreador?: ApoioNaPagina; axe?: { run(contexto: unknown, opcoes: unknown): Promise<ResultadoDoAxe> } };
 interface NoDoAxe {
@@ -151,14 +152,20 @@ function instalarApoio(seletor: string): void {
     const computado = getComputedStyle(el);
     return PROPRIEDADES.map((p) => computado.getPropertyValue(p)).join('|');
   };
-  // Mudanças que não são efeito de acionamento: dentro do terminal (cursor, saída) e de regiões vivas (avisos, contadores), e as
-  // dos nós que já mudavam sozinhos na linha de base ociosa (relógio, indicador animado).
-  const VIVAS = '.xterm, [aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"], [role="marquee"], [role="progressbar"]';
+  // Cada mudança vai resumida para o rastreador, que decide por `contaComoEfeito` (testes/apoio/efeito.ts). `ruido` guarda os
+  // alvos que já mudavam sozinhos na linha de base ociosa (relógio, indicador animado).
+  const VIVAS = '[aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"], [role="marquee"], [role="progressbar"]';
   const ruido = new WeakSet<Node>();
-  const ignorada = (registro: MutationRecord): boolean => {
+  const resumir = (registro: MutationRecord) => {
     const alvo = registro.target;
     const elemento = alvo instanceof Element ? alvo : alvo.parentElement;
-    return ruido.has(alvo) || (elemento !== null && elemento.closest(VIVAS) !== null);
+    return {
+      tipo: registro.type,
+      noTerminal: elemento !== null && elemento.closest('.xterm') !== null,
+      emRegiaoViva: elemento !== null && elemento.closest(VIVAS) !== null,
+      naLinhaDeBase: ruido.has(alvo),
+      acrescentouTexto: [...registro.addedNodes].some((no) => (no.textContent ?? '').trim() !== ''),
+    };
   };
   let registros: MutationRecord[] = [];
   let observador: MutationObserver | null = null;
@@ -182,7 +189,7 @@ function instalarApoio(seletor: string): void {
     linhaDeBase() {
       for (const registro of parar()) ruido.add(registro.target);
     },
-    mutacoes: () => parar().filter((registro) => !ignorada(registro)).length,
+    mutacoes: () => parar().map(resumir),
   };
 }
 
@@ -405,23 +412,25 @@ async function acionarCadaElemento(paginaAtual: () => Page, acusar: (tipo: TipoD
 
     let teveEfeito: boolean;
     try {
-      teveEfeito = await pagina.evaluate(
+      const depois = await pagina.evaluate(
         ({ i, valor, chamadas, endereco, focoNoElemento }) => {
           const apoio = (window as unknown as JanelaComApoio).__rastreador;
           // Página nova (navegou ou recarregou): o apoio sumiu, o que já é efeito.
-          if (!apoio || location.href !== endereco) return true;
+          if (!apoio || location.href !== endereco) return { efeitoDireto: true, mudancas: [] };
           const el = apoio.interativos()[i];
+          const mudancas = apoio.mutacoes();
           // O elemento sumiu ou deixou de ser acionável: efeito.
-          if (!el) return true;
+          if (!el) return { efeitoDireto: true, mudancas };
           const sistema = (window as unknown as { mimicTeste?: { sistema?: { chamadas?: () => unknown[] } } }).mimicTeste?.sistema;
           const ativo = document.activeElement;
           // "Foco saiu" só conta se o foco estava no elemento antes de acionar.
           const focoSaiu = focoNoElemento && (ativo === null || (ativo !== el && !el.contains(ativo)));
-          const valorMudou = el !== undefined && ((el as HTMLInputElement).value ?? el.textContent) !== valor;
-          return apoio.mutacoes() > 0 || focoSaiu || valorMudou || (sistema?.chamadas?.().length ?? 0) !== chamadas;
+          const valorMudou = ((el as HTMLInputElement).value ?? el.textContent) !== valor;
+          return { efeitoDireto: focoSaiu || valorMudou || (sistema?.chamadas?.().length ?? 0) !== chamadas, mudancas };
         },
         { i: indice, ...antes },
       );
+      teveEfeito = depois.efeitoDireto || depois.mudancas.some(contaComoEfeito);
     } catch {
       teveEfeito = true; // o contexto da página foi destruído pela ação: efeito
     }

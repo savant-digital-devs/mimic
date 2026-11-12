@@ -20,13 +20,16 @@ test('rastreador: na página com defeitos acusa os seis em 800 px e, em 1280 px,
       `${largura} axe list: #lista-errada`,
       `${largura} erro-de-console defeito plantado: erro de console`,
       `${largura} sem-efeito button#morto "Não faz nada"`,
+      // Só mexe no aria-live que já pulsava na linha de base: não é efeito. O "Avisar" (aviso novo em role=status) é, e não aparece.
+      `${largura} sem-efeito button#pulsar "Pulsar"`,
       `${largura} sem-nome input#sem-rotulo`,
       `${largura} texto-cortado p#cortado "Um texto comprido demais para caber aqui"`,
     ];
     expect(resumo(achados)).toEqual([...esperados(800), '800 rolagem-horizontal documento', ...esperados(1280)].sort());
     expect(achados.every((a) => a.estado === 'defeitos')).toBe(true);
-    // Uma montagem por largura e outra depois de cada acionamento que mudou o estado (o botão que conta e os dois campos).
-    expect(montagens).toBe(2 * (1 + 3));
+    // Uma montagem por largura e outra depois de cada acionamento que mudou o estado (o botão que conta, o que avisa em
+    // role=status e os dois campos).
+    expect(montagens).toBe(2 * (1 + 4));
   } finally {
     await pagina.fechar();
   }
