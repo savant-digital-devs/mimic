@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lerLog, tituloDaJanela } from '../../scripts/apoio/abrir-copia.mjs';
 import { hashDaPasta } from '../../scripts/apoio/hash.mjs';
 import { lerIco } from '../../scripts/apoio/ico.mjs';
+import { distanciaDeCor, medirIconeDaJanela } from '../../scripts/apoio/icone-da-janela.mjs';
 import { estadoSmartAppControl, eventosDeBloqueioDesde, eventosParaPasta } from '../../scripts/apoio/integridade.mjs';
 import { instalar, lerAtalho, NOME_CONFIGURACAO_DE_TESTE } from '../../scripts/instalar.mjs';
 import { artefatoEmpacotado } from '../apoio/artefato-empacotado';
@@ -94,6 +95,19 @@ describe('CA-G.11: entrega pelo atalho com o Smart App Control ligado', () => {
     expect(typeof nativos?.nodePty).toBe('string');
     expect(typeof nativos?.parcelWatcher).toBe('string');
     expect(lerLog(dados).filter((linha) => linha.nivel === 'erro')).toEqual([]);
+
+    // Ícone da janela (o que o Windows associa a ela): é o do Mimic e não o do executável (o do Electron).
+    const arquivoIco = join(destino, 'mimic.ico');
+    let medidas: ReturnType<typeof medirIconeDaJanela> | undefined;
+    for (let tentativa = 0; tentativa < 20 && !medidas?.grande; tentativa += 1) {
+      medidas = pidsDaPasta(destino).map((pid) => medirIconeDaJanela(pid, arquivoIco, instalada.executavel)).find((m) => m.janela);
+      if (!medidas?.grande) await esperar(1000);
+    }
+    expect(medidas?.grande, 'a janela precisa ter ícone grande definido').toBeTruthy();
+    const doMimic = distanciaDeCor(medidas?.grande as number[], medidas?.mimic as number[]);
+    const doExecutavel = distanciaDeCor(medidas?.grande as number[], medidas?.executavel as number[]);
+    expect(doMimic).toBeLessThan(4);
+    expect(doMimic).toBeLessThan(doExecutavel / 2);
 
     for (const pid of pidsDaPasta(destino)) spawnSync('taskkill', ['/PID', String(pid), '/T']);
     await esperar(4000);

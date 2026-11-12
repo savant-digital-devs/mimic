@@ -958,7 +958,7 @@ Decisão: a prova foi feita (`node scripts/prova-empacotamento.mjs <A|B|C|D>`, r
 Alternativas descartadas: adotar C ou D por conta própria → perde as travas e o ícone na barra de tarefas (D-054, D-091), que o critério reserva ao dono do produto; desligar o Smart App Control ou pedir exceção → fora de cogitação (D-044); assinar o executável → sem certificado.
 Consequências: `npm run empacotar` exige `--variante` ou `MIMIC_VARIANTE` enquanto nada for adotado; as etapas "empacotar" e "artefato de uso diário" de `npm run verificar` só rodam com `MIMIC_VARIANTE`. O Eduardo decide entre C, D ou outra saída (por exemplo, uma variante A que não mude o hash a cada commit exigiria desligar a integridade do asar, o que o critério não admite). `npm run instalar` foi implementado e testado só em pasta temporária; a instalação padrão não foi rodada.
 Custo de reverter: baixo.
-Status: pendente do dono
+Status: resolvida pela decisão seguinte (D-098)
 
 ## D-097 — Entrega da v1 em partes, do mais simples ao maior, com a inteligência de linguagem por último
 Data: 2026-11-11

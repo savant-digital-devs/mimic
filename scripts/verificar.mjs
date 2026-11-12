@@ -77,13 +77,6 @@ function gravarVerificado() {
   return true;
 }
 
-/** Sem variante adotada (D-096), as etapas do artefato empacotado só rodam com MIMIC_VARIANTE=A|B|C|D. */
-const comVariante = (etapa) => () => {
-  if (process.env.MIMIC_VARIANTE) return etapa();
-  console.log('etapa indisponível: nenhuma variante de empacotamento adotada (D-096); defina MIMIC_VARIANTE para rodá-la');
-  return true;
-};
-
 const vitest = (projeto, extras = []) => () =>
   rodar(node, [
     bin('vitest/vitest.mjs'),
@@ -104,10 +97,10 @@ const etapas = [
   { nome: 'licenças', executar: () => npmRun('licencas') },
   { nome: 'unitário', executar: vitest('unitario', entrega ? ['--sequence.shuffle'] : []) },
   { nome: 'build dos dois artefatos', executar: () => npmRun('build') },
-  { nome: 'empacotar', executar: comVariante(() => npmRun('empacotar')) },
+  { nome: 'empacotar', executar: () => npmRun('empacotar') },
   { nome: 'integração', executar: vitest('integracao', entrega ? ['--sequence.shuffle'] : []) },
   { nome: 'ponta a ponta', executar: playwright() },
-  { nome: 'artefato de uso diário', executar: comVariante(vitest('artefato-diario')) },
+  { nome: 'artefato de uso diário', executar: vitest('artefato-diario') },
   { nome: 'testes pulados', executar: conferirPulados },
   ...(entrega
     ? GRUPOS_REPETIDOS.map((grupo) => ({

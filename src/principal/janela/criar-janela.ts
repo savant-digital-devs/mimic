@@ -1,9 +1,12 @@
 import { join } from 'node:path';
-import { BrowserWindow, Menu } from 'electron';
+import { BrowserWindow, Menu, nativeImage } from 'electron';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
 const ferramentasDeDesenvolvimento = __MIMIC_TESTE__ || __MIMIC_DEV__;
+
+/** Ícone do aplicativo (D-073), copiado para recursos/ ao lado do build pelo script de build. */
+const CAMINHO_DO_ICONE = join(__dirname, '../recursos/mimic.ico');
 
 export const RAIZ_DA_INTERFACE = join(__dirname, '../interface');
 
@@ -15,7 +18,9 @@ export function criarJanela(): BrowserWindow {
       : null,
   );
 
+  const icone = nativeImage.createFromPath(CAMINHO_DO_ICONE);
   const janela = new BrowserWindow({
+    ...(icone.isEmpty() ? {} : { icon: icone }),
     width: 1280,
     height: 800,
     minWidth: 800,

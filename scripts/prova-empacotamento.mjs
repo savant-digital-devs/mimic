@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { _electron as electron } from '@playwright/test';
 import { abrirCopia } from './apoio/abrir-copia.mjs';
 import { estadoSmartAppControl, eventosDeBloqueioDesde, eventosParaPasta } from './apoio/integridade.mjs';
-import { empacotar } from './empacotar.mjs';
+import { empacotarVariante as empacotar } from './apoio/variantes-da-prova.mjs';
 
 const variante = process.argv[2];
 const posicao = process.argv.indexOf('--aberturas');
