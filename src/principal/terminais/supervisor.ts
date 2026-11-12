@@ -1,0 +1,363 @@
+// Supervisor de terminais, no processo principal. Só ele cria e encerra terminais (R-05.15): a interface nunca
+// fala com o processo de terminais para isso. Cuida do ciclo de vida do processo de terminais (utilityProcess), do
+// vigia (processo auxiliar que encerra árvores de shell órfãs) e do estado de cada terminal.
+// Nada aqui registra conteúdo de terminal nem variáveis de ambiente.
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { MessageChannelMain, utilityProcess, type App, type MessagePortMain, type UtilityProcess } from 'electron';
+import { transicao } from '../../terminais/maquina-estados';
+import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
+import { registrar } from '../arquivos/registro-minimo';
+import { montarAmbiente } from './ambiente';
+import type { Terminal } from './entidade';
+import { resolverShell } from './resolver-shell';
+
+/** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
+export interface Mecanismos {
+  /** (b) `taskkill /T /F` no shell, feito pelo principal, antes de fechar o pseudoterminal. */
+  taskkill: boolean;
+  /** (c) vigia: processo auxiliar que varre a árvore do shell e age se o principal ou o processo de terminais morrer. */
+  vigia: boolean;
+}
+
+export interface OpcoesSupervisor {
+  /** Pasta de dados do Mimic (onde fica o log). */
+  pastaDados: string;
+  /** Pasta de trabalho do projeto; vem do cadastro de projetos, nunca da interface. */
+  pastaDoProjeto(projetoId: string): string;
+  /** Todas as pastas de projeto abertas: o resolvedor de shell não executa nada que esteja dentro delas. */
+  pastasDeProjeto(): string[];
+  /** Arquivo do processo de terminais. Padrão: terminais.cjs ao lado do principal. */
+  caminhoTerminais?: string;
+  /** Arquivo do vigia. Padrão: vigia.cjs ao lado do principal. */
+  caminhoVigia?: string;
+  /** Padrão: process.env. */
+  ambienteBase?: NodeJS.ProcessEnv;
+  mecanismos?: Partial<Mecanismos>;
+}
+
+interface Registro {
+  terminal: Terminal;
+  pid?: number;
+  fim: Promise<void>;
+  concluir: () => void;
+}
+
+interface Pendente {
+  resolver: (terminal: Terminal) => void;
+  rejeitar: (erro: Error) => void;
+  limite: NodeJS.Timeout;
+}
+
+const PRAZO_DE_INICIO_MS = 30_000;
+const PRAZO_DE_ENCERRAMENTO_MS = 10_000;
+const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+const TASKKILL = join(SISTEMA, 'taskkill.exe');
+
+function copia(terminal: Terminal): Terminal {
+  return { ...terminal, comando: { ...terminal.comando, args: [...terminal.comando.args] }, envAdicional: { ...terminal.envAdicional }, metadados: { ...terminal.metadados } };
+}
+
+function valorDe(env: NodeJS.ProcessEnv, nome: string): string {
+  const chave = Object.keys(env).find((candidata) => candidata.toUpperCase() === nome);
+  return (chave && env[chave]) || '';
+}
+
+export class Supervisor {
+  private readonly registros = new Map<string, Registro>();
+  private readonly pendentes = new Map<string, Pendente>();
+  private readonly ouvintes: ((terminal: Terminal) => void)[] = [];
+  private readonly mecanismos: Mecanismos;
+  private utilidade: UtilityProcess | undefined;
+  private subindoUtilidade: Promise<UtilityProcess> | undefined;
+  private vigia: ChildProcess | undefined;
+
+  constructor(private readonly opcoes: OpcoesSupervisor) {
+    this.mecanismos = { taskkill: opcoes.mecanismos?.taskkill ?? false, vigia: opcoes.mecanismos?.vigia ?? true };
+  }
+
+  /** PID do processo de terminais, se estiver de pé. */
+  get pidTerminais(): number | undefined {
+    return this.utilidade?.pid;
+  }
+
+  /** PID do vigia, se estiver de pé. */
+  get pidVigia(): number | undefined {
+    return this.vigia?.pid;
+  }
+
+  /** PID de cada shell que já iniciou (diagnóstico e testes; o PID nunca vai para a interface). */
+  pidsDosShells(): { id: string; pid: number }[] {
+    return [...this.registros.entries()].flatMap(([id, registro]) => (registro.pid === undefined ? [] : [{ id, pid: registro.pid }]));
+  }
+
+  aoMudar(ouvinte: (terminal: Terminal) => void): void {
+    this.ouvintes.push(ouvinte);
+  }
+
+  listar(projetoId: string): Terminal[] {
+    return [...this.registros.values()].filter((r) => r.terminal.projetoId === projetoId).map((r) => copia(r.terminal));
+  }
+
+  /** Cria um terminal de shell na pasta do projeto. Resolve quando o shell está vivo; rejeita se não subir. */
+  async criar(projetoId: string, opcoes: { args?: string[] } = {}): Promise<Terminal> {
+    const base = this.opcoes.ambienteBase ?? process.env;
+    const shell = await resolverShell(valorDe(base, 'PATH'), this.opcoes.pastasDeProjeto());
+    const pasta = this.opcoes.pastaDoProjeto(projetoId);
+    const args = opcoes.args ?? ['-NoLogo'];
+    const id = randomUUID();
+    const envAdicional = { TERM_PROGRAM: 'Mimic', COLORTERM: 'truecolor' };
+    const terminal: Terminal = {
+      id,
+      projetoId,
+      tipo: 'shell',
+      comando: { caminho: shell.caminho, args },
+      envAdicional,
+      metadados: { shell: shell.nome },
+      estado: 'iniciando',
+    };
+    let concluir: () => void = () => undefined;
+    const fim = new Promise<void>((resolver) => (concluir = resolver));
+    this.registros.set(id, { terminal, fim, concluir });
+
+    const utilidade = await this.garantirUtilidade();
+    const iniciado = new Promise<Terminal>((resolver, rejeitar) => {
+      const limite = setTimeout(() => {
+        this.pendentes.delete(id);
+        rejeitar(new Error('o terminal não iniciou a tempo'));
+      }, PRAZO_DE_INICIO_MS);
+      this.pendentes.set(id, { resolver, rejeitar, limite });
+    });
+    this.enviar(utilidade, {
+      tipo: 'criar',
+      terminalId: id,
+      caminho: shell.caminho,
+      args,
+      pasta,
+      env: montarAmbiente(base, envAdicional),
+      colunas: 120,
+      linhas: 30,
+    });
+    return iniciado;
+  }
+
+  /** Escreve no terminal; fora do estado vivo é ignorado. */
+  escrever(id: string, dados: string): void {
+    const registro = this.registros.get(id);
+    if (!registro || registro.terminal.estado !== 'vivo' || !this.utilidade) return;
+    this.enviar(this.utilidade, { tipo: 'escrever', terminalId: id, dados });
+  }
+
+  /**
+   * Abre uma porta para uma interface falar com o terminal (escrever, redimensionar, anexar). Devolve a ponta
+   * que vai à interface; a outra fica com o processo de terminais, que só aceita aquelas três mensagens.
+   */
+  async conceder(id: string): Promise<MessagePortMain> {
+    const utilidade = await this.garantirUtilidade();
+    const canal = new MessageChannelMain();
+    utilidade.postMessage({ tipo: 'conceder', terminalId: id, portaId: randomUUID() } satisfies MensagemDoPrincipal, [canal.port1]);
+    return canal.port2;
+  }
+
+  /** Encerra o terminal e a árvore de processos dele. Resolve quando ele terminou (ou no prazo). */
+  async encerrar(id: string): Promise<void> {
+    const registro = this.registros.get(id);
+    if (!registro) return;
+    const { terminal } = registro;
+    if (terminal.estado !== 'iniciando' && terminal.estado !== 'vivo') {
+      await registro.fim;
+      return;
+    }
+    terminal.estado = transicao(terminal.estado, 'pediu-encerrar');
+    this.notificar(terminal);
+    const pid = registro.pid;
+    if (this.mecanismos.taskkill && pid !== undefined) await this.encerrarArvoreDoShell(pid);
+    if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
+    if (this.mecanismos.vigia && pid !== undefined) this.avisarVigia({ t: 'varrer', pid });
+    await Promise.race([registro.fim, new Promise<void>((resolver) => setTimeout(resolver, PRAZO_DE_ENCERRAMENTO_MS).unref())]);
+  }
+
+  /** Encerra todos os terminais, o processo de terminais e o vigia. É o que o fechamento do Mimic chama. */
+  async encerrarTudo(): Promise<void> {
+    await Promise.all([...this.registros.keys()].map((id) => this.encerrar(id)));
+    this.utilidade?.kill();
+    this.vigia?.stdin?.end();
+  }
+
+  /** Faz o fechamento do Mimic encerrar os terminais antes de sair. */
+  instalarEncerramento(app: Pick<App, 'on' | 'quit'>): void {
+    let encerrando = false;
+    let pronto = false;
+    app.on('before-quit', (evento) => {
+      if (pronto) return;
+      evento.preventDefault();
+      if (encerrando) return;
+      encerrando = true;
+      void this.encerrarTudo().finally(() => {
+        pronto = true;
+        app.quit();
+      });
+    });
+  }
+
+  private notificar(terminal: Terminal): void {
+    for (const ouvinte of this.ouvintes) ouvinte(copia(terminal));
+  }
+
+  private enviar(utilidade: UtilityProcess, mensagem: MensagemDoPrincipal): void {
+    utilidade.postMessage(mensagem);
+  }
+
+  private avisarVigia(mensagem: Record<string, string | number>): void {
+    try {
+      this.vigia?.stdin?.write(`${JSON.stringify(mensagem)}\n`);
+    } catch {
+      // O vigia pode ter caído; o log já registrou quando isso aconteceu.
+    }
+  }
+
+  private log(nivel: 'info' | 'erro', evento: string, dados: Record<string, string | number | boolean> = {}): void {
+    try {
+      registrar(this.opcoes.pastaDados, nivel, evento, dados);
+    } catch {
+      // Falha de log nunca derruba o terminal.
+    }
+  }
+
+  private encerrarArvoreDoShell(pid: number): Promise<void> {
+    return new Promise((resolver) => {
+      execFile(TASKKILL, ['/T', '/F', '/PID', String(pid)], { windowsHide: true }, () => resolver());
+    });
+  }
+
+  private garantirUtilidade(): Promise<UtilityProcess> {
+    if (this.utilidade) return Promise.resolve(this.utilidade);
+    this.subindoUtilidade ??= this.subirUtilidade().finally(() => {
+      this.subindoUtilidade = undefined;
+    });
+    return this.subindoUtilidade;
+  }
+
+  private async subirUtilidade(): Promise<UtilityProcess> {
+    if (this.mecanismos.vigia) this.garantirVigia();
+    const caminho = this.opcoes.caminhoTerminais ?? join(__dirname, 'terminais.cjs');
+    const utilidade = utilityProcess.fork(caminho, [], { serviceName: 'mimic-terminais', stdio: 'ignore' });
+    const pronto = new Promise<void>((resolver, rejeitar) => {
+      const limite = setTimeout(() => rejeitar(new Error('o processo de terminais não ficou pronto a tempo')), PRAZO_DE_INICIO_MS);
+      utilidade.once('exit', () => {
+        clearTimeout(limite);
+        rejeitar(new Error('o processo de terminais saiu antes de ficar pronto'));
+      });
+      utilidade.on('message', (dados: unknown) => {
+        const analise = RespostaAoPrincipal.safeParse(dados);
+        if (!analise.success) {
+          this.log('erro', 'terminais.mensagem-invalida');
+          return;
+        }
+        if (analise.data.tipo === 'pronto') {
+          clearTimeout(limite);
+          resolver();
+        } else {
+          this.aoReceber(analise.data);
+        }
+      });
+    });
+    utilidade.on('exit', (codigo) => this.aoSairUtilidade(utilidade, codigo));
+    await new Promise<void>((resolver) => utilidade.once('spawn', () => resolver()));
+    this.utilidade = utilidade;
+    if (utilidade.pid !== undefined) this.avisarVigia({ t: 'registrar', papel: 'terminais', pid: utilidade.pid });
+    this.log('info', 'terminais.processo-iniciado', { pid: utilidade.pid ?? 0 });
+    try {
+      await pronto;
+    } catch (erro) {
+      this.utilidade = undefined;
+      utilidade.kill();
+      throw erro;
+    }
+    return utilidade;
+  }
+
+  private garantirVigia(): void {
+    if (this.vigia) return;
+    const caminho = this.opcoes.caminhoVigia ?? join(__dirname, 'vigia.cjs');
+    const filho = spawn(process.execPath, [caminho], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['pipe', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    this.vigia = filho;
+    filho.stdin?.on('error', () => undefined);
+    createInterface({ input: filho.stdout! }).on('line', (linha) => {
+      try {
+        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number };
+        if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { motivo: evento.motivo ?? '', raizes: evento.raizes ?? 0, arvores: evento.arvores ?? 0 });
+        else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { motivo: evento.motivo ?? '' });
+      } catch {
+        // Linha que não é JSON: ignorada.
+      }
+    });
+    filho.on('error', (erro) => this.log('erro', 'vigia.erro', { mensagem: erro.message.slice(0, 200) }));
+    filho.on('exit', (codigo) => {
+      if (this.vigia === filho) this.vigia = undefined;
+      this.log('info', 'vigia.saiu', { codigo: codigo ?? -1 });
+    });
+    this.avisarVigia({ t: 'registrar', papel: 'principal', pid: process.pid });
+    this.log('info', 'vigia.iniciado', { pid: filho.pid ?? 0 });
+  }
+
+  private aoReceber(resposta: RespostaAoPrincipal): void {
+    if (resposta.tipo === 'recusada') {
+      this.log('erro', 'terminais.recusada', { motivo: resposta.motivo });
+      return;
+    }
+    if (resposta.tipo === 'pronto') return;
+    const registro = this.registros.get(resposta.terminalId);
+    if (!registro) return;
+    const { terminal } = registro;
+    if (resposta.tipo === 'iniciou') {
+      registro.pid = resposta.pid;
+      terminal.estado = transicao(terminal.estado, 'iniciou');
+      this.avisarVigia({ t: 'registrar', papel: 'shell', pid: resposta.pid });
+      this.log('info', 'terminal.criado', { shell: terminal.metadados.shell ?? '', pid: resposta.pid });
+      this.notificar(terminal);
+      this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));
+    } else if (resposta.tipo === 'falhou') {
+      terminal.estado = transicao(terminal.estado, 'falhou');
+      this.log('erro', 'terminal.falhou', { motivo: resposta.motivo });
+      this.notificar(terminal);
+      this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error(resposta.motivo)));
+      registro.concluir();
+    } else {
+      terminal.estado = transicao(terminal.estado, 'saiu');
+      terminal.codigoSaida = resposta.codigo;
+      if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
+      this.log('info', 'terminal.encerrado', { codigo: resposta.codigo });
+      this.notificar(terminal);
+      registro.concluir();
+    }
+  }
+
+  private resolverPendente(id: string, acao: (pendente: Pendente) => void): void {
+    const pendente = this.pendentes.get(id);
+    if (!pendente) return;
+    clearTimeout(pendente.limite);
+    this.pendentes.delete(id);
+    acao(pendente);
+  }
+
+  /** O processo de terminais morreu: todo terminal que dependia dele falha. O vigia cuida das árvores. */
+  private aoSairUtilidade(utilidade: UtilityProcess, codigo: number | undefined): void {
+    if (this.utilidade === utilidade) this.utilidade = undefined;
+    this.log('info', 'terminais.processo-saiu', { codigo: codigo ?? -1 });
+    for (const registro of this.registros.values()) {
+      const { terminal } = registro;
+      if (terminal.estado === 'encerrado' || terminal.estado === 'falha') continue;
+      terminal.estado = transicao(terminal.estado, 'falhou');
+      this.notificar(terminal);
+      this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error('o processo de terminais caiu')));
+      registro.concluir();
+    }
+  }
+}
