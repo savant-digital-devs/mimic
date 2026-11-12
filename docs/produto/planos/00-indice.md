@@ -25,7 +25,7 @@ Cada parte termina com a auditoria de entrega do que existe e uma cópia de uso 
 ## Ordem das fatias e onde cada critério fecha
 
 - 01 Fundação e provas técnicas (`01-fundacao.md`). Fecham: CA-G.5, CA-G.6, CA-G.7, CA-G.10, CA-G.11, CA-G.12, CA-06.4, CA-06.14, CA-C.16. Nascem aqui e fecham depois: CA-G.2, CA-G.9, CA-G.13, CA-G.1.
-- 02 Casca da janela e projetos: barra de título, seletor de visão, Dividir, regiões e foco, barra de projetos, abrir, trocar, fechar e configurar projeto. Fecham: CA-01.1, CA-01.3 a CA-01.6, CA-01.9, CA-01.10, CA-01.12, CA-07.1 a CA-07.5, CA-G.9, CA-06.8.
+- 02 Casca da janela e projetos (`03-casca-e-projetos.md`, detalhado antes do fechamento da fatia 01 pela D-103; começa pelas tarefas 12, 14 e 15 do plano 01): barra de título, seletor de visão, Dividir, regiões e foco, barra de projetos, abrir, trocar, fechar e configurar projeto. Fecham: CA-01.1, CA-01.3 a CA-01.6, CA-01.9, CA-01.10, CA-01.12, CA-07.1 a CA-07.5, CA-G.9, CA-06.8.
 - 03 Árvore e ícones (F-02). Fecham: CA-02.1 a CA-02.4, CA-02.9, CA-02.10, CA-C.3, CA-C.4, CA-09.4.
 - 04 Branch na barra de status (F-10). Fecham: CA-10.1 a CA-10.5, CA-C.14.
 - 05 Terminal (F-05). Fecham: CA-05.1 a CA-05.5, CA-05.7, CA-05.9, CA-05.11 a CA-05.14, CA-05.16, CA-01.7, CA-C.10 a CA-C.13, CA-D.2.
@@ -46,7 +46,7 @@ Enquanto a parte 3 não chega, o editor da parte 1 funciona com realce de sintax
 
 ## Onde nascem as peças de teste
 
-- Plano 01: `abrirMimic` com filtro de rede e pasta de dados temporária; arnês de Electron; ponte de teste (só no artefato de teste); substituto do seletor de pasta, do Explorer e do abrir link; geradores de projetos, de dados do Mimic e de repositórios git; programas de terminal; montador de cenário; rastreador de telas; manifesto de critérios; monitor de rede por processo.
+- Plano 01 (o substituto do seletor de pasta, do Explorer e do abrir link, os geradores, o montador, o manifesto e o rastreador vêm das tarefas 12, 14 e 15, executadas no início do plano da fatia 02, D-103): `abrirMimic` com filtro de rede e pasta de dados temporária; arnês de Electron; ponte de teste (só no artefato de teste); substituto do seletor de pasta, do Explorer e do abrir link; geradores de projetos, de dados do Mimic e de repositórios git; programas de terminal; montador de cenário; rastreador de telas; manifesto de critérios; monitor de rede por processo.
 - Fatia 11: substitutos do ClickUp e do `gh`, com respostas reais gravadas e anonimizadas.
 - Fatia 12: servidor de linguagem substituto (lento, mudo, que cai, hostil); projetos de teste com `node_modules` montados sem rede.
 
