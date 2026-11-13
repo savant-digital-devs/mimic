@@ -143,8 +143,11 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
       return ok(null);
     }
     const mostrado = await sistema.mostrarNoExplorer(raiz);
-    if (!mostrado.ok && (mostrado.erro.codigo === 'TEMPO_ESGOTADO' || mostrado.erro.codigo === 'NAO_ENCONTRADO')) {
-      await servico.marcarIndisponivel(projetoId, mostrado.erro.codigo);
+    if (!mostrado.ok) {
+      const { codigo } = mostrado.erro;
+      if (codigo === 'TEMPO_ESGOTADO' || codigo === 'NAO_ENCONTRADO') await servico.marcarIndisponivel(projetoId, codigo);
+      // R-07.4 e D-134: a mensagem de pasta indisponível, também com o projeto fora do ativo (onde a área não aparece).
+      avisos.acrescentar({ nivel: 'erro', texto: pastaIndisponivel(projeto.caminho, motivoDe(codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo)) });
     }
     return nulo(mostrado);
   });
