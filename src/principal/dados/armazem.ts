@@ -296,6 +296,14 @@ export class Armazem<T extends object> {
     }, this.atrasoMs);
   }
 
+  /**
+   * Há alteração que ainda não foi ao disco (esperando o atraso, numa gravação que falhou, ou chegada durante uma gravação).
+   * Armazém bloqueado nunca grava: nada pendente.
+   */
+  get temPendente(): boolean {
+    return this.pendente && !this.bloqueado;
+  }
+
   async descarregar(): Promise<void> {
     if (this.relogio !== undefined) {
       clearTimeout(this.relogio);

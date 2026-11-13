@@ -76,7 +76,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // Tarefa 15 (CA-G.9, D-104): reiniciado, versão mais nova, ilegível e descartados viram avisos, uma vez por partida.
   avisosDosDados.partida(dados.leituras);
   // Grava o que estiver pendente antes de sair, mesmo que outro ouvinte peça a saída de novo durante a gravação.
-  descarregarAoSair(app, () => dados.descarregar());
+  // Limite de 5 s (D-140): uma escrita presa no disco não segura o Mimic aberto sem janela e com a trava de instância única.
+  descarregarAoSair(app, () => dados.descarregar(), { temPendente: () => dados.temPendente() });
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   const supervisor = new Supervisor({
