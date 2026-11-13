@@ -150,7 +150,7 @@ A v1 é construída em fatias, cada uma com testes automáticos, revisão indepe
 
 **Em andamento**
 
-- Fechamento da casca da janela: verificação completa e auditoria de entrega.
+- Casca da janela desenvolvida e auditada por leitura; falta a verificação completa com os testes (a lista está em `docs/produto/CHECKPOINTS.md`).
 
 **A construir**
 

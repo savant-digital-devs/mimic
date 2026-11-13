@@ -8,7 +8,7 @@ Atualizado em 2026-11-13. Duas situações possíveis para o que já foi feito: 
 
 - **Fundação (fatia 01, versão 0.1.0-alpha.1):** Desenvolvida e validada. Verificação completa passou, com a exceção conhecida do Smart App Control. Restam as pendências do C12.
 - **C1 — Correções da bateria de testes:** Desenvolvido e validado por grupo. Cada teste que falhava passa quando rodado no seu grupo; a bateria completa com tudo junto não foi executada de novo.
-- **C2 — Fechamento da casca da janela:** Em andamento, sem testes (D-142). Ao terminar: Desenvolvido, falta testar.
+- **C2 — Fechamento da casca da janela:** Desenvolvido, falta testar (D-142). As duas correções entraram (indicador de comando em execução e limite de tempo ao sair) e a auditoria de entrega foi feita por leitura, por segurança e por interface: as duas aprovaram com ressalvas, sem achado bloqueante. O achado importante (pasta e arquivo iguais na árvore) foi corrigido. Nada disso foi executado: só lint, tipos e testes unitários do commit. Os achados menores estão no fim da dívida de testes.
 - **C3 — Cópia de segurança:** Feito em parte. O código está em `savant-digital-devs/mimic`; a área de processo ainda não foi enviada.
 - **C4 a C15:** Não iniciados.
 
@@ -22,6 +22,17 @@ O que foi dispensado e precisa ser feito antes de a fatia 02 ser dada como valid
 4. Tarefa 16 do plano 03: rastreador de telas nos 18 estados em 800, 1280 e 1920 de largura; comparação com o mockup; teste do teste; manifesto sem cláusula pendente com `MIMIC_FATIA_FECHANDO=2`.
 5. Asserção do teto de memória na prova de carga dos terminais (2.349 MiB, D-101), se o Eduardo confirmar.
 6. Roteiro manual do encaixe de janela do Windows 11 (`CA-06.8`).
+7. Conferir executando o que a auditoria por leitura não pôde ver: o artefato de uso diário sem marcas de teste, a marca de pasta na árvore, a barra de título a 800 px com 150% de escala, a tela durante a carga inicial e a rolagem com 9 ou mais projetos.
+
+Achados menores da auditoria de entrega do C2, sem correção ainda:
+
+- `projetos.json` adulterado pode trazer caminho de dispositivo (`\?\` e `\.\`); recusar no esquema.
+- Subpasta que estoura o prazo de 2 s marca o projeto inteiro como indisponível; distinguir raiz de subpasta.
+- `mimic.teste.json` ao lado do executável redireciona a pasta de dados no artefato de uso diário (fundação).
+- Falha do canal entre processos ao renomear, colorir, mostrar no Explorer ou fechar não gera aviso na tela.
+- "Fechar" nas configurações do projeto com nome inválido descarta o texto digitado sem avisar.
+- Aviso de erro pode ser lido duas vezes pelo leitor de tela (`role="alert"` dentro de região viva).
+- Ao sair com a pasta de dados em rede caída, a própria linha de log pode travar e anular o limite de 5 s; falha repetida de gravação avisa duas vezes.
 
 Quando os seis itens estiverem feitos, o C2 passa a "Desenvolvido e validado" e sai o lançamento `0.2.0` sem o `alpha`.
 

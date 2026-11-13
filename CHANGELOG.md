@@ -13,11 +13,19 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-### A fazer para fechar a casca da janela (`0.2.0`)
+Fechamento da casca da janela, feito sem a verificação completa por decisão registrada (D-142). Situação: desenvolvido, falta testar.
 
-- Verificação completa com todas as correções juntas e auditoria de entrega da fatia.
-- Indicador de comando em execução: corrigir o caso em que o pedido de observação chega antes do registro do terminal e é descartado sem nova tentativa.
-- Limite de tempo na gravação dos dados ao sair, para o Mimic nunca ficar preso fechando.
+### Corrigido
+
+- Indicador de comando em execução: um pedido de observação recusado pelo vigia era descartado em silêncio; agora o supervisor é avisado e tenta de novo uma vez, meio segundo depois.
+- Ao sair, a gravação dos dados tem limite de 5 segundos, para o Mimic nunca ficar preso fechando, e uma alteração que chega durante a gravação é gravada antes da saída.
+- Na árvore de arquivos, pasta e arquivo só se distinguiam pela ordem; a pasta ganhou uma marca.
+
+### Verificação
+
+- Lint, tipos e testes unitários passando.
+- Auditoria de entrega por leitura do código, por segurança e por interface: aprovada com ressalvas, sem achado bloqueante.
+- **Pendente:** os testes destas correções, a verificação completa e a verificação de entrega. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
 ## [0.2.0-alpha.1] — 2026-11-13
 

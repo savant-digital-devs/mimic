@@ -24,7 +24,7 @@ Para proteger contra perda da máquina, falta só o push para o GitHub e gravar 
 
 ## Curto prazo — fechar a casca da janela (fatia 02)
 
-**C1. Correções da bateria de testes (em andamento).** Três agentes corrigem as 19 falhas de ponta a ponta e as de integração, artefato e desempenho; depois revisão e junção.
+**C1. Correções da bateria de testes (desenvolvido e validado por grupo).** Três agentes corrigem as 19 falhas de ponta a ponta e as de integração, artefato e desempenho; depois revisão e junção.
 Estimativa: 25% a 40% de uma janela.
 
 **C2. Bateria completa verde e fechamento da fatia 02.** Rodar tudo de novo, corrigir o resto, rastreador de telas nos três tamanhos, comparação com o mockup, auditoria de entrega pelos agentes `produto-*`.
@@ -73,5 +73,5 @@ Total do longo prazo: 9 a 14 janelas.
 ## Onde está o estado
 
 - Situação atual e perguntas abertas: `docs/produto/ESTADO.md`.
-- Decisões (até D-139): `docs/produto/decisoes.md`.
+- Decisões (até D-142): `docs/produto/decisoes.md`.
 - Registro do processo da fatia 02: `.superpowers/sdd/03-casca-e-projetos/progress.md` (fora do git; vai para a branch `processo/continuidade` com `scripts/guardar-processo.sh`).
