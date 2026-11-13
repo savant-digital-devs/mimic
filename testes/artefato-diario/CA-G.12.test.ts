@@ -25,8 +25,9 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
 // Quem criar outro módulo de teste (substituto, canal) acrescenta aqui a própria marca. `mimicTeste` é a ponte do preload;
 // `teste.lerRelativo` e `teste.criarTerminal` são canais do contrato só de teste (no principal e na API gerada do preload) e
 // `lerRelativo` é o nome da função na API; `MIMIC_PROJETOS_DE_TESTE` é a tabela de projetos de teste do principal;
-// `atraso-tecla` é o gancho da interface (caixa de texto de teste).
-const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas', 'simularAvisoNovo'];
+// `atraso-tecla` é o gancho da interface (caixa de texto de teste); `MIMIC_TESTE_PASTAS_LENTAS` é a pasta lenta da sonda e do
+// principal (D-128).
+const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas', 'simularAvisoNovo', 'MIMIC_TESTE_PASTAS_LENTAS'];
 
 const pastas: string[] = [];
 afterEach(() => {

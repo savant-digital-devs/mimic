@@ -18,36 +18,7 @@
   display: flex;
 }
 
-/* Barra de projetos (.rail): 54 px, --painel; a lista rola e o pé fica fixo (R-01.13). */
-.barra-de-projetos {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--largura-barra-projetos);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--espaco-4);
-  padding: var(--espaco-5) 0;
-  background: var(--painel);
-  border-right: 1px solid var(--linha);
-}
-.barra-de-projetos__lista {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--espaco-4);
-}
-.barra-de-projetos__pe {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--espaco-3);
-}
+/* Barra de projetos (.rail): barra-de-projetos.css, com a BarraDeProjetos (tarefa 11). */
 
 /* Árvore (.tree): 214 px, --painel; o rótulo no topo (.lab). O conteúdo é da tarefa 12. */
 .arvore {

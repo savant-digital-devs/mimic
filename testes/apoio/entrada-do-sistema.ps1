@@ -1,16 +1,20 @@
 # Entrada real do sistema para o grupo entrada-real (plano 03, tarefa 10; auditoria B1; regra do 00-indice.md).
 # Envia mouse por SendInput em coordenadas físicas de tela. ANTES de cada entrada confere que a janela de primeiro plano
 # (GetForegroundWindow) e a janela sob o ponto (WindowFromPoint, subida até a raiz) são a janela do Mimic (-Hwnd); se não
-# forem, sai com código 3 sem enviar nada. Saída: uma linha JSON com o resultado. Códigos: 0 ok, 2 preparo recusado (DPI),
-# 3 recusado pela conferência (nada foi enviado, ou, num arrasto já começado, só o botão foi solto).
+# forem, sai com código 3 sem enviar nada. Saída: uma linha JSON com o resultado. Códigos: 0 ok, 1 falha, 2 preparo recusado
+# (DPI, layout não instalado), 3 recusado pela conferência (nada foi enviado, ou, num arrasto já começado, só o botão foi
+# solto), 4 o layout de teclado não voltou ao anterior (altGrTecla).
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('conferir', 'mover', 'clicar', 'duploClique', 'arrastar')][string]$Acao,
+  [Parameter(Mandatory = $true)][ValidateSet('conferir', 'mover', 'clicar', 'duploClique', 'arrastar', 'altGrTecla')][string]$Acao,
   [Parameter(Mandatory = $true)][long]$Hwnd,
   [Parameter(Mandatory = $true)][int]$X,
   [Parameter(Mandatory = $true)][int]$Y,
   [int]$X2 = 0,
   [int]$Y2 = 0,
-  [int]$Passos = 20
+  [int]$Passos = 20,
+  # altGrTecla: o layout de teclado da janela (KLID; ABNT2 = 00010416) e a tecla virtual apertada com o AltGr (0x32 = "2").
+  [string]$Layout = '00010416',
+  [int]$Vk = 0x32
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,6 +38,13 @@ public static class EntradaMimic {
   [DllImport("user32.dll")] public static extern IntPtr GetThreadDpiAwarenessContext();
   [DllImport("user32.dll")] public static extern bool AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
   [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint quantos, INPUT[] entradas, int tamanho);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string klid, uint flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr pid);
+  [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll")] public static extern int GetKeyboardLayoutList(int quantos, IntPtr[] lista);
+  [DllImport("user32.dll")] public static extern bool UnloadKeyboardLayout(IntPtr hkl);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint codigo, uint tipo);
 
   const uint GA_ROOT = 2;
   const uint MOUSEEVENTF_MOVE = 0x0001, MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_LEFTUP = 0x0004;
@@ -67,6 +78,41 @@ public static class EntradaMimic {
     if (SendInput(1, entradas, Marshal.SizeOf(typeof(INPUT))) != 1) throw new Exception("SendInput falhou: " + Marshal.GetLastWin32Error());
   }
   public static void Mover(int x, int y) { Enviar(x, y, 0); }
+
+  // Teclado (altGrTecla): o layout é o da thread da janela; o pedido de troca vai à janela por WM_INPUTLANGCHANGEREQUEST.
+  const uint KEYEVENTF_EXTENDEDKEY = 0x0001, KEYEVENTF_KEYUP = 0x0002, WM_INPUTLANGCHANGEREQUEST = 0x0050;
+  const uint KLF_NOTELLSHELL = 0x0080, MAPVK_VK_TO_VSC = 0;
+  const ushort VK_RMENU = 0xA5;
+  public static long LayoutDaJanela(long hwnd) { return GetKeyboardLayout(GetWindowThreadProcessId(new IntPtr(hwnd), IntPtr.Zero)).ToInt64(); }
+  // Os layouts já carregados na sessão, para saber se o pedido carregou um novo (que então é descarregado no fim).
+  public static long[] LayoutsCarregados() {
+    int n = GetKeyboardLayoutList(0, null);
+    IntPtr[] lista = new IntPtr[Math.Max(n, 0)];
+    if (n > 0) GetKeyboardLayoutList(n, lista);
+    long[] saida = new long[lista.Length];
+    for (int i = 0; i < lista.Length; i++) saida[i] = lista[i].ToInt64();
+    return saida;
+  }
+  // Carrega (sem avisar o shell, para não entrar na lista do usuário) e devolve o HKL do layout pedido; 0 se não existir.
+  public static long CarregarLayout(string klid) { return LoadKeyboardLayout(klid, KLF_NOTELLSHELL).ToInt64(); }
+  public static void PedirLayout(long hwnd, long hkl) { PostMessage(new IntPtr(hwnd), WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, new IntPtr(hkl)); }
+  public static bool Descarregar(long hkl) { return UnloadKeyboardLayout(new IntPtr(hkl)); }
+  // Com o código de varredura (wScan) preenchido, o Chromium monta `KeyboardEvent.code`; sem ele, `code` pode vir vazio.
+  static INPUT Tecla(ushort vk, uint flags) {
+    INPUT e = new INPUT();
+    e.type = 1;
+    e.u.ki.wVk = vk;
+    e.u.ki.wScan = (ushort)MapVirtualKey(vk, MAPVK_VK_TO_VSC);
+    e.u.ki.dwFlags = flags;
+    return e;
+  }
+  // AltGr é o Alt da direita (varredura 0x38, tecla estendida); o Windows acrescenta o Ctrl esquerdo nos layouts com AltGr.
+  public static void AltGrMais(ushort vk) {
+    INPUT[] entradas = new INPUT[] {
+      Tecla(VK_RMENU, KEYEVENTF_EXTENDEDKEY), Tecla(vk, 0), Tecla(vk, KEYEVENTF_KEYUP), Tecla(VK_RMENU, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)
+    };
+    if (SendInput((uint)entradas.Length, entradas, Marshal.SizeOf(typeof(INPUT))) != entradas.Length) throw new Exception("SendInput falhou: " + Marshal.GetLastWin32Error());
+  }
   public static void Apertar(int x, int y) { Enviar(x, y, MOUSEEVENTF_LEFTDOWN); }
   public static void Soltar(int x, int y) { Enviar(x, y, MOUSEEVENTF_LEFTUP); }
 }
@@ -142,6 +188,50 @@ switch ($Acao) {
     }
     Start-Sleep -Milliseconds 80
     [EntradaMimic]::Soltar($X2, $Y2)
+  }
+  'altGrTecla' {
+    # O teclado vai para a janela de primeiro plano: a conferência é a mesma (primeiro plano e janela sob o ponto do foco).
+    Conferir $X $Y
+    $anterior = [EntradaMimic]::LayoutDaJanela($Hwnd)
+    $carregados = [EntradaMimic]::LayoutsCarregados()
+    $pedido = [EntradaMimic]::CarregarLayout($Layout)
+    if ($pedido -eq 0) { Sair 2 @{ ok = $false; motivo = 'layout-ausente'; layout = $Layout; mensagem = 'layout não instalado; nada foi enviado' } }
+    $carregadoAgora = -not ($carregados -contains $pedido)
+    $trocou = $anterior -ne $pedido
+    $ativo = $anterior
+    $recusa = $null
+    $falha = $null
+    # Tudo o que vem depois da troca fica no try: recusa da conferência, exceção do SendInput ou qualquer outro erro, o
+    # layout anterior volta no finally (com o padrão do Windows a troca vale para a sessão inteira, não só para a janela).
+    try {
+      if ($trocou) {
+        [EntradaMimic]::PedirLayout($Hwnd, $pedido)
+        Start-Sleep -Milliseconds 300
+        $ativo = [EntradaMimic]::LayoutDaJanela($Hwnd)
+      }
+      $frente = [EntradaMimic]::PrimeiroPlano()
+      $sob = [EntradaMimic]::SobOPonto($X, $Y)
+      if ($frente -ne $Hwnd -or $sob -ne $Hwnd) {
+        $recusa = @{ ok = $false; motivo = 'conferencia-antes-da-tecla'; esperado = $Hwnd; sobOPonto = $sob }
+      } else {
+        [EntradaMimic]::AltGrMais([uint16]$Vk)
+        Start-Sleep -Milliseconds 200
+      }
+    } catch {
+      $falha = $_.Exception.Message
+    } finally {
+      if ($trocou) {
+        [EntradaMimic]::PedirLayout($Hwnd, $anterior)
+        Start-Sleep -Milliseconds 300
+      }
+      if ($carregadoAgora -and $pedido -ne $anterior) { [void][EntradaMimic]::Descarregar($pedido) }
+    }
+    $depois = [EntradaMimic]::LayoutDaJanela($Hwnd)
+    $layouts = @{ layoutAnterior = ('{0:x}' -f $anterior); layoutPedido = ('{0:x}' -f $pedido); layoutAtivo = ('{0:x}' -f $ativo); layoutDepois = ('{0:x}' -f $depois); carregadoAgora = $carregadoAgora }
+    if ($depois -ne $anterior) { Sair 4 ($layouts + @{ ok = $false; motivo = 'layout-nao-voltou' }) }
+    if ($recusa) { Sair 3 ($recusa + $layouts) }
+    if ($falha) { Sair 1 ($layouts + @{ ok = $false; motivo = 'falha'; mensagem = $falha }) }
+    Sair 0 ($layouts + @{ ok = $true })
   }
 }
 

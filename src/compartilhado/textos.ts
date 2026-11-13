@@ -41,5 +41,13 @@ export const REGIAO_AREA_PRINCIPAL = 'Área principal';
 export const REGIAO_BARRA_DE_STATUS = 'Barra de status';
 export const REGIAO_TELA_INICIAL = 'Tela inicial';
 export const REGIAO_AVISOS = 'Avisos';
+
+// Barra de projetos (plano 03, tarefa 11).
+/** Nome acessível do ícone de projeto: o nome e o caminho (R-01.5). */
+export const rotuloDoProjeto = (nome: string, caminho: string): string => `${nome} (${caminho})`;
+/** Texto alternativo da exclamação do projeto indisponível (plano 03, tarefa 11), na dica do ícone. */
+export const PASTA_INDISPONIVEL_NA_BARRA = 'pasta indisponível';
+/** Estado do projeto enquanto a pasta é conferida (spec, "Vocabulário e estados"; R-01.10). */
+export const VERIFICANDO = 'verificando';
 /** D-120: a interface não conseguiu ler o estado do principal ao carregar (texto provisório, decidido por Claude). */
 export const cargaDaInterfaceFalhou = (motivo: string): string => `Não foi possível carregar o estado do Mimic: ${motivo}`;

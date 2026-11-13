@@ -5,6 +5,7 @@
 import type { ZodError } from 'zod';
 import { verificarPasta } from '../principal/arquivos/verificar-pasta';
 import { MensagemASonda, type RespostaDaSonda } from './mensagens';
+import { lerPastasLentas } from './pastas-lentas';
 
 const portaPai = process.parentPort;
 
@@ -20,6 +21,14 @@ function pastasMudas(): Set<string> {
 }
 
 const mudas = pastasMudas();
+
+/** No artefato de teste, caminhos que demoram o tempo pedido para responder (D-128). Fora dele, sempre vazio. */
+function pastasLentas(): Map<string, number> {
+  if (!__MIMIC_TESTE__) return new Map();
+  return lerPastasLentas(process.env.MIMIC_TESTE_PASTAS_LENTAS);
+}
+
+const lentas = pastasLentas();
 
 function responder(resposta: RespostaDaSonda): void {
   portaPai.postMessage(resposta);
@@ -47,7 +56,10 @@ portaPai.on('message', (evento) => {
     return;
   }
   if (mudas.has(mensagem.caminho)) return;
-  void verificarPasta(mensagem.caminho).then((resultado) => responder({ tipo: 'resultado', id: mensagem.id, resultado }));
+  const verificar = () => void verificarPasta(mensagem.caminho).then((resultado) => responder({ tipo: 'resultado', id: mensagem.id, resultado }));
+  const demora = lentas.get(mensagem.caminho);
+  if (demora === undefined) verificar();
+  else setTimeout(verificar, demora);
 });
 
 responder({ tipo: 'pronto' });
