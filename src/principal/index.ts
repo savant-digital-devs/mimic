@@ -4,6 +4,7 @@ import { app, BrowserWindow } from 'electron';
 import { chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import type { AvisoDoArmazem } from './dados/armazem';
+import { AvisosDosDados } from './dados/avisos-dos-dados';
 import { ehAdministrador } from './projetos/administrador';
 import { ListaDeAvisos } from './projetos/avisos';
 import { ServicoDeProjetos } from './projetos/servico';
@@ -51,6 +52,9 @@ if (instanciaDona) void app.whenReady().then(async () => {
     registrar({ nivel: 'info', origem: 'app', codigo: 'app.administrador', dados: { estado: elevado ? 'sim' : 'nao' } });
     return elevado;
   });
+  // Lista dos avisos ativos (I-6): existe antes da leitura dos dados, para os avisos dela entrarem antes da interface (D-133).
+  const avisos = new ListaDeAvisos();
+  const avisosDosDados = new AvisosDosDados((aviso) => avisos.acrescentar(aviso));
   let avisoDosProjetos: AvisoDoArmazem | undefined;
   const dados = await abrirDadosDoMimic(pastaDados, {
     // Só o nome do arquivo e o aviso vão ao log, nunca o conteúdo.
@@ -58,8 +62,14 @@ if (instanciaDona) void app.whenReady().then(async () => {
       if (arquivo === 'projetos') avisoDosProjetos = aviso;
       registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.aviso', dados: { operacao: arquivo, estado: aviso } });
     },
-    aoFalharGravacao: (arquivo, motivo) => registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.falha_de_gravacao', dados: { operacao: arquivo, estado: motivo } }),
+    aoFalharGravacao: (arquivo, motivo) => {
+      registrar({ nivel: 'erro', origem: 'dados', codigo: 'dados.falha_de_gravacao', dados: { operacao: arquivo, estado: motivo } });
+      avisosDosDados.falhaAoGravar(arquivo, motivo);
+    },
+    aoGravar: (arquivo) => avisosDosDados.gravou(arquivo),
   });
+  // Tarefa 15 (CA-G.9, D-104): reiniciado, versão mais nova, ilegível e descartados viram avisos, uma vez por partida.
+  avisosDosDados.partida(dados.leituras);
   // Grava o que estiver pendente antes de sair.
   let dadosGravados = false;
   app.on('before-quit', (evento) => {
@@ -87,7 +97,6 @@ if (instanciaDona) void app.whenReady().then(async () => {
 
   // Projetos (F-01, F-07): o serviço é dono da lista; a sonda confere as pastas fora do principal (D-106). Lido como
   // "versão mais nova" ou "ilegível", tudo vale em memória e nada é gravado por cima (CA-G.9).
-  const avisos = new ListaDeAvisos();
   const sonda = new Sonda();
   sonda.instalarEncerramento(app);
   const servico = new ServicoDeProjetos({
@@ -131,6 +140,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // as contagens, nunca nome nem caminho.
   void servico.iniciar().then(
     () => {
+      // O serviço também acusa descartados na partida (pasta de dados do Mimic, conflito que a chave revela): mesmo aviso, uma vez.
+      avisosDosDados.descartadosDoServico(servico.descartados());
       const estados = servico.visao().projetos.map((p) => p.estado);
       const contar = (estado: string): number => estados.filter((e) => e === estado).length;
       registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.partida', dados: { estado: `disponiveis=${contar('disponivel')} indisponiveis=${contar('indisponivel')}` } });

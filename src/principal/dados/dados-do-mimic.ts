@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import { Armazem, type AvisoDoArmazem } from './armazem';
+import { Armazem, type AvisoDoArmazem, type Leitura } from './armazem';
+import type { ArquivoDeDados, LeiturasDosDados } from './avisos-dos-dados';
 import { saneamentoNaLeitura } from './carga-de-projetos';
 import { ConfiguracoesPadrao, EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos, JanelaPadrao, ProjetosPadrao, type Configuracoes, type Janela, type Projetos } from './esquemas';
 import { MIGRACOES_CONFIGURACOES, MIGRACOES_JANELA, MIGRACOES_PROJETOS, VERSAO_CONFIGURACOES, VERSAO_JANELA, VERSAO_PROJETOS } from './migracoes';
@@ -14,15 +15,25 @@ export interface DadosDoMimic {
   inicial: { projetos: Projetos; configuracoes: Configuracoes; janela: Janela };
   /** Caminhos descartados na leitura de cada arquivo (do esquema e, em projetos, da carga saneada); só caminhos, nunca valores. */
   descartados: { projetos: string[]; configuracoes: string[]; janela: string[] };
+  /** Resultado da leitura de cada arquivo (aviso, motivo do ilegível e descartados), para os avisos da partida (tarefa 15). */
+  leituras: LeiturasDosDados;
   /** Grava o que estiver pendente. */
   descarregar(): Promise<void>;
 }
 
 export interface OuvintesDeDados {
   /** Chamado para cada arquivo cuja leitura não foi limpa: só o nome do arquivo e o aviso, nunca o conteúdo. */
-  aoAvisar(arquivo: string, aviso: AvisoDoArmazem): void;
-  aoFalharGravacao(arquivo: string, motivo: CodigoErro): void;
+  aoAvisar(arquivo: ArquivoDeDados, aviso: AvisoDoArmazem): void;
+  aoFalharGravacao(arquivo: ArquivoDeDados, motivo: CodigoErro): void;
+  /** Cada gravação boa de um arquivo (para o aviso de falha voltar a valer só depois dela). */
+  aoGravar?(arquivo: ArquivoDeDados): void;
 }
+
+const leituraDe = (l: Leitura<object>): LeiturasDosDados[ArquivoDeDados] => ({
+  ...(l.aviso ? { aviso: l.aviso } : {}),
+  ...(l.motivo ? { motivo: l.motivo } : {}),
+  descartados: l.descartados,
+});
 
 /** Abre os três arquivos do produto em `<dados>\dados\`. */
 export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDeDados): Promise<DadosDoMimic> {
@@ -31,9 +42,11 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
   const configuracoes = new Armazem(join(pasta, 'configuracoes.json'), EsquemaConfiguracoes, ConfiguracoesPadrao, VERSAO_CONFIGURACOES, MIGRACOES_CONFIGURACOES);
   const janela = new Armazem(join(pasta, 'janela.json'), EsquemaJanela, JanelaPadrao, VERSAO_JANELA, MIGRACOES_JANELA);
 
-  const lidos = [] as { arquivo: string; aviso?: AvisoDoArmazem }[];
-  const ligar = (nome: string, armazem: { aoFalharGravacao(fn: (motivo: CodigoErro) => void): void }) =>
+  const lidos = [] as { arquivo: ArquivoDeDados; aviso?: AvisoDoArmazem }[];
+  const ligar = (nome: ArquivoDeDados, armazem: Pick<Armazem<object>, 'aoFalharGravacao' | 'aoGravar'>) => {
     armazem.aoFalharGravacao((motivo) => ouvintes.aoFalharGravacao(nome, motivo));
+    armazem.aoGravar(() => ouvintes.aoGravar?.(nome));
+  };
   ligar('projetos', projetos);
   ligar('configuracoes', configuracoes);
   ligar('janela', janela);
@@ -48,6 +61,7 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
     janela,
     inicial: { projetos: p.valor, configuracoes: c.valor, janela: j.valor },
     descartados: { projetos: p.descartados, configuracoes: c.descartados, janela: j.descartados },
+    leituras: { projetos: leituraDe(p), configuracoes: leituraDe(c), janela: leituraDe(j) },
     async descarregar() {
       await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar()]);
     },

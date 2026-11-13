@@ -151,7 +151,7 @@ describe('leitura', () => {
     });
     const armazem = criar({ disco });
     const r = await armazem.ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', descartados: [] });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', motivo: 'EM_USO', descartados: [] });
     expect(chamadas.ler).toBe(1 + 3);
     armazem.alterar((v) => ({ ...v, nome: 'novo' }));
     await armazem.descarregar();
@@ -186,7 +186,7 @@ describe('leitura', () => {
     });
     const armazem = criar({ disco });
     const r = await armazem.ler();
-    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', descartados: [] });
+    expect(r).toEqual({ valor: PADRAO, aviso: 'ilegivel', motivo: code === 'EBUSY' ? 'EM_USO' : 'ACESSO_NEGADO', descartados: [] });
     expect(chamadas.ler).toBe(3);
     armazem.alterar((v) => ({ ...v, nome: 'novo' }));
     await armazem.descarregar();
@@ -284,6 +284,38 @@ describe('gravação', () => {
     await armazem.descarregar();
     expect(chamadas.renomear).toBe(3);
     expect(falhas).toEqual(['EM_USO']);
+  });
+
+  it('aoGravar avisa cada gravação boa do arquivo (não a do .bak nem a das cópias), inclusive depois de uma falha', async () => {
+    let falhar = true;
+    const { disco } = discoComDefeitos({
+      renomear: (_de, para) => {
+        if (falhar && para === arquivo) throw codigo('EBUSY');
+      },
+    });
+    const eventos: string[] = [];
+    const armazem = criar({ disco });
+    armazem.aoFalharGravacao((m) => eventos.push(`falha ${m}`));
+    armazem.aoGravar(() => eventos.push('gravou'));
+    await armazem.ler();
+    armazem.alterar((v) => ({ ...v, nome: 'x' }));
+    await armazem.descarregar();
+    falhar = false;
+    armazem.alterar((v) => ({ ...v, nome: 'y' }));
+    await armazem.descarregar();
+    expect(eventos).toEqual(['falha EM_USO', 'gravou']);
+    expect(lerJson()).toMatchObject({ nome: 'y' });
+  });
+
+  it('ouvinte de aoGravar que lança não muda a gravação', async () => {
+    const armazem = criar();
+    armazem.aoGravar(() => {
+      throw new Error('ouvinte com defeito');
+    });
+    await armazem.ler();
+    armazem.alterar((v) => ({ ...v, nome: 'z' }));
+    await expect(armazem.descarregar()).resolves.toBeUndefined();
+    expect(lerJson()).toMatchObject({ nome: 'z' });
   });
 
   it('EPERM persistente vira ACESSO_NEGADO', async () => {

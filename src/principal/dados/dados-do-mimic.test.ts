@@ -48,4 +48,26 @@ describe('abrirDadosDoMimic', () => {
     expect(gravado.projetoAtivoId).toBeNull();
     await dados.descarregar();
   });
+
+  it('devolve a leitura de cada arquivo (aviso, motivo e descartados) para os avisos da partida', async () => {
+    const pasta = join(pastaDados, 'dados');
+    writeFileSync(join(pasta, 'projetos.json'), '{ "versaoEsquema": 2, "projetos": [ {');
+    writeFileSync(join(pasta, 'configuracoes.json'), JSON.stringify({ versaoEsquema: 99 }));
+    writeFileSync(join(pasta, 'janela.json'), JSON.stringify({ versaoEsquema: 1, x: 99999, y: 10, largura: 1000, altura: 700, maximizada: false, paineis: {} }));
+    const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+    expect(dados.leituras).toEqual({
+      projetos: { aviso: 'reiniciado', descartados: [] },
+      configuracoes: { aviso: 'versao-mais-nova', descartados: [] },
+      janela: { descartados: ['x'] },
+    });
+    await dados.descarregar();
+  });
+
+  it('avisa cada gravação boa com o nome do arquivo (aoGravar)', async () => {
+    const gravados: string[] = [];
+    const dados = await abrirDadosDoMimic(pastaDados, { ...ouvintes, aoGravar: (arquivo) => gravados.push(arquivo) });
+    dados.janela.alterar((j) => ({ ...j, x: 10, y: 10 }));
+    await dados.descarregar();
+    expect(gravados).toEqual(['janela']);
+  });
 });

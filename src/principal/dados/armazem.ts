@@ -2,7 +2,7 @@ import { mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import type { z } from 'zod';
 import type { CodigoErro } from '../../compartilhado/erros';
-import { resultadoDeErroDeDisco } from '../arquivos/erro-de-disco';
+import { codigoDeErroDeDisco, resultadoDeErroDeDisco } from '../arquivos/erro-de-disco';
 
 export type AvisoDoArmazem = 'reiniciado' | 'recuperado' | 'versao-mais-nova' | 'ilegivel';
 
@@ -55,6 +55,8 @@ export interface OpcoesDoArmazem<T> {
 export interface Leitura<T> {
   valor: T;
   aviso?: AvisoDoArmazem;
+  /** Só com `ilegivel`: o código do contrato da falha de leitura, para o `<motivo>` do aviso (nunca o texto da exceção). */
+  motivo?: CodigoErro;
   descartados: string[];
 }
 
@@ -169,6 +171,7 @@ export class Armazem<T extends object> {
   private relogio: NodeJS.Timeout | undefined;
   private fila: Promise<void> = Promise.resolve();
   private readonly ouvintes: ((motivo: CodigoErro) => void)[] = [];
+  private readonly ouvintesDeGravacao: (() => void)[] = [];
 
   constructor(
     private readonly arquivo: string,
@@ -191,6 +194,11 @@ export class Armazem<T extends object> {
     this.ouvintes.push(fn);
   }
 
+  /** Chamado a cada gravação boa do arquivo (não do `.bak` nem das cópias): quem avisou a falha sabe que ela passou. */
+  aoGravar(fn: () => void): void {
+    this.ouvintesDeGravacao.push(fn);
+  }
+
   async ler(): Promise<Leitura<T>> {
     await this.disco.criarPasta(dirname(this.arquivo)).catch(() => undefined);
     await this.disco.apagar(this.temporario()).catch(() => undefined);
@@ -198,10 +206,10 @@ export class Armazem<T extends object> {
     let bytes: Buffer | undefined;
     try {
       bytes = await this.lerComTentativas(this.arquivo);
-    } catch {
+    } catch (erro) {
       this.bloqueado = true;
       this.valor = this.padrao;
-      return { valor: this.valor, aviso: 'ilegivel', descartados: [] };
+      return { valor: this.valor, aviso: 'ilegivel', motivo: await codigoDeErroDeDisco(erro), descartados: [] };
     }
     if (bytes === undefined) {
       this.valor = this.padrao;
@@ -223,12 +231,12 @@ export class Armazem<T extends object> {
     let bak: Buffer | undefined;
     try {
       bak = await this.lerComTentativas(`${this.arquivo}.bak`);
-    } catch {
+    } catch (erro) {
       // A única cópia recuperável está inacessível agora: nada é gravado por cima de nenhum dos dois arquivos.
       this.bloqueado = true;
       this.valor = this.padrao;
       this.extras = {};
-      return { valor: this.valor, aviso: 'ilegivel', descartados: [] };
+      return { valor: this.valor, aviso: 'ilegivel', motivo: await codigoDeErroDeDisco(erro), descartados: [] };
     }
     const doBak = bak === undefined ? undefined : this.analisar(bak);
     if (bak !== undefined && doBak?.tipo === 'ok') {
@@ -332,6 +340,7 @@ export class Armazem<T extends object> {
       for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa += 1) {
         try {
           await this.disco.renomear(temporario, destino);
+          if (destino === this.arquivo) this.avisarGravacao();
           return true;
         } catch (erro) {
           ultimo = erro;
@@ -345,6 +354,16 @@ export class Armazem<T extends object> {
     await this.disco.apagar(temporario).catch(() => undefined);
     if (avisar) await this.avisarFalha(ultimo);
     return false;
+  }
+
+  private avisarGravacao(): void {
+    for (const ouvinte of this.ouvintesDeGravacao) {
+      try {
+        ouvinte();
+      } catch {
+        // Quem ouve não muda o resultado da gravação.
+      }
+    }
   }
 
   private async avisarFalha(erro: unknown): Promise<void> {
