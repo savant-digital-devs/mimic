@@ -22,8 +22,8 @@ export interface DadosDoMimic {
 }
 
 export interface OuvintesDeDados {
-  /** Chamado para cada arquivo cuja leitura não foi limpa: só o nome do arquivo e o aviso, nunca o conteúdo. */
-  aoAvisar(arquivo: ArquivoDeDados, aviso: AvisoDoArmazem): void;
+  /** Chamado para cada arquivo cuja leitura não foi limpa: só o nome do arquivo, o aviso e (no ilegível) o código, nunca o conteúdo. */
+  aoAvisar(arquivo: ArquivoDeDados, aviso: AvisoDoArmazem, motivo?: CodigoErro): void;
   aoFalharGravacao(arquivo: ArquivoDeDados, motivo: CodigoErro): void;
   /** Cada gravação boa de um arquivo (para o aviso de falha voltar a valer só depois dela). */
   aoGravar?(arquivo: ArquivoDeDados): void;
@@ -42,7 +42,6 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
   const configuracoes = new Armazem(join(pasta, 'configuracoes.json'), EsquemaConfiguracoes, ConfiguracoesPadrao, VERSAO_CONFIGURACOES, MIGRACOES_CONFIGURACOES);
   const janela = new Armazem(join(pasta, 'janela.json'), EsquemaJanela, JanelaPadrao, VERSAO_JANELA, MIGRACOES_JANELA);
 
-  const lidos = [] as { arquivo: ArquivoDeDados; aviso?: AvisoDoArmazem }[];
   const ligar = (nome: ArquivoDeDados, armazem: Pick<Armazem<object>, 'aoFalharGravacao' | 'aoGravar'>) => {
     armazem.aoFalharGravacao((motivo) => ouvintes.aoFalharGravacao(nome, motivo));
     armazem.aoGravar(() => ouvintes.aoGravar?.(nome));
@@ -52,8 +51,11 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
   ligar('janela', janela);
 
   const [p, c, j] = await Promise.all([projetos.ler(), configuracoes.ler(), janela.ler()]);
-  lidos.push({ arquivo: 'projetos', ...(p.aviso ? { aviso: p.aviso } : {}) }, { arquivo: 'configuracoes', ...(c.aviso ? { aviso: c.aviso } : {}) }, { arquivo: 'janela', ...(j.aviso ? { aviso: j.aviso } : {}) });
-  for (const { arquivo, aviso } of lidos) if (aviso) ouvintes.aoAvisar(arquivo, aviso);
+  const leituras: LeiturasDosDados = { projetos: leituraDe(p), configuracoes: leituraDe(c), janela: leituraDe(j) };
+  for (const arquivo of ['projetos', 'configuracoes', 'janela'] as const) {
+    const { aviso, motivo } = leituras[arquivo];
+    if (aviso) ouvintes.aoAvisar(arquivo, aviso, motivo);
+  }
 
   return {
     projetos,
@@ -61,7 +63,7 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
     janela,
     inicial: { projetos: p.valor, configuracoes: c.valor, janela: j.valor },
     descartados: { projetos: p.descartados, configuracoes: c.descartados, janela: j.descartados },
-    leituras: { projetos: leituraDe(p), configuracoes: leituraDe(c), janela: leituraDe(j) },
+    leituras,
     async descarregar() {
       await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar()]);
     },

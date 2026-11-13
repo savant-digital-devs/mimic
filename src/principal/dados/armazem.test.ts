@@ -176,6 +176,44 @@ describe('leitura', () => {
     expect(readFileSync(arquivo, 'utf8')).toBe(lixo);
   });
 
+  it('cópia .corrompido que não foi gravada: avisa a falha de gravação com o código da cópia (o armazém fica bloqueado)', async () => {
+    const lixo = 'isto nao e json';
+    gravar(lixo);
+    const { disco } = discoComDefeitos({
+      renomear: (_de, para) => {
+        if (para.includes('corrompido')) throw codigo('EBUSY');
+      },
+    });
+    const falhas: string[] = [];
+    const armazem = criar({ disco });
+    armazem.aoFalharGravacao((m) => falhas.push(m));
+    const r = await armazem.ler();
+    expect(r.aviso).toBe('reiniciado');
+    expect(falhas).toEqual(['EM_USO']);
+    armazem.alterar((v) => ({ ...v, nome: 'novo' }));
+    await armazem.descarregar();
+    expect(readFileSync(arquivo, 'utf8')).toBe(lixo);
+    expect(falhas).toEqual(['EM_USO']);
+  });
+
+  it('migração sem conseguir gravar a cópia .v<N>: avisa a falha de gravação e não toca o original', async () => {
+    const original = JSON.stringify({ versaoEsquema: 1, nome: 'velho', tamanho: 4 });
+    gravar(original);
+    const { disco } = discoComDefeitos({
+      renomear: (_de, para) => {
+        if (para.endsWith('.v1.json')) throw codigo('EPERM');
+      },
+    });
+    const falhas: string[] = [];
+    const armazem = criar({ disco }, { 1: (a: unknown) => a }, 2);
+    armazem.aoFalharGravacao((m) => falhas.push(m));
+    await armazem.ler();
+    expect(falhas).toEqual(['ACESSO_NEGADO']);
+    armazem.alterar((v) => ({ ...v, nome: 'novo' }));
+    await armazem.descarregar();
+    expect(readFileSync(arquivo, 'utf8')).toBe(original);
+  });
+
   it.each(['EBUSY', 'EPERM'])('%s na leitura: tenta 3 vezes e devolve "ilegivel"; alterar não grava por cima', async (code) => {
     const original = JSON.stringify({ versaoEsquema: 1, nome: 'intacto', tamanho: 3 });
     gravar(original);

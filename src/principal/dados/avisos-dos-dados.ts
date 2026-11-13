@@ -25,7 +25,8 @@ export type LeiturasDosDados = Record<ArquivoDeDados, LeituraDeDados>;
 export type AvisoDosDados = Omit<Aviso, 'id'>;
 
 /** D-133: todo aviso de dados é erro (fica até "Fechar"): nasce antes de a interface existir e fala de dado perdido ou não gravado. */
-const erro = (texto: string): AvisoDosDados => ({ nivel: 'erro', texto });
+export const NIVEL_DOS_AVISOS_DE_DADOS: Aviso['nivel'] = 'erro';
+const erro = (texto: string): AvisoDosDados => ({ nivel: NIVEL_DOS_AVISOS_DE_DADOS, texto });
 
 /** `<motivo>` só por `motivoDe`; CONFLITO_DISCO (estado de aba) e ausência viram erro inesperado. */
 const motivo = (codigo: CodigoErro | undefined): string => motivoDe(codigo === undefined || codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);

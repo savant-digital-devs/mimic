@@ -253,8 +253,8 @@ export class Armazem<T extends object> {
       return this.lerComoVersaoMaisNova();
     }
 
-    // Sem a cópia .corrompido o original inválido não pode ser sobrescrito.
-    if (!(await this.guardarCorrompido(bytes))) this.bloqueado = true;
+    // Sem a cópia .corrompido o original inválido não pode ser sobrescrito: bloqueia e avisa a falha de gravação (nada será salvo).
+    if (!(await this.guardarCorrompido(bytes, true))) this.bloqueado = true;
     this.valor = this.padrao;
     this.extras = {};
     return { valor: this.valor, aviso: 'reiniciado', descartados: [] };
@@ -274,9 +274,9 @@ export class Armazem<T extends object> {
     return { valor: this.valor, aviso: 'versao-mais-nova', descartados: [] };
   }
 
-  /** A cópia da versão anterior vem antes de qualquer gravação. Sem ela nada é tocado. */
+  /** A cópia da versão anterior vem antes de qualquer gravação. Sem ela nada é tocado, e a falha é avisada (o armazém bloqueia). */
   private async migrarGravando(analise: Extract<Analise<T>, { tipo: 'ok' }>, bytesOriginais: Buffer): Promise<void> {
-    const copiou = await this.gravarAtomico(`${this.base}.v${analise.versaoOriginal}.json`, bytesOriginais);
+    const copiou = await this.gravarAtomico(`${this.base}.v${analise.versaoOriginal}.json`, bytesOriginais, true);
     if (copiou) await this.gravarAgora();
     else this.bloqueado = true;
   }
@@ -451,11 +451,11 @@ export class Armazem<T extends object> {
     return segunda.success ? segunda.data : undefined;
   }
 
-  /** Devolve se a cópia foi gravada. */
-  private async guardarCorrompido(bytes: Buffer): Promise<boolean> {
+  /** Devolve se a cópia foi gravada. `avisar`: a falha avisa os ouvintes (quando ela bloqueia o armazém). */
+  private async guardarCorrompido(bytes: Buffer, avisar = false): Promise<boolean> {
     const data = this.agora().toISOString().replaceAll(':', '-').replaceAll('.', '-');
     // O nome da data não leva ":" nem outro caractere que o Windows recuse.
-    const gravou = await this.gravarAtomico(`${this.base}.corrompido-${data}.json`, bytes);
+    const gravou = await this.gravarAtomico(`${this.base}.corrompido-${data}.json`, bytes, avisar);
     try {
       const prefixo = `${basename(this.base)}.corrompido-`;
       const copias = (await this.disco.listar(dirname(this.arquivo))).filter((n) => n.startsWith(prefixo) && n.endsWith('.json')).sort();

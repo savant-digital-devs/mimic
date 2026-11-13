@@ -54,7 +54,12 @@ describe('abrirDadosDoMimic', () => {
     writeFileSync(join(pasta, 'projetos.json'), '{ "versaoEsquema": 2, "projetos": [ {');
     writeFileSync(join(pasta, 'configuracoes.json'), JSON.stringify({ versaoEsquema: 99 }));
     writeFileSync(join(pasta, 'janela.json'), JSON.stringify({ versaoEsquema: 1, x: 99999, y: 10, largura: 1000, altura: 700, maximizada: false, paineis: {} }));
-    const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+    const avisados: unknown[][] = [];
+    const dados = await abrirDadosDoMimic(pastaDados, { ...ouvintes, aoAvisar: (...args) => avisados.push(args) });
+    expect(avisados).toEqual([
+      ['projetos', 'reiniciado', undefined],
+      ['configuracoes', 'versao-mais-nova', undefined],
+    ]);
     expect(dados.leituras).toEqual({
       projetos: { aviso: 'reiniciado', descartados: [] },
       configuracoes: { aviso: 'versao-mais-nova', descartados: [] },
