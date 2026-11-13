@@ -95,6 +95,9 @@ describe('detecção de "em execução"', () => {
       CENARIO,
       async (ponte) => {
         await ponte.chamar('iniciar', { pastaProjeto: pasta, mecanismos: { vigia: true } });
+        // O supervisor só sobe o processo de terminais (e com ele o vigia) no primeiro terminal: sem um terminal antes dos
+        // ciclos, o PID "de antes" seria sempre null. Este fica vivo e sem observar até o fim; não entra na contagem de avisos.
+        await ponte.chamar('criar', { args: SEM_PERFIL });
         const antes = ((await ponte.chamar('pids')) as Pids).vigia;
         const ciclos = (await ponte.chamar('ciclosDeEncerrar', CICLOS, POR_CICLO, `node "${DORME}" 600000`)) as { vigias: number[]; avisos: number; semPrimeiroAviso: number };
         // Depois dos ciclos, um terminal novo ainda é detectado pelo mesmo vigia.

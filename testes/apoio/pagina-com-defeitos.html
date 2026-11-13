@@ -12,8 +12,12 @@
       reticências (e um com reticências). Sem cor nenhuma: só o padrão do navegador.
     -->
     <style>
+      /* Alvo de 24 px (WCAG 2.2 2.5.8, que o rastreador roda pela D-117): o botão padrão do Chromium tem ~21 px de altura e
+         seria um sétimo defeito, não plantado. */
       button {
         cursor: pointer;
+        min-height: 24px;
+        min-width: 24px;
       }
       :focus-visible {
         outline: 2px solid currentColor;

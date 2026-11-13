@@ -55,8 +55,9 @@ async function dadosComUmProjeto(pastaDados: string): Promise<string> {
 async function estadoNoLog(pastaDados: string, codigo: string, limiteMs = 30_000): Promise<string | undefined> {
   const inicio = Date.now();
   while (Date.now() - inicio < limiteMs) {
-    const linha = lerLog(pastaDados).find((l) => l.codigo === codigo) as { dados?: { estado?: string } } | undefined;
-    if (linha) return linha.dados?.estado;
+    // A linha do log é plana (`src/principal/log/log.ts`): os dados permitidos ficam no topo, ao lado de `codigo`.
+    const linha = lerLog(pastaDados).find((l) => l.codigo === codigo) as { estado?: string } | undefined;
+    if (linha) return linha.estado;
     await new Promise((pronto) => setTimeout(pronto, 250));
   }
   return undefined;
