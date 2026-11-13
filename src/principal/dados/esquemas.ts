@@ -1,7 +1,12 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
-import { EsquemaInterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
+import {
+  DIVISORIA_MAXIMA,
+  DIVISORIA_MINIMA,
+  INTERFACE_PADRAO,
+  type InterfaceDoProjeto,
+} from '../../compartilhado/projetos/interface-do-projeto';
 
 // Esquemas dos arquivos do Mimic. Dados vindos do disco são hostis até prova em contrário: cada campo inválido volta ao seu
 // padrão (`.catch`) e os demais ficam; elementos de lista sem conserto são descartados. Campo desconhecido é preservado
@@ -41,6 +46,27 @@ const ultimaChave = z
   .refine((chave) => !chave.includes('\0'))
   .nullable()
   .catch(null);
+
+// Estado de interface do projeto (tipo e padrões em `compartilhado/projetos/interface-do-projeto.ts`, que fica sem zod porque
+// a interface importa de lá: D-139). Cada campo inválido volta ao seu padrão e os demais ficam.
+const ARVORE_PADRAO = INTERFACE_PADRAO.arvore;
+
+const EsquemaArvore = z
+  .looseObject({
+    editor: z.boolean().catch(ARVORE_PADRAO.editor),
+    terminal: z.boolean().catch(ARVORE_PADRAO.terminal),
+    dividir: z.boolean().catch(ARVORE_PADRAO.dividir),
+  })
+  .catch(() => ({ ...ARVORE_PADRAO }));
+
+/** Campo desconhecido é preservado em tempo de execução (como no resto de `projetos.json`); o tipo é só o conhecido. */
+export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
+  .looseObject({
+    visao: z.enum(['editor', 'terminal', 'dividir']).catch(INTERFACE_PADRAO.visao),
+    arvore: EsquemaArvore,
+    divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().catch(null),
+  })
+  .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
 
 const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave });
 
