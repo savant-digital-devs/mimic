@@ -7,6 +7,7 @@ import { useAcoesDoProjeto } from './acoes-do-projeto';
 import { registrarAtalhosDosProjetos } from './atalhos-dos-projetos';
 import { descreverIcone, indiceDaTecla, indiceTabulavel } from './barra';
 import { ConfiguracoesDoProjeto } from './ConfiguracoesDoProjeto';
+import { focoDeVolta } from './foco-de-volta';
 import { IconeDeProjeto } from './IconeDeProjeto';
 import { MenuDoProjeto } from './MenuDoProjeto';
 import './barra-de-projetos.css';
@@ -131,7 +132,14 @@ export function BarraDeProjetos() {
           projeto={projetoConfigurado}
           coresEmUso={new Set(projetos.filter((p) => p.id !== projetoConfigurado.id).map((p) => p.cor))}
           acoes={acoes}
-          devolverFocoA={() => botoes.current.get(projetoConfigurado.id) ?? focoDeReserva()}
+          devolverFocoA={() =>
+            focoDeVolta(
+              projetoConfigurado.id,
+              loja.obter().projetos.projetos.map((p) => p.id),
+              botoes.current.get(projetoConfigurado.id),
+              focoDeReserva,
+            )
+          }
           aoFechar={() => setConfigurando(null)}
         />
       )}
