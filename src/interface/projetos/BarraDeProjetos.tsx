@@ -3,6 +3,7 @@ import { REGIAO_PROJETOS } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { BotaoAbrirProjeto } from '../casca/BotaoAbrirProjeto';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { reservaDaBarra } from '../foco/precedencia';
 import { useAcoesDoProjeto } from './acoes-do-projeto';
 import { registrarAtalhosDosProjetos } from './atalhos-dos-projetos';
 import { descreverIcone, indiceDaTecla, indiceTabulavel } from './barra';
@@ -61,9 +62,12 @@ export function BarraDeProjetos() {
   // R-06.9: o menu devolve o foco ao ícone, mas o ícone fechado ou removido sai da tela. O foco vai ao ícone do ativo (o
   // principal já escolheu o seguinte, D-104) ou, sem nenhum, a "Abrir projeto" do pé. A tarefa 14 confere o caminho todo.
   // A mesma regra vale para as configurações de um projeto que saiu da barra por outro caminho com o diálogo aberto.
+  // D-135: o foco posto aqui no ícone do novo ativo vence a volta à região lembrada dele (a área principal consome a marca).
   const focoDeReserva = (): HTMLElement | null => {
     const ativo = loja.obter().projetos.ativoId;
-    return (ativo ? botoes.current.get(ativo) : undefined) ?? navegacao.current?.querySelector<HTMLElement>('.barra-de-projetos__pe button') ?? null;
+    const icone = ativo ? botoes.current.get(ativo) : undefined;
+    reservaDaBarra.registrar(icone ? ativo : null);
+    return icone ?? navegacao.current?.querySelector<HTMLElement>('.barra-de-projetos__pe button') ?? null;
   };
   const chaveDosIds = ids.join(' ');
   useLayoutEffect(() => {

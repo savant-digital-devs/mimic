@@ -1,0 +1,32 @@
+/* Área do projeto indisponível (mockup "Projeto indisponível", .center; D-122): a mensagem e as três ações, centradas na
+   área principal. Só tokens. */
+.indisponivel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8);
+  text-align: center;
+  color: var(--esmaecido);
+  background: var(--fundo);
+}
+/* O caminho pode ser longo e sem espaços: quebra em qualquer ponto, sem rolagem horizontal (CA-06.11). */
+.indisponivel__mensagem {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--texto);
+  font-size: var(--tamanho-destaque);
+  font-weight: var(--peso-forte);
+}
+.indisponivel__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-4);
+}

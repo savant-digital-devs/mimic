@@ -68,7 +68,8 @@ describe('migrações', () => {
   });
 });
 
-describe('projetos.json: formato 1 → 2 (CA-G.9)', () => {
+// projetos.json, formato 1 → 2 (CA-G.9). O grupo tem o nome que o manifesto de critérios usa (testes/criterios.json).
+describe('migrações', () => {
   // Formato 1, como a fundação gravava: sem aberto, sem interface, pasta sem ultimaChave.
   const v1 = {
     versaoEsquema: 1,
@@ -88,9 +89,22 @@ describe('projetos.json: formato 1 → 2 (CA-G.9)', () => {
     expect(typeof MIGRACOES_PROJETOS[1]).toBe('function');
   });
 
-  it('dois projetos da versão 1 viram versão 2 com os mesmos ids, nomes, cores e ordem; acrescenta aberto, interface e ultimaChave; preserva o desconhecido', async () => {
+  // Junta as duas provas que o título do manifesto nomeia: o conteúdo migrado (ids, nomes, cores, ordem, campos novos, o
+  // desconhecido preservado) e a cópia projetos.v1.json guardada antes da gravação, igual byte a byte ao original.
+  it('CA-G.9: migra a versão 1 para a 2 com os mesmos ids, nomes, cores e ordem, depois de guardar projetos.v1.json igual ao original', async () => {
     writeFileSync(join(pasta, 'projetos.json'), original);
-    const r = await armazemDeProjetos().ler();
+    const ordem: string[] = [];
+    const disco: DiscoDoArmazem = {
+      ...discoReal,
+      async renomear(de, para) {
+        await discoReal.renomear(de, para);
+        ordem.push(para.split('\\').at(-1)!);
+        if (para.endsWith('projetos.json')) ordem.push(`v1 existe: ${existsSync(join(pasta, 'projetos.v1.json'))}`);
+      },
+    };
+    const r = await armazemDeProjetos({ disco }).ler();
+    expect(ordem.slice(0, 3)).toEqual(['projetos.v1.json', 'projetos.json', 'v1 existe: true']);
+    expect(readFileSync(join(pasta, 'projetos.v1.json')).equals(Buffer.from(original, 'utf8'))).toBe(true);
     expect(r.aviso).toBeUndefined();
     expect(r.descartados).toEqual([]);
     const gravado = JSON.parse(readFileSync(join(pasta, 'projetos.json'), 'utf8')) as Record<string, unknown>;
@@ -114,22 +128,6 @@ describe('projetos.json: formato 1 → 2 (CA-G.9)', () => {
         ],
       });
     }
-  });
-
-  it('a cópia projetos.v1.json existe antes da gravação migrada e é igual byte a byte ao original', async () => {
-    writeFileSync(join(pasta, 'projetos.json'), original);
-    const ordem: string[] = [];
-    const disco: DiscoDoArmazem = {
-      ...discoReal,
-      async renomear(de, para) {
-        await discoReal.renomear(de, para);
-        ordem.push(para.split('\\').at(-1)!);
-        if (para.endsWith('projetos.json')) ordem.push(`v1 existe: ${existsSync(join(pasta, 'projetos.v1.json'))}`);
-      },
-    };
-    await armazemDeProjetos({ disco }).ler();
-    expect(ordem.slice(0, 3)).toEqual(['projetos.v1.json', 'projetos.json', 'v1 existe: true']);
-    expect(readFileSync(join(pasta, 'projetos.v1.json')).equals(Buffer.from(original, 'utf8'))).toBe(true);
   });
 
   it('versão 1 com valor inválido: migra, e o inválido aparece em descartados pelo caminho', async () => {

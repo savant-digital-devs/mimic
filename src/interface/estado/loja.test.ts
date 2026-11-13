@@ -283,6 +283,20 @@ describe('loja da interface', () => {
     expect(loja.obter().projetos.ativoId).toBe('a');
   });
 
+  it('abrirProjeto devolve o projeto aberto (o foco vai à árvore dele, R-06.9); cancelar, recusa, erro e canal que rejeita devolvem null', async () => {
+    const falsa = fonteFalsa();
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ projetoId: 'p7' }));
+    await expect(loja.abrirProjeto()).resolves.toBe('p7');
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok(null));
+    await expect(loja.abrirProjeto()).resolves.toBeNull();
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(falha('TEMPO_ESGOTADO'));
+    await expect(loja.abrirProjeto()).resolves.toBeNull();
+    falsa.fonte.abrirProjeto.mockRejectedValueOnce(new Error('canal caiu'));
+    await expect(loja.abrirProjeto()).resolves.toBeNull();
+  });
+
   it('abrirProjeto que rejeita também libera o botão', async () => {
     const falsa = fonteFalsa();
     falsa.fonte.abrirProjeto.mockRejectedValueOnce(new Error('canal caiu'));

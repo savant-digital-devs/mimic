@@ -25,6 +25,12 @@ export interface OpcoesAbrirMimic {
    * (ex.: "script-src eval"), comparadas por igualdade. Só as demais reprovam a suíte.
    */
   violacoesEsperadas?: string[];
+  /**
+   * `false`: não recarrega a página depois de conectar (plano 03, tarefa 14). A medição de partida (CA-G.4, CA-01.5) precisa
+   * da marca `pronto` do primeiro documento; o coletor de violações da política de conteúdo só pega o que acontecer depois
+   * de conectado, e o filtro de requisições, as que saírem depois da instalação.
+   */
+  recarregar?: boolean;
 }
 
 export interface MimicAberto {
@@ -125,7 +131,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
         registrar?.(`${evento.effectiveDirective} ${evento.blockedURI}`);
       });
     });
-    await janela.reload();
+    if (opcoes.recarregar !== false) await janela.reload();
     await janela.waitForLoadState('load');
   } catch (erro) {
     // Nada pode ficar vivo nem em disco se a abertura falhar.

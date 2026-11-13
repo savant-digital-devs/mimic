@@ -13,6 +13,10 @@ export interface AcoesDoProjeto {
   mostrarNoExplorer(projetoId: string): Promise<boolean>;
   fechar(projetoId: string): Promise<boolean>;
   removerDaLista(projetoId: string): Promise<boolean>;
+  /** Área do indisponível (tarefa 14, R-01.11): nova verificação da pasta pela sonda. */
+  tentarDeNovo(projetoId: string): Promise<boolean>;
+  /** O principal abre o seletor de pasta (cancelar não muda nada); a interface nunca envia caminho (D-050). */
+  localizarPasta(projetoId: string): Promise<boolean>;
 }
 
 /** `true` quando o principal respondeu `ok`; erro e canal que rejeita são `false`. */
@@ -31,6 +35,8 @@ export function acoesDoPrincipal(api: ApiMimic): AcoesDoProjeto {
     mostrarNoExplorer: (projetoId) => feito(() => api.projetos.mostrarNoExplorer({ projetoId })),
     fechar: (projetoId) => feito(() => api.projetos.fechar({ projetoId })),
     removerDaLista: (projetoId) => feito(() => api.projetos.removerDaLista({ projetoId })),
+    tentarDeNovo: (projetoId) => feito(() => api.projetos.tentarDeNovo({ projetoId })),
+    localizarPasta: (projetoId) => feito(() => api.projetos.localizarPasta({ projetoId })),
   };
 }
 
