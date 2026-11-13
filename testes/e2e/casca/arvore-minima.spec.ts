@@ -98,6 +98,7 @@ test('pasta com 2.001 arquivos mostra os 2.000 primeiros e o texto do resto, sem
   try {
     await abrirPasta(mimic, pasta);
     await expect(itens(mimic.janela)).toHaveCount(LIMITE_DA_ARVORE_MINIMA);
+    // D-138 (5): no singular com um item a mais (o texto exato é provado em textos.test.ts).
     const resto = arvore(mimic.janela).getByText(maisItensNaArvore(1), { exact: true });
     await expect(resto).toBeVisible();
     // A última linha não é item nem botão.

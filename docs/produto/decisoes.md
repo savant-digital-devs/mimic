@@ -1175,6 +1175,7 @@ Decisão: uma loja só (`src/interface/estado/loja.ts`), sem biblioteca, lida po
 Alternativas descartadas: estado em cada componente → o mesmo projeto ativo lido de três lugares e corridas entre eventos; biblioteca de estado (Redux, Zustand) → dependência nova para uma loja pequena; contexto do React com o estado inteiro → redesenho de toda a árvore a cada aviso.
 Consequências: a tarefa 8 entrega `fonteDoPrincipal(window.mimic)` e troca `FONTE_SEM_PROJETOS` em `main.tsx`; até lá a tela inicial aparece, mas "Abrir projeto" não abre o seletor. A constante de 8 s vai para `src/compartilhado` na mesma junção, para o principal e a interface usarem o mesmo valor. No artefato de teste, `mimicTeste.simularAvisoNovo` entrega um aviso à loja pelo caminho de `avisos.novo`, para o prazo ser testado com `page.clock` sem depender do relógio do principal.
 Custo de reverter: médio — os componentes leem a loja por `useEstadoDaLoja`.
+Nota: o texto "Não foi possível carregar o estado do Mimic: <motivo>" deixou de ser provisório, confirmado pela D-138.
 Status: vigente
 
 ## D-121 — Atalhos registrados por contexto, pela posição física da tecla
@@ -1205,6 +1206,7 @@ Decisão: (1) Partida: sem ativo gravado válido e com projetos abertos, o prime
 Alternativas descartadas: escolher o ativo pelo primeiro resultado disponível que chegar → o ativo dependeria da velocidade de cada pasta e não da ordem da barra; recusa antes de "mesma pasta" → abrir de novo a pasta de um projeto aberto daria "está dentro do projeto X" em vez de ativá-lo (R-01.3); guardar `desconhecida` no cache → um `powershell.exe` lento na primeira vez (Smart App Control) calaria o aviso de rede ou removível pela sessão inteira; gravar a raiz `subst` como caminho → o projeto sumiria na próxima leitura.
 Consequências: com `desconhecida` repetida (PowerShell bloqueado), cada abertura naquela letra cria um processo que vive no máximo 2 s, em paralelo com a sonda. O aviso de rede ou removível pode chegar à tela um instante depois de o projeto aparecer.
 Custo de reverter: baixo — tudo fica dentro de `ServicoDeProjetos` e de `criarTipoDeUnidade`.
+Nota: o item (1) é emendado pela D-137 na camada de publicação (`visao()`): enquanto a escolha da partida espera, o ativo gravado indisponível sai como "verificando". O item (3) é emendado pela D-138 (3): a mesma pasta de um aberto indisponível passa pelas recusas, grava o caminho novo e o deixa disponível antes de ativá-lo.
 
 ## D-123 — Barra de título própria com os controles do sistema por `titleBarOverlay`
 Data: 2026-11-12
@@ -1234,6 +1236,7 @@ Decisão: (1) `arvore.listar` valida o caminho relativo só pelo texto antes de 
 Alternativas descartadas: marcar indisponível em qualquer "não encontrado" → uma subpasta apagada por fora derrubaria o projeto inteiro; deixar o Explorer receber caminho de rede e só traduzir o erro → R-07.4 pede conferência antes de abrir; seletor dividido entre abrir e localizar → a mesma pasta viraria projeto novo e nova pasta de outro projeto.
 Consequências: a tarefa 12 mostra `TEMPO_ESGOTADO` da árvore como o projeto indisponível (o evento chega junto) e o `NAO_ENCONTRADO` de subpasta como erro da própria árvore; o texto "e mais <n> itens" (D-113) fica com ela.
 Custo de reverter: baixo — tudo em `src/principal/canais/projetos.ts`.
+Nota: no item (2), o projeto ainda verificando passa a esperar a verificação e decidir pelo estado final (D-138 (4)).
 Status: vigente
 
 ## D-126 — Lista de avisos no principal e detecção de administrador
@@ -1304,6 +1307,7 @@ Decisão: (1) Sem itens (vazia ou erro) não há `tree`: o estado é um texto fo
 Alternativas descartadas: `tree` vazio com o texto dentro → viola a regra de filhos obrigatórios do ARIA (o rastreador roda o axe); atrasar `arvore.listar` no principal → o prazo de 2 s (D-105) marcaria o projeto indisponível.
 Consequências: a fatia 03 substitui a árvore mínima e reaproveita os textos e a memória de foco (`item:<nome>`).
 Custo de reverter: baixo — `src/interface/arvore/`.
+Nota: o item (6) foi decidido pela D-138 (5): "e mais 1 item" no singular e número com ponto de milhar.
 
 ## D-133 — Avisos dos dados do Mimic: nível, agrupamento e fontes
 Data: 2026-11-12
@@ -1313,6 +1317,7 @@ Decisão: (1) Todo aviso de dados é de nível "erro" (fica até "Fechar"): nasc
 Alternativas descartadas: "aviso" de 8 s para descartados → pode sumir da lista do principal antes da primeira carga e o usuário nunca saber que perdeu dados; um aviso por arquivo → três textos iguais na pilha para um só fato; avisar a falha de gravação a cada tentativa → a pilha enche (até o teto de 100) com o disco cheio; texto próprio para `janela.json` reiniciado → texto de interface que a spec e a D-104 não dão.
 Consequências: os textos ficam os da D-104 e de `textos.ts`; nenhum caminho de campo nem valor entra no aviso. A interface não distingue o aviso de dados dos outros erros (mesma pilha, mesmo "Fechar").
 Custo de reverter: baixo — o nível e o agrupamento estão em `avisos-dos-dados.ts`.
+Nota: emendada pela D-138 (5): `janela.json` reiniciado sozinho não avisa mais (item 3); a cópia `.corrompido` que não pode ser gravada não avisa mais a falha de gravação: a leitura sai como reiniciada com o código da cópia como motivo e o aviso é "Não foi possível ler os dados do Mimic: <motivo>. Nada será gravado até reabrir" (item 5), para qualquer dos três arquivos.
 
 ## D-134 — Menu e diálogo desenhados: `<dialog>` modal, ações do projeto por porta própria e aviso do Explorer que falha
 Data: 2026-11-12
@@ -1354,6 +1359,25 @@ Alternativas descartadas: publicar sem ativo até decidir → a tela inicial apa
 Consequências: com o ativo gravado indisponível e outro ainda verificando (até 2 s, ou mais numa pasta lenta), o ícone dele mostra "verificando" um pouco mais do que o real. Pergunta ao Eduardo (registrada, não decidida): na partida com o ativo gravado indisponível, ir direto ao primeiro disponível sem mostrar a área, como agora, é o comportamento desejado.
 Custo de reverter: baixo — `ServicoDeProjetos.visao()` e `iniciar()`.
 Status: vigente
+
+## D-138 — Respostas do Eduardo às perguntas acumuladas da fatia 02
+Data: 2026-11-13
+Decidido por: Eduardo (aceitou as recomendações, em duas rodadas)
+Contexto: durante a execução do plano 03 as tarefas levantaram pontos de regra, texto e visual que a spec não decide; ficaram registrados no ledger (perguntas 9 a 40) e foram perguntados de uma vez.
+Decisão:
+(1) Vigia: aceitar o risco residual da D-116 (cerca de 1% por queda do processo de terminais ou do principal); o consultante separado de cerca de 45 MB não é feito.
+(2) Pasta que contém a pasta de dados do Mimic (pasta de usuário, `%APPDATA%`) pode ser aberta como projeto; só a pasta de dados e o que está dentro dela são recusados.
+(3) Abrir a pasta de um projeto aberto mas indisponível (reconhecida pela última chave) funciona como "Localizar" automático: grava o caminho novo e o projeto volta a ficar disponível, com nome e cor.
+(4) "Mostrar no Explorer" num projeto ainda em verificação espera a verificação (até 2 s) e então abre ou mostra o motivo real.
+(5) Textos: "e mais 1 item" no singular e número com ponto de milhar ("e mais 18.000 itens"); erro ao ler a árvore: "Não foi possível ler <caminho>: <motivo>"; erro ao carregar a interface: "Não foi possível carregar o estado do Mimic: <motivo>"; lista de projetos corrompida sem conseguir guardar cópia: "Não foi possível ler os dados do Mimic: <motivo>. Nada será gravado até reabrir" (no lugar de "lista reiniciada" mais falha de gravação); "Localizar pasta" na pasta de outro projeto aberto: motivo "já é a pasta do projeto <nome>"; `janela.json` reiniciado sozinho não gera aviso.
+(6) Barra de título e barra de projetos ficam como implementadas: "Administrador" em pílula com borda depois de "Mimic"; faixa de arrasto entre o nome do projeto e o seletor; lista de projetos rola sem barra visível; indisponível com traço diagonal e exclamação juntos, e fundo de inativo mais anel quando ativo; "verificando" com anel tracejado girando; dica com nome em cima, caminho e estado embaixo esmaecidos e atalho à direita; anel de foco por fora do anel do ativo.
+(7) Menu e configurações do projeto ficam como implementados: menu ao lado do ícone também no botão direito; diálogo centralizado com véu de 60 %; cursor no fim do nome ao abrir; nome de cada cor na dica e para o leitor de tela; borda `--erro` no campo inválido (linha a acrescentar em `tokens.md`); depois de "Fechar projeto" pelo menu o foco fica no ícone do novo ativo (confirma a D-135).
+(8) Projeto indisponível e partida: a tela do indisponível segue a spec (frase inteira e barra de status mantida), não o mockup; falha do Explorer no ativo mostra aviso e área (confirma a D-136); partida com o ativo gravado indisponível vai direto ao primeiro disponível (confirma a D-137).
+Ficam para quando ele vir rodando, sem bloquear: frases das dicas do editor, nome da divisória para o leitor de tela, texto do ponto "em uso" das cores, e o que fazer se a barra de título não couber a 800 px e 150 %.
+Alternativas descartadas: as opções não recomendadas de cada pergunta (processo consultante; recusar pasta que contém os dados; só ativar o indisponível; desabilitar o Explorer enquanto verifica; tela do indisponível como no mockup).
+Consequências: os itens (3), (4) e (5) mudam código e entram numa tarefa de ajuste antes do fechamento da fatia; os demais confirmam o que já está implementado.
+Custo de reverter: baixo.
+Nota (rodada de correção 1): a espera do "Mostrar no Explorer" (4) é limitada por verificação, não no total: com "Tentar de novo" em sequência, ou com o ativo gravado segurado como "verificando" pela escolha da partida (D-137), que espera também as verificações dos outros, ela pode passar de 2 s. O texto de ilegível com motivo (5) vale para os três arquivos de dados (projetos, configurações e janela) sempre que a cópia `.corrompido` não pode ser gravada e o armazém fica bloqueado.
 
 ## D-139 — A interface não leva zod: o esquema do estado de interface fica no principal
 Data: 2026-11-13

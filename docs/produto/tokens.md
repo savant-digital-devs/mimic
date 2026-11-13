@@ -180,6 +180,14 @@ Todo estado selecionado tem um segundo sinal além da cor (R-06.2). O anel de fo
 | item de problema | marca de erro (círculo `--erro`) ou de aviso (triângulo `--aviso`), texto `--texto`, local `--esmaecido` | fundo `--sobre` | anel duplo por dentro da linha | fundo `--elevado` | fundo `--item-escolhido-fundo`, local `--esmaecido`, marca de 2 px `--pc` à esquerda | problema resolvido e ainda listado: texto `--fraco` riscado | linha "Analisando…" em `--esmaecido` com indicador girando |
 | lâmpada | ícone `--aviso` na margem da linha | fundo `--sobre` atrás do ícone e dica com Ctrl+ponto | anel duplo em volta do ícone | fundo `--elevado` | menu de correções aberto: fundo `--elevado` atrás do ícone | sem correção disponível: a lâmpada não aparece | ícone `--esmaecido` enquanto as correções carregam |
 
+## Estados de validação
+
+Estados que só alguns componentes têm, fora das sete colunas da tabela acima (D-138 (7)).
+
+| Componente | Estado | Aparência |
+|---|---|---|
+| campo de texto | inválido | borda `--erro` (no foco, o anel duplo continua por fora); segundo sinal: a mensagem em texto `--erro` abaixo do campo, ligada por `aria-describedby`, e `aria-invalid` (R-06.2) |
+
 ## Layout em 800 px
 
 Janela de 800 px (o mínimo, R-06.5), escala de 100%. Larguras: barra de projetos 54, árvore 214 (mínimo 160), painel de contexto 318 (mínimo 280); área principal com no mínimo 320 em visão única e 641 em Dividir. Cada largura inclui a borda da região. Quando não cabe, cede nesta ordem: a árvore encolhe até 160; o painel encolhe até 280; a árvore se esconde (e o painel volta à largura que couber, até 318); o painel passa a sobrepor a área principal, na largura dele; por último, Dividir mostra só o lado com foco. "Árvore pedida" e "Painel pedido" são o que o usuário ligou; as outras colunas, o que aparece. Editor e Terminal têm o mesmo resultado.

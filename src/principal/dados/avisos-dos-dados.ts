@@ -31,10 +31,13 @@ const erro = (texto: string): AvisoDosDados => ({ nivel: NIVEL_DOS_AVISOS_DE_DAD
 /** `<motivo>` só por `motivoDe`; CONFLITO_DISCO (estado de aba) e ausência viram erro inesperado. */
 const motivo = (codigo: CodigoErro | undefined): string => motivoDe(codigo === undefined || codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);
 
-/** Texto do aviso de um arquivo; `null` quando a leitura não avisa por si (limpa, `recuperado`, ou janela reiniciada, que conta como descartado). */
+/** Texto do aviso de um arquivo; `null` quando a leitura não avisa por si (limpa, `recuperado`, ou janela reiniciada, D-138 (5)). */
 function textoDaLeitura(arquivo: ArquivoDeDados, leitura: LeituraDeDados): string | null {
   switch (leitura.aviso) {
     case 'reiniciado':
+      // Reiniciado com motivo: a cópia `.corrompido` não foi gravada e o armazém ficou bloqueado. Vale o texto de dados
+      // ilegíveis ("Nada será gravado até reabrir"), no lugar do reiniciado mais a falha de gravação (D-138 (5)).
+      if (leitura.motivo !== undefined) return dadosIlegiveis(motivo(leitura.motivo));
       if (arquivo === 'projetos') return LISTA_REINICIADA;
       if (arquivo === 'configuracoes') return CONFIGURACOES_REINICIADAS;
       return null;
@@ -49,7 +52,8 @@ function textoDaLeitura(arquivo: ArquivoDeDados, leitura: LeituraDeDados): strin
 
 /**
  * Avisos da partida, na ordem dos arquivos e sem repetir texto: versão mais nova uma vez para os três, ilegível uma vez por
- * motivo. Descartados (só a presença, nunca o índice, D-115) e a janela reiniciada dão um único `DADOS_DESCARTADOS`, no fim.
+ * motivo. Descartados (só a presença, nunca o índice, D-115) dão um único `DADOS_DESCARTADOS`, no fim; `janela.json` reiniciado
+ * sozinho não avisa (D-138 (5)).
  */
 export function avisosDaPartida(leituras: LeiturasDosDados): AvisoDosDados[] {
   const textos: string[] = [];
@@ -57,7 +61,7 @@ export function avisosDaPartida(leituras: LeiturasDosDados): AvisoDosDados[] {
     const texto = textoDaLeitura(arquivo, leituras[arquivo]);
     if (texto !== null && !textos.includes(texto)) textos.push(texto);
   }
-  const descartou = ORDEM.some((a) => leituras[a].descartados.length > 0) || leituras.janela.aviso === 'reiniciado';
+  const descartou = ORDEM.some((a) => leituras[a].descartados.length > 0);
   if (descartou) textos.push(DADOS_DESCARTADOS);
   return textos.map(erro);
 }

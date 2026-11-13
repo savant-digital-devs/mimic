@@ -27,17 +27,37 @@ describe('avisosDaPartida', () => {
     expect(avisosDaPartida(com({ configuracoes: { aviso: 'reiniciado', descartados: [] } }))).toEqual([erro(CONFIGURACOES_REINICIADAS)]);
   });
 
-  it('janela.json reiniciado conta como dado descartado (a posição voltou ao padrão)', () => {
-    expect(avisosDaPartida(com({ janela: { aviso: 'reiniciado', descartados: [] } }))).toEqual([erro(DADOS_DESCARTADOS)]);
+  it('janela.json reiniciado sozinho não avisa (D-138 (5))', () => {
+    expect(avisosDaPartida(com({ janela: { aviso: 'reiniciado', descartados: [] } }))).toEqual([]);
   });
 
-  it('cenário "corrompido" (os três reiniciados): lista, configurações e descartados, nessa ordem, um de cada', () => {
+  it('janela.json reiniciado com campos descartados em projetos ou configurações: o aviso de descartados continua', () => {
+    expect(avisosDaPartida(com({ janela: { aviso: 'reiniciado', descartados: [] }, projetos: { descartados: ['projetos[0].cor'] } }))).toEqual([erro(DADOS_DESCARTADOS)]);
+    expect(avisosDaPartida(com({ janela: { aviso: 'reiniciado', descartados: [] }, configuracoes: { descartados: ['icones'] } }))).toEqual([erro(DADOS_DESCARTADOS)]);
+  });
+
+  it('cenário "corrompido" (os três reiniciados): lista e configurações, nessa ordem, um de cada; a janela não avisa', () => {
     const r = avisosDaPartida({
       projetos: { aviso: 'reiniciado', descartados: [] },
       configuracoes: { aviso: 'reiniciado', descartados: [] },
       janela: { aviso: 'reiniciado', descartados: [] },
     });
-    expect(r).toEqual([erro(LISTA_REINICIADA), erro(CONFIGURACOES_REINICIADAS), erro(DADOS_DESCARTADOS)]);
+    expect(r).toEqual([erro(LISTA_REINICIADA), erro(CONFIGURACOES_REINICIADAS)]);
+  });
+
+  it('lista corrompida sem conseguir guardar a cópia (reiniciado com motivo): só o texto de ilegível, no lugar de "lista reiniciada" (D-138 (5))', () => {
+    const r = avisosDaPartida(com({ projetos: { aviso: 'reiniciado', motivo: 'EM_USO', descartados: [] } }));
+    expect(r).toEqual([erro(dadosIlegiveis('arquivo em uso por outro programa'))]);
+    expect(r[0]!.texto).toBe('Não foi possível ler os dados do Mimic: arquivo em uso por outro programa. Nada será gravado até reabrir');
+  });
+
+  it('configurações ou janela corrompidas sem conseguir guardar a cópia: o mesmo texto de ilegível, uma vez por motivo', () => {
+    const r = avisosDaPartida({
+      projetos: { aviso: 'reiniciado', motivo: 'DISCO_CHEIO', descartados: [] },
+      configuracoes: { aviso: 'reiniciado', motivo: 'DISCO_CHEIO', descartados: [] },
+      janela: { aviso: 'reiniciado', motivo: 'ACESSO_NEGADO', descartados: [] },
+    });
+    expect(r).toEqual([erro(dadosIlegiveis('disco cheio')), erro(dadosIlegiveis('acesso negado'))]);
   });
 
   it('recuperado do .bak não avisa', () => {

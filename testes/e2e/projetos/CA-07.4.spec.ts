@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { motivoDe } from '../../../src/compartilhado/erros';
 import { MOSTRAR_NO_EXPLORER, pastaIndisponivel } from '../../../src/compartilhado/textos';
+import { abrirMimic } from '../../apoio/abrir-mimic';
 import { abrirComProjetos, abrirMenu, iconesDaBarra } from '../../apoio/configuracoes-do-projeto';
+import { estadosDaFatia } from '../../apoio/montador';
+import '../../apoio/montagens/barra-de-projetos';
+import { DEMORA_DA_PASTA_LENTA_MS, pastaLenta } from '../../apoio/pasta-lenta';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Plano 03, tarefa 13 (F-07, R-07.4; auditoria I13): "Mostrar no Explorer" pelo menu do projeto. O Explorer do artefato de
@@ -83,6 +87,36 @@ test('CA-07.4: com a pasta trocada por um arquivo .cmd de mesmo nome, o projeto 
     expect(existsSync(caso.marcador)).toBe(false);
   } finally {
     await caso.limpar();
+  }
+});
+
+// D-138 (4): com o projeto ainda verificando (a pasta lenta da D-128 segura a verificação por DEMORA_DA_PASTA_LENTA_MS), o
+// pedido espera a verificação terminar e então abre a pasta, sem o aviso de "não está disponível" de antes.
+test('"Mostrar no Explorer" num projeto ainda verificando espera a verificação e abre a pasta, sem aviso', async () => {
+  test.setTimeout(DEMORA_DA_PASTA_LENTA_MS + 60_000);
+  const [estado] = estadosDaFatia(2).filter((e) => e.nome === 'projeto-verificando');
+  expect(estado?.nome).toBe('projeto-verificando');
+  const mimic = await abrirMimic();
+  const { janela } = mimic;
+  try {
+    await estado!.preparar(janela);
+    const lenta = pastaLenta();
+    const id = await janela.evaluate(async (p) => {
+      const visao = await window.mimic.projetos.listar({});
+      if (!visao.ok) throw new Error('projetos.listar falhou');
+      return visao.valor.projetos.find((x) => x.caminho === p)?.id ?? null;
+    }, lenta);
+    expect(id).not.toBeNull();
+    const pedido = janela.evaluate((projetoId) => window.mimic.projetos.mostrarNoExplorer({ projetoId }), id!);
+    // Enquanto verifica: nem Explorer nem aviso.
+    await janela.waitForTimeout(1_000);
+    expect(await aberturas(janela)).toEqual([]);
+    await expect(janela.getByRole('alert')).toHaveCount(0);
+    expect(await pedido).toEqual({ ok: true, valor: null });
+    expect(await aberturas(janela)).toEqual([{ acao: 'mostrarNoExplorer', valor: `${realpathSync.native(lenta)}\\` }]);
+    await expect(janela.getByRole('alert')).toHaveCount(0);
+  } finally {
+    await mimic.fechar();
   }
 });
 
