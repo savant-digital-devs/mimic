@@ -29,6 +29,20 @@
   color: var(--esmaecido);
   cursor: default;
 }
+/*
+ * Marca de tipo (auditoria de entrega do C2): pasta e arquivo não se distinguem só pela ordem. A pasta leva a seta do
+ * mockup; arquivo e "outro" guardam a mesma largura, para os nomes ficarem alinhados. O texto alternativo vazio tira a
+ * marca do nome acessível. Os ícones por tipo de arquivo são da fatia 03.
+ */
+.arvore__item::before {
+  content: '' / '';
+  display: inline-block;
+  width: 1em;
+  flex: none;
+}
+.arvore__item[data-tipo='pasta']::before {
+  content: '▸' / '';
+}
 .arvore__item:hover {
   color: var(--texto);
   background: var(--sobre);
