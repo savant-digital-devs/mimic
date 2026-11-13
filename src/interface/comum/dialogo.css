@@ -1,0 +1,45 @@
+/*
+ * Diálogo desenhado (plano 03, tarefa 13): o .dlg e o .veil do mockup (docs/produto/mockups/telas-v1.html) e os tokens de
+ * diálogo de docs/produto/tokens.md (--dialogo, --borda-dialogo, --raio-dialogo, --tamanho-titulo). O véu e a sombra saem de
+ * --fundo com transparência (sem token próprio; o mockup usa preto translúcido). Medidas sem token (18 px, 360 px) seguem o
+ * mockup em px (D-122).
+ */
+.dialogo {
+  box-sizing: border-box;
+  width: 360px;
+  max-width: 90vw;
+  max-height: calc(100vh - 2 * var(--espaco-8));
+  overflow: auto;
+  margin: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-6);
+  color: var(--texto);
+  font: inherit;
+  background: var(--dialogo);
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-dialogo);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+/* Fechado (antes de showModal ou fechado pelo navegador), não aparece: o estilo do autor venceria o da folha do navegador. */
+.dialogo:not([open]) {
+  display: none;
+}
+.dialogo::backdrop {
+  background: color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+.dialogo:focus {
+  outline: none;
+}
+.dialogo__titulo {
+  margin: 0;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-forte);
+}
+.dialogo__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-4);
+}

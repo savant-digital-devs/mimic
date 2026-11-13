@@ -1,0 +1,50 @@
+/*
+ * Menu desenhado (plano 03, tarefa 13): o .menu do mockup (docs/produto/mockups/telas-v1.html, tela "Menu e configurações do
+ * projeto") e a linha "item de menu" de docs/produto/tokens.md. Fundo --dialogo, contorno --borda-dialogo; a posição vem
+ * de --menu-x e --menu-y, postas pelo CSSOM a partir da âncora. Medidas sem token (210 px, 9 px) seguem o mockup (D-122).
+ */
+.menu {
+  position: fixed;
+  left: var(--menu-x, 0px);
+  top: var(--menu-y, 0px);
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 210px;
+  max-width: calc(100vw - 2 * var(--espaco-4));
+  padding: 5px;
+  background: var(--dialogo);
+  border: 1px solid var(--borda-dialogo);
+  border-radius: 9px;
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+.menu:focus {
+  outline: none;
+}
+/* Repouso: texto --texto sobre --dialogo; sobre e foco: fundo --sobre (o foco também com o anel duplo, por dentro). */
+.menu__item {
+  display: block;
+  width: 100%;
+  padding: var(--espaco-3) var(--espaco-5);
+  font: inherit;
+  text-align: left;
+  color: var(--texto);
+  background: var(--dialogo);
+  border: 0;
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.menu__item:hover,
+.menu__item:focus {
+  background: var(--sobre);
+}
+.menu__item:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+/* Pressionado: fundo --elevado. */
+.menu__item:active {
+  background: var(--elevado);
+}

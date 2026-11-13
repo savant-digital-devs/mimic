@@ -267,6 +267,20 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
     expect(falso.chamadas).toContainEqual(['marcarIndisponivel', 'p1', codigo]);
   });
 
+  // Plano 03, tarefa 13 (R-07.4, CA-07.4, D-136): a pasta que deixou de ser pasta mostra a mensagem de pasta indisponível,
+  // também quando o projeto não é o ativo (a área do indisponível só aparece no ativo).
+  it.each(['NAO_ENCONTRADO', 'TEMPO_ESGOTADO', 'ACESSO_NEGADO', 'INESPERADO'] as const)('o Explorer devolve %s: aviso de pasta indisponível com o motivo', async (codigo) => {
+    const { chamar, avisos } = montar({ sistema: sistemaFalso({ explorer: falha(codigo) }).sistema });
+    await chamar('projetos.mostrarNoExplorer', { projetoId: 'p1' });
+    expect(avisos.listar()).toMatchObject([{ nivel: 'erro', texto: pastaIndisponivel(RAIZ, motivoDe(codigo)) }]);
+  });
+
+  it('o Explorer abre: nenhum aviso', async () => {
+    const { chamar, avisos } = montar();
+    await chamar('projetos.mostrarNoExplorer', { projetoId: 'p1' });
+    expect(avisos.listar()).toEqual([]);
+  });
+
   it('projeto indisponível: aviso de pasta indisponível com o motivo dele, sem Explorer', async () => {
     const sistema = sistemaFalso();
     const falso = servicoFalso({ raiz: null, visao: visaoCom('indisponivel') });

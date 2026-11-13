@@ -1,0 +1,100 @@
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { motivoDe } from '../../../src/compartilhado/erros';
+import { MOSTRAR_NO_EXPLORER, pastaIndisponivel } from '../../../src/compartilhado/textos';
+import { abrirComProjetos, abrirMenu, iconesDaBarra } from '../../apoio/configuracoes-do-projeto';
+import { pastaTemporaria } from '../../apoio/temporaria';
+
+// Plano 03, tarefa 13 (F-07, R-07.4; auditoria I13): "Mostrar no Explorer" pelo menu do projeto. O Explorer do artefato de
+// teste é o substituto do Sistema (anota a abertura em `chamadas()` em vez de abrir), mas a conferência de pasta local e a
+// barra final são as do Sistema de verdade; `explorer-cmd.test.ts` (tarefa 1) prova o `shell.openPath` real.
+
+const chamadas = (janela: Page) => janela.evaluate(() => window.mimicTeste!.sistema.chamadas());
+const aberturas = async (janela: Page) => (await chamadas(janela)).filter((c) => c.acao === 'mostrarNoExplorer');
+
+async function mostrarNoExplorer(janela: Page, indice: number): Promise<void> {
+  const menu = await abrirMenu(janela, indice);
+  await menu.getByRole('menuitem', { name: MOSTRAR_NO_EXPLORER }).click();
+  await expect(menu).toBeHidden();
+}
+
+test('CA-07.4: "Mostrar no Explorer" pede a abertura da pasta com a barra final, inclusive de "a, b & c"', async () => {
+  const base = pastaTemporaria('mimic-explorer-');
+  const comum = join(base, 'loja');
+  const estranha = join(base, 'a, b & c');
+  mkdirSync(comum);
+  mkdirSync(estranha);
+  const aberto = await abrirComProjetos([
+    { nome: 'Loja', cor: 'c1', pasta: comum },
+    { nome: 'abc', cor: 'c2', pasta: estranha },
+  ]);
+  try {
+    const { janela } = aberto;
+    await expect(iconesDaBarra(janela)).toHaveCount(2);
+    await mostrarNoExplorer(janela, 0);
+    await expect.poll(() => aberturas(janela)).toEqual([{ acao: 'mostrarNoExplorer', valor: `${realpathSync.native(comum)}\\` }]);
+    // O menu devolveu o foco ao ícone.
+    await expect(iconesDaBarra(janela).nth(0)).toBeFocused();
+
+    await mostrarNoExplorer(janela, 1);
+    await expect.poll(async () => (await aberturas(janela)).at(-1)).toEqual({ acao: 'mostrarNoExplorer', valor: `${realpathSync.native(estranha)}\\` });
+    // Nenhum aviso: as duas pastas existem e são locais.
+    await expect(janela.getByRole('alert')).toHaveCount(0);
+  } finally {
+    await aberto.limpar();
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+/**
+ * A pasta do projeto é trocada, com o Mimic aberto, por um arquivo de script (`loja.cmd` ou `loja`, sem extensão) e o
+ * "Mostrar no Explorer" é pedido. Devolve o que o teste confere; `limpar` fecha o Mimic e apaga tudo.
+ */
+async function trocarPorArquivoEMostrar(nomeDoArquivo: (pasta: string) => string) {
+  const base = pastaTemporaria('mimic-explorer-cmd-');
+  const pasta = join(base, 'loja');
+  const marcador = join(base, 'marcador.txt');
+  mkdirSync(pasta);
+  const aberto = await abrirComProjetos([{ nome: 'Loja', cor: 'c1', pasta }]);
+  const { janela } = aberto;
+  await iconesDaBarra(janela).nth(0).and(janela.locator('[data-estado="disponivel"]')).waitFor();
+  rmSync(pasta, { recursive: true, force: true });
+  writeFileSync(nomeDoArquivo(pasta), `@echo off\r\necho rodou> "${marcador}"\r\n`);
+  await mostrarNoExplorer(janela, 0);
+  return {
+    janela,
+    mensagem: pastaIndisponivel(pasta, motivoDe('NAO_ENCONTRADO')),
+    marcador,
+    async limpar() {
+      await aberto.limpar();
+      rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    },
+  };
+}
+
+test('CA-07.4: com a pasta trocada por um arquivo .cmd de mesmo nome, o projeto fica indisponível com a mensagem e nada é executado', async () => {
+  const caso = await trocarPorArquivoEMostrar((pasta) => `${pasta}.cmd`);
+  try {
+    await expect(iconesDaBarra(caso.janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel');
+    await expect(caso.janela.getByRole('alert').filter({ hasText: caso.mensagem })).toBeVisible();
+    expect(await aberturas(caso.janela)).toEqual([]);
+    await caso.janela.waitForTimeout(2_000);
+    expect(existsSync(caso.marcador)).toBe(false);
+  } finally {
+    await caso.limpar();
+  }
+});
+
+test('CA-07.4: com a pasta trocada por um arquivo sem extensão de mesmo nome, o projeto fica indisponível com a mensagem e nada é executado', async () => {
+  const caso = await trocarPorArquivoEMostrar((pasta) => pasta);
+  try {
+    await expect(iconesDaBarra(caso.janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel');
+    await expect(caso.janela.getByRole('alert').filter({ hasText: caso.mensagem })).toBeVisible();
+    expect(await aberturas(caso.janela)).toEqual([]);
+    await caso.janela.waitForTimeout(2_000);
+    expect(existsSync(caso.marcador)).toBe(false);
+  } finally {
+    await caso.limpar();
+  }
+});

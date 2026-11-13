@@ -1,0 +1,126 @@
+/*
+ * Configurações do projeto (plano 03, tarefa 13): .fld, .inp e .sw do mockup (tela "Menu e configurações do projeto") e as
+ * linhas "campo de texto" e "opção de cor" de docs/produto/tokens.md. A cor de cada opção vem do `data-cor` dela (tokens.css
+ * define --pc ali). Medidas sem token (26 px, 7 px, 13 px) seguem o mockup em px (D-122).
+ */
+.configuracoes__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+}
+.configuracoes__rotulo {
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.configuracoes__caminho {
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}
+
+/* .inp: fundo --campo, borda --borda-controle; sobre: borda --esmaecido; foco: anel duplo e borda --foco. */
+.configuracoes__entrada {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+  padding: var(--espaco-3) 9px;
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+}
+.configuracoes__entrada:hover {
+  border-color: var(--esmaecido);
+}
+.configuracoes__entrada:focus-within {
+  border-color: var(--foco);
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--foco-interno);
+}
+/* Com erro, a borda é --erro (segundo sinal: a mensagem em texto abaixo, R-06.2). */
+.configuracoes__entrada[data-invalido] {
+  border-color: var(--erro);
+}
+.configuracoes__texto {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--texto);
+  background: transparent;
+  border: 0;
+}
+/* O anel fica na caixa inteira (com o contador), não no campo de texto dentro dela. */
+.configuracoes__texto:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.configuracoes__texto::selection {
+  background: var(--selecao-texto);
+}
+.configuracoes__contador {
+  flex: none;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.configuracoes__erro {
+  margin: 0;
+  font-size: var(--tamanho-pequeno);
+  color: var(--erro);
+}
+.configuracoes__erro:empty {
+  display: none;
+}
+
+/* .sw: as 8 opções em linha, com folga de 8 px. */
+.configuracoes__cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-4);
+}
+/* Repouso: quadrado de 26 px com a cor da paleta (o nome na dica). */
+.opcao-de-cor {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--sobre-cor);
+  background: var(--pc);
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+/* Sobre: contorno de 1 px --foco. */
+.opcao-de-cor:hover {
+  box-shadow: inset 0 0 0 1px var(--foco);
+}
+/* Pressionado: desce 1 px. */
+.opcao-de-cor:active {
+  transform: translateY(1px);
+}
+/* Escolhida: "✓" --sobre-cor dentro e anel de 2 px --foco (segundo sinal além da marca). */
+.opcao-de-cor[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--foco);
+}
+/* Foco: o anel duplo de estilos.css, afastado do anel da escolhida. */
+.opcao-de-cor:focus-visible {
+  outline-offset: 4px;
+}
+/* Em uso por outro projeto (permitida, R-07.3): ponto --sobre-cor no canto. */
+.opcao-de-cor[data-em-uso]::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sobre-cor);
+}

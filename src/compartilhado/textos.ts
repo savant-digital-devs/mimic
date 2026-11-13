@@ -51,3 +51,17 @@ export const PASTA_INDISPONIVEL_NA_BARRA = 'pasta indisponível';
 export const VERIFICANDO = 'verificando';
 /** D-120: a interface não conseguiu ler o estado do principal ao carregar (texto provisório, decidido por Claude). */
 export const cargaDaInterfaceFalhou = (motivo: string): string => `Não foi possível carregar o estado do Mimic: ${motivo}`;
+
+// Menu e configurações do projeto (plano 03, tarefa 13): R-07.2 e R-07.3; rótulos "Pasta", "Nome de exibição *" e "Cor" do
+// mockup aprovado (tela "Menu e configurações do projeto").
+export const CONFIGURACOES_DO_PROJETO = 'Configurações do projeto';
+export const MOSTRAR_NO_EXPLORER = 'Mostrar no Explorer';
+export const FECHAR_PROJETO = 'Fechar projeto';
+export const REMOVER_DA_LISTA = 'Remover da lista';
+export const ROTULO_PASTA = 'Pasta';
+/** O asterisco do mockup ("Nome de exibição *") fica à parte, escondido do leitor de tela, que ouve "obrigatório". */
+export const ROTULO_NOME_DE_EXIBICAO = 'Nome de exibição';
+export const MARCA_DE_OBRIGATORIO = '*';
+export const ROTULO_COR = 'Cor';
+/** R-07.3: contador de caracteres visíveis do nome (`6/40` no mockup). */
+export const contadorDoNome = (visiveis: number, limite: number): string => `${visiveis}/${limite}`;

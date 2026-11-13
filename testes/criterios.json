@@ -612,6 +612,97 @@
         "arquivo": "testes/e2e/projetos/CA-07.3.spec.ts",
         "titulo": "CA-07.3: o 41º caractere não entra, digitado ou colado, e o contador fica em 40/40",
         "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"vazio\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — vazio: mensagem, foco no campo e nome anterior mantido",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"só espaços\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — só espaços: mesma mensagem, o digitado fica no campo",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"1 caractere\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — 1 caractere: aceito",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"40 caracteres\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — 40 caracteres: aceito, contador em 40/40",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"41 caracteres digitados\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — 41 caracteres digitados: o 41º não entra",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"colagem longa\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — colagem longa: cortada para o total ficar em 40",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"caractere de controle e marca de direção\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — caractere de controle e marca de direção: saem, e o contador conta o que fica",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"HTML\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — HTML: gravado e mostrado como texto, sem elemento novo na página",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"emoji composto\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — emoji composto: conta como um caractere",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"forma NFD\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — forma NFD: o campo e o nome gravado ficam em NFC",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"Esc no meio da edição\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — Esc no meio da edição: o diálogo fecha e o nome anterior fica",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"sair do campo com Tab\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — sair do campo com Tab: o nome vale e o foco vai à cor escolhida",
+        "fatia": 2
+      },
+      {
+        "texto": "matriz de formulários da fatia (I21), linha \"sair do campo com clique\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/configuracoes-formulario.spec.ts",
+        "titulo": "CA-07.3: matriz de formulários — sair do campo com clique: o nome vale e o diálogo continua aberto",
+        "fatia": 2
       }
     ]
   },
@@ -630,6 +721,13 @@
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-07.4.spec.ts",
         "titulo": "CA-07.4: com a pasta trocada por um arquivo .cmd de mesmo nome, o projeto fica indisponível com a mensagem e nada é executado",
+        "fatia": 2
+      },
+      {
+        "texto": "com o caminho trocado por um arquivo sem extensão de mesmo nome, mostra o erro e nada é executado (caso a mais do plano 03, tarefa 13)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/projetos/CA-07.4.spec.ts",
+        "titulo": "CA-07.4: com a pasta trocada por um arquivo sem extensão de mesmo nome, o projeto fica indisponível com a mensagem e nada é executado",
         "fatia": 2
       }
     ]
