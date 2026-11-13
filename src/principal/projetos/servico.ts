@@ -16,6 +16,7 @@ import {
   PASTA_EM_REDE,
   motivoContemOProjeto,
   motivoDentroDoProjeto,
+  motivoJaEhAPastaDoProjeto,
   recusaDePasta,
   semLeitura,
 } from '../../compartilhado/textos';
@@ -201,6 +202,19 @@ export class ServicoDeProjetos {
     const nova = this.referenciaVerificada(r);
 
     const existente = this.abertos().find((p) => this.relacaoCom(nova, p) === 'igual');
+    if (existente && this.vivos.get(existente.id)?.estado === 'indisponivel') {
+      // D-138 (3): a pasta de um aberto indisponível (reconhecida pela última chave) é um "Localizar" automático: passa pelas
+      // mesmas recusas, grava o caminho novo, volta disponível com nome e cor e vira o ativo.
+      const recusa = this.motivoDeRecusa(r.chave, nova, existente.id);
+      if (recusa !== null) {
+        this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(r.exibicao, recusa) });
+        return ok(null);
+      }
+      this.reencontrar(existente.id, r);
+      this.ativarInterno(existente.id);
+      void this.avisarUnidade(r.chave);
+      return ok({ projetoId: existente.id });
+    }
     if (existente) {
       this.ativarInterno(existente.id);
       return ok({ projetoId: existente.id });
@@ -252,12 +266,19 @@ export class ServicoDeProjetos {
       this.avisarLeitura(exibicaoPedida, r.codigo);
       return ok(undefined);
     }
-    // A pasta de outro projeto aberto é recusada como "dentro" dele (a relação `igual` conta como dentro, como em `estaDentro`).
+    // A pasta de outro projeto aberto é recusada ("já é a pasta do projeto", D-138 (5)), como a que fica dentro dele.
     const motivo = this.motivoDeRecusa(r.chave, this.referenciaVerificada(r), id);
     if (motivo !== null) {
       this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(r.exibicao, motivo) });
       return ok(undefined);
     }
+    this.reencontrar(id, r);
+    void this.avisarUnidade(r.chave);
+    return ok(undefined);
+  }
+
+  /** Grava a pasta verificada como a nova pasta do projeto (caminho e última chave) e o deixa disponível. */
+  private reencontrar(id: string, r: Extract<ResultadoDaVerificacao, { estado: 'disponivel' }>): void {
     const vivo = this.vivos.get(id);
     if (vivo) Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
     this.alterarProjeto(id, (p) => {
@@ -265,19 +286,20 @@ export class ServicoDeProjetos {
       if (!primeira) return p;
       return { ...p, pastas: [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] };
     });
-    void this.avisarUnidade(r.chave);
-    return ok(undefined);
   }
 
   /**
    * Motivo de R-01.4 para recusar a pasta, nesta ordem: raiz de disco (pela chave; UNC pela D-113), pasta de dados do Mimic ou
-   * dentro dela, dentro de projeto aberto (ou a mesma pasta, em `localizar`), contém projeto aberto. `null`: aceita.
+   * dentro dela, a mesma pasta de outro aberto (só alcançável por `localizar` e pelo "Localizar" automático), dentro de projeto
+   * aberto, contém projeto aberto. `null`: aceita.
    */
   private motivoDeRecusa(chave: string, nova: ReferenciaDePasta, exceto?: string): string | null {
     if (ehRaizDeDisco(chave)) return MOTIVO_RAIZ_DE_DISCO;
     if (this.naPastaDeDados(nova)) return MOTIVO_PASTA_DE_DADOS;
     const outros = this.abertos().filter((p) => p.id !== exceto);
-    const dentro = outros.find((p) => ['igual', 'dentro'].includes(this.relacaoCom(nova, p) ?? ''));
+    const igual = outros.find((p) => this.relacaoCom(nova, p) === 'igual');
+    if (igual) return motivoJaEhAPastaDoProjeto(igual.nomeExibicao);
+    const dentro = outros.find((p) => this.relacaoCom(nova, p) === 'dentro');
     if (dentro) return motivoDentroDoProjeto(dentro.nomeExibicao);
     const contem = outros.find((p) => this.relacaoCom(nova, p) === 'contem');
     if (contem) return motivoContemOProjeto(contem.nomeExibicao);
@@ -366,6 +388,14 @@ export class ServicoDeProjetos {
     if (vivo) Object.assign(vivo, { estado: 'indisponivel', codigo: comMotivo(codigo), chave: null, real: null, geracao: this.novaGeracao(), pendente: null });
     this.emitir();
     return Promise.resolve(ok(undefined));
+  }
+
+  /**
+   * D-138 (4): resolve quando o projeto não tem mais verificação em andamento (cada uma limitada pela sonda, 2 s no normal);
+   * a que "Tentar de novo" põe no lugar no meio da espera também é esperada. Projeto fechado ou desconhecido resolve na hora.
+   */
+  async esperarVerificacao(id: string): Promise<void> {
+    for (let pendente = this.vivos.get(id)?.pendente; pendente; pendente = this.vivos.get(id)?.pendente) await pendente;
   }
 
   // ——— Verificação ———

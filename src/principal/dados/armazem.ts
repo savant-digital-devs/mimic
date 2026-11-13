@@ -55,7 +55,10 @@ export interface OpcoesDoArmazem<T> {
 export interface Leitura<T> {
   valor: T;
   aviso?: AvisoDoArmazem;
-  /** Só com `ilegivel`: o código do contrato da falha de leitura, para o `<motivo>` do aviso (nunca o texto da exceção). */
+  /**
+   * Código do contrato para o `<motivo>` do aviso (nunca o texto da exceção): com `ilegivel`, a falha de leitura; com
+   * `reiniciado`, a falha ao guardar a cópia `.corrompido` (o armazém fica bloqueado, D-138 (5)). Ausente nos outros casos.
+   */
   motivo?: CodigoErro;
   descartados: string[];
 }
@@ -253,11 +256,13 @@ export class Armazem<T extends object> {
       return this.lerComoVersaoMaisNova();
     }
 
-    // Sem a cópia .corrompido o original inválido não pode ser sobrescrito: bloqueia e avisa a falha de gravação (nada será salvo).
-    if (!(await this.guardarCorrompido(bytes, true))) this.bloqueado = true;
+    // Sem a cópia .corrompido o original inválido não pode ser sobrescrito: bloqueia (nada será salvo) e devolve o código da
+    // falha como motivo; a partida avisa com o texto de dados ilegíveis, sem a falha de gravação junto (D-138 (5)).
+    const falhaDaCopia = await this.guardarCorrompido(bytes);
+    if (falhaDaCopia !== null) this.bloqueado = true;
     this.valor = this.padrao;
     this.extras = {};
-    return { valor: this.valor, aviso: 'reiniciado', descartados: [] };
+    return { valor: this.valor, aviso: 'reiniciado', ...(falhaDaCopia === null ? {} : { motivo: falhaDaCopia }), descartados: [] };
   }
 
   /** Dados de uma versão que este Mimic não conhece: nunca regravar nada. Vale a cópia da versão conhecida, se houver. */
@@ -332,6 +337,14 @@ export class Armazem<T extends object> {
 
   /** Temporário + renomear, com até 3 tentativas quando o arquivo está em uso. Devolve se gravou; avisa os ouvintes só se `avisar`. */
   private async gravarAtomico(destino: string, bytes: Buffer, avisar = false): Promise<boolean> {
+    const gravado = await this.gravarAtomicoOuErro(destino, bytes);
+    if (gravado.ok) return true;
+    if (avisar) await this.avisarFalha(gravado.erro);
+    return false;
+  }
+
+  /** O mesmo que `gravarAtomico`, devolvendo o erro da última tentativa em vez de avisar. */
+  private async gravarAtomicoOuErro(destino: string, bytes: Buffer): Promise<{ ok: true } | { ok: false; erro: unknown }> {
     const temporario = destino === this.arquivo ? this.temporario() : `${destino}.tmp`;
     let ultimo: unknown;
     try {
@@ -341,7 +354,7 @@ export class Armazem<T extends object> {
         try {
           await this.disco.renomear(temporario, destino);
           if (destino === this.arquivo) this.avisarGravacao();
-          return true;
+          return { ok: true };
         } catch (erro) {
           ultimo = erro;
           if (!eTransitorio(erro) || tentativa === TENTATIVAS) break;
@@ -352,8 +365,7 @@ export class Armazem<T extends object> {
       ultimo = erro;
     }
     await this.disco.apagar(temporario).catch(() => undefined);
-    if (avisar) await this.avisarFalha(ultimo);
-    return false;
+    return { ok: false, erro: ultimo };
   }
 
   private avisarGravacao(): void {
@@ -451,11 +463,14 @@ export class Armazem<T extends object> {
     return segunda.success ? segunda.data : undefined;
   }
 
-  /** Devolve se a cópia foi gravada. `avisar`: a falha avisa os ouvintes (quando ela bloqueia o armazém). */
-  private async guardarCorrompido(bytes: Buffer, avisar = false): Promise<boolean> {
+  /** Devolve `null` quando a cópia foi gravada, senão o código do contrato da falha (não avisa os ouvintes de gravação). */
+  private async guardarCorrompido(bytes: Buffer): Promise<CodigoErro | null> {
     const data = this.agora().toISOString().replaceAll(':', '-').replaceAll('.', '-');
     // O nome da data não leva ":" nem outro caractere que o Windows recuse.
-    const gravou = await this.gravarAtomico(`${this.base}.corrompido-${data}.json`, bytes, avisar);
+    const gravado = await this.gravarAtomicoOuErro(`${this.base}.corrompido-${data}.json`, bytes);
+    // Pelo `resultadoDeErroDeDisco`: o errno da cópia vai ao log (D-133 (5)), como numa falha de gravação avisada.
+    const resultado = gravado.ok ? null : await resultadoDeErroDeDisco(gravado.erro);
+    const falhou = resultado === null ? null : resultado.ok ? 'INESPERADO' : resultado.erro.codigo;
     try {
       const prefixo = `${basename(this.base)}.corrompido-`;
       const copias = (await this.disco.listar(dirname(this.arquivo))).filter((n) => n.startsWith(prefixo) && n.endsWith('.json')).sort();
@@ -465,7 +480,7 @@ export class Armazem<T extends object> {
     } catch {
       // Limpar as cópias antigas é conforto; a leitura já tem o que precisa.
     }
-    return gravou;
+    return falhou;
   }
 }
 

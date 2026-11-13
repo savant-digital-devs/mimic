@@ -176,7 +176,7 @@ describe('leitura', () => {
     expect(readFileSync(arquivo, 'utf8')).toBe(lixo);
   });
 
-  it('cópia .corrompido que não foi gravada: avisa a falha de gravação com o código da cópia (o armazém fica bloqueado)', async () => {
+  it('cópia .corrompido que não foi gravada: a leitura leva o código da cópia como motivo, sem falha de gravação avisada (D-138 (5))', async () => {
     const lixo = 'isto nao e json';
     gravar(lixo);
     const { disco } = discoComDefeitos({
@@ -188,12 +188,19 @@ describe('leitura', () => {
     const armazem = criar({ disco });
     armazem.aoFalharGravacao((m) => falhas.push(m));
     const r = await armazem.ler();
-    expect(r.aviso).toBe('reiniciado');
-    expect(falhas).toEqual(['EM_USO']);
+    expect(r).toMatchObject({ aviso: 'reiniciado', motivo: 'EM_USO' });
     armazem.alterar((v) => ({ ...v, nome: 'novo' }));
     await armazem.descarregar();
     expect(readFileSync(arquivo, 'utf8')).toBe(lixo);
-    expect(falhas).toEqual(['EM_USO']);
+    // O aviso é o de dados ilegíveis, dado pela partida; a falha de gravação não aparece junto (o armazém fica bloqueado).
+    expect(falhas).toEqual([]);
+  });
+
+  it('reiniciado com a cópia .corrompido gravada não leva motivo', async () => {
+    gravar('isto nao e json');
+    const r = await criar().ler();
+    expect(r.aviso).toBe('reiniciado');
+    expect(r.motivo).toBeUndefined();
   });
 
   it('migração sem conseguir gravar a cópia .v<N>: avisa a falha de gravação e não toca o original', async () => {

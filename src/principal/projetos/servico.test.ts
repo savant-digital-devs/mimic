@@ -215,10 +215,10 @@ describe('localizar pasta (R-01.11, CA-01.6)', () => {
     expect(doProjeto(m, 'api')).toMatchObject({ estado: 'indisponivel', caminho: 'D:\\sumiu' });
   });
 
-  it('a pasta de outro projeto aberto não é aceita', async () => {
+  it('a pasta de outro projeto aberto não é aceita: "já é a pasta do projeto <nome>" (D-138 (5))', async () => {
     const m = await comIndisponivel();
     await m.servico.localizar('api', 'C:\\codigo\\loja');
-    expect(textos(m)).toEqual(['Não é possível abrir C:\\codigo\\loja como projeto: está dentro do projeto Loja']);
+    expect(textos(m)).toEqual(['Não é possível abrir C:\\codigo\\loja como projeto: já é a pasta do projeto Loja']);
     expect(doProjeto(m, 'api')?.estado).toBe('indisponivel');
   });
 
@@ -279,14 +279,51 @@ describe('mesma pasta (R-01.3, D-107)', () => {
     expect(m.servico.visao().ativoId).toBe('api');
   });
 
-  it('a pasta igual à última chave de um projeto indisponível ativa o existente', async () => {
+  it('a pasta igual à última chave de um projeto indisponível funciona como "Localizar": grava o caminho novo, volta disponível e ativa (D-138 (3))', async () => {
     const sonda = new SondaFalsa();
     sonda.sempre('Z:\\loja', indisponivel('NAO_ENCONTRADO'));
-    const m = montar({ sonda, projetos: [projeto('api', 'C:\\codigo\\api'), projeto('loja', 'Z:\\loja', { ultimaChave: 'c:\\codigo\\loja' })], ativo: 'api' });
+    const m = montar({
+      sonda,
+      projetos: [projeto('api', 'C:\\codigo\\api'), projeto('loja', 'Z:\\loja', { nomeExibicao: 'Loja', cor: 'c4', ultimaChave: 'c:\\codigo\\loja' })],
+      ativo: 'api',
+    });
     await m.servico.iniciar();
+    expect(doProjeto(m, 'loja')?.estado).toBe('indisponivel');
     expect(await m.servico.abrirCaminho('C:\\codigo\\loja')).toEqual({ ok: true, valor: { projetoId: 'loja' } });
     expect(ids(m)).toEqual(['api', 'loja']);
     expect(m.servico.visao().ativoId).toBe('loja');
+    expect(doProjeto(m, 'loja')).toMatchObject({ id: 'loja', nome: 'Loja', cor: 'c4', estado: 'disponivel', motivo: null, caminho: 'C:\\codigo\\loja' });
+    const gravado = ultimoGravado(m);
+    expect(gravado.projetoAtivoId).toBe('loja');
+    expect(gravado.projetos.find((p) => p.id === 'loja')?.pastas[0]).toMatchObject({ id: 'loja-pasta', caminho: 'C:\\codigo\\loja', ultimaChave: 'c:\\codigo\\loja' });
+    expect(m.servico.raizDe('loja', 'loja-pasta')).toBe('C:\\codigo\\loja');
+    expect(textos(m)).toEqual([]);
+  });
+
+  describe('o "Localizar" automático do indisponível ainda passa pelas recusas (D-138 (3), R-01.4)', () => {
+    /** "Loja" gravado em Z:\loja sem última chave (casa pelo caminho) e indisponível; a sonda devolve agora a chave dada. */
+    async function reencontro(chaveNova: string, outro?: ProjetoGravado): Promise<Montagem> {
+      const sonda = new SondaFalsa();
+      sonda.umaVez('Z:\\loja', indisponivel('NAO_ENCONTRADO'));
+      const m = montar({ sonda, projetos: [...(outro ? [outro] : []), projeto('loja', 'Z:\\loja', { nomeExibicao: 'Loja' })], ativo: 'loja' });
+      await m.servico.iniciar();
+      expect(doProjeto(m, 'loja')?.estado).toBe('indisponivel');
+      m.sonda.sempre('Z:\\loja', disponivel('Z:\\loja', chaveNova));
+      return m;
+    }
+
+    it.each([
+      ['a pasta de dados do Mimic', chaveDe(PASTA_DE_DADOS), undefined, 'Não é possível abrir Z:\\loja como projeto: é a pasta de dados do Mimic'],
+      ['dentro de outro projeto aberto', 'c:\\codigo\\loja', projeto('codigo', 'C:\\codigo', { nomeExibicao: 'Código' }), 'Não é possível abrir Z:\\loja como projeto: está dentro do projeto Código'],
+      ['contém outro projeto aberto', 'c:\\codigo', projeto('api', 'C:\\codigo\\api', { nomeExibicao: 'Api' }), 'Não é possível abrir Z:\\loja como projeto: contém o projeto Api'],
+    ])('%s: recusa com o texto exato e o projeto continua indisponível, com o caminho antigo', async (_nome, chaveNova, outro, texto) => {
+      const m = await reencontro(chaveNova, outro);
+      const gravacoes = m.alterar.mock.calls.length;
+      expect(await m.servico.abrirCaminho('Z:\\loja')).toEqual({ ok: true, valor: null });
+      expect(textos(m)).toEqual([texto]);
+      expect(doProjeto(m, 'loja')).toMatchObject({ estado: 'indisponivel', caminho: 'Z:\\loja' });
+      expect(m.alterar.mock.calls.length).toBe(gravacoes);
+    });
   });
 
   it('outro caminho com a mesma chave (junção, nome curto) ativa o existente', async () => {
@@ -708,6 +745,31 @@ describe('tentar de novo e indisponível na hora', () => {
     const m = montar({ projetos: [projeto('a', 'C:\\a')] });
     await m.servico.iniciar();
     expect(m.servico.raizDe('a', 'outra-pasta')).toBeNull();
+  });
+
+  it('esperarVerificacao resolve quando a verificação em andamento termina, também a que "Tentar de novo" trocou no meio (D-138 (4))', async () => {
+    const sonda = new SondaFalsa();
+    const primeira = sonda.segurar('C:\\a');
+    const segunda = sonda.segurar('C:\\a');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a')] });
+    const partida = m.servico.iniciar();
+    let terminou = false;
+    const espera = m.servico.esperarVerificacao('a').then(() => (terminou = true));
+    void m.servico.tentarDeNovo('a');
+    primeira.soltar(disponivel('C:\\a'));
+    await new Promise((r) => setImmediate(r));
+    expect(terminou).toBe(false);
+    segunda.soltar(indisponivel('ACESSO_NEGADO'));
+    await espera;
+    await partida;
+    expect(doProjeto(m, 'a')).toMatchObject({ estado: 'indisponivel', motivo: 'acesso negado' });
+  });
+
+  it('esperarVerificacao resolve na hora sem verificação em andamento e para projeto desconhecido', async () => {
+    const m = montar({ projetos: [projeto('a', 'C:\\a')] });
+    await m.servico.iniciar();
+    await expect(m.servico.esperarVerificacao('a')).resolves.toBeUndefined();
+    await expect(m.servico.esperarVerificacao('nenhum')).resolves.toBeUndefined();
   });
 });
 

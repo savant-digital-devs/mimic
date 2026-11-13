@@ -47,6 +47,7 @@ export type ServicoParaCanais = Pick<
   | 'mudarCor'
   | 'guardarInterface'
   | 'marcarIndisponivel'
+  | 'esperarVerificacao'
   | 'raizDe'
 >;
 
@@ -129,11 +130,14 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   });
 
   registro.registrarCanal(projetosMostrarNoExplorer, async ({ projetoId }) => {
+    if (!projetoNaVisao(projetoId)) return falha('NAO_ENCONTRADO');
+    // D-138 (4): projeto ainda verificando espera a verificação (a sonda a limita) e decide pelo estado em que ela terminou.
+    await servico.esperarVerificacao(projetoId);
     const projeto = projetoNaVisao(projetoId);
     if (!projeto) return falha('NAO_ENCONTRADO');
     const raiz = servico.raizDe(projetoId, projeto.pastaId);
     if (raiz === null) {
-      // Indisponível (ou ainda verificando): a mensagem de pasta indisponível, com o motivo que o projeto mostra.
+      // Indisponível: a mensagem de pasta indisponível, com o motivo que o projeto mostra.
       avisos.acrescentar({ nivel: 'erro', texto: pastaIndisponivel(projeto.caminho, projeto.motivo ?? motivoDe('UNIDADE_INDISPONIVEL')) });
       return ok(null);
     }

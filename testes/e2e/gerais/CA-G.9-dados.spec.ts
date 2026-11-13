@@ -93,6 +93,23 @@ test('CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os out
   }
 });
 
+// D-138 (5): a posição e o tamanho da janela voltam ao padrão sem aviso; só o log registra.
+test('janela.json ilegível sozinho é reiniciado sem nenhum aviso na tela', async () => {
+  const { pasta, dados, apagar } = novaPasta();
+  writeFileSync(join(dados, 'janela.json'), Buffer.from([0x00, 0xff, 0xfe, 0x7b, 0x00]));
+  const mimic = await abrirMimic({ pastaDados: pasta });
+  try {
+    expect(eventosDoLog(pasta, 'dados.aviso')).toMatchObject([{ operacao: 'janela', estado: 'reiniciado' }]);
+    // A lista do principal (lida pela interface na carga) não tem aviso, e a tela também não.
+    const lista = await mimic.janela.evaluate(() => window.mimic.avisos.listar({}));
+    expect(lista).toEqual({ ok: true, valor: [] });
+    await expect(mimic.janela.getByRole('region', { name: 'Avisos' }).getByRole('alert')).toHaveCount(0);
+  } finally {
+    await mimic.fechar();
+    apagar();
+  }
+});
+
 test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o Mimic', async () => {
   const { pasta, dados, apagar } = novaPasta();
   const original = `{"versaoEsquema":99,"projetoAtivoId":null,"projetos":[],"recursoDoFuturo":{"a":[1,2,3]}}`;

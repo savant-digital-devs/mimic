@@ -4,6 +4,8 @@
 export const MOTIVO_RAIZ_DE_DISCO = 'é a raiz de um disco';
 export const motivoDentroDoProjeto = (projeto: string): string => `está dentro do projeto ${projeto}`;
 export const motivoContemOProjeto = (projeto: string): string => `contém o projeto ${projeto}`;
+/** D-138 (5): "Localizar pasta" na mesma pasta de outro projeto aberto (aninhada continua `motivoDentroDoProjeto`). */
+export const motivoJaEhAPastaDoProjeto = (projeto: string): string => `já é a pasta do projeto ${projeto}`;
 export const MOTIVO_PASTA_DE_DADOS = 'é a pasta de dados do Mimic';
 
 export const recusaDePasta = (caminho: string, motivo: string): string => `Não é possível abrir ${caminho} como projeto: ${motivo}`;
@@ -25,8 +27,9 @@ export const NOME_OBRIGATORIO = 'Informe um nome para o projeto';
 export const ABRA_UMA_PASTA = 'Abra uma pasta para começar';
 export const PASTA_VAZIA = 'Pasta vazia';
 export const ACESSO_NEGADO_NA_ARVORE = 'Acesso negado';
-/** D-113: última linha da árvore mínima acima de 2.000 itens, sem ação. */
-export const maisItensNaArvore = (n: number): string => `e mais ${n} itens`;
+const NUMERO_PT_BR = new Intl.NumberFormat('pt-BR');
+/** D-113 e D-138 (5): última linha da árvore mínima acima de 2.000 itens, sem ação; singular com 1 e ponto de milhar. */
+export const maisItensNaArvore = (n: number): string => `e mais ${NUMERO_PT_BR.format(n)} ${n === 1 ? 'item' : 'itens'}`;
 
 // Visões e área principal (plano 03, tarefa 12). Nomes das visões do seletor (R-06.4) e o texto de R-05.1.
 export const VISAO_EDITOR = 'Editor';
@@ -75,7 +78,7 @@ export const rotuloDoProjeto = (nome: string, caminho: string): string => `${nom
 export const PASTA_INDISPONIVEL_NA_BARRA = 'pasta indisponível';
 /** Estado do projeto enquanto a pasta é conferida (spec, "Vocabulário e estados"; R-01.10). */
 export const VERIFICANDO = 'verificando';
-/** D-120: a interface não conseguiu ler o estado do principal ao carregar (texto provisório, decidido por Claude). */
+/** D-120: a interface não conseguiu ler o estado do principal ao carregar (texto confirmado pela D-138). */
 export const cargaDaInterfaceFalhou = (motivo: string): string => `Não foi possível carregar o estado do Mimic: ${motivo}`;
 
 // Menu e configurações do projeto (plano 03, tarefa 13): R-07.2 e R-07.3; rótulos "Pasta", "Nome de exibição *" e "Cor" do

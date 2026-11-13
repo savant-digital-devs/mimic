@@ -62,6 +62,7 @@ function servicoFalso(opcoes: { raiz?: string | null; visao?: VisaoDosProjetos }
     mudarCor: acao('mudarCor') as ServicoParaCanais['mudarCor'],
     guardarInterface: acao('guardarInterface') as ServicoParaCanais['guardarInterface'],
     marcarIndisponivel: acao('marcarIndisponivel') as ServicoParaCanais['marcarIndisponivel'],
+    esperarVerificacao: () => Promise.resolve(),
     raizDe: (projetoId, pastaId) => {
       chamadas.push(['raizDe', projetoId, pastaId]);
       return projetoId === 'p1' && pastaId === 'f1' ? raiz : null;
@@ -293,6 +294,61 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
   it('projeto desconhecido: NAO_ENCONTRADO', async () => {
     const { chamar } = montar();
     expect(await chamar('projetos.mostrarNoExplorer', { projetoId: 'outro' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+  });
+
+  // D-138 (4): projeto ainda verificando espera a verificação (a sonda limita a 2 s) e então abre ou mostra o motivo real.
+  describe('projeto ainda verificando', () => {
+    function verificando(fim: { estado: 'disponivel' } | { estado: 'indisponivel'; codigo: 'TEMPO_ESGOTADO' | 'ACESSO_NEGADO' }) {
+      const base = servicoFalso();
+      let soltar: () => void = () => undefined;
+      let terminou = false;
+      const inicial = visaoCom();
+      const servico: ServicoParaCanais = {
+        ...base.servico,
+        visao: () => {
+          const p = inicial.projetos[0]!;
+          if (!terminou) return { ...inicial, projetos: [{ ...p, estado: 'verificando', motivo: null }] };
+          return fim.estado === 'disponivel' ? inicial : { ...inicial, projetos: [{ ...p, estado: 'indisponivel', motivo: motivoDe(fim.codigo) }] };
+        },
+        raizDe: (projetoId, pastaId) => (terminou && fim.estado === 'disponivel' ? base.servico.raizDe(projetoId, pastaId) : null),
+        esperarVerificacao: (projetoId) => {
+          base.chamadas.push(['esperarVerificacao', projetoId]);
+          return new Promise<void>((resolver) => {
+            soltar = () => {
+              terminou = true;
+              resolver();
+            };
+          });
+        },
+      };
+      return { servico, soltar: () => soltar() };
+    }
+
+    it('a verificação termina disponível: o Explorer abre só depois dela, sem aviso', async () => {
+      const sistema = sistemaFalso();
+      const falso = verificando({ estado: 'disponivel' });
+      const { chamar, avisos } = montar({ servico: falso.servico, sistema: sistema.sistema });
+      const pedido = chamar('projetos.mostrarNoExplorer', { projetoId: 'p1' });
+      await new Promise((r) => setImmediate(r));
+      expect(sistema.chamadas).toEqual([]);
+      expect(avisos.listar()).toEqual([]);
+      falso.soltar();
+      expect(await pedido).toEqual({ ok: true, valor: null });
+      expect(sistema.chamadas).toEqual([['mostrarNoExplorer', RAIZ]]);
+      expect(avisos.listar()).toEqual([]);
+    });
+
+    it.each(['TEMPO_ESGOTADO', 'ACESSO_NEGADO'] as const)('a verificação termina indisponível (%s): aviso com o motivo real, sem Explorer', async (codigo) => {
+      const sistema = sistemaFalso();
+      const falso = verificando({ estado: 'indisponivel', codigo });
+      const { chamar, avisos } = montar({ servico: falso.servico, sistema: sistema.sistema });
+      const pedido = chamar('projetos.mostrarNoExplorer', { projetoId: 'p1' });
+      await new Promise((r) => setImmediate(r));
+      falso.soltar();
+      expect(await pedido).toEqual({ ok: true, valor: null });
+      expect(sistema.chamadas).toEqual([]);
+      expect(avisos.listar()).toMatchObject([{ nivel: 'erro', texto: pastaIndisponivel(RAIZ, motivoDe(codigo)) }]);
+    });
   });
 });
 
