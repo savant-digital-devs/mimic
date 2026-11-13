@@ -115,6 +115,15 @@ export class ObservadorDeDescendentes {
 
 export type EventoDoVigia = Record<string, string | number | boolean>;
 
+/**
+ * Por que o vigia deixou de observar sem pedido (`observacao-parou`). O supervisor (src/principal/terminais/observacao.ts)
+ * repete esta lista: `nao-conferido` ganha a nova tentativa com atraso; os outros, a nova tentativa na hora.
+ * - `lista-indisponivel`: o binário da lista do console não carregou;
+ * - `consulta-falhou`: consultas seguidas falharam (o shell sumiu);
+ * - `nao-conferido`: o shell não estava registrado com data de criação conferida, ou havia varredura em curso.
+ */
+export type MotivoDaParada = 'lista-indisponivel' | 'consulta-falhou' | 'nao-conferido';
+
 export interface DependenciasDoControle {
   /** Espera a data de criação do PID ser conferida; true só se é um shell registrado com data conferida. */
   conferir(pid: number): Promise<boolean>;
@@ -129,8 +138,9 @@ export interface DependenciasDoControle {
  * - `{t:'em-execucao', pid, valor}`: primeiro valor e cada mudança;
  * - `{t:'desobservado', pid}`: resposta a `desobservar` (sempre, mesmo de PID nunca observado). Quando sai, o vigia não
  *   está nem volta a ficar anexado àquele console (a consulta é síncrona e o vigia tem uma thread só);
- * - `{t:'observacao-parou', pid, motivo}`: o vigia deixou de observar sem ninguém pedir (consultas falhando, ou o binário
- *   não carregou), para o supervisor decidir se pede de novo ou limpa o indicador.
+ * - `{t:'observacao-parou', pid, motivo}`: o vigia deixou de observar sem ninguém pedir (consultas falhando, o binário
+ *   não carregou, ou o pedido não passou na conferência), para o supervisor decidir se pede de novo ou limpa o indicador.
+ *   `motivo` é um `MotivoDaParada`.
  */
 export class ControleDeObservacao {
   /** Pedidos em vigor: um `desobservar` que chega enquanto a data é conferida cancela o pedido. */
@@ -148,13 +158,16 @@ export class ControleDeObservacao {
     const conferido = await this.dependencias.conferir(pidDoShell);
     if (!this.pedidos.has(pidDoShell)) return;
     if (!conferido) {
+      // Nunca se observa PID sem data conferida, mas o pedido não some calado: sem o aviso, o indicador nunca apareceria e
+      // ninguém pediria de novo (o supervisor tenta mais uma vez, com atraso, D-116).
       this.pedidos.delete(pidDoShell);
+      this.avisarParada(pidDoShell, 'nao-conferido');
       return;
     }
     const observador = this.obterObservador();
     if (!observador) {
       this.pedidos.delete(pidDoShell);
-      this.dependencias.avisar({ t: 'observacao-parou', pid: pidDoShell, motivo: 'lista-indisponivel' });
+      this.avisarParada(pidDoShell, 'lista-indisponivel');
       return;
     }
     observador.observar(pidDoShell);
@@ -172,6 +185,10 @@ export class ControleDeObservacao {
     this.observador?.pararTudo();
   }
 
+  private avisarParada(pid: number, motivo: MotivoDaParada): void {
+    this.dependencias.avisar({ t: 'observacao-parou', pid, motivo });
+  }
+
   private obterObservador(): ObservadorDeDescendentes | null {
     if (this.observador !== undefined) return this.observador;
     try {
@@ -179,7 +196,7 @@ export class ControleDeObservacao {
         avisar: (pid, valor) => this.dependencias.avisar({ t: 'em-execucao', pid, valor }),
         aoDesistir: (pid) => {
           this.pedidos.delete(pid);
-          this.dependencias.avisar({ t: 'observacao-parou', pid, motivo: 'consulta-falhou' });
+          this.avisarParada(pid, 'consulta-falhou');
         },
       });
     } catch {

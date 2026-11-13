@@ -19,6 +19,8 @@ export interface DadosDoMimic {
   leituras: LeiturasDosDados;
   /** Grava o que estiver pendente. */
   descarregar(): Promise<void>;
+  /** Algum dos três arquivos tem alteração que ainda não foi ao disco. */
+  temPendente(): boolean;
 }
 
 export interface OuvintesDeDados {
@@ -67,5 +69,6 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
     async descarregar() {
       await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar()]);
     },
+    temPendente: () => projetos.temPendente || configuracoes.temPendente || janela.temPendente,
   };
 }

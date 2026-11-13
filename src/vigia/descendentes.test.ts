@@ -188,11 +188,11 @@ describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () =>
     expect(eventos).toEqual([{ t: 'em-execucao', pid: SHELL, valor: false }]);
   });
 
-  it('shell sem data conferida (PID solto ou reaproveitado) não é observado', async () => {
+  it('shell sem data conferida (PID solto ou reaproveitado) não é observado, e o supervisor é avisado', async () => {
     const pedido = controle.observar(SHELL);
     conferencias.get(SHELL)!(false);
     await pedido;
-    expect(eventos).toEqual([]);
+    expect(eventos).toEqual([{ t: 'observacao-parou', pid: SHELL, motivo: 'nao-conferido' }]);
     expect(criacoes).toBe(0);
     expect(controle.pedidosEmVigor).toBe(0);
   });

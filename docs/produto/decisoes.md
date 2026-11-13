@@ -1087,6 +1087,7 @@ Contexto: auditoria do plano da fatia 02 (I6 e I-13). R-07.3 limita o nome a 1 a
 Decisão: na criação e na carga, o nome passa por `nomeSeguro`: normaliza em NFC, remove caracteres de controle e marcas de direção, tira os espaços das pontas e corta em 40 grafemas; sem grafema visível, usa o último componente da pasta tratado do mesmo jeito; sem nada, "Projeto" (o padrão que o esquema já usava). No campo, o 41º caractere não entra e a colagem maior é cortada em 40. Nome corrigido na carga conta como dado descartado e dá o aviso da D-104.
 Alternativas descartadas: recusar o projeto com nome inválido → perderia um projeto por causa do nome; aceitar o nome como veio → quebraria a barra de título e o limite da spec.
 Consequências: uma pasta com nome acima de 40 caracteres abre com o nome cortado, que o usuário pode trocar nas configurações.
+Nota (2026-11-13): "marcas de direção" são todos os `Bidi_Control` (ALM, LRM e RLM, encaixes e isolamentos), removidos por `limparNome` desde a D-141 (3).
 Custo de reverter: baixo.
 Status: vigente
 
@@ -1157,6 +1158,7 @@ Decisão: antes de fechar um terminal observado, o supervisor manda `desobservar
 Alternativas descartadas por enquanto: consultante separado, processo filho do vigia, religado se morrer: zera o risco residual, mas custa mais um Electron como node (cerca de 45 MB). Fica como decisão pendente do Eduardo (pergunta aberta 9 do ESTADO (criada na junção)).
 Consequências: risco residual sem handshake possível, quando os consoles fecham de uma vez sem aviso: (a) queda do processo de terminais: se o vigia estiver anexado a um dos consoles naquele instante, morre (estimativa: consulta de 0,5 a 1 ms por shell por segundo, cerca de 0,1% por console, perto de 1% por queda com 15 shells); o supervisor o religa e reenvia a queda recente (o PID morto do processo de terminais e os shells que falharam por ela, com as datas originais e o instante da queda como limite superior da criação dos filhos), para o vigia novo varrer os órfãos. Essa mitigação depende de o vigia ser religado em até 60 s e dentro do limite de 3 religações por minuto; fora disso, os órfãos daquela queda não são varridos. A queda guardada é esquecida quando um processo de terminais novo sobe (senão o vigia religado varreria os shells em uso); (b) queda do principal: o processo de terminais morre junto e fecha os consoles no mesmo instante em que o vigia começa a varredura; se o vigia morrer aí (mesma ordem, cerca de 1%), ninguém o religa e os órfãos daquela queda ficam. Fechar o terminal observado ganha uma ida e volta ao vigia (milissegundos; no máximo 1 s).
 Custo de reverter: baixo — trocar o consultante de processo não muda `observar(pid)` nem o evento.
+Nota (2026-11-13): um `observar` que não passa na conferência do vigia (shell ainda sem registro com data conferida, ou varredura em curso) também avisa `observacao-parou`, com motivo `nao-conferido`; a nova tentativa única do supervisor, nesse motivo, vai depois de 500 ms (na hora cairia na mesma situação), e o segundo aviso limpa o indicador.
 
 ## D-117 — axe-core 4.14.0 no rastreador de telas, com exceção de licença
 Data: 2026-11-12
@@ -1397,6 +1399,7 @@ Decisão: (1) `src/interface/foco/modalidade.ts` acompanha, na captura da janela
 Alternativas descartadas: (1) anel por classe própria em vez de `:focus-visible` → duplica a regra de estilo de todos os componentes; forçar `focusVisible: true` sempre → mostraria o anel depois de clique do mouse no seletor de visão. (2) ordem dos ouvintes de `before-quit` → frágil, depende de quem registra primeiro.
 Consequências: os testes de ponta a ponta que fecham e reabrem o Mimic passam a ver no disco o que estava na memória. Os apoios `abrirComDados` e `abrirComInterface` esperam a marca `pronto` antes de devolver a janela (antes dela não há casca com o ativo para receber tecla).
 Custo de reverter: baixo — dois módulos pequenos.
+Nota (2026-11-13), saída: (a) a espera tem limite de 5 s; estourado, o Mimic sai assim mesmo e o log registra `dados.saida_sem_gravar` (uma escrita presa, como a pasta de dados num compartilhamento de rede caído, não segura o processo sem janela e com a trava de instância única); (b) terminada a gravação, se algum armazém ainda tem pendente (alteração chegada durante ela, como os limites da janela no `close`, que só armaria o relógio de 500 ms), grava mais uma vez dentro do mesmo limite. A saída continua pedida uma vez só.
 
 ## D-141 — Barra, árvore e campo do nome conferidos de ponta a ponta
 Data: 2026-11-13

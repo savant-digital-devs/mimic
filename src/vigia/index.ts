@@ -4,7 +4,8 @@
 // observar {pid}, desobservar {pid}. `observar(pidDoShell)` vale só para shell registrado com data de criação conferida;
 // o vigia avisa {t:'em-execucao', pid, valor} no primeiro instante e a cada mudança (consulta de 1 s pela lista de
 // processos do console, D-112). `desobservar` responde {t:'desobservado', pid} quando o vigia já não consulta aquele console;
-// se o vigia desistir sozinho de um shell, avisa {t:'observacao-parou', pid, motivo} (ver ControleDeObservacao).
+// se o vigia desistir sozinho de um shell, ou recusar um `observar` que não passou na conferência (shell ainda sem registro
+// com data conferida, ou varredura em curso), avisa {t:'observacao-parou', pid, motivo} (ver ControleDeObservacao).
 // `desde` é o instante (ms) antes do qual o processo não pode ter nascido. A data de criação é lida na primeira
 // fotografia depois do registro, e nenhuma varredura acontece antes disso: nunca se mata por PID sem data conferida.
 // Se o principal morrer (o stdin fecha ou o PID some), encerra as árvores dos shells e o processo de terminais.
