@@ -18,6 +18,9 @@ export interface VisaoParaTeste {
   escrever(terminalId: string, dados: string): void;
   /** Entrega à loja da interface um aviso como se tivesse chegado por `avisos.novo` (o prazo de 8 s é contado na interface, D-120). */
   simularAviso(aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void;
+  /** Segura as respostas de `arvore.listar` na interface até `liberarArvore` (estado "carregando" da árvore, R-06.10). */
+  segurarArvore(): void;
+  liberarArvore(): void;
   /** Monta, desmonta e monta de novo uma sessão (como o StrictMode) e devolve o começo da saída que a segunda recebeu. */
   remontar(terminalId: string): Promise<string>;
 }
@@ -52,6 +55,8 @@ export function instalarPonteDeTeste(api: ApiMimic): void {
     escreverNoTerminal: (terminalId: string, dados: string): void => exigir().escrever(terminalId, dados),
     remontarSessao: (terminalId: string): Promise<string> => exigir().remontar(terminalId),
     simularAvisoNovo: (aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void => exigir().simularAviso(aviso),
+    segurarArvore: (): void => exigir().segurarArvore(),
+    liberarArvore: (): void => exigir().liberarArvore(),
     /** Controle do Sistema de teste no principal: quem escolhe a pasta é o teste, nunca um diálogo. */
     sistema: {
       proximaPasta: async (caminho: string | null): Promise<void> => void valorDe(await canais().sistemaProximaPasta({ caminho })),

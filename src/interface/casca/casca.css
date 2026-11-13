@@ -20,11 +20,11 @@
 
 /* Barra de projetos (.rail): barra-de-projetos.css, com a BarraDeProjetos (tarefa 11). */
 
-/* Árvore (.tree): 214 px, --painel; o rótulo no topo (.lab). O conteúdo é da tarefa 12. */
+/* Árvore (.tree): 214 px, --painel, encolhendo até 160 px (R-06.5, a AreaPrincipal põe a largura); o rótulo no topo (.lab). */
 .arvore {
   flex: none;
   box-sizing: border-box;
-  width: var(--largura-arvore);
+  width: var(--largura-arvore-atual, var(--largura-arvore));
   padding: var(--espaco-4) var(--espaco-3);
   overflow: hidden;
   background: var(--painel);
@@ -42,12 +42,12 @@
   color: var(--esmaecido);
 }
 
-/* Área principal (.main). */
+/* Área principal (.main): os lados de Editor e Terminal em linha (visoes.css). */
 .area-principal {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
+  overflow: hidden;
 }
 
 /* Barra de status (.st): 26 px, --painel, texto pequeno esmaecido. */

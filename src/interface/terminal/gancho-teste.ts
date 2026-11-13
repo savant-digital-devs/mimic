@@ -1,6 +1,7 @@
 // Gancho de teste da interface: entrega à ponte de teste (preload/ponte-teste.ts) o que só a página enxerga (o texto do
 // xterm, tamanhos, marcas de tempo). Só é usado sob `if (__MIMIC_TESTE__)`; no build de uso diário nada daqui entra.
 import type { VisaoParaTeste } from '../../preload/ponte-teste';
+import { comportaDaArvore } from '../arvore/fonte-da-arvore';
 import type { Aviso } from '../estado/contrato';
 import type { FonteDaLoja } from '../estado/fonte';
 import { SessaoDeTerminal } from './sessao-terminal';
@@ -82,13 +83,17 @@ export const ganchoTeste = {
   removerSessao(terminalId: string): void {
     sessoes.delete(terminalId);
   },
-  /** A tela registra como mostrar um terminal (ou nenhum). */
+  /**
+   * A área de terminais registra como mostrar um terminal (ou nenhum). Com um terminal, ela põe antes a visão em Terminal
+   * (`mimicTeste.mostrarTerminal(id)`, plano 03, tarefa 12): os terminais só aparecem na visão Terminal ou em Dividir.
+   */
   registrarTela(mostrar: (terminalId: string | null) => void): void {
     aMostrar = mostrar;
   },
   /**
-   * Marca `pronto` (CA-G.4), em ms desde a época, uma vez por carga: a tela inicial chama quando está desenhada. A tarefa
-   * 12 passa a marcar também quando a barra de projetos e a árvore do projeto ativo estão desenhadas.
+   * Marca `pronto` (CA-G.4), em ms desde a época, uma vez por carga: sem projeto, a tela inicial chama quando está
+   * desenhada; com projeto, a área principal chama quando a barra de projetos e a árvore do ativo (ou a visão, com a árvore
+   * escondida) estão desenhadas.
    */
   marcarPronto(): void {
     if (marcas.some((m) => m.nome === 'pronto')) return;
@@ -153,6 +158,8 @@ export const ganchoTeste = {
       escrever: (id, dados) => sessao(id).escrever(dados),
       remontar: (id) => ganchoTeste.remontarSessao(id),
       simularAviso: (aviso) => ouvintesDeAvisoDeTeste.forEach((ouvinte) => ouvinte({ ...aviso })),
+      segurarArvore: () => comportaDaArvore.segurar(),
+      liberarArvore: () => comportaDaArvore.liberar(),
     };
     window.mimicTeste?.registrar(visao);
   },
