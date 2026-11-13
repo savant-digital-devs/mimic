@@ -68,8 +68,9 @@
   font-size: var(--tamanho-pequeno);
   color: var(--erro);
 }
+/* Vazia, a região viva fica na árvore (para o anúncio sair quando ganha texto) e só devolve a folga do campo. */
 .configuracoes__erro:empty {
-  display: none;
+  margin-top: -5px;
 }
 
 /* .sw: as 8 opções em linha, com folga de 8 px. */

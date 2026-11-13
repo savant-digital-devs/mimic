@@ -87,7 +87,9 @@ export function Dialogo({ titulo, focoInicial, devolverFocoA, aoFechar, children
 
   return createPortal(
     // O <dialog> já tem o papel; `role` e `aria-modal` explícitos deixam o contrato visível aos testes e ao leitor de tela.
-    <dialog ref={dialogo} role="dialog" aria-modal="true" aria-labelledby={idDoTitulo} className="dialogo" onKeyDown={aoTeclar}>
+    // `tabIndex={-1}`: clique em área não focável do diálogo põe o foco nele (não no corpo), e as teclas continuam passando
+    // pelo `onKeyDown` daqui, sem chegar aos atalhos da janela.
+    <dialog ref={dialogo} role="dialog" aria-modal="true" aria-labelledby={idDoTitulo} className="dialogo" tabIndex={-1} onKeyDown={aoTeclar}>
       <h2 id={idDoTitulo} className="dialogo__titulo">
         {titulo}
       </h2>

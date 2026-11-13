@@ -181,6 +181,44 @@ test('configurações: "Fechar" fecha o diálogo e o foco volta ao ícone', asyn
   }
 });
 
+test('configurações: clique em área não focável põe o foco no diálogo e os atalhos da janela continuam bloqueados', async () => {
+  const aberto = await abrirComProjetos([
+    { nome: 'Loja', cor: 'c1' },
+    { nome: 'Blog', cor: 'c2' },
+  ]);
+  try {
+    const { janela } = aberto;
+    const dialogo = await abrirConfiguracoes(janela, 0);
+    await dialogo.getByRole('heading', { name: CONFIGURACOES_DO_PROJETO }).click();
+    await expect(dialogo).toBeFocused();
+    await janela.keyboard.press('Control+Digit2');
+    await janela.keyboard.press('Control+KeyO');
+    await expect(iconesDaBarra(janela).nth(0)).toHaveAttribute('aria-current', 'true');
+    const seletores = (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta');
+    expect(seletores).toEqual([]);
+    await expect(dialogo).toBeVisible();
+  } finally {
+    await aberto.limpar();
+  }
+});
+
+test('configurações abertas de um projeto fechado por outro caminho: o diálogo some e o foco vai ao ícone do ativo', async () => {
+  const aberto = await abrirComProjetos([
+    { nome: 'Loja', cor: 'c1' },
+    { nome: 'Blog', cor: 'c2' },
+  ]);
+  try {
+    const { janela } = aberto;
+    const dialogo = await abrirConfiguracoes(janela, 1);
+    await janela.evaluate(() => window.mimic.projetos.fechar({ projetoId: 'p2' }));
+    await expect(dialogo).toBeHidden();
+    await expect(iconesDaBarra(janela)).toHaveCount(1);
+    await expect(iconesDaBarra(janela).nth(0)).toBeFocused();
+  } finally {
+    await aberto.limpar();
+  }
+});
+
 test('as montagens menu-do-projeto, configuracoes-do-projeto e configuracoes-nome-vazio levam a janela ao estado, também remontadas', async () => {
   test.setTimeout(180_000);
   const conferir: Record<string, (janela: Page) => Promise<void>> = {

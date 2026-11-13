@@ -59,14 +59,19 @@ export function BarraDeProjetos() {
 
   // R-06.9: o menu devolve o foco ao ícone, mas o ícone fechado ou removido sai da tela. O foco vai ao ícone do ativo (o
   // principal já escolheu o seguinte, D-104) ou, sem nenhum, a "Abrir projeto" do pé. A tarefa 14 confere o caminho todo.
+  // A mesma regra vale para as configurações de um projeto que saiu da barra por outro caminho com o diálogo aberto.
+  const focoDeReserva = (): HTMLElement | null => {
+    const ativo = loja.obter().projetos.ativoId;
+    return (ativo ? botoes.current.get(ativo) : undefined) ?? navegacao.current?.querySelector<HTMLElement>('.barra-de-projetos__pe button') ?? null;
+  };
   const chaveDosIds = ids.join(' ');
   useLayoutEffect(() => {
     if (!focoAoSair.current) return;
     const foco = document.activeElement;
     if (foco && foco !== document.body && foco.isConnected) return;
     focoAoSair.current = false;
-    const alvo = (ativoId ? botoes.current.get(ativoId) : undefined) ?? navegacao.current?.querySelector<HTMLElement>('.barra-de-projetos__pe button');
-    alvo?.focus();
+    focoDeReserva()?.focus();
+    // focoDeReserva lê a barra da hora (refs e loja), não a do render.
   }, [chaveDosIds, ativoId]);
 
   const aoTeclar = (evento: KeyboardEvent<HTMLUListElement>) => {
@@ -126,7 +131,7 @@ export function BarraDeProjetos() {
           projeto={projetoConfigurado}
           coresEmUso={new Set(projetos.filter((p) => p.id !== projetoConfigurado.id).map((p) => p.cor))}
           acoes={acoes}
-          devolverFocoA={() => botoes.current.get(projetoConfigurado.id) ?? null}
+          devolverFocoA={() => botoes.current.get(projetoConfigurado.id) ?? focoDeReserva()}
           aoFechar={() => setConfigurando(null)}
         />
       )}

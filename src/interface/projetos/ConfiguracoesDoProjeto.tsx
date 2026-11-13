@@ -41,6 +41,11 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
   /** Esc ou "Fechar" já pediram para fechar: sair do campo agora não confirma o nome (Esc no meio da edição). */
   const fechando = useRef(false);
   const cursor = useRef<number | null>(null);
+  /**
+   * Conta cada ajuste da entrada. Com a entrada recusada (41º no meio, só controle), o valor não muda e `digitado` sozinho não
+   * redesenharia: o React devolveria o valor ao campo e o cursor iria para o fim. A versão força o efeito do cursor.
+   */
+  const [ajustes, setAjustes] = useState(0);
   const antesDaComposicao = useRef<string | null>(null);
   const nomeAtual = useRef(projeto.nome);
   nomeAtual.current = projeto.nome;
@@ -62,7 +67,7 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
     if (cursor.current === null || !campo.current) return;
     campo.current.setSelectionRange(cursor.current, cursor.current);
     cursor.current = null;
-  }, [digitado]);
+  }, [digitado, ajustes]);
 
   const fechar = () => {
     fechando.current = true;
@@ -84,7 +89,10 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
       return;
     }
     const ajustado = ajustarEntrada(digitado, bruto);
-    if (ajustado.valor !== bruto) cursor.current = ajustado.cursor;
+    if (ajustado.valor !== bruto) {
+      cursor.current = ajustado.cursor;
+      setAjustes((n) => n + 1);
+    }
     mudarDigitado(ajustado.valor);
   };
 
@@ -161,7 +169,10 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
               const base = antesDaComposicao.current ?? '';
               antesDaComposicao.current = null;
               const ajustado = ajustarEntrada(base, evento.currentTarget.value);
-              if (ajustado.valor !== evento.currentTarget.value) cursor.current = ajustado.cursor;
+              if (ajustado.valor !== evento.currentTarget.value) {
+                cursor.current = ajustado.cursor;
+                setAjustes((n) => n + 1);
+              }
               mudarDigitado(ajustado.valor);
             }}
             onKeyDown={aoTeclarNoCampo}
