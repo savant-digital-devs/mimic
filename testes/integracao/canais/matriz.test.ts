@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canaisDoArtefato } from '../../../src/compartilhado/canais';
 import { NOME_DA_VARIAVEL_DE_PROJETOS } from '../../../src/principal/canais/projetos-de-teste';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
@@ -333,14 +333,19 @@ describe('contrato entre processos, no artefato de teste', () => {
     };
 
     beforeAll(async () => {
-      // Os testes de teste.sistema* podem deixar uma liberação pendente no seletor segurado: um seletor cancelado a consome.
+      // Os testes de teste.sistema* podem deixar o seletor segurado, com ou sem liberação pendente (depende da ordem deles).
+      // Zera sem depender dessa ordem: segurar descarta a liberação pendente, liberar com null deixa uma liberação cancelada
+      // (ou fecha um seletor ainda aberto) e um seletor a consome; depois disso o seletor não está mais segurado.
+      expect(await chamar('teste', 'sistemaSegurarSeletor', {})).toEqual({ ok: true, valor: null });
+      expect(await chamar('teste', 'sistemaLiberarSeletor', { caminho: null })).toEqual({ ok: true, valor: null });
       expect(await abrirPeloSeletor(null)).toEqual({ ok: true, valor: null });
       const grande = join(base, 'projeto', 'grande');
       mkdirSync(grande);
       for (let i = 0; i < 2_001; i++) writeFileSync(join(grande, `arquivo${i}.txt`), '');
       const aberto = await abrirPeloSeletor(join(base, 'projeto'));
       projetoId = (aberto as { valor: { projetoId: string } }).valor.projetoId;
-      await expect.poll(async () => (await doProjeto(projetoId))?.estado, { timeout: 10_000 }).toBe('disponivel');
+      // `expect.poll` só vale dentro de um teste; no beforeAll a espera é a do vi.
+      await vi.waitFor(async () => expect((await doProjeto(projetoId))?.estado).toBe('disponivel'), { timeout: 10_000, interval: 100 });
       pastaId = (await doProjeto(projetoId))!.pastaId;
       fechadoId = await novoProjeto('fechado');
       expect(await chamar('projetos', 'fechar', { projetoId: fechadoId })).toEqual({ ok: true, valor: null });
@@ -575,7 +580,10 @@ describe('contrato entre processos, no artefato de teste', () => {
       it('arvore.listar: sucesso', async () => {
         const resposta = (await chamar('arvore', 'listar', pedido(''))) as { ok: true; valor: { itens: Array<{ nome: string; tipo: string }>; total: number } };
         expect(resposta.ok).toBe(true);
-        // Pastas antes (a junção `atalho` não é aberta: só listada pelo tipo que o sistema dá à entrada).
+        // Pastas antes (a junção `atalho` não é aberta: só listada pelo tipo que o sistema dá à entrada). No Windows o readdir
+        // do Node dá ponto de nova análise como link, nem arquivo nem pasta: `outro`. Fica explícito aqui porque, se a junção
+        // viesse como pasta, ela ('atalho' < 'grande') seria a primeira e a conferência abaixo falharia sem dizer por quê.
+        expect(resposta.valor.itens).toContainEqual({ nome: 'atalho', tipo: 'outro' });
         expect(resposta.valor.itens[0]).toEqual({ nome: 'grande', tipo: 'pasta' });
         expect(resposta.valor.itens).toContainEqual({ nome: 'ok.txt', tipo: 'arquivo' });
         expect(resposta.valor.itens.map((i) => i.nome).sort()).toEqual(['atalho', 'grande', 'ok.txt']);

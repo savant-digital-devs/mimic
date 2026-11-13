@@ -206,17 +206,19 @@ test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo r
   gravarHostis(dados);
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
-    // A janela está visível, dentro de algum monitor.
-    const posicao = await mimic.app.evaluate(({ BrowserWindow, screen }) => {
-      const janela = BrowserWindow.getAllWindows()[0]!;
-      const b = janela.getBounds();
-      const dentro = screen.getAllDisplays().some((d) => {
-        const w = d.workArea;
-        return Math.min(b.x + b.width, w.x + w.width) - Math.max(b.x, w.x) >= 120 && Math.min(b.y + b.height, w.y + w.height) - Math.max(b.y, w.y) >= 60;
+    // A janela está visível, dentro de algum monitor. O principal só mostra a janela no `ready-to-show`, que pode chegar
+    // depois do `load` em que `abrirMimic` volta (medido: ~250 ms): espera o primeiro quadro, com o prazo padrão do expect.
+    const posicao = () =>
+      mimic.app.evaluate(({ BrowserWindow, screen }) => {
+        const janela = BrowserWindow.getAllWindows()[0]!;
+        const b = janela.getBounds();
+        const dentro = screen.getAllDisplays().some((d) => {
+          const w = d.workArea;
+          return Math.min(b.x + b.width, w.x + w.width) - Math.max(b.x, w.x) >= 120 && Math.min(b.y + b.height, w.y + w.height) - Math.max(b.y, w.y) >= 60;
+        });
+        return { visivel: janela.isVisible(), dentro };
       });
-      return { visivel: janela.isVisible(), dentro };
-    });
-    expect(posicao).toEqual({ visivel: true, dentro: true });
+    await expect.poll(posicao).toEqual({ visivel: true, dentro: true });
 
     // O arquivo regravado no abrir já está limpo.
     const bruto = readFileSync(join(dados, 'projetos.json'), 'utf8');
