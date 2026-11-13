@@ -107,8 +107,11 @@ test('com o seletor aberto, dois cliques e um Ctrl+O abrem um seletor só; bloqu
     await relogioParado(janela);
     await janela.evaluate(() => window.mimicTeste!.sistema.segurarSeletor());
 
-    await botaoDaTela(janela).click();
-    await botaoDaTela(janela).click();
+    // Bloqueado, o botão fica com aria-disabled e o `click()` do Playwright espera o controle habilitar: os dois cliques vão
+    // pelo mouse no centro do botão, um logo depois do outro, como a pessoa faria, e o Mimic tem de ignorar o segundo.
+    const caixa = (await botaoDaTela(janela).boundingBox())!;
+    await janela.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+    await janela.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
     await janela.keyboard.press('Control+o');
     await expect.poll(() => seletoresAbertos(janela)).toBe(1);
 

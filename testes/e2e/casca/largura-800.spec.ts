@@ -21,10 +21,15 @@ const TABELA: Array<{ visao: Visao; arvorePedida: boolean; arvore: number | null
 
 const largura = (janela: Page, seletor: string) => janela.locator(seletor).evaluate((e) => Math.round(e.getBoundingClientRect().width));
 
-/** Largura da árvore na tela, ou `null` quando ela não aparece. */
+/**
+ * Largura da árvore na tela, ou `null` quando ela não aparece. Uma leitura só: contar e depois medir pelo locator travava
+ * a espera quando a árvore saía entre as duas (o `evaluate` do locator espera o elemento voltar).
+ */
 async function larguraDaArvore(janela: Page): Promise<number | null> {
-  if ((await arvore(janela).count()) === 0) return null;
-  return largura(janela, 'aside[data-regiao="arvore"]');
+  return janela.evaluate(() => {
+    const aside = document.querySelector('aside[data-regiao="arvore"]');
+    return aside ? Math.round(aside.getBoundingClientRect().width) : null;
+  });
 }
 
 async function ladosNaTela(janela: Page): Promise<string[]> {

@@ -1388,3 +1388,13 @@ Alternativas descartadas: afrouxar a política com `unsafe-eval` → proibido po
 Consequências: o bundle da interface caiu de 1.387 kB para 1.261 kB. Se um dia a interface precisar validar com zod, a entrada precisa ligar `jitless` antes de qualquer esquema e o guarda muda junto.
 Custo de reverter: baixo — mover o esquema de volta, mas a violação volta junto.
 Status: vigente
+
+## D-140 — Anel de foco no foco movido pelo teclado e gravação que segura a saída até o fim
+Data: 2026-11-13
+Decidido por: Claude
+Contexto: correção da bateria do plano 03 (grupo A, foco e visões). (1) Depois de um clique, Ctrl+Shift+E levava o foco à árvore sem anel: o Chromium só dá `:focus-visible` ao foco posto por código quando a última tecla não tinha Ctrl, Alt ou Meta, e atalho de região sempre tem (R-06.3, R-06.16, CA-06.3). (2) Visão, árvore por visão e divisória mudadas antes de fechar não voltavam ao reabrir (CA-D.3), e o projeto aberto pela tela inicial não voltava como ativo: o `before-quit` dos dados marcava "gravado" ao começar a gravação; o supervisor de terminais, sem terminal, terminava antes e pedia a saída de novo, que passava e encerrava o processo no meio da escrita (sobrava `projetos.json.tmp`).
+Decisão: (1) `src/interface/foco/modalidade.ts` acompanha, na captura da janela, se a última entrada foi teclado ou ponteiro; quem move o foco de região (`focarRegiao`, e a árvore quando a leitura termina com o foco dentro) chama `focus({ focusVisible: true })` quando foi o teclado e `focus()` sem opção depois do ponteiro (a regra do navegador). (2) `src/principal/dados/descarregar-ao-sair.ts` separa "gravando" de "gravado": todo `before-quit` que chega durante a gravação continua impedido, e a saída só é pedida de novo quando a gravação termina (com falha também, já avisada pelo armazém).
+Alternativas descartadas: (1) anel por classe própria em vez de `:focus-visible` → duplica a regra de estilo de todos os componentes; forçar `focusVisible: true` sempre → mostraria o anel depois de clique do mouse no seletor de visão. (2) ordem dos ouvintes de `before-quit` → frágil, depende de quem registra primeiro.
+Consequências: os testes de ponta a ponta que fecham e reabrem o Mimic passam a ver no disco o que estava na memória. Os apoios `abrirComDados` e `abrirComInterface` esperam a marca `pronto` antes de devolver a janela (antes dela não há casca com o ativo para receber tecla).
+Custo de reverter: baixo — dois módulos pequenos.
+Status: vigente

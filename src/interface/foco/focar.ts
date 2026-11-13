@@ -2,6 +2,7 @@
 // (as regras de para onde ficam em regioes.ts). Cada região marca a raiz com `data-regiao`; um elemento que vale lembrar
 // marca a si com `data-foco` (a loja guarda esse nome, R-06.9); o alvo padrão de uma região marca `data-foco-inicial`.
 import { REGIOES, type Regiao } from '../estado/regiao';
+import { modalidadeDaJanela, opcoesDeFoco } from './modalidade';
 
 const FOCAVEL = 'button, [href], input, select, textarea, [tabindex]';
 
@@ -56,6 +57,11 @@ export function regioesFocaveis(): Regiao[] {
 export function focarRegiao(regiao: Regiao, lembrado: string | null | undefined): boolean {
   const alvo = alvoDaRegiao(regiao, lembrado);
   if (!alvo) return false;
-  alvo.focus();
+  focarElemento(alvo);
   return document.activeElement === alvo;
+}
+
+/** Foca o elemento; movido pelo teclado (F6, Ctrl+Shift+E…), com o anel mesmo depois de um clique (D-140). */
+export function focarElemento(alvo: HTMLElement): void {
+  alvo.focus(opcoesDeFoco(modalidadeDaJanela.atual()));
 }
