@@ -91,3 +91,7 @@ export const MARCA_DE_OBRIGATORIO = '*';
 export const ROTULO_COR = 'Cor';
 /** R-07.3: contador de caracteres visíveis do nome (`6/40` no mockup). */
 export const contadorDoNome = (visiveis: number, limite: number): string => `${visiveis}/${limite}`;
+
+// Projeto indisponível na área principal (plano 03, tarefa 14): as três ações de R-01.11. A mensagem é `pastaIndisponivel`.
+export const TENTAR_DE_NOVO = 'Tentar de novo';
+export const LOCALIZAR_PASTA = 'Localizar pasta';

@@ -1,0 +1,151 @@
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { motivoDe } from '../../../src/compartilhado/erros';
+import { LOCALIZAR_PASTA, pastaIndisponivel, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../../src/compartilhado/textos';
+import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
+import { estadosDaFatia } from '../../apoio/montador';
+import '../../apoio/montagens/barra-de-projetos';
+import { criarProjeto } from '../../apoio/projeto-de-teste';
+import {
+  areaDoIndisponivel,
+  arvore,
+  gravarProjetos,
+  icones,
+  itensDaArvore,
+  projetoNoPrincipal,
+  projetosDaBarra,
+  seletorDeVisao,
+} from '../../apoio/projetos-na-interface';
+import { pastaTemporaria } from '../../apoio/temporaria';
+
+// Plano 03, tarefa 14 (R-01.7, R-01.10, R-01.11, R-06.12; auditoria I2, I-7, M7). Dados com três projetos: o primeiro é o
+// ativo gravado e teve a pasta apagada com o Mimic fechado; o segundo está disponível; o terceiro está numa pasta que não
+// responde (`MIMIC_TESTE_PASTAS_MUDAS`: a sonda nunca responde por ela e o prazo de 2 s a deixa "tempo esgotado").
+
+interface Partida {
+  mimic: MimicAberto;
+  pastas: [string, string, string];
+  limpar(): Promise<void>;
+}
+
+async function partirComTresProjetos(): Promise<Partida> {
+  const pastaDados = pastaTemporaria('mimic-ca015-');
+  const base = pastaTemporaria('mimic-ca015-pastas-');
+  const apagada = join(base, 'apagada');
+  mkdirSync(apagada);
+  const segundo = await criarProjeto('basico');
+  const muda = await criarProjeto('basico');
+  await gravarProjetos(
+    pastaDados,
+    [
+      { id: 'p1', nomeExibicao: 'Loja', cor: 'c1', pasta: apagada },
+      { id: 'p2', nomeExibicao: 'Blog', cor: 'c2', pasta: segundo.pasta },
+      { id: 'p3', nomeExibicao: 'Rede', cor: 'c3', pasta: muda.pasta },
+    ],
+    'p1',
+  );
+  // Apagada com o Mimic fechado: só a partida descobre.
+  rmSync(apagada, { recursive: true, force: true });
+  const mimic = await abrirMimic({ pastaDados, env: { MIMIC_TESTE_PASTAS_MUDAS: JSON.stringify([muda.pasta]) } });
+  return {
+    mimic,
+    pastas: [apagada, segundo.pasta, muda.pasta],
+    async limpar() {
+      await mimic.fechar();
+      for (const pasta of [pastaDados, base]) rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      await segundo.limpar();
+      await muda.limpar();
+    },
+  };
+}
+
+test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem e as três ações, e o seguinte vira o ativo', async () => {
+  const partida = await partirComTresProjetos();
+  const { janela } = partida.mimic;
+  const [apagada, segundo] = partida.pastas;
+  try {
+    // O ativo gravado está indisponível e ninguém trocou de projeto: o primeiro disponível vira o ativo (R-01.7, D-118).
+    await expect(icones(janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel');
+    await expect(icones(janela).nth(0).locator('.icone-projeto__alerta')).toHaveText('!');
+    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(icones(janela).nth(1)).toHaveAttribute('data-estado', 'disponivel');
+    // Nada foi removido sozinho (R-01.11).
+    expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
+    // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta.
+    await expect(itensDaArvore(janela)).toHaveCount(readdirSync(segundo).length);
+
+    // Ativado à mão: a mensagem com "arquivo não encontrado", as três ações e nenhum seletor de visão (R-06.12).
+    await icones(janela).nth(0).click();
+    await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
+    const area = areaDoIndisponivel(janela);
+    // Uma região (marco de navegação) com a mensagem como nome e título.
+    await expect(janela.getByRole('region', { name: pastaIndisponivel(apagada, motivoDe('NAO_ENCONTRADO')) })).toBeVisible();
+    await expect(area).toHaveAccessibleName(pastaIndisponivel(apagada, motivoDe('NAO_ENCONTRADO')));
+    await expect(area.getByRole('heading', { level: 1 })).toHaveText(pastaIndisponivel(apagada, 'arquivo não encontrado'));
+    await expect(area.getByRole('button')).toHaveText([TENTAR_DE_NOVO, LOCALIZAR_PASTA, REMOVER_DA_LISTA]);
+    await expect(seletorDeVisao(janela)).toHaveCount(0);
+    await expect(arvore(janela)).toHaveCount(0);
+    // As visões continuam montadas, escondidas e fora do foco (R-06.13).
+    await expect(janela.locator('main section[data-regiao="editor"][aria-label="Editor"]')).toBeHidden();
+    await expect(janela.locator('main section[data-regiao="terminal"]')).toBeHidden();
+
+    // De volta ao segundo: árvore e seletor voltam.
+    await icones(janela).nth(1).click();
+    await expect(itensDaArvore(janela).first()).toBeVisible();
+    await expect(seletorDeVisao(janela)).toBeVisible();
+    await expect(areaDoIndisponivel(janela)).toHaveCount(0);
+    expect(partida.mimic.violacoesDePolitica()).toEqual([]);
+  } finally {
+    await partida.limpar();
+  }
+});
+
+test('CA-01.5: projeto em caminho que não responde fica verificando sem travar os outros e passa a indisponível com "tempo esgotado"', async () => {
+  const partida = await partirComTresProjetos();
+  const { janela } = partida.mimic;
+  const [, , muda] = partida.pastas;
+  try {
+    // Na partida: o terceiro passa a indisponível com "tempo esgotado" (2 s de prazo, R-01.10) e nunca sai da barra.
+    await expect.poll(async () => (await projetoNoPrincipal(janela, 'p3'))?.motivo ?? null, { timeout: 10_000 }).toBe(motivoDe('TEMPO_ESGOTADO'));
+    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel');
+    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+
+    // "Tentar de novo" no terceiro (sem esperar: o canal só volta no fim do prazo) o deixa verificando por 2 s. Enquanto
+    // isso, o segundo desenha a árvore de novo (sai e volta) sem esperar por ele.
+    await janela.evaluate(() => {
+      void window.mimic.projetos.tentarDeNovo({ projetoId: 'p3' });
+    });
+    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
+    await icones(janela).nth(0).click();
+    await expect(areaDoIndisponivel(janela)).toBeVisible();
+    await icones(janela).nth(1).click();
+    await expect(itensDaArvore(janela).first()).toBeVisible();
+    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
+
+    // E passa de novo a indisponível, com "tempo esgotado" na área quando ativado.
+    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel', { timeout: 5_000 });
+    await icones(janela).nth(2).click();
+    await expect(areaDoIndisponivel(janela).getByRole('heading', { level: 1 })).toHaveText(pastaIndisponivel(muda, motivoDe('TEMPO_ESGOTADO')));
+    await expect(seletorDeVisao(janela)).toHaveCount(0);
+  } finally {
+    await partida.limpar();
+  }
+});
+
+test('as montagens projeto-indisponivel e projeto-verificando desenham a área do indisponível e o verificando', async () => {
+  test.setTimeout(120_000);
+  const estados = estadosDaFatia(2).filter((e) => e.nome === 'projeto-indisponivel' || e.nome === 'projeto-verificando');
+  expect(estados.map((e) => e.nome)).toEqual(['projeto-indisponivel', 'projeto-verificando']);
+  const mimic = await abrirMimic();
+  try {
+    await estados[0]!.preparar(mimic.janela);
+    // A montagem do indisponível deixa o projeto ativo: a área mostra a mensagem e as três ações.
+    await expect(areaDoIndisponivel(mimic.janela).getByRole('button')).toHaveText([TENTAR_DE_NOVO, LOCALIZAR_PASTA, REMOVER_DA_LISTA]);
+    await estados[1]!.preparar(mimic.janela);
+    await expect(icones(mimic.janela).last()).toHaveAttribute('data-estado', 'verificando');
+    expect(mimic.violacoesDePolitica()).toEqual([]);
+  } finally {
+    await mimic.fechar();
+  }
+});

@@ -6,8 +6,11 @@ import type { ProjetoNaBarra } from '../estado/contrato';
 import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { focarRegiao, regioesFocaveis } from '../foco/focar';
-import { cumprirFocoPendente, pedirFoco } from '../foco/foco-pendente';
+import { cumprirFocoPendente, haFocoPendente, pedirFoco } from '../foco/foco-pendente';
+import { focoAoTrocarDeProjeto, focoQuandoSomeOElemento, reservaDaBarra } from '../foco/precedencia';
 import { aoAlternarDividir, aoAlternarEditorETerminal, ladoAoEntrarEm, ladoDaRegiao, proximaRegiao } from '../foco/regioes';
+import { useAcoesDoProjeto } from '../projetos/acoes-do-projeto';
+import { ProjetoIndisponivel } from '../projetos/ProjetoIndisponivel';
 import { AreaDeTerminaisProvisoria } from '../terminal/AreaDeTerminaisProvisoria';
 import { ganchoTeste } from '../terminal/gancho-teste';
 import { Divisoria } from './Divisoria';
@@ -60,6 +63,8 @@ interface Propriedades {
  * ocupando a área toda, ou Dividir com o editor à esquerda, a divisória e o terminal à direita (D-074). A visão escondida
  * fica `hidden` e `inert` (nunca tem foco, R-06.13) e continua montada (o terminal escondido mantém o tamanho e só é
  * redimensionado depois de visível). Aplica as regras de largura de `layout.ts` e registra os atalhos de região e de visão.
+ * Com o ativo indisponível, a área mostra `ProjetoIndisponivel` no lugar das visões, sem árvore (R-01.11, tarefa 14). O foco
+ * ao trocar de projeto e quando o elemento com ele sai da tela segue a D-135.
  */
 export function AreaPrincipal({ ativo }: Propriedades) {
   const loja = useLoja();
@@ -68,14 +73,19 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const [arrasto, setArrasto] = useState<number | null>(null);
   const arvoreRef = useRef<HTMLElement>(null);
   const principalRef = useRef<HTMLElement>(null);
+  const acoes = useAcoesDoProjeto();
 
   const { visao, arvore, divisoria } = ativo.interface;
   const memoria = estado.memoriaDeFoco.get(ativo.id);
   const ladoLembrado: Lado = memoria?.lado ?? 'editor';
   const arvorePedida = arvore[visao] && ativo.estado !== 'indisponivel';
   const { larguraDaArvore, larguraDaArea, ladosVisiveis } = distribuir(largura, 1, { visao, arvoreVisivel: arvorePedida, ladoComFoco: ladoLembrado });
-  const editorVisivel = ladosVisiveis.includes('editor');
-  const terminalVisivel = ladosVisiveis.includes('terminal');
+  // Indisponível (R-01.11, tarefa 14): a área do indisponível ocupa a área principal, na região do editor; as visões ficam
+  // montadas (os terminais seguem), escondidas e `inert`, e não há divisória.
+  const indisponivel = ativo.estado === 'indisponivel';
+  const ladosNaTela: Lado[] = indisponivel ? ['editor'] : ladosVisiveis;
+  const editorVisivel = !indisponivel && ladosVisiveis.includes('editor');
+  const terminalVisivel = !indisponivel && ladosVisiveis.includes('terminal');
   const comDivisoria = editorVisivel && terminalVisivel;
   const fracao = arrasto ?? divisoria;
 
@@ -91,26 +101,61 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   // O pedido de foco feito antes deste desenho (troca de visão, árvore mostrada) é cumprido depois dele.
   useEffect(() => cumprirFocoPendente());
 
-  // R-06.9: trocar de projeto volta à região e ao elemento em que ele estava (se o destino está escondido, à visão na tela).
+  // R-06.9: trocar de projeto volta à região e ao elemento em que ele estava (se o destino está escondido, à visão na tela),
+  // salvo quando a barra acabou de pôr o foco no ícone do novo ativo, depois de "Fechar projeto" ou "Remover da lista" pelo
+  // menu (D-135, item 1). A marca da barra é consumida a cada desenho, para nunca valer numa troca posterior.
   const projetoAnterior = useRef(ativo.id);
-  const arvoreNaTelaAgora = useRef(larguraDaArvore !== null);
-  arvoreNaTelaAgora.current = larguraDaArvore !== null;
+  const arvoreNaTela = larguraDaArvore !== null;
   // Para os atalhos: a largura da página e os lados na tela de agora (a árvore pedida pode não caber, R-06.5).
   const larguraAgora = useRef(largura);
   larguraAgora.current = largura;
-  const ladosAgora = useRef(ladosVisiveis);
-  ladosAgora.current = ladosVisiveis;
+  const ladosAgora = useRef(ladosNaTela);
+  ladosAgora.current = ladosNaTela;
   useEffect(() => {
+    const focoPostoPelaBarra = reservaDaBarra.consumir(ativo.id);
     if (projetoAnterior.current === ativo.id) return;
     projetoAnterior.current = ativo.id;
-    const foco = loja.obter().focoPorProjeto.get(ativo.id);
-    if (!foco) return;
-    const lembrados = loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao ?? {};
-    const lado = ladoDaRegiao(foco.regiao);
-    const escondido = (lado !== null && !ladosVisiveis.includes(lado)) || (foco.regiao === 'arvore' && !arvoreNaTelaAgora.current);
-    const destino = escondido ? ladosVisiveis[0]! : foco.regiao;
-    pedirFoco({ regiao: destino, elemento: destino === foco.regiao ? foco.elemento : (lembrados[destino] ?? null) });
-  }, [ativo.id, loja, ladosVisiveis]);
+    const pedido = focoAoTrocarDeProjeto({
+      focoPostoPelaBarra,
+      lembrado: loja.obter().focoPorProjeto.get(ativo.id) ?? null,
+      lembrados: loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao ?? {},
+      ladosNaTela,
+      arvoreNaTela,
+    });
+    if (pedido) pedirFoco(pedido);
+  });
+
+  // D-135, item 4: o elemento com o foco saiu da área (a árvore com o projeto que ficou indisponível, a área do indisponível
+  // com "Tentar de novo" ou "Localizar pasta" que deu certo): o foco vai ao destino novo, não fica no corpo da página. Um
+  // clique em área vazia também deixa o foco no corpo, mas aí o elemento continua na página: não conta.
+  const focoNaArea = useRef(false);
+  useEffect(() => {
+    const dentro = (alvo: EventTarget | null) => alvo instanceof Node && (principalRef.current?.contains(alvo) === true || arvoreRef.current?.contains(alvo) === true);
+    const aoEntrar = (evento: FocusEvent) => {
+      focoNaArea.current = dentro(evento.target);
+    };
+    const aoSair = (evento: FocusEvent) => {
+      if (evento.relatedTarget !== null || !(evento.target instanceof Node)) return;
+      const alvo = evento.target;
+      // Saída para lugar nenhum: se o elemento continua na página, foi um clique fora ou a janela que perdeu o foco.
+      queueMicrotask(() => {
+        if (alvo.isConnected) focoNaArea.current = false;
+      });
+    };
+    document.addEventListener('focusin', aoEntrar);
+    document.addEventListener('focusout', aoSair);
+    return () => {
+      document.removeEventListener('focusin', aoEntrar);
+      document.removeEventListener('focusout', aoSair);
+    };
+  }, []);
+  useEffect(() => {
+    if (!focoNaArea.current || haFocoPendente()) return;
+    const foco = document.activeElement;
+    if (foco && foco !== document.body && foco.isConnected) return;
+    focoNaArea.current = false;
+    pedirFoco(focoQuandoSomeOElemento({ estado: ativo.estado, arvoreNaTela, ladosNaTela, lembrados: loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao ?? {} }));
+  });
 
   const trocarVisao = useTrocarVisao(ativo);
 
@@ -206,7 +251,6 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const [arvoreLidaDe, setArvoreLidaDe] = useState<string | null>(null);
   const arvoreLida = arvoreLidaDe === ativo.id;
   // Verificando, a árvore já aparece (carregando); indisponível, não (o principal não lê a pasta).
-  const arvoreNaTela = larguraDaArvore !== null;
   const pronto = prontoParaMarcar(ativo.estado, arvoreNaTela, arvoreLida);
   useEffect(() => {
     if (!__MIMIC_TESTE__ || !pronto) return;
@@ -226,7 +270,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           <ArvoreMinima projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)} />
         </aside>
       )}
-      <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={ladosVisiveis.join(' ')}>
+      <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
+        {indisponivel && <ProjetoIndisponivel projeto={ativo} acoes={acoes} />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
           <EditorProvisorio />
         </section>

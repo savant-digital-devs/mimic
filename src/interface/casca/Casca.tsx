@@ -4,6 +4,7 @@ import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { Avisos } from '../avisos/Avisos';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
 import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
 import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
@@ -47,7 +48,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     return () => window.removeEventListener('keydown', aoTeclar);
   }, []);
 
-  useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void loja.abrirProjeto() }), [loja]);
+  useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);
 
   // R-06.9: cada projeto lembra a região e o elemento em que o foco estava (a tarefa 12 devolve o foco ao trocar).
   useEffect(() => {

@@ -3,6 +3,7 @@ import { ABRIR_PROJETO } from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { Tooltip } from '../comum/Tooltip';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 
 export const ATALHO_ABRIR_PROJETO = 'Ctrl+O';
 
@@ -31,7 +32,7 @@ export const BotaoAbrirProjeto = forwardRef<HTMLButtonElement, Propriedades>(fun
       aria-disabled={abrindo || undefined}
       aria-busy={indicador || undefined}
       onClick={() => {
-        if (!abrindo) void loja.abrirProjeto();
+        if (!abrindo) void abrirProjetoEFocar(loja);
       }}
     >
       {indicador && <span className="indicador" aria-hidden="true" />}
