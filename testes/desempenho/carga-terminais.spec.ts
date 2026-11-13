@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { abrirMimic } from '../apoio/abrir-mimic';
+import { abrirComDados, opcaoDaVisao } from '../apoio/visoes';
 import { percentil } from '../apoio/estatistica';
 import { iniciarMedicaoDeMemoria } from '../apoio/medir-memoria';
 import { descendentes, esperarSumirOuMatar, fotografar, type ProcessoConferido } from '../apoio/processos';
@@ -33,13 +33,18 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
   const programas = join(area, 'programas');
   cpSync(resolve('testes', 'programas'), programas, { recursive: true });
 
-  const mimic = await abrirMimic();
+  // Os terminais ficam na visão Terminal de um projeto (D-074, plano 03, tarefa 12): o Mimic abre com projetos e a visão
+  // vai a Terminal antes de criar os terminais; as trocas só trocam o terminal visível.
+  const dados = await abrirComDados('3-projetos');
+  const { mimic } = dados;
   const { janela } = mimic;
   const pidDoMimic = mimic.app.process().pid!;
   const memoria = iniciarMedicaoDeMemoria(pidDoMimic);
   let arvore: ProcessoConferido[] = [];
   try {
     await esperarPonte(janela);
+    // A visão Terminal pelo seletor (não por `mostrar`, que abriria uma medição de troca a mais).
+    await opcaoDaVisao(janela, 'Terminal').click();
 
     // 15 terminais, todos com a mesma numeração. 20000 linhas passam do que a prova consome (cerca de 130 s).
     const ids = await Promise.all(
@@ -136,7 +141,7 @@ test('15 terminais a 100 linhas por segundo: troca, teclas, numeração, minimiz
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
     memoria.parar();
-    await mimic.fechar();
+    await dados.limpar();
     const sobras = await esperarSumirOuMatar(arvore, 15_000);
     rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     expect(sobras, 'processos da árvore do Mimic que sobraram').toEqual([]);

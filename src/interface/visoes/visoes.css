@@ -1,0 +1,129 @@
+/*
+ * Visões da área principal (plano 03, tarefa 12; D-122): seletor de visão (.seg do mockup), os lados de Editor e Terminal,
+ * a divisória de Dividir (.col + .col) e o editor provisório. Estados de tokens.md, "segmento do seletor de visão" e
+ * "divisória". A grade da casca (.area-principal como item da linha) está em casca.css.
+ */
+
+/* Seletor de visão: grupo com borda --borda-controle (3:1, R-06.16), segmentos com texto --esmaecido sobre --fundo. */
+.seletor-de-visao {
+  display: flex;
+  overflow: hidden;
+  background: var(--fundo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-medio);
+}
+/* Cada opção também declara no-drag (além do grupo, .sem-arrasto da barra): o clique troca a visão sem arrastar a janela (CA-D.4). */
+.seletor-de-visao__opcao {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  padding: var(--espaco-2) var(--espaco-6);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.seletor-de-visao__opcao:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.seletor-de-visao__opcao:active {
+  background: var(--elevado);
+}
+/* Escolhida: fundo --pc, texto --sobre-cor e peso 600 (o segundo sinal além da cor, R-06.2). */
+.seletor-de-visao__opcao[aria-checked='true'],
+.seletor-de-visao__opcao[aria-checked='true']:hover,
+.seletor-de-visao__opcao[aria-checked='true']:active {
+  font-weight: var(--peso-forte);
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+/* O grupo corta o que passa da borda: o anel duplo do segmento fica por dentro dele. */
+.seletor-de-visao__opcao:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+
+/* Área principal: os lados ficam lado a lado (Dividir) ou um ocupa tudo (Editor, Terminal). */
+.area-principal__lado {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--fundo);
+}
+.area-principal__lado[hidden] {
+  display: none;
+}
+/* Em Dividir com os dois lados, o editor tem a largura da divisória (posta pela AreaPrincipal) e o terminal o resto. */
+.area-principal[data-lados='editor terminal'] .area-principal__lado--editor {
+  flex: none;
+  width: var(--largura-do-editor);
+}
+
+/*
+ * Divisória: linha --linha de 1 px; a área de arrasto (12 px) fica por cima dos dois lados, com a alça --alca de 3 px no
+ * meio. Sobre: alça --esmaecido; foco: alça --foco e anel duplo em volta da área; arrastando: alça --foco.
+ */
+.divisoria {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 1px;
+  background: var(--linha);
+  cursor: col-resize;
+  touch-action: none;
+}
+.divisoria::before {
+  content: '';
+  position: absolute;
+  inset: 0 -6px;
+}
+.divisoria__alca {
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 3px;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: var(--raio-pequeno);
+  background: var(--alca);
+  pointer-events: none;
+}
+.divisoria:hover .divisoria__alca {
+  background: var(--esmaecido);
+}
+.divisoria:focus-visible .divisoria__alca,
+.divisoria--arrastando .divisoria__alca {
+  background: var(--foco);
+}
+
+/* Editor provisório: a orientação de R-03.12 no centro, como o estado vazio do mockup (.center). */
+.editor-provisorio {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.editor-provisorio:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+.editor-provisorio__dicas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--espaco-4);
+  color: var(--esmaecido);
+}
+.editor-provisorio__dica {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-7);
+}

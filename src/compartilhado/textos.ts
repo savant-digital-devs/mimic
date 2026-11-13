@@ -25,6 +25,32 @@ export const NOME_OBRIGATORIO = 'Informe um nome para o projeto';
 export const ABRA_UMA_PASTA = 'Abra uma pasta para começar';
 export const PASTA_VAZIA = 'Pasta vazia';
 export const ACESSO_NEGADO_NA_ARVORE = 'Acesso negado';
+/** D-113: última linha da árvore mínima acima de 2.000 itens, sem ação. */
+export const maisItensNaArvore = (n: number): string => `e mais ${n} itens`;
+
+// Visões e área principal (plano 03, tarefa 12). Nomes das visões do seletor (R-06.4) e o texto de R-05.1.
+export const VISAO_EDITOR = 'Editor';
+export const VISAO_TERMINAL = 'Terminal';
+export const VISAO_DIVIDIR = 'Dividir';
+/** Nome do grupo do seletor para o leitor de tela (o `title` do seletor no mockup). */
+export const SELETOR_DE_VISAO = 'Visão';
+/** R-05.1 e D-104: sem terminal, a visão Terminal mostra isto como texto até a fatia 05. */
+export const NOVO_TERMINAL_SEM_TERMINAL = "Novo terminal (Ctrl+Shift+')";
+/** Nome da divisória de Dividir para o leitor de tela (texto provisório, decidido por Claude, D-130). */
+export const DIVISORIA_DE_DIVIDIR = 'Divisória entre editor e terminal';
+/**
+ * R-03.12 e D-104: orientação do editor sem aba, só texto até a fatia 06. A spec dá os atalhos, não as frases: os nomes
+ * das ações são os do mockup e da spec ("Abrir arquivo pelo nome", "Abrir projeto", "Novo terminal"), pendentes do Eduardo.
+ * O atalho vai como no `kbd` do mockup e da tela inicial ("Ctrl O").
+ */
+export const DICAS_DO_EDITOR: ReadonlyArray<{ acao: string; atalho: string }> = [
+  { acao: 'Abrir arquivo pelo nome', atalho: 'Ctrl P' },
+  { acao: 'Abrir projeto', atalho: 'Ctrl O' },
+  { acao: 'Novo terminal', atalho: "Ctrl Shift '" },
+];
+/** Abas da área de terminais provisória da fundação (até a fatia 05). */
+export const ABAS_DE_TERMINAIS = 'Terminais';
+export const abaDeTerminalProvisoria = (posicao: number): string => `Terminal ${posicao}`;
 
 // Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
 export const NOME_DO_APLICATIVO = 'Mimic';

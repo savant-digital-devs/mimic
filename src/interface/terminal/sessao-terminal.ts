@@ -5,6 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal, type ITheme } from '@xterm/xterm';
 import { NEUTRO, TOKENS } from '../estilo/tokens';
 import { abrirPorta, type PortaDoTerminal } from './porta-terminais';
+import { teclaDoMimic } from './teclas-do-mimic';
 
 /** Tamanho com que o principal cria os shells; o xterm começa igual até a primeira medição. */
 const COLUNAS_INICIAIS = 120;
@@ -80,6 +81,8 @@ export class SessaoDeTerminal {
     });
     this.terminal.loadAddon(this.fit);
     this.terminal.onData((dados) => this.porta?.escrever(dados));
+    // R-05.14: as teclas do Mimic não vão ao programa; chegam ao registro de atalhos da janela (F6, Ctrl+Shift+J...).
+    this.terminal.attachCustomKeyEventHandler((evento) => !teclaDoMimic(evento));
     this.observador = new ResizeObserver(() => {
       if (!this.visivel || this.quadroPendente) return;
       this.quadroPendente = requestAnimationFrame(() => {

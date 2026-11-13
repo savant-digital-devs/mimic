@@ -1266,6 +1266,45 @@ Consequências: no mesmo Mimic, abrir outro projeto logo depois da montagem do v
 Custo de reverter: baixo.
 Status: vigente
 
+## D-129 — Visões: para onde vai o foco ao trocar e o que Ctrl+' faz sem terminal
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 12. R-06.13 diz que a visão escondida nunca tem foco e que trocar de visão leva o foco ao que apareceu, e CA-06.13 pede que o texto digitado logo depois chegue ao elemento visível. A spec não diz o que acontece quando a troca vem das setas do próprio seletor (R-06.15: o seletor é um grupo de três opções com setas), nem para que lado vai o foco ao entrar em Dividir, quando os dois lados aparecem. O plano pede ainda que Ctrl+Shift+J duas vezes a partir de Editor volte a Editor com o foco nele.
+Decisão: (1) Clique, Enter ou Espaço numa opção do seletor e os atalhos (Ctrl+', Ctrl+Shift+J) trocam a visão e levam o foco à visão que apareceu, no último elemento em que ele esteve naquele lado; as setas, Home e End no seletor trocam a visão e deixam o foco no seletor, para continuar navegando no grupo. (2) Ao entrar em Dividir, o foco fica no lado em que já estava (os dois continuam na tela); com o foco fora da área principal, vai ao último lado lembrado do projeto e, sem ele, ao lado da visão de antes. Desligar Dividir volta à visão do lado com foco (o último lembrado, sem foco na área; o editor, sem nenhum). (3) Ctrl+' sem terminal só troca para a visão Terminal, que mostra "Novo terminal (Ctrl+Shift+')": criar o terminal pelo atalho é da fatia 05 (D-104). (4) `mimicTeste.mostrarTerminal(id)` põe a visão em Terminal só quando ela está em Editor; em Dividir o terminal já está na tela.
+Alternativas descartadas: setas que também levam o foco à visão → a segunda seta já sairia do seletor; entrar em Dividir pelo lado que apareceu → Ctrl+Shift+J duas vezes a partir de Editor terminaria em Terminal; Ctrl+' criando um terminal agora → depende do terminal por projeto, que é da fatia 05.
+Consequências: a fatia 05 troca o item (3) pelo pedido de terminal novo de R-05.1; a fatia 06 passa a lembrar cursor e rolagem do editor, e o foco volta a ele pelo mesmo caminho (`data-foco`).
+Custo de reverter: baixo — `src/interface/foco/regioes.ts` e `src/interface/visoes/SeletorDeVisao.tsx`.
+Status: vigente
+
+## D-130 — Divisória de Dividir: valor em px na tela, fração na gravação, duplo clique grava o padrão
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 12 (CA-D.2, M-5, D-108). A tarefa 5 grava a divisória como fração de 0,05 a 0,95, ou `null` (o meio, ainda não arrastada); CA-D.2 mede passos de 16 px e limites de 320 px de cada lado.
+Decisão: (1) A largura do editor é `fração × largura da área`, arredondada e limitada a [320, largura − 1 − 320] na tela (a linha da divisória tem 1 px: 320 + 1 + 320 = 641, o mínimo de Dividir); a fração gravada não é corrigida ao reabrir com outra largura. (2) Teclado (setas de 16 px, Home e End) grava a cada tecla; o arrasto muda só a tela e grava ao soltar; a fração gravada é a da posição limitada, presa a [0,05; 0,95] (numa área acima de 6.400 px, Home e End param na fração 0,05 ou 0,95, antes dos 320 px). (3) Duplo clique grava `null`: "restaurar" de R-06.5 é voltar ao padrão, que é o meio. (4) A divisória é um `separator` vertical focável; `aria-valuenow` é a largura do editor em px, com mínimo e máximo dos limites. O nome para o leitor de tela, "Divisória entre editor e terminal", é provisório (a spec não dá), em `textos.ts`.
+Alternativas descartadas: gravar px → perderia a proporção ao mudar a largura da janela (CA-D.3); limitar a fração na gravação aos 320 px → a fração dependeria da largura do momento; duplo clique gravando 0,5 → dois valores para o mesmo estado.
+Consequências: o painel de contexto (fatia 11) muda a largura da área e a divisória acompanha pela mesma regra.
+Custo de reverter: baixo — `src/interface/visoes/layout.ts` e `Divisoria.tsx`.
+Status: vigente
+
+## D-131 — Memória de foco por projeto e regiões de F6
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 12 (R-06.9, R-06.13, R-06.15). A loja da tarefa 9 guarda, por projeto, a região e o elemento do último foco (`focoPorProjeto`). Trocar de visão precisa do último elemento de cada lado, Dividir sem espaço precisa do lado com foco, e clicar no ícone de outro projeto põe o foco na barra de projetos ainda com o projeto antigo ativo.
+Decisão: (1) A loja guarda também `memoriaDeFoco` por projeto: o último `data-foco` de cada região e o último lado da área principal (editor ou terminal) que teve o foco. (2) Foco na barra de projetos entra na memória da região, mas não substitui a região lembrada do projeto: trocar de projeto pela barra e voltar devolve o foco à árvore, ao editor ou ao terminal em que ele estava (R-06.9). (3) F6 e Shift+F6 percorrem, na ordem da janela (barra de título, barra de projetos, árvore, editor, terminal, barra de status), só as regiões que têm onde pôr o foco agora: a visão escondida (`hidden` e `inert`) e a árvore escondida ficam de fora, e a barra de status fica de fora enquanto não tem nada focável. Cada região entra pelo elemento lembrado, senão pelo marcado `data-foco-inicial` (na barra de título, a opção escolhida do seletor), senão pelo primeiro focável. (4) O foco pedido por uma troca (visão, árvore mostrada, projeto) é cumprido depois do desenho seguinte, com até dois quadros de animação de espera (o xterm abre no efeito que mostra o terminal); depois disso, desiste. (5) Com o foco no terminal, o xterm devolve ao Mimic as teclas da lista de R-05.14 que já têm atalho (F6, Shift+F6, Ctrl+Shift+E, B e J, Ctrl+' e Ctrl+1 a 9); com Alt ou AltGr, nenhuma. (6) Os atalhos de região e de visão só ficam registrados com um projeto ativo; sem projeto, F6 não faz nada.
+Alternativas descartadas: memória só por região, sem lado → Dividir sem espaço não saberia qual lado mostrar; gravar a memória de foco em `projetos.json` → R-06.9 fala da sessão, e D-049 deixa a fonte da verdade no principal só para o que é dado; F6 por todas as regiões, inclusive vazias → o foco iria para um lugar sem elemento.
+Consequências: as fatias 05 e 06 marcam com `data-foco` as abas e o editor para o foco voltar ao elemento certo; o painel de contexto (fatia 11) entra na ordem do F6 entre a área principal e a barra de status.
+Custo de reverter: baixo — `src/interface/estado/loja.ts`, `src/interface/foco/`.
+Status: vigente
+
+## D-132 — Árvore mínima: estados, comporta de teste e projeto verificando
+Data: 2026-11-12
+Decidido por: Claude
+Contexto: plano 03, tarefa 12 (I20, D-113, D-125). A árvore mínima tem os estados carregando, vazia, acesso negado, acima de 2.000 itens e tempo esgotado, mas a spec não dá texto para outro erro de leitura (unidade indisponível, caminho longo, subpasta que sumiu), e o `tree` do ARIA exige `treeitem` dentro.
+Decisão: (1) Sem itens (vazia ou erro) não há `tree`: o estado é um texto focável sob o nome do projeto ("Pasta vazia", "Acesso negado"), destino de F6 e de Ctrl+Shift+E. (2) Outro erro de leitura mostra o modelo da D-113, "Não foi possível ler <caminho>: <motivo>", com o caminho de exibição do projeto; tempo esgotado deixa o projeto indisponível pelo principal (D-105) e a árvore sai junto com ele. (3) Carregando, o `tree` fica `aria-busy` e focável, e o indicador aparece depois de 200 ms; se o foco estava na árvore quando a leitura termina, ele passa ao item lembrado do projeto (ou ao primeiro) ou ao texto do estado, em vez de cair no `<body>`. (4) Projeto verificando já mostra a árvore carregando; indisponível, não mostra árvore. (5) No artefato de teste, a ponte ganha `segurarArvore` e `liberarArvore`, que seguram na interface as respostas de `arvore.listar` (o estado "carregando" sem atrasar o principal); no build de uso diário a comporta some com `__MIMIC_TESTE__`. (6) A última linha acima de 2.000 é "e mais <n> itens" (D-113) também com n = 1; a forma no singular continua com o Eduardo.
+Alternativas descartadas: `tree` vazio com o texto dentro → viola a regra de filhos obrigatórios do ARIA (o rastreador roda o axe); atrasar `arvore.listar` no principal → o prazo de 2 s (D-105) marcaria o projeto indisponível.
+Consequências: a fatia 03 substitui a árvore mínima e reaproveita os textos e a memória de foco (`item:<nome>`).
+Custo de reverter: baixo — `src/interface/arvore/`.
+
 ## D-133 — Avisos dos dados do Mimic: nível, agrupamento e fontes
 Data: 2026-11-12
 Decidido por: Claude

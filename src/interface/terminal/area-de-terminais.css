@@ -1,0 +1,69 @@
+/*
+ * Área de terminais provisória da fundação, na visão Terminal (plano 03, tarefa 12; D-122): abas no padrão da barra de abas
+ * do mockup (.tabs, .tab) e, sem terminal, o texto de R-05.1 no centro. Substituída pela fatia 05.
+ */
+.terminais-provisorios {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.terminais-provisorios__abas {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--altura-abas);
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  background: var(--painel);
+  border-bottom: 1px solid var(--linha);
+}
+.aba-provisoria {
+  display: flex;
+  align-items: center;
+  margin-bottom: -1px;
+  padding: 0 var(--espaco-6);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.aba-provisoria:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.aba-provisoria.ativo {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+  background: var(--aba-ativa-fundo);
+  border-bottom-color: var(--pc);
+}
+.area-de-terminais {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.visao-terminal {
+  position: absolute;
+  inset: 0;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.visao-terminal.escondida {
+  display: none;
+}
+/* Sem terminal: o texto de R-05.1 (D-104), no centro da área, como o estado vazio do mockup (.center). */
+.terminais-provisorios--vazio {
+  align-items: center;
+  justify-content: center;
+}
+.terminais-provisorios__vazio {
+  margin: 0;
+  padding: var(--espaco-3) var(--espaco-5);
+  border-radius: var(--raio);
+  color: var(--esmaecido);
+}
