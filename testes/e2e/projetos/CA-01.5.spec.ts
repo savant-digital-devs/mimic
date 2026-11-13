@@ -80,8 +80,8 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
     await expect(icones(janela).nth(1)).toHaveAttribute('data-estado', 'disponivel');
     // Nada foi removido sozinho (R-01.11).
     expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
-    // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta.
-    await expect(itensDaArvore(janela)).toHaveCount(readdirSync(segundo).length);
+    // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta (menos `.git`, que a árvore não mostra, R-02.1).
+    await expect(itensDaArvore(janela)).toHaveCount(readdirSync(segundo).filter((nome) => nome.toLowerCase() !== '.git').length);
 
     // Ativado à mão: a mensagem com "arquivo não encontrado", as três ações e nenhum seletor de visão (R-06.12).
     await icones(janela).nth(0).click();

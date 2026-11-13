@@ -47,6 +47,20 @@ export function BarraDeProjetos() {
     if (ativoId) botoes.current.get(ativoId)?.scrollIntoView({ block: 'nearest' });
   }, [ativoId]);
 
+  // A lista que encolhe (janela mais baixa) não deixa o ativo fora da vista: rola até ele de novo (CA-01.12, D-141). Só na
+  // mudança de tamanho; a rolagem feita pela pessoa fica como está.
+  const lista = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const elemento = lista.current;
+    if (!elemento) return;
+    const observador = new ResizeObserver(() => {
+      const ativo = loja.obter().projetos.ativoId;
+      if (ativo) botoes.current.get(ativo)?.scrollIntoView({ block: 'nearest' });
+    });
+    observador.observe(elemento);
+    return () => observador.disconnect();
+  }, [loja]);
+
   const ids = projetos.map((p) => p.id);
   const tabulavel = indiceTabulavel(ids, ativoId, focadoId);
   const projetoDoMenu = menuDe === null ? undefined : projetos.find((p) => p.id === menuDe);
@@ -92,7 +106,7 @@ export function BarraDeProjetos() {
   return (
     <nav ref={navegacao} className="barra-de-projetos" aria-label={REGIAO_PROJETOS} data-regiao="barra-de-projetos">
       {/* A lista não leva papel além de lista: os itens são botões; as setas andam entre eles (um só na tabulação). */}
-      <ul className="barra-de-projetos__lista" onKeyDown={aoTeclar}>
+      <ul ref={lista} className="barra-de-projetos__lista" onKeyDown={aoTeclar}>
         {projetos.map((projeto, posicao) => (
           <li key={projeto.id} className="barra-de-projetos__item">
             <IconeDeProjeto

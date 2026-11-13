@@ -159,10 +159,15 @@ test('a dica abre pelo foco e mostra nome, caminho e "Ctrl+2", fora da área que
     await expect(dica.locator('kbd')).toHaveText('Ctrl+2');
     // A descrição do leitor de tela não repete nome e caminho (já são o nome acessível): só o atalho.
     await expect(segundo).toHaveAccessibleDescription('Ctrl+2');
-    // A dica fica inteira à direita da barra (não é cortada pela lista que rola).
+    // A dica fica ao lado do ícone (começa depois dele e sai da barra) e inteira à vista: a lista que rola não a corta. O
+    // "inteira à vista" é pelo IntersectionObserver, que desconta o recorte da lista (a caixa sozinha não mostraria o corte).
+    // Pode cobrir a borda da barra, como o menu do mockup (`.menu` em left: 50px numa barra de 54).
     const caixaDica = (await dica.boundingBox())!;
+    const caixaIcone = (await segundo.boundingBox())!;
     const caixaBarra = (await barra(janela).boundingBox())!;
-    expect(caixaDica.x).toBeGreaterThanOrEqual(caixaBarra.x + caixaBarra.width);
+    expect(caixaDica.x).toBeGreaterThanOrEqual(caixaIcone.x + caixaIcone.width);
+    expect(caixaDica.x + caixaDica.width).toBeGreaterThan(caixaBarra.x + caixaBarra.width);
+    await expect(dica).toBeInViewport({ ratio: 1 });
     await janela.keyboard.press('Escape');
     await expect(dica).toBeHidden();
   } finally {
@@ -189,7 +194,11 @@ test('nome "<img src=x onerror=alert(1)>" aparece como texto e a página não ga
     await expect(icones(janela).nth(0)).toHaveAccessibleName(`${nome} (${projeto.pasta})`);
     await icones(janela).nth(0).focus();
     await expect(janela.getByRole('tooltip').filter({ hasText: nome })).toBeVisible();
-    await expect(janela.locator('img')).toHaveCount(0);
+    // Nenhuma imagem nasceu do nome: nem a do `src=x`, nem outra fora dos ícones do próprio Mimic (o da barra de título é
+    // `<img>`), nem dentro da barra de projetos ou da dica; e o `onerror` não rodou (nenhum `alert`, conferido abaixo).
+    await expect(janela.locator('img[src="x"]')).toHaveCount(0);
+    await expect(janela.locator('img:not(.barra-de-titulo__icone):not(.tela-inicial__icone)')).toHaveCount(0);
+    await expect(barra(janela).locator('img')).toHaveCount(0);
     expect(dialogos).toBe(0);
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {

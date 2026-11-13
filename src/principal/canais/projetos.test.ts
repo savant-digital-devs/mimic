@@ -395,6 +395,33 @@ describe('arvore.listar (árvore mínima, D-113)', () => {
     });
   });
 
+  it('R-02.1: `.git` (pasta ou arquivo, qualquer caixa) não aparece nem conta no total; os outros ocultos aparecem', async () => {
+    const listar = () =>
+      Promise.resolve(
+        ok<EntradaDeListagem[]>([
+          { nome: '.git', tipo: 'pasta' },
+          { nome: '.GIT', tipo: 'arquivo' },
+          { nome: '.gitignore', tipo: 'arquivo' },
+          { nome: '.github', tipo: 'pasta' },
+          { nome: '.env', tipo: 'arquivo' },
+          { nome: 'x.git', tipo: 'arquivo' },
+        ]),
+      );
+    const { chamar } = montar({ listar });
+    expect(await chamar('arvore.listar', pedido('sub'))).toEqual({
+      ok: true,
+      valor: {
+        itens: [
+          { nome: '.github', tipo: 'pasta' },
+          { nome: '.env', tipo: 'arquivo' },
+          { nome: '.gitignore', tipo: 'arquivo' },
+          { nome: 'x.git', tipo: 'arquivo' },
+        ],
+        total: 4,
+      },
+    });
+  });
+
   it('pasta vazia: nenhum item e total 0', async () => {
     const { chamar } = montar({ listar: () => Promise.resolve(ok([])) });
     expect(await chamar('arvore.listar', pedido())).toEqual({ ok: true, valor: { itens: [], total: 0 } });
