@@ -7,7 +7,8 @@ export const LIMITE_DO_NOME = 40;
 const segmentador = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
 const grafemas = (texto: string): string[] => Array.from(segmentador.segment(texto), (s) => s.segment);
 
-const CONTROLE_E_DIRECAO = /[\p{Cc}‪-‮⁦-⁩]/gu;
+// Bidi_Control: ALM (U+061C), LRM e RLM (U+200E, U+200F), encaixes U+202A a U+202E e isolamentos U+2066 a U+2069.
+const CONTROLE_E_DIRECAO = /[\p{Cc}\p{Bidi_Control}]/gu;
 const SEM_VISIBILIDADE = /^[\p{White_Space}\p{Cf}]*$/u;
 const ALFANUMERICO = /^[\p{L}\p{N}]/u;
 

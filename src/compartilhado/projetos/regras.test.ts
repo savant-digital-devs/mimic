@@ -24,6 +24,11 @@ describe('limparNome e contarVisiveis', () => {
     expect(limparNome('a\u202Eb')).toBe('ab');
     expect(limparNome('a\u2066b\u2069c\n\t\u0000d')).toBe('abcd');
   });
+  it('remove tamb\u00e9m as marcas de dire\u00e7\u00e3o sem encaixe: LRM, RLM e ALM (U+200E, U+200F, U+061C)', () => {
+    expect(limparNome('a\u200eb\u200fc\u061cd')).toBe('abcd');
+    // Jun\u00e7\u00f5es do emoji composto (ZWJ, U+200D) n\u00e3o s\u00e3o marca de dire\u00e7\u00e3o: ficam.
+    expect(limparNome('\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67')).toBe('\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67');
+  });
   it('normaliza em NFC', () => expect(limparNome('a\u0303')).toBe('ã'));
   it('conta grafemas', () => {
     expect(contarVisiveis('👨‍👩‍👧')).toBe(1);

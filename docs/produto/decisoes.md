@@ -1388,3 +1388,13 @@ Alternativas descartadas: afrouxar a política com `unsafe-eval` → proibido po
 Consequências: o bundle da interface caiu de 1.387 kB para 1.261 kB. Se um dia a interface precisar validar com zod, a entrada precisa ligar `jitless` antes de qualquer esquema e o guarda muda junto.
 Custo de reverter: baixo — mover o esquema de volta, mas a violação volta junto.
 Status: vigente
+
+## D-141 — Barra, árvore e campo do nome conferidos de ponta a ponta
+Data: 2026-11-13
+Decidido por: Claude
+Contexto: correção da bateria do plano 03 (e2e do grupo B: barra de projetos, menu, árvore mínima e formulário). Cinco testes caíam; três por defeito do produto, dois por asserção mais estreita que a cláusula.
+Decisão: (1) A lista da barra de projetos que muda de tamanho (janela mais baixa) rola até o ativo de novo (`ResizeObserver` em `BarraDeProjetos`), como a tarefa 14 pede ("em 800 × 500 a barra rola até o nono"); só na mudança de tamanho, a rolagem feita pela pessoa fica. (2) `arvore.listar` tira `.git` (pasta ou arquivo, sem diferenciar maiúsculas) como manda R-02.1, e `total` conta só o que a árvore mostraria. (3) `limparNome` remove todo `Bidi_Control` (ALM, LRM e RLM além dos encaixes e isolamentos que já saíam), como a D-109 diz ("marcas de direção"). (4) O campo de uma linha do Chromium troca a quebra de linha por espaço antes do `input`, e aí já não se separa a quebra (controle, sai) de um espaço digitado (fica). O campo do nome ouve o `beforeinput` nativo: quando o que entra (digitado, colado, arrastado ou do IME) tem quebra, a inserção é refeita já limpa por `document.execCommand('insertText')`, que mantém o desfazer e passa pelo `input` e por `ajustarEntrada` como sempre. (5) A dica e o menu do ícone ficam a 8 px da borda direita do ícone e cobrem 1,5 px da borda da barra; o mockup faz o mesmo (`.menu` em `left: 50px` numa barra de 54). Os e2e passam a provar "ao lado do ícone e não cortado pela lista" pelo ícone e por `toBeInViewport({ ratio: 1 })` (IntersectionObserver, que desconta o recorte da lista), e não por "começa depois da barra".
+Alternativas descartadas: empurrar a dica e o menu para depois da borda da barra → foge do mockup; tratar "\n → espaço" em `ajustarEntrada` → o valor do `input` já chega com o espaço e não há como distinguir de um espaço digitado.
+Consequências: `execCommand` é obsoleto no padrão, mas é o único caminho do Chromium que insere num campo mantendo o desfazer; se sumir, o campo volta a deixar um espaço no lugar da quebra.
+Custo de reverter: baixo.
+Status: vigente

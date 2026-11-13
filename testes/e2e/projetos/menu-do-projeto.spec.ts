@@ -34,10 +34,15 @@ for (const como of ['botao-direito', 'tecla-de-menu', 'shift-f10'] as const sati
       await expect(itens(janela)).toHaveText([CONFIGURACOES_DO_PROJETO, MOSTRAR_NO_EXPLORER, FECHAR_PROJETO]);
       await expect(itens(janela).nth(0)).toBeFocused();
       await expect(iconesDaBarra(janela).nth(1)).toHaveAttribute('aria-expanded', 'true');
-      // Desenhado na interface, ao lado do ícone (nunca o menu nativo).
+      // Desenhado na interface, ao lado do ícone (nunca o menu nativo): começa depois do ícone, na altura dele, sai da barra
+      // e fica inteiro à vista. Pode cobrir a borda da barra, como no mockup (`.menu` em left: 50px numa barra de 54).
       const caixaDoMenu = (await menu.boundingBox())!;
+      const caixaDoIcone = (await iconesDaBarra(janela).nth(1).boundingBox())!;
       const caixaDaBarra = (await barraDeProjetos(janela).boundingBox())!;
-      expect(caixaDoMenu.x).toBeGreaterThanOrEqual(caixaDaBarra.x + caixaDaBarra.width);
+      expect(caixaDoMenu.x).toBeGreaterThanOrEqual(caixaDoIcone.x + caixaDoIcone.width);
+      expect(caixaDoMenu.x + caixaDoMenu.width).toBeGreaterThan(caixaDaBarra.x + caixaDaBarra.width);
+      expect(Math.abs(caixaDoMenu.y - caixaDoIcone.y)).toBeLessThanOrEqual(1);
+      await expect(menu).toBeInViewport({ ratio: 1 });
 
       await janela.keyboard.press('Escape');
       await expect(menu).toBeHidden();

@@ -7,7 +7,7 @@ import { CONFIGURACOES_DO_PROJETO, FECHAR, MARCA_DE_OBRIGATORIO, ROTULO_COR, ROT
 import { Dialogo } from '../comum/Dialogo';
 import { Tooltip } from '../comum/Tooltip';
 import type { AcoesDoProjeto } from './acoes-do-projeto';
-import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro } from './campo-do-nome';
+import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
 import { proximaCorPelaTecla } from './menu-do-projeto';
 import './configuracoes-do-projeto.css';
 
@@ -60,6 +60,24 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
   useLayoutEffect(() => {
     const fim = campo.current?.value.length ?? 0;
     campo.current?.setSelectionRange(fim, fim);
+  }, []);
+
+  // Quebra de linha no que entra: o Chromium a trocaria por espaço antes do `input` (e o espaço ficaria no nome). A inserção é
+  // refeita já limpa, pelo próprio editor do campo (mantém desfazer e passa pelo `input` e por `ajustarEntrada` como sempre).
+  // O `beforeinput` nativo: o `onBeforeInput` do React não traz colagem nem arrasto.
+  useEffect(() => {
+    const elemento = campo.current;
+    if (!elemento) return;
+    const antesDeEntrar = (evento: InputEvent) => {
+      if (evento.isComposing) return;
+      const limpo = textoNoLugarDaQuebra(evento.data ?? evento.dataTransfer?.getData('text/plain') ?? null);
+      if (limpo === null) return;
+      evento.preventDefault();
+      // `execCommand` é o único jeito de inserir no campo mantendo o desfazer.
+      document.execCommand('insertText', false, limpo);
+    };
+    elemento.addEventListener('beforeinput', antesDeEntrar);
+    return () => elemento.removeEventListener('beforeinput', antesDeEntrar);
   }, []);
 
   // O valor ajustado (controle tirado, 41º recusado, colagem cortada) não pode jogar o cursor para o fim.

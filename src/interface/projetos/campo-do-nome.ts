@@ -33,6 +33,16 @@ export function ajustarEntrada(anterior: string, bruto: string): EntradaAjustada
   return { valor: prefixo + entra.join('') + novo.slice(novo.length - fim).join(''), cursor: prefixo.length + entra.join('').length };
 }
 
+/**
+ * O texto a inserir no lugar do que vai entrar (digitado, colado, arrastado ou vindo do IME), ou `null` para deixar o navegador
+ * inserir. O campo de uma linha do Chromium troca a quebra de linha por espaço antes do `input`, e aí `ajustarEntrada` já não
+ * separa a quebra (controle, sai) de um espaço digitado (fica). Por isso, só quando há quebra, a inserção é refeita limpa.
+ */
+export function textoNoLugarDaQuebra(entrando: string | null): string | null {
+  if (!entrando || !/[\r\n]/.test(entrando)) return null;
+  return limparNome(entrando);
+}
+
 /** O contador ao lado do campo: caracteres visíveis (grafemas) do que está digitado, sobre 40. */
 export function contadorDoCampo(valor: string): string {
   return contadorDoNome(contarVisiveis(valor), LIMITE_DO_NOME);

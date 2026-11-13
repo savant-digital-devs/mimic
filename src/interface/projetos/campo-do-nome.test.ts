@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { NOME_OBRIGATORIO } from '../../compartilhado/textos';
-import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro } from './campo-do-nome';
+import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
 
 // Plano 03, tarefa 13: o campo "Nome de exibição" das configurações do projeto (R-07.3, D-109). Puro: sem DOM.
 
 const QUARENTA = 'a'.repeat(40);
 const FAMILIA = '👨‍👩‍👧';
+
+describe('textoNoLugarDaQuebra: a quebra de linha que o navegador trocaria por espaço', () => {
+  // O campo de uma linha do Chromium troca "\n" por espaço antes do `input`: aí já não dá para separar a quebra colada de um
+  // espaço digitado. Por isso a inserção com quebra é refeita, já limpa, antes de o navegador mexer no texto.
+  it('texto com quebra (\\n, \\r\\n, \\r) volta limpo, sem a quebra e sem os outros controles', () => {
+    expect(textoNoLugarDaQuebra('c\t\u0007\nd')).toBe('cd');
+    expect(textoNoLugarDaQuebra('a\r\nb\rc‎d')).toBe('abcd');
+    expect(textoNoLugarDaQuebra('\n')).toBe('');
+  });
+
+  it('texto sem quebra, ou sem texto: null (o navegador insere e o `input` ajusta, como sempre)', () => {
+    expect(textoNoLugarDaQuebra('a\u0007b')).toBeNull();
+    expect(textoNoLugarDaQuebra('a b')).toBeNull();
+    expect(textoNoLugarDaQuebra('')).toBeNull();
+    expect(textoNoLugarDaQuebra(null)).toBeNull();
+  });
+});
 
 describe('ajustarEntrada: o que o campo aceita a cada digitação ou colagem', () => {
   it('texto comum entra como veio, com o cursor depois do inserido', () => {
@@ -38,6 +55,10 @@ describe('ajustarEntrada: o que o campo aceita a cada digitação ou colagem', (
     // Nada entrou: o valor não muda (o cursor vai ao fim do trecho em comum, aqui o texto inteiro).
     expect(ajustarEntrada('ab', 'a\u0007b')).toEqual({ valor: 'ab', cursor: 2 });
     expect(ajustarEntrada('a', 'a\tb\n')).toEqual({ valor: 'ab', cursor: 2 });
+  });
+
+  it('marcas de direção LRM, RLM e ALM saem como as outras', () => {
+    expect(ajustarEntrada('ab', 'a‎‏؜b')).toEqual({ valor: 'ab', cursor: 2 });
   });
 
   it('forma NFD vira NFC', () => {
