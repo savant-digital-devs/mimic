@@ -112,7 +112,7 @@ A v1 é construída em fatias, cada uma com testes automáticos, revisão indepe
 
 - Árvore completa, terminal com abas, editor, alteração externa e salvamento automático, recuperação, abrir pelo nome, preview de Markdown, painel de contexto e inteligência de linguagem.
 
-O andamento detalhado está em [`docs/produto/ESTADO.md`](docs/produto/ESTADO.md), o roteiro em [`docs/produto/MAPA.md`](docs/produto/MAPA.md) e o que cada etapa entrega em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md).
+O que entrou em cada versão está no [`CHANGELOG.md`](CHANGELOG.md) e nos [lançamentos](https://github.com/savant-digital-devs/mimic/releases). O andamento detalhado está em [`docs/produto/ESTADO.md`](docs/produto/ESTADO.md), o roteiro em [`docs/produto/MAPA.md`](docs/produto/MAPA.md) e o que cada etapa entrega em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md).
 
 ## Documentação do produto
 

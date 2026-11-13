@@ -1,0 +1,84 @@
+# Changelog
+
+Todas as mudanças relevantes do Mimic são registradas aqui.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## Como as versões funcionam
+
+- **`1.0.0` é a v1 completa:** as 17 fatias do plano entregues, com os 218 critérios de aceite da [spec](docs/produto/spec.md) provados por teste e a auditoria final sem pendência.
+- **Antes disso, cada marco é um pré-lançamento `0.x.0-alpha.N`.** O número do meio acompanha a fatia entregue: `0.1` é a fundação, `0.2` a casca da janela, e assim por diante.
+- **`alpha`** quer dizer que o marco tem o código pronto e revisado, mas a v1 ainda não está completa. Cada entrada abaixo diz o que foi verificado e o que ficou pendente.
+- O roteiro das próximas versões está em [`docs/produto/MAPA.md`](docs/produto/MAPA.md) e o que cada etapa entrega em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md).
+
+## [Não lançado]
+
+### A fazer para fechar a casca da janela (`0.2.0`)
+
+- Verificação completa com todas as correções juntas e auditoria de entrega da fatia.
+- Indicador de comando em execução: corrigir o caso em que o pedido de observação chega antes do registro do terminal e é descartado sem nova tentativa.
+- Limite de tempo na gravação dos dados ao sair, para o Mimic nunca ficar preso fechando.
+
+## [0.2.0-alpha.1] — 2026-11-13
+
+Casca da janela e projetos. É a primeira versão em que o Mimic tem a cara do desenho aprovado e em que dá para abrir e organizar projetos.
+
+### Adicionado
+
+- **Barra de título própria**, com os botões da janela e o encaixe do Windows 11, tingida pela cor do projeto ativo.
+- **Barra de projetos:** um ícone por projeto com iniciais e cor, troca por clique ou `Ctrl+1` a `Ctrl+9`, dica com nome, caminho e atalho, rolagem quando há muitos.
+- **Abrir projeto** pela tela inicial, pelo botão da barra ou por `Ctrl+O`, com recusa de raiz de disco, da pasta de dados do Mimic e de pasta dentro de outro projeto aberto.
+- **Menu do projeto** (botão direito, tecla de menu ou `Shift+F10`) com configurações, mostrar no Explorer, fechar e remover da lista.
+- **Configurações do projeto:** nome de 1 a 40 caracteres com validação ao digitar e escolha entre 8 cores.
+- **Projeto indisponível:** quando a pasta some, o projeto fica na barra com o motivo e as ações tentar de novo, localizar pasta e remover da lista. Abrir a pasta no lugar novo reencontra o projeto sozinho.
+- **Visões Editor, Terminal e Dividir**, com seletor na barra de título e divisória arrastável também pelo teclado.
+- **Árvore de arquivos do primeiro nível**, com pastas antes, sem `.git` e com limite de 2.000 itens.
+- **Tela inicial** para a primeira abertura.
+- **Avisos** na interface: erros ficam até serem fechados e avisos saem em 8 segundos.
+- **Regiões e foco:** `F6` percorre as regiões da janela e cada projeto lembra onde estava o foco.
+- **Detecção de comando em execução** em cada terminal, com custo abaixo de 3% de um núcleo para 15 terminais.
+- **Persistência:** projetos, ordem, cores, visão e divisória voltam ao reabrir. Formato 2 de `projetos.json`, com migração do formato anterior e cópia do arquivo original.
+- **Avisos sobre os dados do Mimic:** versão mais nova, arquivo ilegível, valores inválidos descartados e falha de gravação.
+- **Tokens visuais:** cores, fontes Sora e JetBrains Mono e regras de contraste tiradas do desenho aprovado.
+- **Registro de eventos** em arquivo, sem conteúdo de arquivo, de terminal nem variáveis de ambiente.
+- **Infraestrutura de teste:** manifesto que liga cada critério de aceite ao teste que o prova, rastreador de telas com checagem de acessibilidade em três tamanhos de janela e dados de teste gerados.
+
+### Corrigido
+
+- A interface carregava a biblioteca de validação e ela testava o uso de `eval`, gerando violação da política de conteúdo em toda abertura.
+- O Mimic podia sair no meio da gravação dos dados e perder a visão e o projeto ativo.
+- A cópia de segurança dos dados podia ser sobrescrita quando o arquivo principal estava corrompido e a cópia era de uma versão mais nova.
+- O projeto ativo saía da vista na barra ao encolher a janela.
+- Nome de projeto colado com quebra de linha ficava com espaço no lugar, e marcas de direção de texto não eram removidas.
+- O anel de foco não aparecia depois de um atalho com `Ctrl`.
+- O limite de tamanho das mensagens entre processos recusava objetos que cabiam.
+
+### Verificação
+
+- Mais de 1.200 testes unitários e de contrato passando.
+- Testes de ponta a ponta, de integração, do artefato de uso diário e a prova de carga dos terminais passando, cada grupo conferido depois das correções.
+- **Pendente:** a verificação completa em uma única execução com tudo junto e a auditoria de entrega. Por isso este marco é `alpha`.
+
+## [0.1.0-alpha.1] — 2026-11-12
+
+Fundação. Tudo o que não aparece na tela e de que o resto depende.
+
+### Adicionado
+
+- **Janela segura:** interface isolada do sistema, servida por protocolo próprio, com política de conteúdo estrita. Navegação, novas janelas e permissões são negadas.
+- **Empacotamento** em dois artefatos, um de teste e um de uso diário, sem compilar nada na máquina.
+- **Terminal de verdade** com xterm.js e node-pty, em processo separado, com controle de fluxo para saídas grandes.
+- **Encerramento da árvore de processos:** fechar um terminal não deixa processo filho perdido, mesmo se o Mimic cair.
+- **Prova de carga:** 15 terminais a 100 linhas por segundo, com troca de terminal abaixo de 200 ms e atraso de tecla abaixo de 50 ms.
+- **Contrato entre processos:** canais tipados e validados, com inventário gerado do código.
+- **Operações de arquivo confinadas** à pasta do projeto, com a mesma pasta reconhecida por qualquer caminho que leve a ela.
+- **Dados do Mimic** versionados, com cópia de segurança, recuperação de arquivo corrompido e pasta separada por ambiente.
+- **Instância única:** abrir o Mimic de novo traz a janela existente para a frente.
+
+### Verificação
+
+- Verificação completa passando, com uma exceção conhecida: a prova que exige o Smart App Control do Windows ligado, desligado na máquina de desenvolvimento.
+
+[Não lançado]: https://github.com/savant-digital-devs/mimic/compare/v0.2.0-alpha.1...HEAD
+[0.2.0-alpha.1]: https://github.com/savant-digital-devs/mimic/compare/v0.1.0-alpha.1...v0.2.0-alpha.1
+[0.1.0-alpha.1]: https://github.com/savant-digital-devs/mimic/releases/tag/v0.1.0-alpha.1
