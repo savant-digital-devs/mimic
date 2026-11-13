@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/imagens/01-icone-do-aplicativo.png" alt="Ícone do Mimic em fundo escuro e claro" width="640">
+  <img src="docs/imagens/mimic-logo.png" alt="Ícone do Mimic" width="128">
 </p>
 
 # Mimic — v1
@@ -7,8 +7,6 @@
 **Uma IDE desktop para quem programa junto com agentes de IA.** Windows 11, feita em Electron, React e TypeScript. Um projeto [Savant](https://github.com/savant-digital-devs).
 
 > **Este repositório é a primeira versão (v1) do Mimic e está em desenvolvimento.** As telas abaixo são o desenho aprovado da v1; a seção [Estado da v1](#estado-da-v1) diz o que já funciona no programa e o que ainda vai ser construído.
-
-![Editor com o painel de contexto](docs/imagens/02-editor-com-o-painel-de-contexto.png)
 
 ## A proposta
 
@@ -22,63 +20,109 @@ Quem trabalha com agentes de IA passa o dia entre vários projetos, cada um com 
 
 ## As telas da v1
 
-### Três visões: Editor, Terminal e Dividir
+Este é o desenho aprovado da v1, tela por tela. O arquivo navegável, em que dá para trocar a cor do projeto, é [`docs/produto/mockups/telas-v1.html`](docs/produto/mockups/telas-v1.html); a mesma sequência em Markdown está em [`telas-v1.md`](docs/produto/mockups/telas-v1.md). O conteúdo das telas é de exemplo.
 
-O seletor fica na barra de título. Em **Editor** e em **Terminal** uma coisa só ocupa a área principal; em **Dividir** as duas aparecem lado a lado, com a divisória arrastável. A barra de título ganha a cor do projeto ativo.
+### Ícone do aplicativo
 
-| Terminal em tela cheia | Dividir |
-| --- | --- |
-| ![Terminal em tela cheia](docs/imagens/03-terminal-em-tela-cheia.png) | ![Editor e terminal lado a lado](docs/imagens/04-dividir-editor-e-terminal-lado-a-lado.png) |
+O slime translúcido diante da lápide em arco. Mostrado em fundo escuro e claro, nos tamanhos da janela, da barra de tarefas e do atalho.
 
-### Painel de contexto: task e PR
+![Ícone do aplicativo](docs/imagens/01-icone-do-aplicativo.png)
 
-Quando a branch está ligada a uma task e a uma PR, um chip na barra de título mostra isso e abre o painel à direita: a task completa do ClickUp numa aba; revisão, verificações, arquivos e comentários da PR na outra. Sem conexão, o que já estava na tela continua, com o aviso.
+### Editor com o painel de contexto
 
-| PR ligada à branch | Sem conexão e pedido do token |
-| --- | --- |
-| ![Painel de contexto com a PR](docs/imagens/05-painel-de-contexto-pr.png) | ![Painel sem conexão](docs/imagens/09-painel-sem-conexao-e-pedido-do-token.png) |
+A visão Editor ocupa toda a área principal. A sessão está ligada a uma task e a uma PR: o chip na barra de título mostra isso e abre o painel à direita com a task do ClickUp completa.
 
-### Inteligência de linguagem
+![Editor com o painel de contexto](docs/imagens/02-editor-com-o-painel-de-contexto.png)
 
-Autocompletar, erros sublinhados, informação ao passar o mouse, ir para a definição, renomear e formatar. Liga sozinha pelo tipo do arquivo. A lista de problemas reúne os erros dos arquivos abertos e leva à linha com um clique.
+### Terminal em tela cheia
 
-| Sugestões e erros | Problemas |
-| --- | --- |
-| ![Sugestões, erro sublinhado e informação](docs/imagens/06-sugestoes-erro-sublinhado-e-informacao.png) | ![Lista de problemas](docs/imagens/07-problemas.png) |
+A visão Terminal ocupa a área inteira; a árvore pode ser escondida. O seletor Editor, Terminal e Dividir fica na barra de título.
+
+![Terminal em tela cheia](docs/imagens/03-terminal-em-tela-cheia.png)
+
+### Dividir: editor e terminal lado a lado
+
+Os dois juntos só quando você escolhe Dividir. A divisória é arrastável.
+
+![Dividir: editor e terminal lado a lado](docs/imagens/04-dividir-editor-e-terminal-lado-a-lado.png)
+
+### Painel de contexto: PR
+
+A outra aba do painel mostra a PR ligada à branch: revisão, verificações, arquivos e comentários.
+
+![Painel de contexto: PR](docs/imagens/05-painel-de-contexto-pr.png)
+
+### Sugestões, erro sublinhado e informação
+
+A inteligência liga sozinha pelo tipo do arquivo. Erro tem sublinhado ondulado e aviso tracejado; a barra de baixo conta os problemas e mostra o estado do servidor.
+
+![Sugestões, erro sublinhado e informação](docs/imagens/06-sugestoes-erro-sublinhado-e-informacao.png)
+
+### Problemas
+
+Lista dos problemas dos arquivos abertos, com a origem de cada um. Clicar leva à linha.
+
+![Problemas](docs/imagens/07-problemas.png)
 
 ### Modo restrito
 
-Um projeto novo abre sem executar nada que venha da pasta. Quando algum recurso depende disso, uma faixa oferece confiar.
+Um projeto novo abre sem executar nada da pasta. Quando há algo que depende disso, a faixa oferece confiar. A exclamação em Editor mostra que há uma aba pedindo atenção mesmo com outra visão aberta.
 
 ![Modo restrito](docs/imagens/08-modo-restrito.png)
 
-### Trabalhando junto com o agente
+### Painel sem conexão e pedido do token
 
-Se você tem texto não salvo e o agente altera o mesmo arquivo, o salvamento automático para naquela aba e você escolhe o que fazer. Ao fechar com algo pendente ou com programa rodando, há um aviso único.
+Se a atualização falha, o que já estava na tela continua, com o aviso. O token do ClickUp é pedido uma vez, num diálogo do próprio Mimic.
 
-| Conflito com o agente | Fechar com pendências |
-| --- | --- |
-| ![Conflito com o agente](docs/imagens/11-conflito-com-o-agente.png) | ![Fechar com pendências](docs/imagens/12-fechar-com-pendencias.png) |
+![Painel sem conexão e pedido do token](docs/imagens/09-painel-sem-conexao-e-pedido-do-token.png)
 
-### Projetos
+### Tela inicial, sem projeto
 
-A primeira abertura mostra só o convite para abrir uma pasta. Cada projeto tem nome e cor, trocados pelo menu do botão direito. Se a pasta some, o projeto fica na barra com um alerta e as opções de tentar de novo, localizar a pasta ou remover; ele nunca é removido sozinho.
+O que aparece na primeira abertura. Sem projeto, o destaque é neutro.
 
-| Tela inicial | Projeto indisponível |
-| --- | --- |
-| ![Tela inicial sem projeto](docs/imagens/10-tela-inicial-sem-projeto.png) | ![Projeto indisponível](docs/imagens/13-projeto-indisponivel.png) |
+![Tela inicial, sem projeto](docs/imagens/10-tela-inicial-sem-projeto.png)
+
+### Conflito com o agente
+
+Você tinha texto não salvo e o agente alterou o mesmo arquivo. O salvamento automático para nessa aba e nenhuma das duas ações grava sozinha.
+
+![Conflito com o agente](docs/imagens/11-conflito-com-o-agente.png)
+
+### Fechar com pendências
+
+Aviso único ao fechar quando sobra algo que o Mimic não pôde gravar sozinho ou há programa rodando. O foco começa em Cancelar.
+
+![Fechar com pendências](docs/imagens/12-fechar-com-pendencias.png)
+
+### Projeto indisponível
+
+A pasta do projeto não foi encontrada. O projeto fica na barra com um alerta e nunca é removido sozinho.
+
+![Projeto indisponível](docs/imagens/13-projeto-indisponivel.png)
+
+### Menu e configurações do projeto
+
+Botão direito no projeto abre o menu. Nas configurações, o nome vale ao sair do campo e a cor vale na hora.
 
 ![Menu e configurações do projeto](docs/imagens/14-menu-e-configuracoes-do-projeto.png)
 
-### Do dia a dia
+### Configurações do Mimic
 
-`Ctrl+P` abre um arquivo pelo nome. Arquivos Markdown têm preview, com HTML mostrado como texto. As configurações do Mimic abrem como uma aba do editor.
-
-| Abrir pelo nome | Preview de Markdown |
-| --- | --- |
-| ![Abrir arquivo pelo nome](docs/imagens/17-abrir-arquivo-pelo-nome.png) | ![Preview de Markdown](docs/imagens/16-preview-de-markdown.png) |
+Abre como uma aba do editor. Para cada tipo de arquivo você escolhe o ícone entre as duas famílias.
 
 ![Configurações do Mimic](docs/imagens/15-configuracoes-do-mimic.png)
+
+### Preview de Markdown
+
+O botão à direita alterna entre código e visualização. HTML dentro do arquivo aparece como texto, e links para outros documentos do projeto abrem em aba.
+
+![Preview de Markdown](docs/imagens/16-preview-de-markdown.png)
+
+### Abrir arquivo pelo nome
+
+Ctrl+P lista os arquivos do projeto conforme você digita.
+
+![Abrir arquivo pelo nome](docs/imagens/17-abrir-arquivo-pelo-nome.png)
 
 ## Funcionalidades da v1
 
