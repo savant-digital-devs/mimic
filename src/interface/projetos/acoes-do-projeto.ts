@@ -1,6 +1,6 @@
-// As ações do menu e das configurações do projeto (plano 03, tarefa 13, D-136): cada uma chama a função fixa do canal em
+// As ações do menu e das configurações do projeto (plano 03, tarefa 13, D-134): cada uma chama a função fixa do canal em
 // `window.mimic` e não muda a tela. O resultado chega pela `projetos.mudou` que o principal publica (como `loja.ativar`,
-// D-127), e a mensagem de erro, pela lista de avisos do principal (D-125, D-136). Canal que rejeita não muda nada.
+// D-127), e a mensagem de erro, pela lista de avisos do principal (D-125, D-134). Canal que rejeita não muda nada.
 import { useMemo } from 'react';
 import type { ApiMimic } from '../../compartilhado/canais';
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';

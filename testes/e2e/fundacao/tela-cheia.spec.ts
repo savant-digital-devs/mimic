@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirMimic } from '../../apoio/abrir-mimic';
+import { abrirComDados, opcaoDaVisao } from '../../apoio/visoes';
 import { argumentosParaPrograma, criarTerminal, esperarPonte, mostrar, PASTA_DOS_PROGRAMAS, redimensionamentos, redimensionarJanela, tamanho, texto } from '../../apoio/terminais-na-interface';
 
 /** A moldura que tela-cheia.mjs desenha para um terminal de `colunas` x `linhas`, uma string por linha. */
@@ -20,10 +20,13 @@ function molduraEsperada(colunas: number, linhas: number, despejos: number): str
 
 test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho atual; recarregar mostra a moldura inteira', async () => {
   test.setTimeout(180_000);
-  const mimic = await abrirMimic();
+  // Os terminais só aparecem na visão Terminal de um projeto (D-074, plano 03, tarefa 12): o Mimic abre com projetos.
+  const { mimic, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
   try {
     await esperarPonte(janela);
+    // As abas de terminais ficam na visão Terminal; o projeto abre em Editor.
+    await opcaoDaVisao(janela, 'Terminal').click();
     const id = await criarTerminal(janela, argumentosParaPrograma(PASTA_DOS_PROGRAMAS, 'tela-cheia.mjs'));
     await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count()).toBe(1);
 
@@ -51,14 +54,18 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
     const contagemVisivel = await redimensionamentos(janela, id);
     expect(contagemVisivel).toBeGreaterThanOrEqual(1);
 
-    // Escondido: a janela muda de tamanho e nenhum redimensionamento chega ao terminal.
-    await mostrar(janela, null);
+    // Escondido pela troca de visão (R-06.13): a visão Terminal sai da tela, a janela muda de tamanho e nenhum
+    // redimensionamento chega ao terminal.
+    await opcaoDaVisao(janela, 'Editor').click();
+    await expect(opcaoDaVisao(janela, 'Editor')).toHaveAttribute('aria-checked', 'true');
     await redimensionarJanela(mimic, 1000, 640);
     await janela.waitForTimeout(800);
     expect(await redimensionamentos(janela, id)).toBe(contagemVisivel);
 
-    // Ao mostrar de novo, o tamanho atual vai ao terminal e a moldura é a do tamanho novo.
+    // Ao mostrar de novo (mostrarTerminal põe a visão em Terminal antes), o tamanho atual vai ao terminal e a moldura é a
+    // do tamanho novo.
     await mostrar(janela, id);
+    await expect(opcaoDaVisao(janela, 'Terminal')).toHaveAttribute('aria-checked', 'true');
     await esperarMoldura(0);
     const depois = await tamanho(janela, id);
     expect(depois).not.toEqual(antes);
@@ -82,6 +89,6 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
     expect(mimic.violacoesDePolitica()).toEqual([]);
     expect(mimic.requisicoesBarradas()).toEqual([]);
   } finally {
-    await mimic.fechar();
+    await limpar();
   }
 });

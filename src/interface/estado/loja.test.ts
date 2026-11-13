@@ -317,6 +317,36 @@ describe('loja da interface', () => {
     expect(loja.obter().focoPorProjeto.get('b')).toEqual({ regiao: 'editor', elemento: null });
   });
 
+  it('guardarFoco lembra o último elemento de cada região e o último lado da área principal, por projeto (R-06.13)', async () => {
+    const loja = criarLoja(fonteFalsa().fonte);
+    await loja.iniciar();
+    loja.guardarFoco('a', { regiao: 'arvore', elemento: 'item:src' });
+    loja.guardarFoco('a', { regiao: 'terminal', elemento: null });
+    loja.guardarFoco('a', { regiao: 'editor', elemento: 'editor' });
+    loja.guardarFoco('a', { regiao: 'arvore', elemento: 'item:docs' });
+    loja.guardarFoco('b', { regiao: 'terminal', elemento: 't1' });
+    expect(loja.obter().memoriaDeFoco.get('a')).toEqual({ porRegiao: { arvore: 'item:docs', terminal: null, editor: 'editor' }, lado: 'editor' });
+    expect(loja.obter().memoriaDeFoco.get('b')).toEqual({ porRegiao: { terminal: 't1' }, lado: 'terminal' });
+  });
+
+  it('foco na barra de projetos não troca a região lembrada do projeto: clicar noutro projeto não apaga onde este estava (R-06.9)', async () => {
+    const loja = criarLoja(fonteFalsa().fonte);
+    await loja.iniciar();
+    loja.guardarFoco('a', { regiao: 'arvore', elemento: 'item:src' });
+    loja.guardarFoco('a', { regiao: 'barra-de-projetos', elemento: 'projeto:b' });
+    expect(loja.obter().focoPorProjeto.get('a')).toEqual({ regiao: 'arvore', elemento: 'item:src' });
+    expect(loja.obter().memoriaDeFoco.get('a')?.porRegiao['barra-de-projetos']).toBe('projeto:b');
+  });
+
+  it('guardarFoco igual ao último não muda o retrato', async () => {
+    const loja = criarLoja(fonteFalsa().fonte);
+    await loja.iniciar();
+    loja.guardarFoco('a', { regiao: 'editor', elemento: 'editor' });
+    const antes = loja.obter();
+    loja.guardarFoco('a', { regiao: 'editor', elemento: 'editor' });
+    expect(loja.obter()).toBe(antes);
+  });
+
   it('encerrar desliga os eventos e os temporizadores', async () => {
     const falsa = fonteFalsa();
     const loja = criarLoja(falsa.fonte);

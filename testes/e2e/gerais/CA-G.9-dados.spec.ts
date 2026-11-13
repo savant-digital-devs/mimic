@@ -1,12 +1,19 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { DADOS_DESCARTADOS, DADOS_VERSAO_MAIS_NOVA } from '../../../src/compartilhado/textos';
 import { abrirMimic } from '../../apoio/abrir-mimic';
+import { criarProjeto } from '../../apoio/projeto-de-teste';
 import { eventosDoLog } from '../../apoio/segunda-instancia';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
-// CA-G.9 (cláusulas da fundação): arquivo de 0 byte com cópia boa recupera sem perda; arquivo de versão mais nova não é
-// sobrescrito; valores hostis são saneados. As cláusulas "recebe a próxima cor" e "o Mimic avisa" fecham na fatia 03.
+// CA-G.9: arquivo de 0 byte ou truncado com cópia boa recupera sem perda; cor inválida recebe a próxima cor e os demais ficam;
+// arquivo de versão mais nova não é sobrescrito e o Mimic avisa; valores hostis são ignorados com aviso (textos da D-104;
+// avisos dos dados na tarefa 15 do plano 03).
+
+const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
+const icones = (janela: Page) => barra(janela).locator('button.icone-projeto');
+const erroComTexto = (janela: Page, texto: string) => janela.getByRole('region', { name: 'Avisos' }).getByRole('alert').filter({ hasText: texto });
 
 function novaPasta(): { pasta: string; dados: string; apagar(): void } {
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
@@ -58,6 +65,34 @@ test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async ()
   }
 });
 
+test('CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os outros ficam iguais e o aviso de descartados aparece', async () => {
+  const { pasta, dados, apagar } = novaPasta();
+  const projeto = (id: string, nome: string, cor: unknown, i: number) => ({
+    ...projetoValido,
+    id,
+    nomeExibicao: nome,
+    cor,
+    pastas: [{ id: `f${i}`, caminho: `C:\\Users\\x\\codigo-${i}`, ultimaChave: null }],
+  });
+  const lidos = [projeto('p1', 'Um', 'c1', 1), projeto('p2', 'Dois', 'roxo;color:red', 2), projeto('p3', 'Tres', 'c2', 3)];
+  writeFileSync(join(dados, 'projetos.json'), JSON.stringify({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: lidos }));
+  const mimic = await abrirMimic({ pastaDados: pasta });
+  try {
+    await expect(erroComTexto(mimic.janela, DADOS_DESCARTADOS)).toHaveCount(1);
+    // Na tela: a ordem e as cores dos outros dois não mudam; o do meio fica com a menor livre entre os abertos, Lilás (c3).
+    await expect(icones(mimic.janela)).toHaveCount(3);
+    const cores = await icones(mimic.janela).evaluateAll((botoes) => botoes.map((b) => b.getAttribute('data-cor')));
+    expect(cores).toEqual(['c1', 'c3', 'c2']);
+    const gravado = JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8')) as { projetos: Record<string, unknown>[] };
+    expect(gravado.projetos[0]).toEqual(lidos[0]);
+    expect(gravado.projetos[1]).toEqual({ ...lidos[1], cor: 'c3' });
+    expect(gravado.projetos[2]).toEqual(lidos[2]);
+  } finally {
+    await mimic.fechar();
+    apagar();
+  }
+});
+
 test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o Mimic', async () => {
   const { pasta, dados, apagar } = novaPasta();
   const original = `{"versaoEsquema":99,"projetoAtivoId":null,"projetos":[],"recursoDoFuturo":{"a":[1,2,3]}}`;
@@ -78,21 +113,80 @@ test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o 
   }
 });
 
-test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo regravado não os contém', async () => {
+test('CA-G.9: arquivo de versão mais nova mostra o aviso e fica igual byte a byte depois de abrir e renomear um projeto e fechar o Mimic', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const corHostil = 'red;background:url(x)';
+  const projeto = await criarProjeto('basico');
+  const original = Buffer.from('{"versaoEsquema":99,"projetoAtivoId":null,"projetos":[],"recursoDoFuturo":{"a":[1,2,3]}}\n', 'utf8');
+  writeFileSync(join(dados, 'projetos.json'), original);
+  const mimic = await abrirMimic({ pastaDados: pasta });
+  const { janela } = mimic;
+  try {
+    await expect(erroComTexto(janela, DADOS_VERSAO_MAIS_NOVA)).toHaveCount(1);
+    // Abrir e renomear valem na tela (em memória), sem tocar o arquivo.
+    await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), projeto.pasta);
+    await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
+    await expect(icones(janela)).toHaveCount(1);
+    const renomeado = await janela.evaluate(async () => {
+      const visao = await window.mimic.projetos.listar({});
+      if (!visao.ok) throw new Error('projetos.listar falhou');
+      return window.mimic.projetos.renomear({ projetoId: visao.valor.projetos[0]!.id, nome: 'Renomeado' });
+    });
+    expect(renomeado.ok).toBe(true);
+    await expect(icones(janela).first()).toHaveAccessibleName(/^Renomeado \(/);
+    expect(readFileSync(join(dados, 'projetos.json')).equals(original)).toBe(true);
+  } finally {
+    await mimic.fechar();
+  }
+  try {
+    expect(readFileSync(join(dados, 'projetos.json')).equals(original)).toBe(true);
+    expect(readdirSync(dados).filter((n) => n.startsWith('projetos'))).toEqual(['projetos.json']);
+  } finally {
+    await projeto.limpar();
+    apagar();
+  }
+});
+
+/** Os valores hostis de CA-G.9 (caminho `C:\`, cor com texto de estilo, nome de 1 MB, janela em x: 99999), no formato 1. */
+const COR_HOSTIL = 'red;background:url(x)';
+function gravarHostis(dados: string): void {
   writeFileSync(
     join(dados, 'projetos.json'),
     JSON.stringify({
       versaoEsquema: 1,
       projetoAtivoId: 'p1',
       projetos: [
-        { ...projetoV1, cor: corHostil, nomeExibicao: 'N'.repeat(1024 * 1024) },
+        { ...projetoV1, cor: COR_HOSTIL, nomeExibicao: 'N'.repeat(1024 * 1024) },
         { id: 'p2', nomeExibicao: 'Raiz', cor: 'c2', pastas: [{ id: 'f9', caminho: 'C:\\' }, { id: 'f10', caminho: 'C:\\Users\\x\\ok' }], config: {} },
       ],
     }),
   );
   writeFileSync(join(dados, 'janela.json'), JSON.stringify({ versaoEsquema: 1, x: 99999, y: 99999, largura: 1000, altura: 700, maximizada: false, paineis: {} }));
+}
+
+test('CA-G.9: valores hostis mostram o aviso de descartados e o resto abre, com o nome cortado em 40', async () => {
+  const { pasta, dados, apagar } = novaPasta();
+  gravarHostis(dados);
+  const mimic = await abrirMimic({ pastaDados: pasta });
+  const { janela } = mimic;
+  try {
+    // Um aviso só, embora projetos.json e janela.json tenham descartados.
+    await expect(erroComTexto(janela, DADOS_DESCARTADOS)).toHaveCount(1);
+    await expect(icones(janela)).toHaveCount(2);
+    await expect(icones(janela).nth(0)).toHaveAccessibleName(`${'N'.repeat(40)} (C:\\Users\\x\\codigo)`);
+    await expect(icones(janela).nth(1)).toHaveAccessibleName('Raiz (C:\\Users\\x\\ok)');
+    // O texto do aviso não leva caminho de campo nem valor descartado.
+    await expect(janela.getByRole('region', { name: 'Avisos' })).not.toContainText('projetos[');
+    await expect(janela.getByRole('region', { name: 'Avisos' })).not.toContainText(COR_HOSTIL);
+  } finally {
+    await mimic.fechar();
+    apagar();
+  }
+});
+
+test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo regravado não os contém', async () => {
+  const { pasta, dados, apagar } = novaPasta();
+  const corHostil = COR_HOSTIL;
+  gravarHostis(dados);
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     // A janela está visível, dentro de algum monitor.

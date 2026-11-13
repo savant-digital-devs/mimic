@@ -146,7 +146,7 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
     if (!mostrado.ok) {
       const { codigo } = mostrado.erro;
       if (codigo === 'TEMPO_ESGOTADO' || codigo === 'NAO_ENCONTRADO') await servico.marcarIndisponivel(projetoId, codigo);
-      // R-07.4 e D-136: a mensagem de pasta indisponível, também com o projeto fora do ativo (onde a área não aparece).
+      // R-07.4 e D-134: a mensagem de pasta indisponível, também com o projeto fora do ativo (onde a área não aparece).
       avisos.acrescentar({ nivel: 'erro', texto: pastaIndisponivel(projeto.caminho, motivoDe(codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo)) });
     }
     return nulo(mostrado);
