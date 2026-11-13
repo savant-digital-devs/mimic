@@ -1420,3 +1420,12 @@ Alternativas descartadas: C2 completo → custo alto de sessão; C2 enxuto (veri
 Consequências: a fatia 02 não é dada como fechada nem validada; o lançamento continua como pré-lançamento `alpha` e o changelog diz que não houve verificação completa. Defeitos que só aparecem com tudo junto ficam sem detecção até a dívida ser paga. O gancho de pré-commit (lint, tipos e testes unitários existentes) continua rodando, porque é do repositório e custa pouco.
 Custo de reverter: baixo — basta executar o checkpoint de testes.
 Status: vigente
+
+## D-143 — C4 sem os testes, e push só de checkpoint validado
+Data: 2026-11-13
+Contexto: com o C2 em "Desenvolvido, falta testar", a sessão ofereceu subir a branch para `savant-digital-devs/mimic`. O Eduardo recusou ("vamos subir cada C quando tivermos validade") e pediu para seguir para o próximo checkpoint. Perguntado se o C4 (fatia 03, árvore de arquivos completa e ícones) teria testes junto, escolheu sem testes, igual ao C2.
+Decisão: (a) só vai para o repositório da Savant o checkpoint que estiver "Desenvolvido e validado"; enquanto houver dívida de testes, os commits ficam só na máquina. (b) No C4 ficam dispensados os testes novos por tarefa, a verificação completa, a verificação de entrega e o rastreador de telas. Cada tarefa é implementada e revisada por leitura, e a fatia tem auditoria de entrega por leitura. O plano traz a seção "Testes" de cada tarefa, que vira dívida em `CHECKPOINTS.md`.
+Alternativas descartadas: C4 com testes completos → custo de 80% a 130% de uma janela e janelas do Mimic abrindo na máquina em uso; validar o C2 antes → oferecido, não escolhido.
+Consequências: o repositório da Savant fica parado em `c47deff` até a dívida do C2 ser paga; uma perda da máquina antes disso perde o C2 e o C4. A dívida de testes cresce com o C4. O gancho de pré-commit continua rodando.
+Custo de reverter: baixo — executar o checkpoint de testes e dar o push.
+Status: vigente
