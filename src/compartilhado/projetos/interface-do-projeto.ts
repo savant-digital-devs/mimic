@@ -1,7 +1,6 @@
-import { z } from 'zod';
-
-// Estado de interface de cada projeto, gravado em `projetos.json` (formato 2). Puro: sem Node, sem DOM; a interface e o principal
-// usam o mesmo esquema. Cada campo inválido volta ao seu padrão e os demais ficam. Padrões do mockup aprovado.
+// Estado de interface de cada projeto, gravado em `projetos.json` (formato 2). Puro: sem Node, sem DOM e sem zod, porque a
+// interface importa daqui (D-139: o zod sonda `new Function` e a política de conteúdo proíbe eval). O esquema que lê o
+// arquivo, com cada campo inválido voltando ao seu padrão, fica em `principal/dados/esquemas.ts`. Padrões do mockup aprovado.
 
 export type Visao = 'editor' | 'terminal' | 'dividir';
 
@@ -24,22 +23,3 @@ export const INTERFACE_PADRAO: InterfaceDoProjeto = Object.freeze({
   arvore: Object.freeze({ editor: true, terminal: false, dividir: false }),
   divisoria: null,
 }) as InterfaceDoProjeto;
-
-const ARVORE_PADRAO = INTERFACE_PADRAO.arvore;
-
-const EsquemaArvore = z
-  .looseObject({
-    editor: z.boolean().catch(ARVORE_PADRAO.editor),
-    terminal: z.boolean().catch(ARVORE_PADRAO.terminal),
-    dividir: z.boolean().catch(ARVORE_PADRAO.dividir),
-  })
-  .catch(() => ({ ...ARVORE_PADRAO }));
-
-/** Campo desconhecido é preservado em tempo de execução (como no resto de `projetos.json`); o tipo é só o conhecido. */
-export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
-  .looseObject({
-    visao: z.enum(['editor', 'terminal', 'dividir']).catch(INTERFACE_PADRAO.visao),
-    arvore: EsquemaArvore,
-    divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().catch(null),
-  })
-  .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
