@@ -26,7 +26,7 @@ O que foi dispensado e precisa ser feito antes de a fatia 02 ser dada como valid
 
 Achados menores da auditoria de entrega do C2, sem correção ainda:
 
-- `projetos.json` adulterado pode trazer caminho de dispositivo (`\?\` e `\.\`); recusar no esquema.
+- `projetos.json` adulterado pode trazer caminho de dispositivo (`\\?\` e `\\.\`); recusar no esquema.
 - Subpasta que estoura o prazo de 2 s marca o projeto inteiro como indisponível; distinguir raiz de subpasta.
 - `mimic.teste.json` ao lado do executável redireciona a pasta de dados no artefato de uso diário (fundação).
 - Falha do canal entre processos ao renomear, colorir, mostrar no Explorer ou fechar não gera aviso na tela.
