@@ -1377,4 +1377,5 @@ Ficam para quando ele vir rodando, sem bloquear: frases das dicas do editor, nom
 Alternativas descartadas: as opções não recomendadas de cada pergunta (processo consultante; recusar pasta que contém os dados; só ativar o indisponível; desabilitar o Explorer enquanto verifica; tela do indisponível como no mockup).
 Consequências: os itens (3), (4) e (5) mudam código e entram numa tarefa de ajuste antes do fechamento da fatia; os demais confirmam o que já está implementado.
 Custo de reverter: baixo.
+Nota (rodada de correção 1): a espera do "Mostrar no Explorer" (4) é limitada por verificação, não no total: com "Tentar de novo" em sequência, ou com o ativo gravado segurado como "verificando" pela escolha da partida (D-137), que espera também as verificações dos outros, ela pode passar de 2 s. O texto de ilegível com motivo (5) vale para os três arquivos de dados (projetos, configurações e janela) sempre que a cópia `.corrompido` não pode ser gravada e o armazém fica bloqueado.
 Status: vigente

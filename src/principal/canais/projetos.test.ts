@@ -298,7 +298,7 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
 
   // D-138 (4): projeto ainda verificando espera a verificação (a sonda limita a 2 s) e então abre ou mostra o motivo real.
   describe('projeto ainda verificando', () => {
-    function verificando(fim: { estado: 'disponivel' } | { estado: 'indisponivel'; codigo: 'TEMPO_ESGOTADO' | 'ACESSO_NEGADO' }) {
+    function verificando(fim: { estado: 'disponivel' } | { estado: 'fechado' } | { estado: 'indisponivel'; codigo: 'TEMPO_ESGOTADO' | 'ACESSO_NEGADO' }) {
       const base = servicoFalso();
       let soltar: () => void = () => undefined;
       let terminou = false;
@@ -308,6 +308,7 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
         visao: () => {
           const p = inicial.projetos[0]!;
           if (!terminou) return { ...inicial, projetos: [{ ...p, estado: 'verificando', motivo: null }] };
+          if (fim.estado === 'fechado') return { ...inicial, projetos: [], ativoId: null };
           return fim.estado === 'disponivel' ? inicial : { ...inicial, projetos: [{ ...p, estado: 'indisponivel', motivo: motivoDe(fim.codigo) }] };
         },
         raizDe: (projetoId, pastaId) => (terminou && fim.estado === 'disponivel' ? base.servico.raizDe(projetoId, pastaId) : null),
@@ -335,6 +336,18 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
       falso.soltar();
       expect(await pedido).toEqual({ ok: true, valor: null });
       expect(sistema.chamadas).toEqual([['mostrarNoExplorer', RAIZ]]);
+      expect(avisos.listar()).toEqual([]);
+    });
+
+    it('o projeto é fechado durante a espera: NAO_ENCONTRADO, sem Explorer nem aviso', async () => {
+      const sistema = sistemaFalso();
+      const falso = verificando({ estado: 'fechado' });
+      const { chamar, avisos } = montar({ servico: falso.servico, sistema: sistema.sistema });
+      const pedido = chamar('projetos.mostrarNoExplorer', { projetoId: 'p1' });
+      await new Promise((r) => setImmediate(r));
+      falso.soltar();
+      expect(await pedido).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+      expect(sistema.chamadas).toEqual([]);
       expect(avisos.listar()).toEqual([]);
     });
 

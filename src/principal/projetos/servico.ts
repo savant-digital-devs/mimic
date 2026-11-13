@@ -95,9 +95,7 @@ export class ServicoDeProjetos {
     // D-137: enquanto a escolha da partida (R-01.7) ainda pode trocar o ativo gravado, ele não sai como indisponível: a tela
     // não desenha a área do indisponível nem marca `pronto` num ativo que vai ser trocado. Sai como "verificando".
     // Só enquanto há outro aberto que ainda pode ser escolhido (verificando ou disponível): sem ele, o gravado continua o ativo.
-    const ativo = this.dados.projetoAtivoId;
-    const podeTrocar = this.abertos().some((p) => p.id !== ativo && this.vivos.get(p.id)?.estado !== 'indisponivel');
-    const segurado = this.escolhaDaPartidaPendente && !this.usuarioTrocou && podeTrocar ? ativo : null;
+    const segurado = this.seguradoNaPartida();
     const projetos = this.abertos().map((p): ProjetoNaBarra => {
       const pasta = p.pastas[0];
       const real = this.vivos.get(p.id);
@@ -119,6 +117,13 @@ export class ServicoDeProjetos {
       };
     });
     return { projetos, ativoId: this.dados.projetoAtivoId };
+  }
+
+  /** D-137: id do ativo gravado que a escolha da partida ainda pode trocar (publicado como "verificando" se indisponível). */
+  private seguradoNaPartida(): string | null {
+    const ativo = this.dados.projetoAtivoId;
+    const podeTrocar = this.abertos().some((p) => p.id !== ativo && this.vivos.get(p.id)?.estado !== 'indisponivel');
+    return this.escolhaDaPartidaPendente && !this.usuarioTrocou && podeTrocar ? ativo : null;
   }
 
   aoMudar(fn: (visao: VisaoDosProjetos) => void): () => void {
@@ -201,7 +206,9 @@ export class ServicoDeProjetos {
     }
     const nova = this.referenciaVerificada(r);
 
-    const existente = this.abertos().find((p) => this.relacaoCom(nova, p) === 'igual');
+    // Se um disponível e um indisponível casam com a pasta, vale o disponível (é a pasta dele agora).
+    const iguais = this.abertos().filter((p) => this.relacaoCom(nova, p) === 'igual');
+    const existente = iguais.find((p) => this.vivos.get(p.id)?.estado !== 'indisponivel') ?? iguais[0];
     if (existente && this.vivos.get(existente.id)?.estado === 'indisponivel') {
       // D-138 (3): a pasta de um aberto indisponível (reconhecida pela última chave) é um "Localizar" automático: passa pelas
       // mesmas recusas, grava o caminho novo, volta disponível com nome e cor e vira o ativo.
@@ -392,10 +399,21 @@ export class ServicoDeProjetos {
 
   /**
    * D-138 (4): resolve quando o projeto não tem mais verificação em andamento (cada uma limitada pela sonda, 2 s no normal);
-   * a que "Tentar de novo" põe no lugar no meio da espera também é esperada. Projeto fechado ou desconhecido resolve na hora.
+   * a que "Tentar de novo" põe no lugar no meio da espera também é esperada. O ativo gravado segurado como "verificando" pela
+   * escolha da partida (D-137) espera também as verificações em andamento dos outros, até a escolha terminar e ele sair no
+   * estado real. Projeto fechado ou desconhecido resolve na hora.
    */
   async esperarVerificacao(id: string): Promise<void> {
-    for (let pendente = this.vivos.get(id)?.pendente; pendente; pendente = this.vivos.get(id)?.pendente) await pendente;
+    for (;;) {
+      const proprio = this.vivos.get(id)?.pendente;
+      if (proprio) {
+        await proprio;
+        continue;
+      }
+      const outros = [...this.vivos.values()].flatMap((v) => (v.pendente ? [v.pendente] : []));
+      if (this.seguradoNaPartida() !== id || outros.length === 0) return;
+      await Promise.race(outros);
+    }
   }
 
   // ——— Verificação ———

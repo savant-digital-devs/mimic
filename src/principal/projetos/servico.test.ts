@@ -300,6 +300,20 @@ describe('mesma pasta (R-01.3, D-107)', () => {
     expect(textos(m)).toEqual([]);
   });
 
+  it('reencontro do indisponível que já é o ativo: grava o caminho novo, volta disponível e continua o ativo (D-138 (3))', async () => {
+    const sonda = new SondaFalsa();
+    sonda.sempre('Z:\\loja', indisponivel('NAO_ENCONTRADO'));
+    const m = montar({ sonda, projetos: [projeto('loja', 'Z:\\loja', { nomeExibicao: 'Loja', ultimaChave: 'c:\\codigo\\loja' })], ativo: 'loja' });
+    await m.servico.iniciar();
+    expect(m.servico.visao().ativoId).toBe('loja');
+    expect(doProjeto(m, 'loja')?.estado).toBe('indisponivel');
+    expect(await m.servico.abrirCaminho('C:\\codigo\\loja')).toEqual({ ok: true, valor: { projetoId: 'loja' } });
+    expect(m.servico.visao().ativoId).toBe('loja');
+    expect(doProjeto(m, 'loja')).toMatchObject({ estado: 'disponivel', caminho: 'C:\\codigo\\loja' });
+    expect(ultimoGravado(m).projetos[0]?.pastas[0]).toMatchObject({ caminho: 'C:\\codigo\\loja', ultimaChave: 'c:\\codigo\\loja' });
+    expect(textos(m)).toEqual([]);
+  });
+
   describe('o "Localizar" automático do indisponível ainda passa pelas recusas (D-138 (3), R-01.4)', () => {
     /** "Loja" gravado em Z:\loja sem última chave (casa pelo caminho) e indisponível; a sonda devolve agora a chave dada. */
     async function reencontro(chaveNova: string, outro?: ProjetoGravado): Promise<Montagem> {
@@ -763,6 +777,24 @@ describe('tentar de novo e indisponível na hora', () => {
     await espera;
     await partida;
     expect(doProjeto(m, 'a')).toMatchObject({ estado: 'indisponivel', motivo: 'acesso negado' });
+  });
+
+  it('esperarVerificacao do ativo gravado indisponível segurado como verificando (D-137) espera a escolha da partida e sai com o motivo real (D-138 (4))', async () => {
+    const sonda = new SondaFalsa();
+    sonda.sempre('C:\\a', indisponivel('NAO_ENCONTRADO'));
+    const outro = sonda.segurar('C:\\b');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b')], ativo: 'a' });
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    expect(doProjeto(m, 'a')).toMatchObject({ estado: 'verificando', motivo: null });
+    let terminou = false;
+    const espera = m.servico.esperarVerificacao('a').then(() => (terminou = true));
+    await new Promise((r) => setImmediate(r));
+    expect(terminou).toBe(false);
+    outro.soltar(indisponivel('ACESSO_NEGADO'));
+    await espera;
+    expect(doProjeto(m, 'a')).toMatchObject({ estado: 'indisponivel', motivo: 'arquivo não encontrado' });
+    await partida;
   });
 
   it('esperarVerificacao resolve na hora sem verificação em andamento e para projeto desconhecido', async () => {

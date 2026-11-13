@@ -469,8 +469,9 @@ export class Armazem<T extends object> {
     // O nome da data não leva ":" nem outro caractere que o Windows recuse.
     const gravado = await this.gravarAtomicoOuErro(`${this.base}.corrompido-${data}.json`, bytes);
     // Pelo `resultadoDeErroDeDisco`: o errno da cópia vai ao log (D-133 (5)), como numa falha de gravação avisada.
+    // `resultadoDeErroDeDisco` sempre devolve falha; o `ok: false` só estreita o tipo.
     const resultado = gravado.ok ? null : await resultadoDeErroDeDisco(gravado.erro);
-    const falhou = resultado === null ? null : resultado.ok ? 'INESPERADO' : resultado.erro.codigo;
+    const falhou = resultado?.ok === false ? resultado.erro.codigo : null;
     try {
       const prefixo = `${basename(this.base)}.corrompido-`;
       const copias = (await this.disco.listar(dirname(this.arquivo))).filter((n) => n.startsWith(prefixo) && n.endsWith('.json')).sort();
