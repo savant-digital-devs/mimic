@@ -5,6 +5,7 @@ import { Avisos } from '../avisos/Avisos';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { abrirProjetoEFocar } from '../foco/abrir-projeto';
+import { acompanharModalidade } from '../foco/modalidade';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
 import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
 import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
@@ -45,7 +46,11 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       if (tratarTecla(evento, regiaoDoElemento(document.activeElement))) evento.preventDefault();
     };
     window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    const pararModalidade = acompanharModalidade(window);
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+      pararModalidade();
+    };
   }, []);
 
   useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);

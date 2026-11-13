@@ -3,6 +3,7 @@ import { motivoDe, type CodigoErro } from '../../compartilhado/erros';
 import { LIMITE_DA_ARVORE_MINIMA } from '../../compartilhado/projetos/visao';
 import { ACESSO_NEGADO_NA_ARVORE, maisItensNaArvore, PASTA_VAZIA, semLeitura } from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
+import { focarElemento } from '../foco/focar';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { listarPrimeiroNivel, type ListagemDaArvore } from './fonte-da-arvore';
 import './arvore.css';
@@ -74,7 +75,8 @@ export function ArvoreMinima({ projeto, lembrado, aoTerminarLeitura }: Proprieda
     if (!raiz || !focoDentro.current) return;
     const ativo = document.activeElement;
     if (ativo instanceof HTMLElement && raiz.contains(ativo) && ativo.hasAttribute('tabindex')) return;
-    raiz.querySelector<HTMLElement>('[data-foco-inicial]')?.focus();
+    const destino = raiz.querySelector<HTMLElement>('[data-foco-inicial]');
+    if (destino) focarElemento(destino);
   }, [leitura]);
 
   const mostrarIndicador = useDepoisDe(leitura.tipo === 'carregando', ATRASO_DO_INDICADOR_MS);

@@ -3,14 +3,16 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { abrirMimic, type MimicAberto, type OpcoesAbrirMimic } from './abrir-mimic';
 import { criarDadosDoMimic, type CenarioDeDados } from './dados-do-mimic';
+import { esperarPronto } from './projetos-na-interface';
 import { pastaTemporaria } from './temporaria';
 
 // Apoio dos testes das visões, das regiões e da árvore mínima (plano 03, tarefa 12) e dos testes da fundação que agora
 // precisam de um projeto ativo para ter a visão Terminal (D-074).
 
 /**
- * Abre o Mimic com os dados do cenário (o primeiro projeto ativo). `pastaDados` reaproveita uma pasta (reabrir no mesmo
- * teste); sem ela, cria uma temporária. `limpar` fecha o Mimic e apaga a pasta de dados e as dos projetos.
+ * Abre o Mimic com os dados do cenário (o primeiro projeto ativo) e espera a marca `pronto` (casca desenhada com o ativo).
+ * `pastaDados` reaproveita uma pasta (reabrir no mesmo teste); sem ela, cria uma temporária. `limpar` fecha o Mimic e apaga
+ * a pasta de dados e as dos projetos.
  */
 export async function abrirComDados(
   cenario: CenarioDeDados,
@@ -19,6 +21,8 @@ export async function abrirComDados(
   const pastaDados = pastaTemporaria(`mimic-teste-${cenario}-`);
   const { pastas } = await criarDadosDoMimic(cenario, pastaDados);
   const mimic = await abrirMimic({ ...opcoes, pastaDados });
+  // A casca só desenha o ativo quando a lista chega do principal: antes da marca `pronto`, uma tecla não tem onde cair.
+  await esperarPronto(mimic.janela);
   return {
     mimic,
     pastaDados,
@@ -46,6 +50,8 @@ export async function abrirComInterface(
   json.projetos[0]!.interface = { ...json.projetos[0]!.interface, ...interfaceDoAtivo };
   writeFileSync(arquivo, `${JSON.stringify(json, null, 2)}\n`);
   const mimic = await abrirMimic({ ...opcoes, pastaDados });
+  // A casca só desenha o ativo quando a lista chega do principal: antes da marca `pronto`, uma tecla não tem onde cair.
+  await esperarPronto(mimic.janela);
   return {
     mimic,
     async limpar() {

@@ -14,6 +14,7 @@ import { instalarCanais } from './canais/instalar';
 import { criarRegistroDoPrincipal } from './canais/principal';
 import { lerProjetosDeTeste } from './canais/projetos-de-teste';
 import { abrirDadosDoMimic } from './dados/dados-do-mimic';
+import { descarregarAoSair } from './dados/descarregar-ao-sair';
 import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
 import { iniciarLog, registrar, registrarErro } from './log/log';
@@ -74,14 +75,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   });
   // Tarefa 15 (CA-G.9, D-104): reiniciado, versão mais nova, ilegível e descartados viram avisos, uma vez por partida.
   avisosDosDados.partida(dados.leituras);
-  // Grava o que estiver pendente antes de sair.
-  let dadosGravados = false;
-  app.on('before-quit', (evento) => {
-    if (dadosGravados) return;
-    evento.preventDefault();
-    dadosGravados = true;
-    void dados.descarregar().finally(() => app.quit());
-  });
+  // Grava o que estiver pendente antes de sair, mesmo que outro ouvinte peça a saída de novo durante a gravação.
+  descarregarAoSair(app, () => dados.descarregar());
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   const supervisor = new Supervisor({
