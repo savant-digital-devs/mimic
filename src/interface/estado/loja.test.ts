@@ -31,6 +31,7 @@ function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; admin
     abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | null>> => ok(null)),
     dispensarAviso: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     guardarInterface: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
+    ativarProjeto: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     aoMudarProjetos: (ouvinte: (visao: VisaoDosProjetos) => void) => {
       aoMudar.add(ouvinte);
       return () => aoMudar.delete(ouvinte);
@@ -255,6 +256,31 @@ describe('loja da interface', () => {
     await Promise.all([primeiro, segundo]);
     expect(falsa.fonte.abrirProjeto).toHaveBeenCalledTimes(1);
     expect(loja.obter().abrindo).toBe(false);
+  });
+
+  it('ativar pede ao principal pelo projetoId; a troca chega à tela só por projetos.mudou (tarefa 11)', async () => {
+    const visao = { projetos: [projeto('a'), projeto('b')], ativoId: 'a' };
+    const falsa = fonteFalsa({ visao });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.ativar('b');
+    expect(falsa.fonte.ativarProjeto).toHaveBeenCalledWith({ projetoId: 'b' });
+    expect(loja.obter().projetos.ativoId).toBe('a');
+    falsa.mudou({ ...visao, ativoId: 'b' });
+    expect(loja.obter().projetos.ativoId).toBe('b');
+  });
+
+  it('ativar projeto que a tela não conhece não vai ao principal; canal que rejeita ou devolve erro não quebra a tela', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.ativar('fantasma');
+    expect(falsa.fonte.ativarProjeto).not.toHaveBeenCalled();
+    falsa.fonte.ativarProjeto.mockRejectedValueOnce(new Error('canal caiu'));
+    await expect(loja.ativar('a')).resolves.toBeUndefined();
+    falsa.fonte.ativarProjeto.mockResolvedValueOnce(falha('NAO_ENCONTRADO', 'fechado'));
+    await expect(loja.ativar('a')).resolves.toBeUndefined();
+    expect(loja.obter().projetos.ativoId).toBe('a');
   });
 
   it('abrirProjeto que rejeita também libera o botão', async () => {

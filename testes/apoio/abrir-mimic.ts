@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { artefatoEmpacotado } from './artefato-empacotado';
+import { ambienteDaPastaLenta } from './pasta-lenta';
 import { pastaTemporaria } from './temporaria';
 
 export interface OpcoesAbrirMimic {
@@ -68,7 +69,8 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   for (const [chave, valor] of Object.entries(process.env)) {
     if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') env[chave] = valor;
   }
-  Object.assign(env, opcoes.env, { MIMIC_PASTA_DADOS: pastaDados, MIMIC_EXECUCAO_TESTE: execucao });
+  // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`.
+  Object.assign(env, ambienteDaPastaLenta(), opcoes.env, { MIMIC_PASTA_DADOS: pastaDados, MIMIC_EXECUCAO_TESTE: execucao });
 
   const empacotado = opcoes.empacotado ? artefatoEmpacotado('teste') : undefined;
   const app = await electron.launch({

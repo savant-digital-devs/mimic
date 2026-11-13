@@ -84,6 +84,13 @@ export interface EntradaDoSistema {
   duploClique(ponto: Ponto): Promise<void>;
   /** Aperta em `de`, move em passos até `ate` e solta. Durante o arrasto, perder o primeiro plano solta o botão e lança. */
   arrastar(de: Ponto, ate: Ponto): Promise<void>;
+  /**
+   * Troca o layout de teclado da janela do Mimic (KLID; padrão ABNT2, `00010416`, que tem de estar instalado na sessão), aperta
+   * AltGr + a tecla virtual `vk` (padrão 0x32, o "2") e volta o layout anterior, sempre (também quando a conferência recusa ou o
+   * envio falha); um layout que não estava carregado é descarregado no fim. Se o layout já era o pedido, nada é trocado. A
+   * conferência usa `ponto` (o elemento com foco). Devolve os layouts (HKL em hexadecimal); se o anterior não voltou, lança.
+   */
+  altGrTecla(ponto: Ponto, opcoes?: { layout?: string; vk?: number }): Promise<{ layoutAnterior: string; layoutPedido: string; layoutAtivo: string; layoutDepois: string }>;
   /** Põe a janela do Mimic na frente e espera o Windows confirmar que ela é a de primeiro plano (sem enviar entrada). */
   trazerParaFrente(): Promise<void>;
 }
@@ -104,6 +111,10 @@ export function entradaDoSistema(app: ElectronApplication): EntradaDoSistema {
       const inicio = await alvo(app, de);
       const fim = await alvo(app, ate);
       executar('arrastar', inicio, ['-X2', String(fim.x), '-Y2', String(fim.y)]);
+    },
+    async altGrTecla(ponto, opcoes = {}) {
+      const dados = executar('altGrTecla', await alvo(app, ponto), ['-Layout', opcoes.layout ?? '00010416', '-Vk', String(opcoes.vk ?? 0x32)]);
+      return { layoutAnterior: String(dados['layoutAnterior']), layoutPedido: String(dados['layoutPedido']), layoutAtivo: String(dados['layoutAtivo']), layoutDepois: String(dados['layoutDepois']) };
     },
     async trazerParaFrente() {
       await app.evaluate(({ BrowserWindow }) => {
