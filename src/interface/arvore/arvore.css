@@ -52,6 +52,12 @@
   outline-offset: -2px;
   box-shadow: inset 0 0 0 4px var(--foco-interno);
 }
+/* Selecionado e com foco (a seleção segue o foco): o anel e, logo para dentro dele, a barra lateral --pc (os dois sinais). */
+.arvore__item[aria-selected='true']:focus-visible {
+  box-shadow:
+    inset 0 0 0 4px var(--foco-interno),
+    inset 6px 0 0 var(--pc);
+}
 .arvore__estado,
 .arvore__mais {
   margin: 0;

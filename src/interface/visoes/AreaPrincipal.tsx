@@ -3,7 +3,7 @@ import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } fr
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreMinima } from '../arvore/ArvoreMinima';
 import type { ProjetoNaBarra } from '../estado/contrato';
-import { regiaoDoElemento } from '../estado/regiao';
+import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { focarRegiao, regioesFocaveis } from '../foco/focar';
 import { cumprirFocoPendente, pedirFoco } from '../foco/foco-pendente';
@@ -13,6 +13,7 @@ import { ganchoTeste } from '../terminal/gancho-teste';
 import { Divisoria } from './Divisoria';
 import { EditorProvisorio } from './EditorProvisorio';
 import { distribuir, larguraDoEditor, type Lado } from './layout';
+import { prontoParaMarcar } from './pronto';
 import type { AoEscolherVisao } from './SeletorDeVisao';
 import './visoes.css';
 
@@ -69,7 +70,6 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const principalRef = useRef<HTMLElement>(null);
 
   const { visao, arvore, divisoria } = ativo.interface;
-  const disponivel = ativo.estado === 'disponivel';
   const memoria = estado.memoriaDeFoco.get(ativo.id);
   const ladoLembrado: Lado = memoria?.lado ?? 'editor';
   const arvorePedida = arvore[visao] && ativo.estado !== 'indisponivel';
@@ -95,6 +95,11 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const projetoAnterior = useRef(ativo.id);
   const arvoreNaTelaAgora = useRef(larguraDaArvore !== null);
   arvoreNaTelaAgora.current = larguraDaArvore !== null;
+  // Para os atalhos: a largura da página e os lados na tela de agora (a árvore pedida pode não caber, R-06.5).
+  const larguraAgora = useRef(largura);
+  larguraAgora.current = largura;
+  const ladosAgora = useRef(ladosVisiveis);
+  ladosAgora.current = ladosVisiveis;
   useEffect(() => {
     if (projetoAnterior.current === ativo.id) return;
     projetoAnterior.current = ativo.id;
@@ -112,7 +117,9 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   // Atalhos de região e de visão (R-06.8, D-121), registrados enquanto há projeto ativo.
   useEffect(() => {
     const projetoAtual = () => loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
-    const lembradoEm = (regiao: string) => loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao[regiao as Lado] ?? null;
+    const lembradoEm = (regiao: Regiao) => loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao[regiao] ?? null;
+    /** Com o seletor escondido (projeto verificando ou indisponível, R-06.12), os atalhos não mudam a visão gravada. */
+    const comSeletor = (projeto: ProjetoNaBarra | undefined): projeto is ProjetoNaBarra => projeto?.estado === 'disponivel';
     const mudarArvore = (visivel: boolean) => {
       const projeto = projetoAtual();
       if (!projeto) return;
@@ -133,8 +140,15 @@ export function AreaPrincipal({ ativo }: Propriedades) {
         contexto: 'global',
         acao: () => {
           const projeto = projetoAtual();
-          if (projeto && !projeto.interface.arvore[projeto.interface.visao]) mudarArvore(true);
-          pedirFoco({ regiao: 'arvore', elemento: loja.obter().memoriaDeFoco.get(ativo.id)?.porRegiao.arvore ?? null });
+          if (!projeto) return;
+          if (!projeto.interface.arvore[projeto.interface.visao]) mudarArvore(true);
+          // Árvore que não cabe (escondida sozinha por largura) ou projeto indisponível: o destino está escondido, então o
+          // foco vai para a visão na tela (R-06.9); a árvore pedida volta quando a janela alargar.
+          const cabe =
+            projeto.estado !== 'indisponivel' &&
+            distribuir(larguraAgora.current, 1, { visao: projeto.interface.visao, arvoreVisivel: true, ladoComFoco: ladosAgora.current[0] }).larguraDaArvore !== null;
+          const lado = ladosAgora.current[0]!;
+          pedirFoco(cabe ? { regiao: 'arvore', elemento: lembradoEm('arvore') } : { regiao: lado, elemento: lembradoEm(lado) });
         },
       }),
       // Ctrl+Shift+B mostra ou esconde a árvore desta visão; o foco que estava nela vai para a área principal.
@@ -163,7 +177,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
         contexto: 'global',
         acao: () => {
           const projeto = projetoAtual();
-          if (!projeto) return;
+          if (!comSeletor(projeto)) return;
           const { visao: nova, lado } = aoAlternarDividir(projeto.interface.visao, ladoComFocoAgora(), loja.obter().memoriaDeFoco.get(ativo.id)?.lado ?? null);
           void loja.mudarInterface(ativo.id, { visao: nova });
           pedirFoco({ regiao: lado, elemento: lembradoEm(lado) });
@@ -176,7 +190,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
         contexto: 'global',
         acao: () => {
           const projeto = projetoAtual();
-          if (!projeto) return;
+          if (!comSeletor(projeto)) return;
           const { visao: nova, lado } = aoAlternarEditorETerminal(projeto.interface.visao, ladoComFocoAgora());
           if (nova !== projeto.interface.visao) void loja.mudarInterface(ativo.id, { visao: nova });
           // Em Dividir com um lado só na tela, o lado lembrado decide qual aparece: trocar o lado antes de focar.
@@ -188,15 +202,17 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     return () => desfazer.forEach((d) => d());
   }, [loja, ativo.id]);
 
-  // Marca `pronto` (CA-G.4) quando a árvore do ativo terminou a primeira leitura, ou já ao desenhar com a árvore escondida.
-  const [arvoreLida, setArvoreLida] = useState(false);
+  // Marca `pronto` (CA-G.4) pela regra de pronto.ts. A leitura vale para o projeto que a fez: trocar de projeto zera.
+  const [arvoreLidaDe, setArvoreLidaDe] = useState<string | null>(null);
+  const arvoreLida = arvoreLidaDe === ativo.id;
   // Verificando, a árvore já aparece (carregando); indisponível, não (o principal não lê a pasta).
   const arvoreNaTela = larguraDaArvore !== null;
+  const pronto = prontoParaMarcar(ativo.estado, arvoreNaTela, arvoreLida);
   useEffect(() => {
-    if (!__MIMIC_TESTE__ || !disponivel || (arvoreNaTela && !arvoreLida)) return;
+    if (!__MIMIC_TESTE__ || !pronto) return;
     const quadro = requestAnimationFrame(() => ganchoTeste.marcarPronto());
     return () => cancelAnimationFrame(quadro);
-  }, [disponivel, arvoreNaTela, arvoreLida]);
+  }, [pronto]);
 
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
@@ -207,7 +223,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     <>
       {arvoreNaTela && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
-          <ArvoreMinima projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLida(true)} />
+          <ArvoreMinima projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)} />
         </aside>
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={ladosVisiveis.join(' ')}>

@@ -171,7 +171,13 @@ test('CA-D.3: reabrir o Mimic mantém visão, árvore por visão e divisória de
     await expect(janela.getByRole('complementary', { name: 'Árvore de arquivos' })).toBeVisible();
     await divisoria(janela).focus();
     await janela.keyboard.press('End');
-    await expect.poll(async () => (await interfaceGravada(janela, 'p1')).arvore.dividir).toBe(true);
+    // Espera as duas gravações (a árvore e a divisória do End), que chegam em qualquer ordem.
+    await expect
+      .poll(async () => {
+        const gravada = await interfaceGravada(janela, 'p1');
+        return gravada.arvore.dividir && gravada.divisoria !== null;
+      })
+      .toBe(true);
     const gravadaP1 = await interfaceGravada(janela, 'p1');
     expect(gravadaP1.visao).toBe('dividir');
     expect(gravadaP1.divisoria).not.toBeNull();

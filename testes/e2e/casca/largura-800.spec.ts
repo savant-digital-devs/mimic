@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { redimensionarJanela } from '../../apoio/terminais-na-interface';
-import { abrirComDados, abrirComInterface, areaPrincipal, arvore, divisoria, interfaceGravada, ladoNaTela, opcaoDaVisao } from '../../apoio/visoes';
+import { abrirComDados, abrirComInterface, areaPrincipal, arvore, divisoria, interfaceGravada, ladoNaTela, opcaoDaVisao, regiaoComFoco } from '../../apoio/visoes';
 
 // Plano 03, tarefa 12, passo 5 (I-11; R-06.5 sem o painel de contexto). Em 800 × 500 (a janela mínima), cada combinação
 // de visão e árvore segue as linhas sem painel da tabela "Layout em 800 px" de docs/produto/tokens.md, sem rolagem
@@ -102,6 +102,21 @@ test('em 800 px com escala de 150 %, Dividir mostra só o lado com foco e o sele
     await expect.poll(() => ladosNaTela(janela)).toEqual(['terminal']);
     await expect(opcaoDaVisao(janela, 'Dividir')).toHaveAttribute('aria-checked', 'true');
     expect(await rolagemHorizontal(janela)).toEqual([0, 0]);
+  } finally {
+    await limpar();
+  }
+});
+
+test('Ctrl+Shift+E com a árvore escondida por falta de largura leva o foco à visão na tela (R-06.9)', async () => {
+  const { mimic, limpar } = await abrirComInterface({ visao: 'dividir', arvore: { editor: true, terminal: false, dividir: true } });
+  const { janela } = mimic;
+  try {
+    await redimensionarJanela(mimic, 800, 500);
+    await expect.poll(() => janela.evaluate(() => document.documentElement.clientWidth)).toBe(800);
+    await expect(arvore(janela)).toHaveCount(0);
+    await opcaoDaVisao(janela, 'Dividir').focus();
+    await janela.keyboard.press('Control+Shift+KeyE');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('editor');
   } finally {
     await limpar();
   }
