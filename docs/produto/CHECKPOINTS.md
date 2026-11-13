@@ -2,6 +2,31 @@
 
 Escrito em 2026-11-13. Complementa o `MAPA.md` (que traz o custo de sessão de cada checkpoint). Aqui está, para cada um: o que ele aborda, o que fica de fora e como conferir que acabou.
 
+## Situação dos checkpoints
+
+Atualizado em 2026-11-13. Duas situações possíveis para o que já foi feito: **Desenvolvido e validado** (código pronto, revisado e com os testes do checkpoint passando) ou **Desenvolvido, falta testar** (código pronto e revisado, com testes dispensados por decisão registrada).
+
+- **Fundação (fatia 01, versão 0.1.0-alpha.1):** Desenvolvida e validada. Verificação completa passou, com a exceção conhecida do Smart App Control. Restam as pendências do C12.
+- **C1 — Correções da bateria de testes:** Desenvolvido e validado por grupo. Cada teste que falhava passa quando rodado no seu grupo; a bateria completa com tudo junto não foi executada de novo.
+- **C2 — Fechamento da casca da janela:** Em andamento, sem testes (D-142). Ao terminar: Desenvolvido, falta testar.
+- **C3 — Cópia de segurança:** Feito em parte. O código está em `savant-digital-devs/mimic`; a área de processo ainda não foi enviada.
+- **C4 a C15:** Não iniciados.
+
+## Dívida de testes
+
+O que foi dispensado e precisa ser feito antes de a fatia 02 ser dada como validada (D-142):
+
+1. Verificação completa em uma execução só (`npm run verificar`), com todas as correções do C1 e do C2 juntas, e correção do que ela acusar. Conferir em especial `CA-01.6` e `fechar-projeto`, que falharam de forma isolada durante o C1.
+2. Verificação de entrega (`npm run verificar:entrega`): repetições dos testes de tempo e o grupo de entrada real (mouse e teclado de verdade), com a máquina sem uso.
+3. Testes das correções do C2: observação descartada no vigia (indicador de comando em execução), limite de tempo e segunda gravação ao sair, prova de que o primeiro clique abriu o seletor na tela inicial.
+4. Tarefa 16 do plano 03: rastreador de telas nos 18 estados em 800, 1280 e 1920 de largura; comparação com o mockup; teste do teste; manifesto sem cláusula pendente com `MIMIC_FATIA_FECHANDO=2`.
+5. Asserção do teto de memória na prova de carga dos terminais (2.349 MiB, D-101), se o Eduardo confirmar.
+6. Roteiro manual do encaixe de janela do Windows 11 (`CA-06.8`).
+
+Quando os seis itens estiverem feitos, o C2 passa a "Desenvolvido e validado" e sai o lançamento `0.2.0` sem o `alpha`.
+
+---
+
 ## Como a validação funciona em todos
 
 Cada checkpoint só é dado como concluído com três provas, guardadas no repositório:

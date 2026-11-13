@@ -2,6 +2,8 @@
 
 Escrito em 2026-11-13. Serve para o Eduardo decidir quanto do limite da conta gastar com o Mimic em cada dia, sem ficar sem contexto para o trabalho.
 
+A situação de cada checkpoint (validado ou faltando testar) e a dívida de testes ficam em [`CHECKPOINTS.md`](CHECKPOINTS.md).
+
 ## Como ler as estimativas
 
 - A unidade é a **janela de 5 horas** da conta (o limite que já estourou duas vezes neste projeto). "30%" quer dizer 30% de uma janela.

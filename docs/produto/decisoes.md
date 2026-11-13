@@ -1407,3 +1407,13 @@ Alternativas descartadas: empurrar a dica e o menu para depois da borda da barra
 Consequências: `execCommand` é obsoleto no padrão, mas é o único caminho do Chromium que insere num campo mantendo o desfazer; se sumir, o campo volta a deixar um espaço no lugar da quebra.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-142 — C2 sem os testes: desenvolver agora, testar depois
+Data: 2026-11-13
+Decidido por: Eduardo ("corta os testes e segue, depois criamos os testes")
+Contexto: o fechamento da fatia 02 (checkpoint C2) custaria de 40% a 50% de uma janela de sessão no caso típico, a maior parte em escrever, rodar e corrigir testes e em auditoria. O Eduardo usa a mesma conta para trabalhar e pediu para reduzir o custo. Foram apresentadas três opções (completo, enxuto e sem testes) e ele escolheu sem testes.
+Decisão: no C2 ficam dispensados: testes novos para as correções, a verificação completa (`npm run verificar` e `verificar:entrega`), a tarefa 16 do plano 03 (rastreador de telas nos três tamanhos, comparação com o mockup, teste do teste, conferência do manifesto) e a asserção do teto de memória na prova de carga. O C2 entrega as correções pendentes e uma auditoria por leitura. Os testes dispensados viram dívida registrada em `CHECKPOINTS.md` (seção "Dívida de testes") e são feitos depois, num checkpoint próprio. Cada checkpoint passa a ter uma situação explícita: "Desenvolvido e validado" ou "Desenvolvido, falta testar".
+Alternativas descartadas: C2 completo → custo alto de sessão; C2 enxuto (verificação completa mantida, auditoria com dois agentes) → recomendado pela sessão, não escolhido.
+Consequências: a fatia 02 não é dada como fechada nem validada; o lançamento continua como pré-lançamento `alpha` e o changelog diz que não houve verificação completa. Defeitos que só aparecem com tudo junto ficam sem detecção até a dívida ser paga. O gancho de pré-commit (lint, tipos e testes unitários existentes) continua rodando, porque é do repositório e custa pouco.
+Custo de reverter: baixo — basta executar o checkpoint de testes.
+Status: vigente
