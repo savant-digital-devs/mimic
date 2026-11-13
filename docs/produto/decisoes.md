@@ -1340,6 +1340,17 @@ Decidido por: Claude
 Contexto: plano 03, tarefa 14 (achado M-3 da revisão da tarefa 13). Quando "Mostrar no Explorer" falha no projeto ativo e o deixa indisponível (pasta que virou arquivo, sumiu ou não respondeu), a mesma frase "A pasta <caminho> não está disponível: <motivo>" aparece duas vezes: no aviso de erro (D-134 (5)) e no título da área do indisponível.
 Decisão: os dois ficam. O aviso é o evento (a ação pedida falhou, e é anunciado pelo `role="alert"`); a área é o estado do projeto, que fica enquanto ele estiver indisponível e não é anunciada sozinha. Nada muda no principal.
 Alternativas descartadas: suprimir o aviso no ativo → quem usa leitor de tela não ouviria nada: o menu devolve o foco ao ícone e a área muda em silêncio; tornar a área uma região viva → anunciaria também na partida e a cada troca para o projeto indisponível.
-Consequências: o erro duplicado na tela é aceito; quem fecha o aviso continua com a área. Se o Eduardo preferir uma mensagem só, a supressão cabe em `src/principal/canais/projetos.ts` (aviso só quando o projeto não é o ativo) e o CA-07.4 passa a conferir a área em vez do aviso.
+Consequências: o erro duplicado na tela é aceito; quem fecha o aviso continua com a área.
+Pergunta ao Eduardo (registrada, não decidida): aviso e área, ou só a área. Se o Eduardo preferir uma mensagem só, a supressão cabe em `src/principal/canais/projetos.ts` (aviso só quando o projeto não é o ativo) e o CA-07.4 passa a conferir a área em vez do aviso.
 Custo de reverter: baixo.
+Status: vigente
+
+## D-137 — Partida: o ativo gravado indisponível não aparece enquanto a escolha do primeiro disponível espera
+Data: 2026-11-13
+Decidido por: Claude (correção de fundo pedida pelo controlador da fatia na rodada de correção 1 da tarefa 14)
+Contexto: plano 03, tarefa 14 (R-01.7, CA-01.5, CA-G.4; D-118 (1)). Na partida, a pasta apagada do ativo gravado responde na hora (ENOENT) e o serviço publicava esse ativo como indisponível enquanto a escolha do primeiro disponível ainda esperava a verificação dos outros. A interface desenhava a área do indisponível, marcava `pronto` (o indisponível marca no primeiro desenho) e, logo depois, trocava para o primeiro disponível: a área piscava e a medição da partida parava cedo.
+Decisão: enquanto a escolha da partida está pendente, o usuário não trocou de projeto e há outro aberto que ainda pode ser escolhido (verificando ou disponível), `visao()` publica o ativo gravado que deu indisponível como "verificando", sem motivo. Quando a escolha termina (outro vira o ativo, ou nenhum está disponível e o gravado continua), a visão sai com o estado real; o fim da partida emite de novo se a escolha terminou ali. O estado interno (`raizDe`, árvore, Explorer) não muda. No artefato de teste, a marca `pronto` leva o ativo e o estado da tela (`detalhe` "<id> <estado>"), e a medição da partida exige que seja o primeiro disponível.
+Alternativas descartadas: publicar sem ativo até decidir → a tela inicial apareceria e marcaria `pronto` no lugar errado; segurar todas as emissões da partida → o "verificando" dos outros e a árvore do disponível deixariam de aparecer na hora (R-01.10); só conferir no teste → a área continuaria piscando.
+Consequências: com o ativo gravado indisponível e outro ainda verificando (até 2 s, ou mais numa pasta lenta), o ícone dele mostra "verificando" um pouco mais do que o real. Pergunta ao Eduardo (registrada, não decidida): na partida com o ativo gravado indisponível, ir direto ao primeiro disponível sem mostrar a área, como agora, é o comportamento desejado.
+Custo de reverter: baixo — `ServicoDeProjetos.visao()` e `iniciar()`.
 Status: vigente

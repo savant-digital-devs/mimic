@@ -6,6 +6,7 @@ import { LOCALIZAR_PASTA, pastaIndisponivel, REMOVER_DA_LISTA, TENTAR_DE_NOVO } 
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { estadosDaFatia } from '../../apoio/montador';
 import '../../apoio/montagens/barra-de-projetos';
+import { ambienteDaPastaLenta } from '../../apoio/pasta-lenta';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
 import {
   areaDoIndisponivel,
@@ -21,7 +22,10 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Plano 03, tarefa 14 (R-01.7, R-01.10, R-01.11, R-06.12; auditoria I2, I-7, M7). Dados com três projetos: o primeiro é o
 // ativo gravado e teve a pasta apagada com o Mimic fechado; o segundo está disponível; o terceiro está numa pasta que não
-// responde (`MIMIC_TESTE_PASTAS_MUDAS`: a sonda nunca responde por ela e o prazo de 2 s a deixa "tempo esgotado").
+// responde (`MIMIC_TESTE_PASTAS_MUDAS`: a sonda nunca responde por ela e o prazo estourado a deixa "tempo esgotado").
+
+/** Quanto a pasta muda fica verificando além dos 2 s normais (folga para a abertura e a recarga do Mimic de teste). */
+const DEMORA_DA_MUDA_MS = 15_000;
 
 interface Partida {
   mimic: MimicAberto;
@@ -47,7 +51,11 @@ async function partirComTresProjetos(): Promise<Partida> {
   );
   // Apagada com o Mimic fechado: só a partida descobre.
   rmSync(apagada, { recursive: true, force: true });
-  const mimic = await abrirMimic({ pastaDados, env: { MIMIC_TESTE_PASTAS_MUDAS: JSON.stringify([muda.pasta]) } });
+  // A pasta muda também é "lenta" (D-128): o principal dá a ela o prazo de DEMORA_DA_MUDA_MS + 2 s, e ela fica verificando
+  // tempo bastante para o teste ver a ordem sem corrida; sem resposta da sonda, termina em "tempo esgotado" do mesmo jeito.
+  // A pasta lenta das montagens continua na lista.
+  const lentas = { ...(JSON.parse(ambienteDaPastaLenta().MIMIC_TESTE_PASTAS_LENTAS!) as Record<string, number>), [muda.pasta]: DEMORA_DA_MUDA_MS };
+  const mimic = await abrirMimic({ pastaDados, env: { MIMIC_TESTE_PASTAS_MUDAS: JSON.stringify([muda.pasta]), MIMIC_TESTE_PASTAS_LENTAS: JSON.stringify(lentas) } });
   return {
     mimic,
     pastas: [apagada, segundo.pasta, muda.pasta],
@@ -102,32 +110,31 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
 });
 
 test('CA-01.5: projeto em caminho que não responde fica verificando sem travar os outros e passa a indisponível com "tempo esgotado"', async () => {
+  test.setTimeout(90_000);
   const partida = await partirComTresProjetos();
   const { janela } = partida.mimic;
   const [, , muda] = partida.pastas;
   try {
-    // Na partida: o terceiro passa a indisponível com "tempo esgotado" (2 s de prazo, R-01.10) e nunca sai da barra.
-    await expect.poll(async () => (await projetoNoPrincipal(janela, 'p3'))?.motivo ?? null, { timeout: 10_000 }).toBe(motivoDe('TEMPO_ESGOTADO'));
-    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel');
+    // O terceiro fica "verificando" a janela inteira (prazo de DEMORA_DA_MUDA_MS + 2 s, sem resposta da sonda). Dentro
+    // dela, sem corrida: o segundo é o ativo e a árvore dele já está desenhada, e só então o terceiro ainda verifica.
     await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
-
-    // "Tentar de novo" no terceiro (sem esperar: o canal só volta no fim do prazo) o deixa verificando por 2 s. Enquanto
-    // isso, o segundo desenha a árvore de novo (sai e volta) sem esperar por ele.
-    await janela.evaluate(() => {
-      void window.mimic.projetos.tentarDeNovo({ projetoId: 'p3' });
-    });
+    await expect(itensDaArvore(janela).first()).toBeVisible();
     await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
+    expect((await projetoNoPrincipal(janela, 'p3'))?.estado).toBe('verificando');
+    // Os outros respondem enquanto isso: o primeiro mostra a área do indisponível e o segundo redesenha a árvore.
     await icones(janela).nth(0).click();
     await expect(areaDoIndisponivel(janela)).toBeVisible();
     await icones(janela).nth(1).click();
     await expect(itensDaArvore(janela).first()).toBeVisible();
     await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
 
-    // E passa de novo a indisponível, com "tempo esgotado" na área quando ativado.
-    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel', { timeout: 5_000 });
+    // O prazo estoura: indisponível com "tempo esgotado", na barra e na área quando ativado; nunca sai da barra.
+    await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel', { timeout: DEMORA_DA_MUDA_MS + 10_000 });
+    expect((await projetoNoPrincipal(janela, 'p3'))?.motivo).toBe(motivoDe('TEMPO_ESGOTADO'));
     await icones(janela).nth(2).click();
     await expect(areaDoIndisponivel(janela).getByRole('heading', { level: 1 })).toHaveText(pastaIndisponivel(muda, motivoDe('TEMPO_ESGOTADO')));
     await expect(seletorDeVisao(janela)).toHaveCount(0);
+    expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
   } finally {
     await partida.limpar();
   }

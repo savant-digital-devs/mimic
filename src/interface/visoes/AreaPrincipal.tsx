@@ -252,9 +252,11 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const arvoreLida = arvoreLidaDe === ativo.id;
   // Verificando, a árvore já aparece (carregando); indisponível, não (o principal não lê a pasta).
   const pronto = prontoParaMarcar(ativo.estado, arvoreNaTela, arvoreLida);
+  const naTelaAgora = useRef('');
+  naTelaAgora.current = `${ativo.id} ${ativo.estado}`;
   useEffect(() => {
     if (!__MIMIC_TESTE__ || !pronto) return;
-    const quadro = requestAnimationFrame(() => ganchoTeste.marcarPronto());
+    const quadro = requestAnimationFrame(() => ganchoTeste.marcarPronto(naTelaAgora.current));
     return () => cancelAnimationFrame(quadro);
   }, [pronto]);
 
@@ -271,7 +273,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
         </aside>
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
-        {indisponivel && <ProjetoIndisponivel projeto={ativo} acoes={acoes} />}
+        {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
           <EditorProvisorio />
         </section>

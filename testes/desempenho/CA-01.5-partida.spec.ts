@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 import { percentil } from '../apoio/estatistica';
 import { abrirMimic } from '../apoio/abrir-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
-import { esperarPronto, gravarProjetos, icones } from '../apoio/projetos-na-interface';
+import { gravarProjetos, icones, marcaPronto } from '../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../apoio/temporaria';
 
 const PARTIDAS_QUENTES = 10;
@@ -32,28 +32,32 @@ test('CA-01.5: @tempo com um projeto em caminho que não responde, o p90 da part
   ];
   const env = { MIMIC_TESTE_PASTAS_MUDAS: JSON.stringify([muda.pasta]) };
 
-  /** Uma partida: regrava os dados, abre, espera `pronto` e devolve o tempo desde a criação do processo principal. */
-  async function partir(): Promise<number> {
+  /**
+   * Uma partida: regrava os dados, abre, espera `pronto` e devolve o tempo desde a criação do processo principal e o ativo na
+   * tela na hora da marca.
+   */
+  async function partir(): Promise<{ ms: number; ativo: string | null }> {
     mkdirSync(apagada, { recursive: true });
     await gravarProjetos(pastaDados, projetos, 'p1');
     rmSync(apagada, { recursive: true, force: true });
     const mimic = await abrirMimic({ pastaDados, env, recarregar: false });
     try {
-      const pronto = await esperarPronto(mimic.janela);
+      const pronto = await marcaPronto(mimic.janela);
       const criacao = await mimic.app.evaluate(() => process.getCreationTime());
       expect(criacao, 'process.getCreationTime() do principal').not.toBeNull();
       // Utilizável de fato: a barra tem os três (nenhum some, R-01.11).
       await expect(icones(mimic.janela)).toHaveCount(3);
-      return pronto - criacao!;
+      return { ms: pronto.ms - criacao!, ativo: pronto.ativo };
     } finally {
       await mimic.fechar();
     }
   }
 
   try {
-    const fria = await partir();
-    const quentes: number[] = [];
-    for (let i = 0; i < PARTIDAS_QUENTES; i++) quentes.push(await partir());
+    const partidas = [await partir()];
+    for (let i = 0; i < PARTIDAS_QUENTES; i++) partidas.push(await partir());
+    const fria = partidas[0]!.ms;
+    const quentes = partidas.slice(1).map((p) => p.ms);
 
     const resultado = {
       friaMs: Math.round(fria),
@@ -61,12 +65,16 @@ test('CA-01.5: @tempo com um projeto em caminho que não responde, o p90 da part
       p50: Math.round(percentil(quentes, 50)),
       p90: Math.round(percentil(quentes, 90)),
       max: Math.round(Math.max(...quentes)),
+      ativoNoPronto: partidas.map((p) => p.ativo),
     };
     mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
     writeFileSync(resolve('saida', 'relatorios', 'partida-CA-01.5.json'), `${JSON.stringify(resultado, null, 2)}\n`);
     console.log(`PARTIDA ${JSON.stringify(resultado)}`);
 
     expect(quentes).toHaveLength(PARTIDAS_QUENTES);
+    // A marca vem do segundo, disponível (R-01.7): nunca do ativo gravado indisponível, que ia ser trocado (D-137), nem da
+    // tela inicial. Uma marca dessas pararia a medição cedo demais.
+    expect(partidas.map((p) => p.ativo), 'o ativo na tela na hora de "pronto"').toEqual(partidas.map(() => 'p2 disponivel'));
     for (const ms of quentes) expect(ms, 'a marca vem depois da criação do processo').toBeGreaterThan(0);
     expect(resultado.p90, 'partida quente até "pronto", percentil 90 (ms)').toBeLessThan(LIMITE_P90_MS);
   } finally {

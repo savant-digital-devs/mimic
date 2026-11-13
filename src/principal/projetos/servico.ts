@@ -91,9 +91,16 @@ export class ServicoDeProjetos {
   // ——— Leitura ———
 
   visao(): VisaoDosProjetos {
+    // D-137: enquanto a escolha da partida (R-01.7) ainda pode trocar o ativo gravado, ele não sai como indisponível: a tela
+    // não desenha a área do indisponível nem marca `pronto` num ativo que vai ser trocado. Sai como "verificando".
+    // Só enquanto há outro aberto que ainda pode ser escolhido (verificando ou disponível): sem ele, o gravado continua o ativo.
+    const ativo = this.dados.projetoAtivoId;
+    const podeTrocar = this.abertos().some((p) => p.id !== ativo && this.vivos.get(p.id)?.estado !== 'indisponivel');
+    const segurado = this.escolhaDaPartidaPendente && !this.usuarioTrocou && podeTrocar ? ativo : null;
     const projetos = this.abertos().map((p): ProjetoNaBarra => {
       const pasta = p.pastas[0];
-      const vivo = this.vivos.get(p.id);
+      const real = this.vivos.get(p.id);
+      const vivo = p.id === segurado && real?.estado === 'indisponivel' ? { ...real, estado: 'verificando' as const } : real;
       return {
         id: p.id,
         pastaId: pasta?.id ?? '',
@@ -162,7 +169,10 @@ export class ServicoDeProjetos {
     const verificacoes = abertos.map((p) => this.verificar(p.id, false));
     this.emitir();
     await Promise.all(verificacoes);
+    const pendente = this.escolhaDaPartidaPendente;
     this.decidirAtivoDaPartida();
+    // A escolha terminou aqui (sem outra emissão depois): o ativo segurado como verificando aparece no estado real (D-137).
+    if (pendente && !this.escolhaDaPartidaPendente) this.emitir();
   }
 
   // ——— Abrir e localizar (fila única) ———

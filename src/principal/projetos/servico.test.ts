@@ -550,6 +550,41 @@ describe('partida (R-01.7, R-01.10)', () => {
     expect(m.servico.visao().ativoId).toBe('a');
   });
 
+  it('ativo gravado indisponível enquanto a escolha da partida espera: publicado como verificando, nunca como o ativo indisponível (D-137)', async () => {
+    const sonda = new SondaFalsa();
+    sonda.sempre('C:\\a', indisponivel('NAO_ENCONTRADO'));
+    const segurado = sonda.segurar('C:\\b');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b')], ativo: 'a' });
+    const publicadas: Array<[string | null, string | undefined]> = [];
+    m.servico.aoMudar((v) => publicadas.push([v.ativoId, v.projetos.find((p) => p.id === v.ativoId)?.estado]));
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    expect(m.servico.visao().ativoId).toBe('a');
+    expect(doProjeto(m, 'a')).toMatchObject({ estado: 'verificando', motivo: null });
+    segurado.soltar(disponivel('C:\\b'));
+    await partida;
+    expect(m.servico.visao().ativoId).toBe('b');
+    expect(doProjeto(m, 'a')).toMatchObject({ estado: 'indisponivel', motivo: 'arquivo não encontrado' });
+    // Nenhuma visão publicada teve o gravado ativo e indisponível.
+    expect(publicadas.filter(([, estado]) => estado === 'indisponivel')).toEqual([]);
+    expect(publicadas.at(-1)).toEqual(['b', 'disponivel']);
+  });
+
+  it('nenhum disponível: o ativo indisponível aparece como tal quando a escolha da partida termina, com aviso aos ouvintes', async () => {
+    const sonda = new SondaFalsa();
+    sonda.sempre('C:\\a', indisponivel('NAO_ENCONTRADO'));
+    const segurado = sonda.segurar('C:\\b');
+    const m = montar({ sonda, projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b')], ativo: 'a' });
+    const publicadas: string[] = [];
+    m.servico.aoMudar((v) => publicadas.push(v.projetos.find((p) => p.id === 'a')!.estado));
+    const partida = m.servico.iniciar();
+    await new Promise((r) => setImmediate(r));
+    segurado.soltar(indisponivel('ACESSO_NEGADO'));
+    await partida;
+    expect(m.servico.visao().ativoId).toBe('a');
+    expect(publicadas.at(-1)).toBe('indisponivel');
+  });
+
   it('se o usuário ativou outro antes do resultado, nada muda', async () => {
     const sonda = new SondaFalsa();
     const segurado = sonda.segurar('C:\\c');

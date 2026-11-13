@@ -82,10 +82,12 @@ test('CA-01.12: em 800 × 500 a barra rola até o nono e "Abrir projeto" continu
     await janela.keyboard.press('Control+Digit1');
     await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
     await expect.poll(() => naVistaDaLista(janela, icones(janela).nth(0))).toBe(true);
-    expect(await naVistaDaLista(janela, icones(janela).nth(8))).toBe(false);
+    // No topo (pela geometria da lista, não por quanto ela transborda): Ctrl+9 tem de rolar para o nono aparecer.
+    await expect.poll(() => lista.evaluate((l) => l.scrollTop)).toBe(0);
     await janela.keyboard.press('Control+Digit9');
     await expect(icones(janela).nth(8)).toHaveAttribute('aria-current', 'true');
     await expect.poll(() => naVistaDaLista(janela, icones(janela).nth(8))).toBe(true);
+    expect(await lista.evaluate((l) => l.scrollTop)).toBeGreaterThan(0);
     await expect(abrirDoPe(janela)).toBeVisible();
     expect(await clicavel(abrirDoPe(janela))).toBe(true);
 

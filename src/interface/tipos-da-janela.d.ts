@@ -13,7 +13,7 @@ declare global {
       tamanhoDoTerminal(terminalId: string): { colunas: number; linhas: number } | null;
       contarRedimensionamentos(terminalId: string): number;
       lacunasDoTerminal(terminalId: string): { ultima: number; lacunas: number; repetidas: number; linhas: number; caracteres: number };
-      marcas(): { nome: string; ms: number }[];
+      marcas(): { nome: string; ms: number; detalhe?: string }[];
       mostrarTerminal(terminalId: string | null): void;
       escreverNoTerminal(terminalId: string, dados: string): void;
       remontarSessao(terminalId: string): Promise<string>;

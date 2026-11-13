@@ -39,7 +39,7 @@ export class VerificadorDeLinhas {
 
 const sessoes = new Map<string, SessaoDeTerminal>();
 const verificadores = new Map<string, VerificadorDeLinhas>();
-const marcas: { nome: string; ms: number }[] = [];
+const marcas: { nome: string; ms: number; detalhe?: string }[] = [];
 let aMostrar: ((terminalId: string | null) => void) | undefined;
 let troca: { terminalId: string; inicio: number } | undefined;
 let ultimaTecla = 0;
@@ -93,11 +93,12 @@ export const ganchoTeste = {
   /**
    * Marca `pronto` (CA-G.4), em ms desde a época, uma vez por carga: sem projeto, a tela inicial chama quando está
    * desenhada; com projeto, a área principal chama quando a barra de projetos e a árvore do ativo (ou a visão, com a árvore
-   * escondida) estão desenhadas.
+   * escondida) estão desenhadas. `detalhe` diz o que estava na tela ("<projetoId> <estado>" do ativo), para a medição da
+   * partida conferir que a marca não veio de um ativo que ia ser trocado (tarefa 14, D-137).
    */
-  marcarPronto(): void {
+  marcarPronto(detalhe?: string): void {
     if (marcas.some((m) => m.nome === 'pronto')) return;
-    marcas.push({ nome: 'pronto', ms: performance.timeOrigin + performance.now() });
+    marcas.push({ nome: 'pronto', ms: performance.timeOrigin + performance.now(), ...(detalhe === undefined ? {} : { detalhe }) });
   },
   /** Chamado pela visão quando um terminal acaba de ficar visível: fecha a medição da troca no quadro seguinte à pintura. */
   aoMostrar(terminalId: string): void {

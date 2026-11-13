@@ -107,8 +107,17 @@ export async function projetoNoPrincipal(janela: Page, projetoId: string): Promi
  * de recarregar a página, é a do documento novo.
  */
 export async function esperarPronto(janela: Page, timeout = 30_000): Promise<number> {
+  return (await marcaPronto(janela, timeout)).ms;
+}
+
+/**
+ * Como `esperarPronto`, com o que estava na tela na hora da marca: `"<projetoId> <estado>"` do ativo, ou `null` na tela
+ * inicial (D-137: a medição confere que a marca não veio de um ativo que ia ser trocado).
+ */
+export async function marcaPronto(janela: Page, timeout = 30_000): Promise<{ ms: number; ativo: string | null }> {
   await janela.waitForFunction(() => window.mimicTeste?.marcas().some((m) => m.nome === 'pronto') === true, undefined, { timeout });
-  return janela.evaluate(() => window.mimicTeste!.marcas().find((m) => m.nome === 'pronto')!.ms);
+  const marca = await janela.evaluate(() => window.mimicTeste!.marcas().find((m) => m.nome === 'pronto')!);
+  return { ms: marca.ms, ativo: marca.detalhe ?? null };
 }
 
 /** O elemento com o foco está dentro de `alvo`. */

@@ -27,9 +27,13 @@ export function textoDaRecusaMontada(): string {
 
 const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
 
+/** O botão do pé, só quando aceita clique: com o seletor anterior ainda aberto ele fica `aria-disabled` e o clique se perde. */
+const abrirLivre = (janela: Page) => barra(janela).getByRole('button', { name: 'Abrir projeto' }).and(janela.locator(':not([aria-disabled="true"])'));
+
 async function escolherPeloPe(janela: Page, pasta: string): Promise<void> {
+  await abrirLivre(janela).waitFor();
   await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-  await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
+  await abrirLivre(janela).click();
 }
 
 /**
