@@ -161,7 +161,8 @@ describe('operações confinadas ao projeto', () => {
       const raiz = await listarNoProjeto(proj, '');
       expect(raiz.ok && raiz.valor.map((e) => `${e.nome}:${e.tipo}`).sort()).toEqual(['pasta:pasta', 'sub:pasta']);
       const sub = await listarNoProjeto(proj, 'sub');
-      expect(sub.ok && sub.valor).toEqual([{ nome: 'dentro.txt', tipo: 'arquivo' }]);
+      // `link` (D-147): um arquivo comum não é link.
+      expect(sub.ok && sub.valor).toEqual([{ nome: 'dentro.txt', tipo: 'arquivo', link: 'nao' }]);
     });
 
     it('junção para fora devolve FORA_DO_PROJETO', async () => {
