@@ -36,6 +36,89 @@ Achados menores da auditoria de entrega do C2, sem correção ainda:
 
 Quando os seis itens estiverem feitos, o C2 passa a "Desenvolvido e validado" e sai o lançamento `0.2.0` sem o `alpha`.
 
+### Dívida do C4 (D-143)
+
+Registrada em 2026-11-14. O C4 (fatia 03, árvore de arquivos completa e ícones) é desenvolvido sem escrever nem rodar testes novos. Nada abaixo foi escrito nem executado. Cada item tem a sua cláusula em `testes/criterios.json` (fatia 3, com o título exato que o teste deve ter; o texto da cláusula começa com "teste em dívida, D-143"), e os dez estados novos da árvore estão em `testes/estados-esperados.json` (fatia 3). As montagens desses estados (`testes/apoio/montagens/arvore.ts`) também estão em dívida. A fatia 03 não entra em `planos/estado.json` até esta dívida ser paga. Os números das tarefas são os do plano `planos/04-arvore-e-icones.md`. Onde o plano dizia 100.000 itens por pasta, vale a emenda 2 da auditoria do plano: 50.000.
+
+Tarefa 1, ícones e verificação no build (CA-02.2, CA-09.4):
+
+- Unitário `src/compartilhado/icones/tipos-de-arquivo.test.ts`: cada nome e extensão de R-02.7, `README.md` e `readme.MD` como leia-me, `package.json` como npm, `tsconfig.app.json`, `vite.config.mts`, `.env.local`, `docker-compose.yml`, `App.JSX`, e `notas.xyz`, `.bashrc` e `Makefile` como genérico.
+- Unitário `src/interface/icones/catalogo.test.ts`: Symbols por padrão, fallback para Material e vice-versa, `familiasDe` batendo com os arquivos.
+- `testes/meta/verificar-icones.test.ts` (CA-09.4): cada injeção reprova com a mensagem certa (`<script>`, `onload=`, `<image href>` externo, `<use xlink:href>`, `style` com `url(` externa, `<foreignObject>`, DOCTYPE com entidade, hash alterado, SVG sem registro, licença `GPL-3.0`), a pasta original passa, e `npm run build` com o SVG de script injetado sai com código diferente de zero.
+- E2e `testes/e2e/arvore/CA-09.4.spec.ts`: um arquivo de cada tipo de R-02.7 e pastas abertas, zero requisição fora de `app://` e todo `img` da árvore com `src` de `app://`.
+- Artefato de uso diário `testes/artefato-diario/CA-09.4-licencas.test.ts`: o build desempacotado contém `recursos/licencas-de-icones/` com as duas licenças.
+
+Tarefa 2, leitura de pasta no principal (CA-02.1, CA-C.3, CA-02.4):
+
+- Unitário `src/compartilhado/arvore/escondidos.test.ts`: `.git`, `.GIT`, `.github`, `.gitignore`, o temporário `.~mimic-<16 hex>.tmp` e `caminhoEscondido`.
+- Unitário `src/principal/arvore/listagem.test.ts`: pastas antes, ordem com acento e caixa, `arquivo2` antes de `arquivo10`, 50.001 entradas dando 50.000 nomes e total 50.001, listas do mesmo tamanho, `.git` fora do total.
+- Integração `testes/integracao/arquivos/listar-links.test.ts`: junção para dentro e para fora, link de arquivo (pulado com linha em `pulados.json` se a máquina não criar link simbólico), alvo apagado, 300 junções dando 256 conferidas e 44 `nao-conferido`, `.git` de worktree.
+- Integração `@tempo` `testes/integracao/arvore/listagem-grande.test.ts`: pasta de 20.000 arquivos lida e montada em até 300 ms no percentil 95 de 5 execuções.
+
+Tarefa 3, observador de disco (CA-02.3, CA-C.4, CA-02.10):
+
+- Unitário `src/principal/arvore/caminho-do-evento.test.ts`, `src/principal/arvore/agrupador.test.ts` e `src/principal/arvore/gerente-de-observacao.test.ts`, com os casos do plano e mais um, da emenda 3: toda vez que a assinatura passa a `ativa` (primeira assinatura e reassinatura) o gerente emite `todas`.
+- Integração `@tempo` `testes/integracao/arvore/observador-real.test.ts` com o `@parcel/watcher` de verdade: criar, apagar, renomear e renomear só a caixa chegam em até 1 s; 20.000 arquivos criados dão no máximo uma emissão a cada 300 ms e nunca `todas`; depois de `encerrar` o processo de teste sai sem linha pendurada.
+- Artefato de uso diário `testes/artefato-diario/CA-02.10-observador-de-teste.test.ts`: o nome `MIMIC_TESTE_OBSERVADOR` não aparece no asar.
+
+Tarefa 4, peças de apoio (CA-02.9, e CA-02.7 para o texto do marcador):
+
+- Unitário `src/principal/sistema/sistema.test.ts`: `copiarTexto` com texto vazio, de 32.768 caracteres e `a`; `selecionarNoExplorer` com caminho UNC sem chamar o shell.
+- Integração `testes/integracao/arquivos/conferir-item-local.test.ts`: arquivo, pasta, junção para fora como item, item dentro de junção para fora, inexistente, raiz `\\servidor\x` sem tocar o disco.
+- Unitário `src/interface/comum/menu.test.ts`: menu com `ponto` perto da borda direita e Esc devolvendo o foco.
+- Unitário `src/compartilhado/textos.test.ts`: `caractereInvisivel('U+202E')` dá "caractere U+202E".
+
+Tarefa 5, canais da árvore (CA-02.1, CA-02.4, CA-02.9, CA-02.3, CA-G.2):
+
+- Integração `testes/integracao/canais/matriz.test.ts`, casos novos com o critério no título: `arvore.listarPasta` com `..\x`, projeto fechado e junção para fora; resposta com listas de tamanhos diferentes recusada pelo esquema; `arvore.copiarCaminho` com relativo vazio.
+- Unitário `src/principal/canais/arvore.test.ts`: `TEMPO_ESGOTADO` em subpasta com a sonda dizendo disponível e indisponível, e na raiz; duas subpastas estourando juntas pedem uma conferência só; `copiarCaminho` absoluto e relativo; `mostrarNoExplorer` de projeto em rede.
+- E2e `testes/e2e/arvore/CA-02.9.spec.ts`: "Copiar caminho relativo" e "Copiar caminho" registrados pelo substituto do sistema.
+- E2e `testes/e2e/gerais/CA-G.2-arvore.spec.ts` (cláusula da fatia 03 de CA-G.2): pedidos forjados a `arvore.listarPasta`, `arvore.copiarCaminho` e `arvore.mostrarNoExplorer`.
+- Artefato de uso diário `testes/artefato-diario/CA-02.3-saida-com-observador.test.ts`: fechar o Mimic com projetos abertos termina o processo dentro de 5 s.
+
+Tarefa 6, estado da árvore (CA-02.2, CA-02.3, CA-C.4, CA-02.4):
+
+- Unitário `src/interface/arvore/estado-da-arvore.test.ts`: leitura só ao abrir, resposta velha descartada, uma leitura a mais e não duas, `todas` relista só as abertas, projeto que não é o ativo não lê, `entrar` de volta mantém abertas, seleção e rolagem, troca só de caixa, `NAO_ENCONTRADO` em subpasta, consulta de 32 pastas por rodada, `esquecer` parando o relógio.
+- Unitário `src/interface/arvore/linhas.test.ts`: níveis, posição e irmãos, linhas de estado (vazia, negada, lendo) e 50.001 itens dando 50.000 linhas e uma linha "mais".
+
+Tarefa 7, nome visível e teclado (CA-02.7 para o marcador, CA-02.2 para o teclado):
+
+- Unitário `src/interface/arvore/nome-visivel.test.ts` e `src/interface/arvore/teclado-da-arvore.test.ts`, com os casos do plano (U+202E, ESC, DEL, U+200B, HTML, emoji; cada tecla de R-02.14, Ctrl e AltGr, `End` em 20.000, Shift+`F10`).
+- E2e `testes/e2e/arvore/CA-02.7-marcador.spec.ts`: o nome de projeto hostil com U+202E mostra o marcador e o leitor de tela lê "caractere U+202E".
+
+Tarefa 8, árvore virtualizada (CA-02.1, CA-C.3, CA-02.2, CA-02.3, CA-02.4, CA-02.10, CA-C.4):
+
+- Unitário `src/interface/arvore/virtualizacao.test.ts`.
+- E2e em `testes/e2e/arvore/`: `CA-02.1.spec.ts` (ordem, `.git` de pasta e de worktree), `CA-C.3.spec.ts`, `CA-02.2.spec.ts` (clique, Enter e setas, ícone aberto e fechado), `CA-02.3.spec.ts` (`@tempo`, 2 s, rolagem e foco intactos), `CA-02.10.spec.ts` (observador que falha, faixa e "Atualizar"), `CA-C.4.spec.ts` (pastas abertas ao voltar, "Acesso negado" com ACL restaurada no `finally`, troca só de caixa em 2 s).
+- Desempenho `@tempo` `testes/desempenho/CA-02.4.spec.ts` (gerador `grande`, 20.000 filhos diretos): primeira tela em até 1 s, nenhuma tarefa longa acima de 100 ms, percentil 95 do clique até 100 ms.
+- Manual `testes/manuais/CA-02.2-leitor-de-tela.md`: "src, expandido, nível 1, 1 de 5" e linha de estado lida como desabilitada.
+- Rastreador e axe: os estados novos em 800, 1280 e 1920 sem achado, e `tree` sem violação do axe com 20.000 itens.
+
+Tarefa 9, menu de contexto (CA-02.9, CA-02.10):
+
+- Unitário `src/interface/arvore/menu-da-arvore.test.ts`: itens na ordem de R-02.11, espaço vazio só com "Atualizar", "Copiar caminho relativo" com `forma: 'relativo'`.
+- E2e `testes/e2e/arvore/CA-02.9.spec.ts` (botão direito, tecla de menu, Shift+`F10`) e `testes/e2e/arvore/menu-da-arvore.spec.ts` (menu do espaço vazio no ponto, Esc, "Mostrar no Explorer" registrado, arquivo apagado depois de listado com o aviso "Não foi possível ler <caminho>: arquivo não encontrado").
+
+Itens levantados na execução do C4, fora das seções de teste das tarefas:
+
+1. Teste de meta do inventário de canais (`testes/meta/inventario-canais.test.ts`): hoje falham 5 casos, porque `testes/integracao/canais/matriz.test.ts` não tem os casos dos canais novos `arvore.listarPasta`, `arvore.atualizar`, `arvore.estadoDaObservacao`, `arvore.copiarCaminho` e `arvore.mostrarNoExplorer`. O gancho de pré-commit não roda o meta, por isso passou despercebido. Escrever os casos, cada um com o título `<canal>: <caso>` do inventário. Dúvida a resolver antes: o que significa o caso "fora do projeto" em `arvore.copiarCaminho`. O canal não toca o disco e monta o texto só com o caminho de exibição, então "fora" só pode ser relativo com `..` (que a validação já recusa como `ENTRADA_INVALIDA`) ou junção, que ele nem vê. Decidir se o caso entra em `naoSeAplica` com o motivo ou se vira o teste do `..`.
+2. Testes de integração existentes em `testes/integracao/arquivos/` que comparam a saída de `listarNoProjeto` podem falhar por causa do campo novo `link` em `EntradaDeListagem`. Rodar e ajustar o que acusar (a comparação com `toEqual` sem o campo).
+3. Medir, e não só afirmar, a meta de tempo da listagem e da ordenação com 20.000 e com 50.000 itens (a pasta no teto), e o custo no processo principal: quanto tempo a ordenação por chave e a validação de saída seguram o processo principal, e se isso arrisca a partida e a resposta de outros canais. Se estourar, ajustar `LIMITE_DA_PASTA` ou mover a ordenação.
+4. Comportamento real do `@parcel/watcher` no Windows, que só a execução mostra: `.git` ignorado em subpasta de qualquer nível, erro de estouro do buffer do `ReadDirectoryChangesW` chegando a `aoErro` (e a reassinatura depois dele), `unsubscribe` ao fechar o projeto e ao sair, e raiz apagada com o projeto aberto.
+5. Junção do Windows tratada como link (`isSymbolicLink()` na junção) e link para caminho UNC resolvido sem tocar a rede (sem esperar prazo de rede nem listar nada do destino).
+6. Conferir no build que nenhum SVG de ícone sai como `data:` (`assetsInlineLimit: 0`, D-122): olhar o JavaScript e o HTML gerados e confirmar que todo endereço de ícone é `app://`.
+
+Mais, para o checkpoint de testes do C4:
+
+- Verificação completa (`npm run verificar`) e verificação de entrega (`npm run verificar:entrega`, com os testes `@tempo` e o grupo `entrada-real`) sobre o C4, depois de pagar a dívida do C2, com a máquina sem uso.
+- Rastreador de telas sobre `estadosDaFatia(3)` (os dez estados novos) em 800 × 500, 1280 × 800 e 1920 × 1080, com capturas em 800 e 1280, e comparação com a tela "Editor com o painel de contexto" do mockup (árvore com ícones e recuo).
+- Teste do teste da fatia (lista do passo 4 da tarefa 11 do plano): `montarListagem` sem tirar `.git`, colador sem `numeric`, agrupador sem teto, gerente que não desassina ao fechar, observação `falhou` sem faixa, relistagem que zera a rolagem, `validarRelativo` fora de `arvore.copiarCaminho`, `verificar-icones` aceitando `<script>`, catálogo sem o fallback de família, `TEMPO_ESGOTADO` de subpasta marcando o projeto sem a sonda.
+- Manifesto sem cláusula pendente com `MIMIC_FATIA_FECHANDO=3`.
+- Conferir executando o que a auditoria por leitura não pôde ver: ícones nas três larguras e em 150% de escala, rolagem da pasta de 20.000 itens, a faixa da observação, o Explorer marcando o item.
+- Reescrever sobre a árvore completa o e2e `testes/e2e/casca/arvore-minima.spec.ts` (a tarefa 11 do plano tira a árvore mínima).
+
+Quando tudo isso estiver feito, o C4 passa a "Desenvolvido e validado" e só então pode ir para o repositório da Savant (D-143 (a)).
+
 ---
 
 ## Como a validação funciona em todos
