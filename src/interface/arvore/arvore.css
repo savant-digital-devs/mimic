@@ -1,7 +1,7 @@
 /*
- * Árvore mínima (plano 03, tarefa 12; D-122). Linhas do mockup (.nd, .nd.sel) com os estados de tokens.md, "linha da árvore".
- * A caixa da árvore (.arvore, 214 px, encolhendo até 160 px por R-06.5) e o rótulo do projeto (.arvore__rotulo) estão em
- * casca.css.
+ * Árvore de arquivos completa (plano 04, tarefa 8; D-122). Linhas do mockup (.nd, .nd.sel) com os estados de tokens.md,
+ * "linha da árvore". A caixa da árvore (.arvore, 214 px, encolhendo até 160 px por R-06.5) e o rótulo do projeto
+ * (.arvore__rotulo) estão em casca.css. Pasta só com o ícone de aberta e fechada, sem a seta (pergunta 3).
  */
 .arvore__conteudo {
   height: 100%;
@@ -10,48 +10,79 @@
   min-height: 0;
 }
 
+/*
+ * Lista virtualizada: altura fixa de 24 px por linha (ALTURA_DA_LINHA de virtualizacao.ts); o espaço das linhas que não
+ * estão desenhadas vai pelo padding, com --arvore-antes e --arvore-depois postos pelo CSSOM. A âncora de rolagem do
+ * navegador fica desligada: a árvore guarda a própria (R-02.4).
+ */
 .arvore__lista {
+  position: relative;
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--arvore-antes, 0px) 0 var(--arvore-depois, 0px);
   list-style: none;
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none;
 }
 
-.arvore__item {
-  padding: 3px var(--espaco-4);
-  border-radius: var(--raio);
+/* Linha (.nd do mockup): 24 px, gap de 7 px, padding de 8 px mais 14 px por nível, ícone de 16 px. */
+.nd {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 8px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  border-radius: var(--raio);
   color: var(--esmaecido);
   cursor: default;
 }
-/*
- * Marca de tipo (auditoria de entrega do C2): pasta e arquivo não se distinguem só pela ordem. A pasta leva a seta do
- * mockup; arquivo e "outro" guardam a mesma largura, para os nomes ficarem alinhados. O texto alternativo vazio tira a
- * marca do nome acessível. Os ícones por tipo de arquivo são da fatia 03.
- */
-.arvore__item::before {
-  content: '' / '';
-  display: inline-block;
-  width: 1em;
-  flex: none;
+/* A linha com foco fora da janela desenhada fica na posição dela, por cima do espaço reservado (--arvore-y pelo CSSOM). */
+.nd--fora {
+  position: absolute;
+  top: var(--arvore-y, 0px);
+  left: 0;
+  right: 0;
 }
-.arvore__item[data-tipo='pasta']::before {
-  content: '▸' / '';
-}
-.arvore__item:hover {
+.nd[data-nivel='1'] { padding-left: 22px; }
+.nd[data-nivel='2'] { padding-left: 36px; }
+.nd[data-nivel='3'] { padding-left: 50px; }
+.nd[data-nivel='4'] { padding-left: 64px; }
+.nd[data-nivel='5'] { padding-left: 78px; }
+.nd[data-nivel='6'] { padding-left: 92px; }
+.nd[data-nivel='7'] { padding-left: 106px; }
+.nd[data-nivel='8'] { padding-left: 120px; }
+.nd[data-nivel='9'] { padding-left: 134px; }
+.nd[data-nivel='10'] { padding-left: 148px; }
+.nd[data-nivel='11'] { padding-left: 162px; }
+.nd[data-nivel='12'] { padding-left: 176px; }
+.nd[data-nivel='13'] { padding-left: 190px; }
+.nd[data-nivel='14'] { padding-left: 204px; }
+.nd[data-nivel='15'] { padding-left: 218px; }
+.nd[data-nivel='16'] { padding-left: 232px; }
+.nd[data-nivel='17'] { padding-left: 246px; }
+.nd[data-nivel='18'] { padding-left: 260px; }
+.nd[data-nivel='19'] { padding-left: 274px; }
+.nd[data-nivel='20'] { padding-left: 288px; }
+.nd[data-nivel='21'] { padding-left: 302px; }
+.nd[data-nivel='22'] { padding-left: 316px; }
+.nd[data-nivel='23'] { padding-left: 330px; }
+.nd[data-nivel='24'] { padding-left: 344px; }
+
+.nd:not(.nd--estado):hover {
   color: var(--texto);
   background: var(--sobre);
 }
-.arvore__item:active {
+.nd:not(.nd--estado):active {
   background: var(--elevado);
 }
 /* Selecionada: fundo derivado, texto peso 500 e a barra lateral de 2 px --pc (o segundo sinal, R-06.2). */
-.arvore__item[aria-selected='true'] {
+.nd[aria-selected='true'] {
   font-weight: var(--peso-medio);
   color: var(--texto);
   background: var(--arvore-selecao-fundo);
@@ -61,29 +92,104 @@
  * Anel duplo por dentro da linha (tokens.md; a lista rola e cortaria um anel por fora): o claro (outline) na borda e o escuro
  * logo para dentro; o contorno pinta por cima da sombra, então a sombra escura de 4 px aparece só nos 2 px de dentro.
  */
-.arvore__item:focus-visible,
-.arvore__estado:focus-visible {
+.nd:focus-visible,
+.arvore__estado:focus-visible,
+.arvore__lista:focus-visible {
   outline-offset: -2px;
   box-shadow: inset 0 0 0 4px var(--foco-interno);
 }
-/* Selecionado e com foco (a seleção segue o foco): o anel e, logo para dentro dele, a barra lateral --pc (os dois sinais). */
-.arvore__item[aria-selected='true']:focus-visible {
+/* Selecionada e com foco: o anel e, logo para dentro dele, a barra lateral --pc (os dois sinais). */
+.nd[aria-selected='true']:focus-visible {
   box-shadow:
     inset 0 0 0 4px var(--foco-interno),
     inset 6px 0 0 var(--pc);
 }
-.arvore__estado,
-.arvore__mais {
+/* Linha de estado e "e mais <n> itens": desabilitada (texto --fraco em itálico, sem fundo de sobre). */
+.nd--estado {
+  color: var(--fraco);
+  font-style: italic;
+}
+.nd__texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Indicador girando no lugar do ícone da pasta (carregando, tokens.md): ocupa a caixa de 16 px do ícone. */
+.nd__indicador {
+  margin: 2px;
+  color: var(--esmaecido);
+}
+/* Marca de link (R-02.10), provisória: a seta em --fraco; o leitor de tela ouve MARCA_DE_LINK. */
+.nd__link {
+  flex: none;
+  color: var(--fraco);
+}
+
+/* Só para leitor de tela: fora da vista, mas lido. */
+.arvore__leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.arvore__estado {
   margin: 0;
   padding: 3px var(--espaco-4);
   border-radius: var(--raio);
   color: var(--esmaecido);
 }
-.arvore__mais {
-  flex: none;
-}
 
 .arvore__indicador {
   margin: var(--espaco-3) var(--espaco-4);
   color: var(--esmaecido);
+}
+
+/* Dica do nome inteiro (R-02.9): o nome quebra em vez de ser cortado de novo. */
+.arvore__dica .nome-do-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Faixa da observação (D-153): fundo --faixa-aviso, texto --texto e a exclamação de alerta (R-06.2). */
+.faixa-da-observacao__regiao {
+  flex: none;
+}
+.faixa-da-observacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin: 0 0 var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  color: var(--texto);
+  background: var(--faixa-aviso);
+  border-radius: var(--raio);
+}
+.faixa-da-observacao__marca {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding-top: var(--espaco-1);
+  display: grid;
+  place-items: center;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+.faixa-da-observacao__texto {
+  flex: 1;
+  min-width: 0;
+}
+.faixa-da-observacao__botao {
+  padding: var(--espaco-1) var(--espaco-4);
 }

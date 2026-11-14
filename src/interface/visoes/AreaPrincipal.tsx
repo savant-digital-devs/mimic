@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
-import { ArvoreMinima } from '../arvore/ArvoreMinima';
+import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
+import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -59,7 +60,7 @@ interface Propriedades {
 }
 
 /**
- * A área entre a barra de projetos e a barra de status (R-06.5): a árvore mínima e a área principal, com Editor ou Terminal
+ * A área entre a barra de projetos e a barra de status (R-06.5): a árvore de arquivos e a área principal, com Editor ou Terminal
  * ocupando a área toda, ou Dividir com o editor à esquerda, a divisória e o terminal à direita (D-074). A visão escondida
  * fica `hidden` e `inert` (nunca tem foco, R-06.13) e continua montada (o terminal escondido mantém o tamanho e só é
  * redimensionado depois de visível). Aplica as regras de largura de `layout.ts` e registra os atalhos de região e de visão.
@@ -260,6 +261,14 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     return () => cancelAnimationFrame(quadro);
   }, [pronto]);
 
+  // D-149: a memória da árvore de um projeto some quando ele sai da barra (fechado ou removido da lista).
+  const naBarra = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const agora = new Set(estado.projetos.projetos.map((p) => p.id));
+    for (const id of naBarra.current) if (!agora.has(id)) estadoDaArvore().esquecer(id);
+    naBarra.current = agora;
+  }, [estado.projetos]);
+
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
     if (projeto?.interface.visao === 'editor') trocarVisao('terminal', false);
@@ -269,7 +278,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     <>
       {arvoreNaTela && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
-          <ArvoreMinima projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)} />
+          <ArvoreDeArquivos projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)} />
         </aside>
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
