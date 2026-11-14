@@ -28,7 +28,7 @@ export const ABRA_UMA_PASTA = 'Abra uma pasta para começar';
 export const PASTA_VAZIA = 'Pasta vazia';
 export const ACESSO_NEGADO_NA_ARVORE = 'Acesso negado';
 const NUMERO_PT_BR = new Intl.NumberFormat('pt-BR');
-/** D-113 e D-138 (5): última linha da árvore mínima acima de 2.000 itens, sem ação; singular com 1 e ponto de milhar. */
+/** D-113 e D-138 (5): última linha da árvore acima de 50.000 itens por pasta (D-146 e a pergunta 4), sem ação; singular com 1 e ponto de milhar. */
 export const maisItensNaArvore = (n: number): string => `e mais ${NUMERO_PT_BR.format(n)} ${n === 1 ? 'item' : 'itens'}`;
 
 // Visões e área principal (plano 03, tarefa 12). Nomes das visões do seletor (R-06.4) e o texto de R-05.1.
@@ -98,3 +98,22 @@ export const contadorDoNome = (visiveis: number, limite: number): string => `${v
 // Projeto indisponível na área principal (plano 03, tarefa 14): as três ações de R-01.11. A mensagem é `pastaIndisponivel`.
 export const TENTAR_DE_NOVO = 'Tentar de novo';
 export const LOCALIZAR_PASTA = 'Localizar pasta';
+
+// Árvore de arquivos completa (plano 04, tarefa 4; fatia 03). `PASTA_VAZIA`, `ACESSO_NEGADO_NA_ARVORE`, `semLeitura`,
+// `maisItensNaArvore`, `REGIAO_ARVORE` e `MOSTRAR_NO_EXPLORER` continuam acima. `<motivo>` só por `motivoDe`.
+/** R-02.4 e D-153: faixa no topo da árvore quando a observação do disco falhou; o botão é `ATUALIZAR`. */
+export const ARVORE_DESATUALIZADA = 'A árvore pode estar desatualizada';
+/** R-02.4, R-02.11 e D-153: botão da faixa e último item do menu (pergunta 2: no menu do item e no do espaço vazio). */
+export const ATUALIZAR = 'Atualizar';
+/** R-02.11: itens do menu de contexto do item. */
+export const COPIAR_CAMINHO = 'Copiar caminho';
+export const COPIAR_CAMINHO_RELATIVO = 'Copiar caminho relativo';
+/** R-02.10: o que a pasta-link que aponta para fora do projeto mostra ao ser aberta. */
+export const FORA_DO_PROJETO_NA_ARVORE = 'Fora do projeto';
+/** Nome acessível dos dois menus da árvore (provisórios, decididos por Claude, como na D-130). */
+export const MENU_DO_ITEM = 'Ações do item';
+export const MENU_DA_ARVORE = 'Ações da árvore';
+/** R-02.10: a marca de link é visual; este texto vai para o leitor de tela. */
+export const MARCA_DE_LINK = 'link';
+/** R-02.12 e D-155: texto só para leitor de tela do marcador de caractere invisível; `codigo` já vem como `U+202E`. */
+export const caractereInvisivel = (codigo: string): string => `caractere ${codigo}`;
