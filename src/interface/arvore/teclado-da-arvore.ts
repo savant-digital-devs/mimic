@@ -1,5 +1,9 @@
 /** R-02.14: a navegação por teclado da árvore, pura (sem DOM). */
+import type { Linha } from './linhas';
+
 export interface LinhaNavegavel {
+  /** Só `item` ativa ou abre pelo Enter e tem menu; as linhas de estado e de "mais" só recebem o foco das setas. */
+  papel: Linha['papel'];
   nivel: number;
   expansivel: boolean;
   aberta: boolean;
@@ -33,6 +37,7 @@ export function acaoDaTecla(
   const linha = linhas[atual];
   if (linha === undefined) return null;
   const ultima = linhas.length - 1;
+  const ehItem = linha.papel === 'item';
   const focar = (indice: number): AcaoDoTeclado | null => {
     const limitado = Math.max(0, Math.min(ultima, indice));
     return limitado === atual ? null : { tipo: 'focar', indice: limitado };
@@ -60,13 +65,15 @@ export function acaoDaTecla(
       if (linha.expansivel && linha.aberta) return { tipo: 'fechar', indice: atual };
       return linha.indicePai >= 0 && linha.indicePai < linhas.length ? { tipo: 'focar', indice: linha.indicePai } : null;
     }
+    // O espaço não tem ação aqui (cai em `default`, null) em nenhuma linha.
     case 'Enter':
+      if (!ehItem) return null;
       if (!linha.expansivel) return { tipo: 'ativar', indice: atual };
       return { tipo: linha.aberta ? 'fechar' : 'abrir', indice: atual };
     case 'ContextMenu':
-      return { tipo: 'menu', indice: atual };
+      return ehItem ? { tipo: 'menu', indice: atual } : null;
     case 'F10':
-      return tecla.shift ? { tipo: 'menu', indice: atual } : null;
+      return tecla.shift && ehItem ? { tipo: 'menu', indice: atual } : null;
     default:
       return null;
   }

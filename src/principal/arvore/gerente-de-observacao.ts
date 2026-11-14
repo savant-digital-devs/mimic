@@ -61,6 +61,8 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
   let pararDeOuvir: (() => void) | null = null;
   let iniciado = false;
   let encerrado = false;
+  /** O encerramento da primeira chamada de `encerrar`: as seguintes devolvem esta mesma promessa. */
+  let encerramento: Promise<void> | null = null;
 
   const emitir = (a: Acompanhado, mudanca: MudancaNaArvore): void => {
     if (encerrado) return;
@@ -266,6 +268,25 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
     }
   };
 
+  /** Para de ouvir o serviço, cancela as assinaturas e espera as ligações em andamento. Nunca rejeita. */
+  const encerrarAgora = async (): Promise<void> => {
+    encerrado = true;
+    pararDeOuvir?.();
+    pararDeOuvir = null;
+    const cancelamentos: Promise<void>[] = [];
+    for (const a of acompanhados.values()) {
+      a.geracao++;
+      a.raiz = null;
+      a.agrupador.descartar();
+      zerarErros(a);
+      cancelamentos.push(cancelarAssinatura(a));
+    }
+    acompanhados.clear();
+    // As ligações em andamento também: uma assinatura que chega depois do encerramento é cancelada dentro de `ligarAgora`,
+    // e o processo não pode sair antes disso.
+    await Promise.allSettled([...cancelamentos, ...ligacoesEmAndamento]);
+  };
+
   return {
     iniciar() {
       if (iniciado || encerrado) return;
@@ -310,23 +331,10 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
       };
     },
 
-    async encerrar() {
-      if (encerrado) return;
-      encerrado = true;
-      pararDeOuvir?.();
-      pararDeOuvir = null;
-      const cancelamentos: Promise<void>[] = [];
-      for (const a of acompanhados.values()) {
-        a.geracao++;
-        a.raiz = null;
-        a.agrupador.descartar();
-        zerarErros(a);
-        cancelamentos.push(cancelarAssinatura(a));
-      }
-      acompanhados.clear();
-      // As ligações em andamento também: uma assinatura que chega depois do encerramento é cancelada dentro de `ligarAgora`,
-      // e o processo não pode sair antes disso.
-      await Promise.allSettled([...cancelamentos, ...ligacoesEmAndamento]);
+    encerrar() {
+      // A segunda chamada (outro ouvinte pedindo a saída de novo) espera o mesmo encerramento, não resolve na hora.
+      encerramento ??= encerrarAgora();
+      return encerramento;
     },
   };
 }

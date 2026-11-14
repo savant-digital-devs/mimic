@@ -130,6 +130,11 @@ function noRamo(pasta: string, relativo: string): boolean {
   return relativo === pasta || relativo.startsWith(pasta + '\\');
 }
 
+/** A listagem traz todos os nomes da pasta (não foi cortada pelo teto). */
+function listagemCompleta(listagem: ListagemDaPasta): boolean {
+  return listagem.total <= listagem.nomes.length;
+}
+
 async function chamar<T>(f: () => Promise<Resultado<T>>): Promise<Resultado<T>> {
   try {
     return await f();
@@ -177,9 +182,15 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
       .sort((a, b) => profundidade(a) - profundidade(b));
   }
 
-  /** Tira a pasta e as de baixo de `abertas`, `leituras` e das leituras em curso (as respostas delas serão descartadas). */
+  /**
+   * Tira a pasta e as de baixo de `abertas`, `leituras` e das leituras em curso (as respostas delas serão descartadas). Com
+   * `tambemAbertas` a pasta sumiu do disco: a seleção que estava nesse ramo também sai.
+   */
   function tirarRamo(projeto: Projeto, pasta: string, tambemAbertas: boolean): void {
-    if (tambemAbertas) projeto.abertas = new Set([...projeto.abertas].filter((r) => !noRamo(pasta, r)));
+    if (tambemAbertas) {
+      projeto.abertas = new Set([...projeto.abertas].filter((r) => !noRamo(pasta, r)));
+      if (projeto.selecionado !== null && noRamo(pasta, projeto.selecionado)) projeto.selecionado = null;
+    }
     projeto.leituras = new Map([...projeto.leituras].filter(([r]) => !noRamo(pasta, r)));
     for (const r of [...projeto.correndo.keys()]) if (noRamo(pasta, r)) projeto.correndo.delete(r);
   }
@@ -218,6 +229,7 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
       leituras.set(relativo, { tipo: 'lida', listagem: resposta.valor });
       projeto.leituras = leituras;
       conciliarFilhas(projeto, relativo, resposta.valor);
+      conciliarSelecao(projeto, relativo, resposta.valor);
       mudou(projeto);
     } else if (resposta.erro.codigo === 'NAO_ENCONTRADO' && relativo !== '') {
       // A subpasta sumiu: sai de `abertas` (com as de baixo) e a mãe é relida.
@@ -236,7 +248,8 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
 
   /**
    * Pasta aberta que sumiu da listagem da mãe: se há uma pasta com o mesmo nome sem caixa (renomeação só de caixa,
-   * CA-C.4), o caminho dela e o das de baixo são trocados em `abertas`, `leituras` e `selecionado`; senão ela sai.
+   * CA-C.4), o caminho dela e o das de baixo são trocados em `abertas`, `leituras` e `selecionado`; senão ela sai. Listagem
+   * cortada pelo teto (`total` maior que os nomes) não prova que um nome sumiu: o ausente só fica onde está.
    */
   function conciliarFilhas(projeto: Projeto, mae: string, listagem: ListagemDaPasta): void {
     const filhas = [...projeto.abertas].filter((r) => r !== '' && pai(r) === mae);
@@ -256,8 +269,18 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
       if (exatos.has(nome)) continue;
       const novo = semCaixa.get(nome.toLowerCase());
       if (novo !== undefined && !projeto.abertas.has(prefixo + novo)) renomear(projeto, filha, prefixo + novo);
-      else tirarRamo(projeto, filha, true);
+      else if (listagemCompleta(listagem)) tirarRamo(projeto, filha, true);
     }
+  }
+
+  /**
+   * O item selecionado (arquivo ou pasta) direto na mãe relida e ausente da listagem completa sumiu: a seleção sai.
+   * Listagem cortada não prova a ausência; a seleção fica.
+   */
+  function conciliarSelecao(projeto: Projeto, mae: string, listagem: ListagemDaPasta): void {
+    const selecionado = projeto.selecionado;
+    if (selecionado === null || selecionado === '' || pai(selecionado) !== mae || !listagemCompleta(listagem)) return;
+    if (!listagem.nomes.includes(ultimo(selecionado))) projeto.selecionado = null;
   }
 
   function renomear(projeto: Projeto, de: string, para: string): void {

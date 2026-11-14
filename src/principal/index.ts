@@ -82,8 +82,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // Limite de 5 s (D-140): uma escrita presa no disco não segura o Mimic aberto sem janela e com a trava de instância única.
   // A observação de disco (D-144) também encerra dentro desse limite: nenhuma assinatura nativa segura o processo na saída.
   // O gerente nasce depois (precisa do serviço); até lá, não há o que encerrar. `encerrar` é idempotente e nunca rejeita.
+  // `allSettled`: uma gravação que rejeita não faz a saída deixar de esperar o cancelamento das assinaturas.
   let encerrarObservacao: () => Promise<void> = () => Promise.resolve();
-  descarregarAoSair(app, () => Promise.all([dados.descarregar(), encerrarObservacao()]).then(() => undefined), { temPendente: () => dados.temPendente() });
+  // A falha de gravação já foi avisada pelo armazém (aoFalharGravacao) e a saída a ignora de todo jeito.
+  descarregarAoSair(app, () => Promise.allSettled([dados.descarregar(), encerrarObservacao()]).then(() => undefined), { temPendente: () => dados.temPendente() });
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   const supervisor = new Supervisor({
@@ -139,7 +141,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
         aplicarCorDaBarraDeTitulo(janela, ativo?.cor ?? null);
       },
     },
-    arvore: { servico, gerente, sistema, avisos, sonda },
+    arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -163,9 +165,18 @@ if (instanciaDona) void app.whenReady().then(async () => {
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   const janela = criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
   // O ouvinte entra logo depois de criar a janela, antes de a carga poder terminar. A partida resolve mesmo quando falha (o
-  // erro já foi para o log): o gerente só olha a visão que existir.
-  const primeiraCarga = new Promise<void>((resolver) => janela.webContents.once('did-finish-load', () => resolver()));
-  void Promise.all([projetosIniciados, primeiraCarga]).then(() => gerente.iniciar());
+  // erro já foi para o log): o gerente só olha a visão que existir. A carga que falha também libera a observação; a janela
+  // destruída antes de carregar resolve sem iniciar (`false`).
+  const primeiraCarga = new Promise<boolean>((resolver) => {
+    janela.webContents.once('did-finish-load', () => resolver(true));
+    janela.webContents.on('did-fail-load', (_evento, _codigo, _descricao, _url, quadroPrincipal) => {
+      if (quadroPrincipal) resolver(true);
+    });
+    janela.once('closed', () => resolver(false));
+  });
+  void Promise.all([projetosIniciados, primeiraCarga]).then(([, carregou]) => {
+    if (carregou && !janela.isDestroyed()) gerente.iniciar();
+  });
   // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
   // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.
   aplicarCorDaBarraDeTitulo(janela, null);
