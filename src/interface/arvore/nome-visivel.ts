@@ -30,11 +30,28 @@ function marcadorDe(c: number): ParteDoNome | null {
   return null;
 }
 
+const ZWJ = 0x200d;
+const PICTOGRAMA = /\p{Extended_Pictographic}/u;
+/** Seletor de variação ou tom de pele: fica entre o pictograma e o ZWJ numa sequência de emoji. */
+const MODIFICADOR_DE_EMOJI = /^(?:️|\p{Emoji_Modifier})$/u;
+
+/** ZWJ que junta dois pictogramas (emoji composto, como família ou profissão) faz parte do desenho e não é marcado. */
+function zwjDeEmoji(caracteres: readonly string[], indice: number): boolean {
+  const seguinte = caracteres[indice + 1];
+  if (seguinte === undefined || !PICTOGRAMA.test(seguinte)) return false;
+  let anterior = indice - 1;
+  while (anterior >= 0 && MODIFICADOR_DE_EMOJI.test(caracteres[anterior] ?? '')) anterior -= 1;
+  const antes = caracteres[anterior];
+  return antes !== undefined && PICTOGRAMA.test(antes);
+}
+
 export function partesDoNome(nome: string): ParteDoNome[] {
   const partes: ParteDoNome[] = [];
+  const caracteres = [...nome];
   let texto = '';
-  for (const caractere of nome) {
-    const marcador = marcadorDe(caractere.codePointAt(0) ?? 0);
+  for (const [indice, caractere] of caracteres.entries()) {
+    const codigo = caractere.codePointAt(0) ?? 0;
+    const marcador = codigo === ZWJ && zwjDeEmoji(caracteres, indice) ? null : marcadorDe(codigo);
     if (marcador === null) {
       texto += caractere;
       continue;
