@@ -270,4 +270,22 @@ describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () =>
     expect(eventos).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('desobservar durante uma conferência que depois dá false não avisa observacao-parou', async () => {
+    const pedido = controle.observar(SHELL);
+    controle.desobservar(SHELL, true);
+    conferencias.get(SHELL)!(false);
+    await pedido;
+    expect(eventos).toEqual([{ t: 'desobservado', pid: SHELL }]);
+    expect(criacoes).toBe(0);
+  });
+
+  it('pararTudo durante uma conferência que depois dá false não avisa nada', async () => {
+    const pedido = controle.observar(SHELL);
+    controle.pararTudo();
+    conferencias.get(SHELL)!(false);
+    await pedido;
+    expect(eventos).toEqual([]);
+    expect(controle.pedidosEmVigor).toBe(0);
+  });
 });
