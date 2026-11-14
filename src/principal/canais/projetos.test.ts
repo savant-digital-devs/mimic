@@ -1,16 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
-import { LIMITE_DA_ARVORE_MINIMA, type VisaoDosProjetos } from '../../compartilhado/projetos/visao';
+import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
-import type { EntradaDeListagem } from '../arquivos/operacoes';
 import { ListaDeAvisos } from '../projetos/avisos';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos, type ServicoParaCanais } from './projetos';
 import { criarRegistro, type AlvoDeEvento, type EventoDoIpc } from './registrar';
 
 vi.mock('../log/log', () => ({ registrar: vi.fn(), registrarErro: vi.fn() }));
 
-// Canais de projetos, árvore mínima e avisos com serviço, sistema e listagem falsos: nada aqui toca o disco. A listagem é
-// a borda (`listarNoProjeto`), trocada por uma função que devolve entradas prontas ou nunca responde.
+// Canais de projetos e avisos com serviço e sistema falsos: nada aqui toca o disco.
 
 const RAIZ = 'C:\\proj\\loja';
 const REDE = '\\\\servidor\\pasta\\loja';
@@ -91,8 +89,6 @@ function sistemaFalso(opcoes: { pasta?: string | null; explorer?: Resultado<void
   };
 }
 
-const entradas = (quantas: number): EntradaDeListagem[] => Array.from({ length: quantas }, (_, i) => ({ nome: `arquivo${i}`, tipo: 'arquivo' as const, link: 'nao' as const }));
-
 function montar(partes: Partial<DependenciasDosCanaisDeProjetos> & { servico?: ServicoParaCanais } = {}) {
   const ouvintes = new Map<string, (evento: EventoDoIpc, entrada: unknown) => unknown>();
   const enviados: Array<{ canal: string; dados: unknown }> = [];
@@ -106,16 +102,11 @@ function montar(partes: Partial<DependenciasDosCanaisDeProjetos> & { servico?: S
   const falso = servicoFalso();
   const sistema = sistemaFalso();
   const avisos = new ListaDeAvisos();
-  const listagens: Array<[string, string]> = [];
   const deps: DependenciasDosCanaisDeProjetos = {
     servico: falso.servico,
     sistema: sistema.sistema,
     avisos,
     administrador: () => Promise.resolve(false),
-    listar: (raiz, relativo) => {
-      listagens.push([raiz, relativo]);
-      return Promise.resolve(ok(entradas(3)));
-    },
     ...partes,
   };
   instalarIpcDeProjetos(registro, deps);
@@ -124,7 +115,7 @@ function montar(partes: Partial<DependenciasDosCanaisDeProjetos> & { servico?: S
     if (!ouvinte) throw new Error(`canal ${nome} não registrado`);
     return Promise.resolve(ouvinte({ sender: alvo, senderFrame: { url: 'app://bundle/index.html', parent: null } }, entrada)) as Promise<Resultado<unknown>>;
   };
-  return { chamar, enviados, avisos, listagens, falso, sistema, registro };
+  return { chamar, enviados, avisos, falso, sistema, registro };
 }
 
 describe('projetos.listar e projetos.mudou', () => {
@@ -362,133 +353,6 @@ describe('projetos.mostrarNoExplorer (R-07.4)', () => {
       expect(sistema.chamadas).toEqual([]);
       expect(avisos.listar()).toMatchObject([{ nivel: 'erro', texto: pastaIndisponivel(RAIZ, motivoDe(codigo)) }]);
     });
-  });
-});
-
-describe('arvore.listar (árvore mínima, D-113)', () => {
-  const pedido = (relativo = '') => ({ projetoId: 'p1', pastaId: 'f1', relativo });
-
-  it('lista o primeiro nível: pastas antes, depois por nome em ordem natural', async () => {
-    const listar = () =>
-      Promise.resolve(
-        ok<EntradaDeListagem[]>([
-          { nome: 'arquivo10.txt', tipo: 'arquivo', link: 'nao' },
-          { nome: 'b', tipo: 'pasta', link: 'nao' },
-          { nome: 'arquivo2.txt', tipo: 'arquivo', link: 'nao' },
-          { nome: 'Ábaco', tipo: 'pasta', link: 'nao' },
-          { nome: 'link', tipo: 'outro', link: 'nao' },
-        ]),
-      );
-    const { chamar } = montar({ listar });
-    expect(await chamar('arvore.listar', pedido())).toEqual({
-      ok: true,
-      valor: {
-        itens: [
-          { nome: 'Ábaco', tipo: 'pasta' },
-          { nome: 'b', tipo: 'pasta' },
-          { nome: 'arquivo2.txt', tipo: 'arquivo' },
-          { nome: 'arquivo10.txt', tipo: 'arquivo' },
-          { nome: 'link', tipo: 'outro' },
-        ],
-        total: 5,
-      },
-    });
-  });
-
-  it('R-02.1: `.git` (pasta ou arquivo, qualquer caixa) não aparece nem conta no total; os outros ocultos aparecem', async () => {
-    const listar = () =>
-      Promise.resolve(
-        ok<EntradaDeListagem[]>([
-          { nome: '.git', tipo: 'pasta', link: 'nao' },
-          { nome: '.GIT', tipo: 'arquivo', link: 'nao' },
-          { nome: '.gitignore', tipo: 'arquivo', link: 'nao' },
-          { nome: '.github', tipo: 'pasta', link: 'nao' },
-          { nome: '.env', tipo: 'arquivo', link: 'nao' },
-          { nome: 'x.git', tipo: 'arquivo', link: 'nao' },
-        ]),
-      );
-    const { chamar } = montar({ listar });
-    expect(await chamar('arvore.listar', pedido('sub'))).toEqual({
-      ok: true,
-      valor: {
-        itens: [
-          { nome: '.github', tipo: 'pasta' },
-          { nome: '.env', tipo: 'arquivo' },
-          { nome: '.gitignore', tipo: 'arquivo' },
-          { nome: 'x.git', tipo: 'arquivo' },
-        ],
-        total: 4,
-      },
-    });
-  });
-
-  it('pasta vazia: nenhum item e total 0', async () => {
-    const { chamar } = montar({ listar: () => Promise.resolve(ok([])) });
-    expect(await chamar('arvore.listar', pedido())).toEqual({ ok: true, valor: { itens: [], total: 0 } });
-  });
-
-  it(`2.001 itens: devolve os ${LIMITE_DA_ARVORE_MINIMA} primeiros na ordem e total 2001`, async () => {
-    expect(LIMITE_DA_ARVORE_MINIMA).toBe(2_000);
-    const { chamar } = montar({ listar: () => Promise.resolve(ok(entradas(2_001))) });
-    const resposta = (await chamar('arvore.listar', pedido())) as { ok: true; valor: { itens: EntradaDeListagem[]; total: number } };
-    expect(resposta.ok).toBe(true);
-    expect(resposta.valor.total).toBe(2_001);
-    expect(resposta.valor.itens).toHaveLength(2_000);
-    expect(resposta.valor.itens[0]).toEqual({ nome: 'arquivo0', tipo: 'arquivo' });
-    expect(resposta.valor.itens[1]).toEqual({ nome: 'arquivo1', tipo: 'arquivo' });
-    expect(resposta.valor.itens[2]).toEqual({ nome: 'arquivo2', tipo: 'arquivo' });
-    // Em ordem natural, o último que cabe é arquivo1999 e o que fica de fora é arquivo2000.
-    expect(resposta.valor.itens.at(-1)).toEqual({ nome: 'arquivo1999', tipo: 'arquivo' });
-  });
-
-  it('relativo "..\\x" devolve ENTRADA_INVALIDA sem tocar o disco nem perguntar a raiz', async () => {
-    const { chamar, listagens, falso } = montar();
-    expect(await chamar('arvore.listar', pedido('..\\x'))).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
-    expect(await chamar('arvore.listar', pedido('C:\\Windows'))).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
-    expect(listagens).toEqual([]);
-    expect(falso.chamadas.filter(([nome]) => nome === 'raizDe')).toEqual([]);
-  });
-
-  it('projeto desconhecido, pasta desconhecida ou projeto indisponível: NAO_ENCONTRADO sem tocar o disco', async () => {
-    const { chamar, listagens } = montar();
-    for (const entrada of [{ ...pedido(), projetoId: 'outro' }, { ...pedido(), pastaId: 'outra' }]) {
-      expect(await chamar('arvore.listar', entrada)).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
-    }
-    const indisponivel = montar({ servico: servicoFalso({ raiz: null }).servico });
-    expect(await indisponivel.chamar('arvore.listar', pedido())).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
-    expect(listagens).toEqual([]);
-    expect(indisponivel.listagens).toEqual([]);
-  });
-
-  it('a listagem recebe a raiz real do serviço e o relativo normalizado', async () => {
-    const { chamar, listagens } = montar();
-    await chamar('arvore.listar', pedido('src/./lib'));
-    expect(listagens).toEqual([[RAIZ, 'src\\lib']]);
-  });
-
-  it('listagem que não responde no prazo: TEMPO_ESGOTADO e o projeto fica indisponível (D-105)', async () => {
-    const falso = servicoFalso();
-    const { chamar } = montar({ servico: falso.servico, listar: () => new Promise(() => undefined), prazoMs: 20 });
-    expect(await chamar('arvore.listar', pedido())).toMatchObject({ ok: false, erro: { codigo: 'TEMPO_ESGOTADO' } });
-    expect(falso.chamadas).toContainEqual(['marcarIndisponivel', 'p1', 'TEMPO_ESGOTADO']);
-  });
-
-  it('NAO_ENCONTRADO na raiz marca o projeto indisponível; numa subpasta, não', async () => {
-    const falso = servicoFalso();
-    const { chamar } = montar({ servico: falso.servico, listar: () => Promise.resolve(falha('NAO_ENCONTRADO')) });
-    expect(await chamar('arvore.listar', pedido('sumiu'))).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
-    expect(falso.chamadas.filter(([nome]) => nome === 'marcarIndisponivel')).toEqual([]);
-    expect(await chamar('arvore.listar', pedido(''))).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
-    expect(falso.chamadas).toContainEqual(['marcarIndisponivel', 'p1', 'NAO_ENCONTRADO']);
-  });
-
-  it('ACESSO_NEGADO e FORA_DO_PROJETO voltam como estão, sem mudar o estado do projeto', async () => {
-    for (const codigo of ['ACESSO_NEGADO', 'FORA_DO_PROJETO'] as const) {
-      const falso = servicoFalso();
-      const { chamar } = montar({ servico: falso.servico, listar: () => Promise.resolve(falha(codigo)) });
-      expect(await chamar('arvore.listar', pedido())).toMatchObject({ ok: false, erro: { codigo } });
-      expect(falso.chamadas.filter(([nome]) => nome === 'marcarIndisponivel')).toEqual([]);
-    }
   });
 });
 

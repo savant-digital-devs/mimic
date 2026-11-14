@@ -341,7 +341,11 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
       pedirMenuDoItem(linha, li);
       return;
     }
-    setPedido({ alvo: { tipo: 'vazio' }, ancora: evento.currentTarget, ponto: { x: evento.clientX, y: evento.clientY } });
+    // A âncora recebe o foco ao fechar: a linha com foco móvel (sempre desenhada, mesmo fora da janela); sem linhas, a
+    // própria lista, que então tem `tabindex="0"`. Nunca o corpo da página.
+    const lista = evento.currentTarget;
+    const daLinha = indiceAtual < 0 ? null : lista.querySelector<HTMLElement>(`[data-linha="${indiceAtual}"]`);
+    setPedido({ alvo: { tipo: 'vazio' }, ancora: daLinha ?? lista, ponto: { x: evento.clientX, y: evento.clientY } });
   };
 
   const aoPassar = (evento: MouseEvent<HTMLUListElement>) => {

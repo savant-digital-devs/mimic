@@ -3,22 +3,9 @@
 // artefato de teste há uma comporta: a ponte de teste segura as respostas de leitura de pasta (`segurarArvore`) para o
 // teste ver o estado "carregando" (R-06.10) e as solta depois (`liberarArvore`). No build de uso diário a comporta some com
 // `__MIMIC_TESTE__`.
-//
-// `listarPrimeiroNivel` (canal antigo `arvore.listar`) só serve à árvore mínima e sai com ela na tarefa 11 do plano 04.
 import type { ApiMimic } from '../../compartilhado/canais';
-import type { Resultado } from '../../compartilhado/erros';
 import { criarEstadoDaArvore, type EstadoDaArvore } from './estado-da-arvore';
 import type { PortaDaArvore } from './porta-da-arvore';
-
-export interface ItemDaArvore {
-  nome: string;
-  tipo: 'arquivo' | 'pasta' | 'outro';
-}
-
-export interface ListagemDaArvore {
-  itens: ItemDaArvore[];
-  total: number;
-}
 
 let segurando = false;
 const esperando: Array<() => void> = [];
@@ -37,11 +24,6 @@ export const comportaDaArvore = {
 async function passarPelaComporta<T>(resposta: T): Promise<T> {
   if (__MIMIC_TESTE__ && segurando) await new Promise<void>((soltar) => esperando.push(soltar));
   return resposta;
-}
-
-/** O primeiro nível da pasta do projeto (árvore mínima, canal antigo). */
-export async function listarPrimeiroNivel(projetoId: string, pastaId: string): Promise<Resultado<ListagemDaArvore>> {
-  return passarPelaComporta(await window.mimic.arvore.listar({ projetoId, pastaId, relativo: '' }));
 }
 
 /** A porta do estado da árvore sobre a ponte do preload: cada método chama a função fixa do canal (nunca pelo nome). */

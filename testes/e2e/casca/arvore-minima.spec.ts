@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { LIMITE_DA_ARVORE_MINIMA } from '../../../src/compartilhado/projetos/visao';
 import { ACESSO_NEGADO_NA_ARVORE, maisItensNaArvore, PASTA_VAZIA } from '../../../src/compartilhado/textos';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
@@ -11,6 +10,10 @@ import { abrirComDados, arvore, regiaoComFoco } from '../../apoio/visoes';
 
 // Plano 03, tarefa 12, passo 4 (I20, D-113, D-125). A árvore mínima lista o primeiro nível da pasta do projeto ativo por
 // `arvore.listar`: pastas antes, até 2.000 itens com "e mais <n> itens", e os estados vazia, acesso negado e carregando.
+
+// Dívida (plano 04, tarefa 11): a árvore mínima e `arvore.listar` saíram; este teste será reescrito sobre a árvore completa.
+// Até lá, só compila: o teto antigo fica aqui e a listagem vem de `arvore.listarPasta`.
+const LIMITE_DA_ARVORE_MINIMA = 2_000;
 
 const ICACLS = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe');
 const WHOAMI = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe');
@@ -45,11 +48,11 @@ test('o nome do projeto no topo e o primeiro nível, pastas antes; setas, Home e
     // A ordem é a do principal (D-125): pastas antes, depois o Collator pt-BR numérico; `.git` não aparece.
     const resposta = (await janela.evaluate(() => window.mimic.projetos.listar({}))) as { valor: { projetos: Array<{ id: string; pastaId: string }> } };
     const { id, pastaId } = resposta.valor.projetos[0]!;
-    const listados = (await janela.evaluate((e) => window.mimic.arvore.listar(e), { projetoId: id, pastaId, relativo: '' })) as { valor: { itens: Array<{ nome: string; tipo: string }> } };
-    await expect(itens(janela)).toHaveText(listados.valor.itens.map((i) => i.nome));
-    const tipos = listados.valor.itens.map((i) => i.tipo);
+    const listados = (await janela.evaluate((e) => window.mimic.arvore.listarPasta(e), { projetoId: id, pastaId, relativo: '' })) as { valor: { nomes: string[]; tipos: string[] } };
+    await expect(itens(janela)).toHaveText(listados.valor.nomes);
+    const tipos = listados.valor.tipos;
     expect(tipos.lastIndexOf('pasta')).toBeLessThan(tipos.indexOf('arquivo'));
-    expect(listados.valor.itens.map((i) => i.nome)).not.toContain('.git');
+    expect(listados.valor.nomes).not.toContain('.git');
 
     // Foco móvel: um item só na tabulação; setas andam, Home e End vão às pontas; nenhuma pasta abre (não há grupo).
     await janela.keyboard.press('Control+Shift+KeyE');

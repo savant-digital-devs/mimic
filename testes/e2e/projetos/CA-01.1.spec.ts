@@ -2,17 +2,21 @@ import { readdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { iniciais } from '../../../src/compartilhado/projetos/regras';
-import { ordenarECortar } from '../../../src/principal/canais/projetos';
+import { montarListagem } from '../../../src/principal/arvore/listagem';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
 import { abrirDaTelaInicial, abrirPelaInterface, arvore, focoDentroDe, itensDaArvore, projetosDaBarra, telaInicial } from '../../apoio/projetos-na-interface';
 
 // Plano 03, tarefa 14 (F-01, R-06.9): abrir a primeira pasta pela tela inicial, ponta a ponta.
 
-/** O primeiro nível da pasta, lido do disco e ordenado pela mesma regra do principal (`ordenarECortar`). */
+/** O primeiro nível da pasta, lido do disco e ordenado pela mesma regra do principal (`montarListagem`). */
 function primeiroNivel(pasta: string): string[] {
-  const entradas = readdirSync(pasta, { withFileTypes: true }).map((e) => ({ nome: e.name, tipo: e.isDirectory() ? ('pasta' as const) : e.isFile() ? ('arquivo' as const) : ('outro' as const) }));
-  return ordenarECortar(entradas).itens.map((e) => e.nome);
+  const entradas = readdirSync(pasta, { withFileTypes: true }).map((e) => ({
+    nome: e.name,
+    tipo: e.isDirectory() ? ('pasta' as const) : e.isFile() ? ('arquivo' as const) : ('outro' as const),
+    link: 'nao' as const,
+  }));
+  return montarListagem(entradas).nomes;
 }
 
 test('CA-01.1: sem projeto, a pasta escolhida em "Abrir projeto" aparece na barra como ativa e a árvore mostra o primeiro nível com o foco', async () => {

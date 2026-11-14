@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
-import { estadoDaArvore } from '../arvore/fonte-da-arvore';
+import { MenuDaArvore } from '../arvore/MenuDaArvore';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -261,14 +261,6 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     return () => cancelAnimationFrame(quadro);
   }, [pronto]);
 
-  // D-149: a memória da árvore de um projeto some quando ele sai da barra (fechado ou removido da lista).
-  const naBarra = useRef<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    const agora = new Set(estado.projetos.projetos.map((p) => p.id));
-    for (const id of naBarra.current) if (!agora.has(id)) estadoDaArvore().esquecer(id);
-    naBarra.current = agora;
-  }, [estado.projetos]);
-
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
     if (projeto?.interface.visao === 'editor') trocarVisao('terminal', false);
@@ -278,7 +270,12 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     <>
       {arvoreNaTela && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
-          <ArvoreDeArquivos projeto={ativo} lembrado={memoria?.porRegiao.arvore ?? null} aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)} />
+          <ArvoreDeArquivos
+            projeto={ativo}
+            lembrado={memoria?.porRegiao.arvore ?? null}
+            aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)}
+            menu={(pedido, fechar) => <MenuDaArvore projeto={ativo} pedido={pedido} aoFechar={fechar} />}
+          />
         </aside>
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>

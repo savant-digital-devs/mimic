@@ -1,10 +1,8 @@
-// Canais de projetos, da árvore mínima, dos avisos e de `app.estado` (plano 03, tarefa 8), sobre o `ServicoDeProjetos`.
-// A interface só manda ids e caminho relativo (D-050): a pasta para abrir ou localizar vem do seletor que o principal abre
-// (`Sistema.escolherPasta`), e a raiz para listar ou mostrar no Explorer vem de `servico.raizDe`, só de projeto aberto e
-// disponível. Toda leitura de pasta de projeto passa por `comPrazo` (D-105): tempo esgotado deixa o projeto indisponível.
+// Canais de projetos, dos avisos e de `app.estado` (plano 03, tarefa 8), sobre o `ServicoDeProjetos`. A interface só manda
+// ids (D-050): a pasta para abrir ou localizar vem do seletor que o principal abre (`Sistema.escolherPasta`), e a raiz para
+// mostrar no Explorer vem de `servico.raizDe`, só de projeto aberto e disponível. A árvore tem canais próprios (`arvore.ts`).
 import {
   appEstado,
-  arvoreListar,
   avisosDispensar,
   avisosListar,
   avisosNovo,
@@ -22,11 +20,8 @@ import {
   projetosTentarDeNovo,
 } from '../../compartilhado/canais-projetos';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
-import { LIMITE_DA_ARVORE_MINIMA, type VisaoDosProjetos } from '../../compartilhado/projetos/visao';
+import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
-import { validarRelativo } from '../arquivos/confinar';
-import { listarNoProjeto, type EntradaDeListagem } from '../arquivos/operacoes';
-import { comPrazo, PRAZO_PADRAO_MS } from '../arquivos/prazo';
 import type { ListaDeAvisos } from '../projetos/avisos';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Sistema } from '../sistema/sistema';
@@ -57,29 +52,8 @@ export interface DependenciasDosCanaisDeProjetos {
   avisos: Pick<ListaDeAvisos, 'acrescentar' | 'listar' | 'dispensar' | 'aoNovo'>;
   /** RG-5: detecção feita uma vez na partida; o canal espera por ela. */
   administrador(): Promise<boolean>;
-  /** A listagem confinada à pasta do projeto (padrão: `listarNoProjeto`). Os testes trocam a borda. */
-  listar?: (raizReal: string, relativo: string) => Promise<Resultado<EntradaDeListagem[]>>;
-  /** Prazo da leitura da árvore (padrão: 2 s, D-105). */
-  prazoMs?: number;
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
-}
-
-/** Ordem da árvore mínima: pastas antes, depois por nome (pt-BR, números em ordem natural). */
-const COLACAO = new Intl.Collator('pt-BR', { numeric: true });
-const PESO: Record<EntradaDeListagem['tipo'], number> = { pasta: 0, arquivo: 1, outro: 1 };
-
-/** R-02.1: `.git` (pasta ou arquivo, em qualquer nível) não aparece; no Windows o nome não diferencia maiúsculas. */
-const escondido = (nome: string): boolean => nome.toLowerCase() === '.git';
-
-/** Ordena, tira o que a árvore não mostra (R-02.1) e corta no limite; `total` conta o que seria mostrado. */
-export function ordenarECortar(
-  entradas: readonly Pick<EntradaDeListagem, 'nome' | 'tipo'>[],
-  limite: number = LIMITE_DA_ARVORE_MINIMA,
-): { itens: Pick<EntradaDeListagem, 'nome' | 'tipo'>[]; total: number } {
-  const visiveis = entradas.filter((e) => !escondido(e.nome));
-  const ordenadas = visiveis.sort((a, b) => PESO[a.tipo] - PESO[b.tipo] || COLACAO.compare(a.nome, b.nome));
-  return { itens: ordenadas.slice(0, limite).map(({ nome, tipo }) => ({ nome, tipo })), total: visiveis.length };
 }
 
 const nulo = (resultado: Resultado<unknown>): Resultado<null> => (resultado.ok ? ok(null) : resultado);
@@ -89,8 +63,6 @@ const deRede = (caminho: string): boolean => /^[\\/]{2}/.test(caminho);
 
 export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosCanaisDeProjetos): void {
   const { servico, sistema, avisos } = deps;
-  const listar = deps.listar ?? ((raiz: string, relativo: string) => listarNoProjeto(raiz, relativo));
-  const prazoMs = deps.prazoMs ?? PRAZO_PADRAO_MS;
 
   const mudou = registro.emissor(projetosMudou);
   servico.aoMudar((visao) => {
@@ -167,22 +139,6 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   registro.registrarCanal(projetosRenomear, async ({ projetoId, nome }) => nulo(await servico.renomear(projetoId, nome)));
   registro.registrarCanal(projetosMudarCor, async ({ projetoId, cor }) => nulo(await servico.mudarCor(projetoId, cor)));
   registro.registrarCanal(projetosGuardarInterface, async ({ projetoId, ...parcial }) => nulo(await servico.guardarInterface(projetoId, parcial)));
-
-  registro.registrarCanal(arvoreListar, async ({ projetoId, pastaId, relativo }) => {
-    // O texto do relativo é validado antes de tudo: nada inválido chega a perguntar a raiz nem ao disco.
-    const valido = validarRelativo(relativo);
-    if (!valido.ok) return valido;
-    const raiz = servico.raizDe(projetoId, pastaId);
-    if (raiz === null) return falha('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
-    const lido = await comPrazo(() => listar(raiz, valido.valor), prazoMs);
-    if (!lido.ok) {
-      const { codigo } = lido.erro;
-      // D-105: tempo esgotado em qualquer leitura; "não encontrado" só quando é a própria raiz que sumiu (D-125).
-      if (codigo === 'TEMPO_ESGOTADO' || (codigo === 'NAO_ENCONTRADO' && valido.valor === '')) await servico.marcarIndisponivel(projetoId, codigo);
-      return lido;
-    }
-    return ok(ordenarECortar(lido.valor));
-  });
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));
   registro.registrarCanal(avisosDispensar, ({ id }) => {

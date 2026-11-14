@@ -91,7 +91,7 @@ test('"Remover da lista" na área do indisponível ativo ativa o seguinte, e o f
     const { janela } = aberto;
     // A pasta de Loja (o ativo) some com o Mimic aberto; "não encontrado" na raiz pela árvore o marca indisponível (D-125).
     rmSync(aberto.pastas[0]!, { recursive: true, force: true });
-    await janela.evaluate(() => window.mimic.arvore.listar({ projetoId: 'p1', pastaId: 'p1-pasta', relativo: '' }));
+    await janela.evaluate(() => window.mimic.arvore.listarPasta({ projetoId: 'p1', pastaId: 'p1-pasta', relativo: '' }));
     await expect(areaDoIndisponivel(janela)).toBeVisible();
 
     await botaoDoIndisponivel(janela, 'remover').click();
@@ -110,7 +110,7 @@ test('o projeto ativo que fica indisponível com o foco na árvore leva o foco a
     await itensDaArvore(janela).first().click();
     await expect.poll(() => regiaoComFoco(janela)).toBe('arvore');
     rmSync(aberto.pastas[0]!, { recursive: true, force: true });
-    await janela.evaluate(() => window.mimic.arvore.listar({ projetoId: 'p1', pastaId: 'p1-pasta', relativo: '' }));
+    await janela.evaluate(() => window.mimic.arvore.listarPasta({ projetoId: 'p1', pastaId: 'p1-pasta', relativo: '' }));
     await expect(areaDoIndisponivel(janela)).toBeVisible();
     await expect(botaoDoIndisponivel(janela, 'tentar')).toBeFocused();
   } finally {

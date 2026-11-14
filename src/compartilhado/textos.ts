@@ -117,3 +117,10 @@ export const MENU_DA_ARVORE = 'Ações da árvore';
 export const MARCA_DE_LINK = 'link';
 /** R-02.12 e D-155: texto só para leitor de tela do marcador de caractere invisível; `codigo` já vem como `U+202E`. */
 export const caractereInvisivel = (codigo: string): string => `caractere ${codigo}`;
+/**
+ * Falhas das ações do menu da árvore (plano 04, tarefa 11; provisórios, decididos por Claude, como na D-130): o principal
+ * publica as duas primeiras quando recusa; a interface usa as três quando o canal rejeita. Sem caminho no texto.
+ */
+export const falhaAoCopiarCaminho = (motivo: string): string => `Não foi possível copiar o caminho: ${motivo}`;
+export const falhaAoAtualizarArvore = (motivo: string): string => `Não foi possível atualizar a árvore: ${motivo}`;
+export const falhaAoMostrarNoExplorer = (motivo: string): string => `Não foi possível mostrar no Explorer: ${motivo}`;

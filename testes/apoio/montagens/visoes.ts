@@ -65,7 +65,7 @@ registrarEstado(2, 'arvore-vazia', async (janela) => {
   await janela.getByRole('complementary', { name: 'Árvore de arquivos' }).getByText('Pasta vazia', { exact: true }).waitFor();
 });
 
-/** A resposta de `arvore.listar` fica segura na interface: o indicador aparece depois de 200 ms e fica. */
+/** A resposta de `arvore.listarPasta` fica segura na interface: o indicador aparece depois de 200 ms e fica. */
 registrarEstado(2, 'arvore-carregando', async (janela) => {
   const projeto = await criarProjeto('basico');
   pastas.add(projeto.pasta);
