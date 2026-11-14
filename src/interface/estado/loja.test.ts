@@ -98,6 +98,32 @@ describe('loja da interface', () => {
     expect(falsa.fonte.dispensarAviso).not.toHaveBeenCalled();
   });
 
+  it('avisarErro (canal que rejeitou) põe um erro local no fim, que não sai sozinho, tem id próprio e se dispensa sem o principal', async () => {
+    const falsa = fonteFalsa({ avisos: [{ id: 'v1', nivel: 'erro', texto: 'do principal' }] });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    const ouvinte = vi.fn();
+    loja.assinar(ouvinte);
+    loja.avisarErro('Não foi possível copiar o caminho: x');
+    loja.avisarErro('Não foi possível copiar o caminho: x');
+    expect(ouvinte).toHaveBeenCalledTimes(2);
+    const avisos = loja.obter().avisos;
+    expect(avisos.map((a) => [a.nivel, a.texto])).toEqual([
+      ['erro', 'do principal'],
+      ['erro', 'Não foi possível copiar o caminho: x'],
+      ['erro', 'Não foi possível copiar o caminho: x'],
+    ]);
+    // Cada chamada é um aviso, com id que não colide com os do principal.
+    const [, primeiro, segundo] = avisos;
+    expect(primeiro!.id).not.toBe(segundo!.id);
+    expect(primeiro!.id).toMatch(/^interface:/);
+    vi.advanceTimersByTime(60_000);
+    expect(loja.obter().avisos).toHaveLength(3);
+    await loja.dispensarAviso(primeiro!.id);
+    expect(loja.obter().avisos.map((a) => a.id)).toEqual(['v1', segundo!.id]);
+    expect(falsa.fonte.dispensarAviso).not.toHaveBeenCalled();
+  });
+
   it('projetos.mudou substitui a visão inteira', async () => {
     const falsa = fonteFalsa({ visao: { projetos: [projeto('a'), projeto('b')], ativoId: 'a' } });
     const loja = criarLoja(falsa.fonte);
