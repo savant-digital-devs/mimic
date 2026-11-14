@@ -87,6 +87,19 @@ export async function linhasDaArvoreInteira(janela: Page): Promise<LinhaLida[]> 
   }, ALTURA_DA_LINHA);
 }
 
+/**
+ * Rola a lista até a linha do relativo ficar desenhada e à vista (a virtualização só desenha a janela visível) e devolve o
+ * locator dela. Lança se a linha não existe na árvore inteira.
+ */
+export async function mostrarLinha(janela: Page, relativo: string): Promise<Locator> {
+  const indice = (await linhasDaArvoreInteira(janela)).findIndex((l) => l.chave === relativo);
+  if (indice < 0) throw new Error(`a linha ${relativo} não está na árvore`);
+  await rolarPara(janela, Math.max(0, (indice - 2) * ALTURA_DA_LINHA));
+  const linha = linhaDoRelativo(janela, relativo);
+  await expect(linha).toBeInViewport();
+  return linha;
+}
+
 /** O projeto ativo pelo principal: id, pasta e caminho de exibição. */
 export async function projetoAtivo(janela: Page): Promise<{ projetoId: string; pastaId: string; caminho: string }> {
   const resposta = (await janela.evaluate(() => window.mimic.projetos.listar({}))) as {
