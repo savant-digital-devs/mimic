@@ -1,0 +1,128 @@
+// Observador de disco (D-052, D-144): o único lugar que carrega o `@parcel/watcher`, por `createRequire` (como o teste de
+// fumaça dos nativos), atrás de uma interface própria. Uma assinatura recursiva por raiz, ignorando `.git` em qualquer nível.
+// A assinatura passa pelo prazo de 2 s (D-105): a que chega depois é cancelada na hora. Nada aqui lança para fora: falha vira
+// `Resultado` ou `aoErro`, e o log leva só códigos, nunca caminho nem nome.
+import { createRequire } from 'node:module';
+import type { AsyncSubscription, Event as EventoDoWatcher, Options, SubscribeCallback } from '@parcel/watcher';
+import { falha, ok, type Resultado } from '../../compartilhado/erros';
+import { registrarErro } from '../log/log';
+import { comPrazo, PRAZO_PADRAO_MS } from './prazo';
+
+export interface EventoDeDisco {
+  caminho: string;
+  tipo: 'criado' | 'alterado' | 'removido';
+}
+
+export interface Assinatura {
+  cancelar(): Promise<void>;
+}
+
+export interface Observador {
+  assinar(raiz: string, aoEventos: (eventos: readonly EventoDeDisco[]) => void, aoErro: (erro: unknown) => void): Promise<Resultado<Assinatura>>;
+}
+
+interface ModuloDoWatcher {
+  subscribe(dir: string, fn: SubscribeCallback, opts?: Options): Promise<AsyncSubscription>;
+}
+
+const IGNORAR: Options['ignore'] = ['.git', '**/.git', '**/.git/**'];
+
+const TIPOS: Record<EventoDoWatcher['type'], EventoDeDisco['tipo']> = { create: 'criado', update: 'alterado', delete: 'removido' };
+
+const carregar = createRequire(__filename);
+let modulo: ModuloDoWatcher | undefined;
+
+/** Carrega o módulo nativo na primeira assinatura (não na partida, RG-3). Falha → `undefined`, registrada uma vez por tentativa. */
+function watcher(): ModuloDoWatcher | undefined {
+  if (modulo) return modulo;
+  try {
+    const carregado = carregar('@parcel/watcher') as Partial<ModuloDoWatcher>;
+    if (typeof carregado.subscribe !== 'function') throw new Error('a interface do @parcel/watcher não é a esperada');
+    modulo = carregado as ModuloDoWatcher;
+    return modulo;
+  } catch (erro) {
+    registrarErro('arquivos', 'arquivos.observador_carregar', erro);
+    return undefined;
+  }
+}
+
+/** Desfaz uma assinatura nativa sem lançar e sem esperar mais que o prazo; o erro só vai ao log. */
+async function desfazer(assinatura: AsyncSubscription): Promise<void> {
+  try {
+    const resultado = await comPrazo(async () => {
+      await assinatura.unsubscribe();
+      return ok(undefined);
+    }, PRAZO_PADRAO_MS);
+    if (!resultado.ok) registrarErro('arquivos', 'arquivos.observador_cancelar', new Error(resultado.erro.codigo));
+  } catch (erro) {
+    registrarErro('arquivos', 'arquivos.observador_cancelar', erro);
+  }
+}
+
+/** Chama o ouvinte de quem assinou sem deixar exceção voltar à linha nativa (viraria exceção solta no principal). */
+function chamarSemLancar(fn: () => void): void {
+  try {
+    fn();
+  } catch (erro) {
+    registrarErro('arquivos', 'arquivos.observador_ouvinte', erro);
+  }
+}
+
+export function criarObservador(): Observador {
+  return {
+    async assinar(raiz, aoEventos, aoErro) {
+      const w = watcher();
+      if (!w) return falha('INESPERADO');
+      // Só a assinatura viva repassa eventos: antes de devolvida (prazo estourado) e depois de cancelada, o callback cala.
+      let viva = false;
+      const callback: SubscribeCallback = (erro, eventos) => {
+        if (!viva) return;
+        if (erro) {
+          chamarSemLancar(() => aoErro(erro));
+          return;
+        }
+        if (eventos.length === 0) return;
+        const traduzidos = eventos.map((e): EventoDeDisco => ({ caminho: e.path, tipo: TIPOS[e.type] ?? 'alterado' }));
+        chamarSemLancar(() => aoEventos(traduzidos));
+      };
+      let resultado: Resultado<AsyncSubscription>;
+      try {
+        resultado = await comPrazo(async (sinal) => {
+          const nativa = await w.subscribe(raiz, callback, { ignore: IGNORAR });
+          if (sinal.aborted) {
+            // Chegou depois do prazo: quem esperava já recebeu TEMPO_ESGOTADO; não pode sobrar assinatura.
+            await desfazer(nativa);
+            return falha('TEMPO_ESGOTADO');
+          }
+          return ok(nativa);
+        }, PRAZO_PADRAO_MS);
+      } catch (erro) {
+        registrarErro('arquivos', 'arquivos.observador_assinar', erro);
+        return falha('INESPERADO');
+      }
+      if (!resultado.ok) return resultado;
+      const nativa = resultado.valor;
+      viva = true;
+      return ok({
+        async cancelar() {
+          if (!viva) return;
+          viva = false;
+          await desfazer(nativa);
+        },
+      });
+    },
+  };
+}
+
+/**
+ * O observador do artefato. No de teste, `MIMIC_TESTE_OBSERVADOR` troca pelo substituto: `falha` (assinar devolve INESPERADO) ou
+ * `mudo` (assina e nunca emite); valor desconhecido é ignorado. Fora do artefato de teste o nome da variável nem existe (D-128 (3)).
+ */
+export function observadorDoArtefato(): Observador {
+  if (__MIMIC_TESTE__) {
+    const pedido = process.env.MIMIC_TESTE_OBSERVADOR;
+    if (pedido === 'falha') return { assinar: () => Promise.resolve(falha('INESPERADO')) };
+    if (pedido === 'mudo') return { assinar: () => Promise.resolve(ok({ cancelar: () => Promise.resolve() })) };
+  }
+  return criarObservador();
+}
