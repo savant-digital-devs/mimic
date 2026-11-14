@@ -14,6 +14,7 @@ import {
   projetosNoDisco,
   type AbertoComProjetos,
 } from '../../apoio/configuracoes-do-projeto';
+import { arvore, imagensEstranhas } from '../../apoio/projetos-na-interface';
 
 // Matriz de formulários da fatia 02 (00-indice.md, "Fechamento de cada fatia", item 3; auditoria I21): o único formulário da
 // fatia é o nome de exibição das configurações do projeto (R-07.3, D-109). Um teste por linha, cada um no manifesto
@@ -172,7 +173,12 @@ test('CA-07.3: matriz de formulários — HTML: gravado e mostrado como texto, s
     await aberto.janela.keyboard.press('Tab');
     await esperarNome(aberto, html);
     await expect(iconesDaBarra(aberto.janela).nth(0)).toHaveText('IM');
-    await expect(aberto.janela.locator('img:not(.barra-de-titulo__icone):not(.tela-inicial__icone)')).toHaveCount(0);
+    // Nenhuma imagem nasceu do nome: só as do próprio Mimic (os ícones da barra de título e os de arquivo da árvore), nenhuma
+    // com `src=x` nem `onerror`; a árvore mostra o nome no rótulo do topo como texto.
+    await expect(arvore(aberto.janela).locator('.arvore__rotulo')).toHaveText(html);
+    await expect(arvore(aberto.janela).locator('.arvore__rotulo *')).toHaveCount(0);
+    await expect(aberto.janela.locator('img[src="x"], img[onerror]')).toHaveCount(0);
+    expect(await imagensEstranhas(aberto.janela)).toEqual([]);
     expect(dialogos).toBe(0);
     expect(aberto.mimic.violacoesDePolitica()).toEqual([]);
   } finally {
