@@ -32,6 +32,16 @@
     { "nome": "terminal: executando", "fatia": 5, "grupo": "terminal" },
     { "nome": "terminal: parado", "fatia": 5, "grupo": "terminal" },
     { "nome": "terminal: encerrado", "fatia": 5, "grupo": "terminal" },
-    { "nome": "terminal: falha ao iniciar", "fatia": 5, "grupo": "terminal" }
+    { "nome": "terminal: falha ao iniciar", "fatia": 5, "grupo": "terminal" },
+    { "nome": "arvore-pasta-aberta", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-pasta-lendo", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-pasta-vazia", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-acesso-negado", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-fora-do-projeto", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-mais-itens", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-desatualizada", "fatia": 3, "grupo": "projeto" },
+    { "nome": "arvore-menu-item", "fatia": 3, "grupo": "dialogo" },
+    { "nome": "arvore-menu-vazio", "fatia": 3, "grupo": "dialogo" },
+    { "nome": "arvore-nome-cortado", "fatia": 3, "grupo": "projeto" }
   ]
 }
