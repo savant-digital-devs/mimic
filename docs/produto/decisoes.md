@@ -1429,3 +1429,106 @@ Alternativas descartadas: C4 com testes completos → custo de 80% a 130% de uma
 Consequências: o repositório da Savant fica parado em `c47deff` até a dívida do C2 ser paga; uma perda da máquina antes disso perde o C2 e o C4. A dívida de testes cresce com o C4. O gancho de pré-commit continua rodando.
 Custo de reverter: baixo — executar o checkpoint de testes e dar o push.
 Status: vigente
+
+## D-144 — Observação de disco no principal, por pastas sujas
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: `@parcel/watcher` no processo principal, uma assinatura recursiva por projeto **disponível** em disco local ou removível, ignorando `.git` em qualquer nível. Cada evento vira "a pasta-mãe deste caminho mudou"; o principal junta as pastas numa janela de 150 ms contada do primeiro evento (no máximo 300 ms com eventos chegando sem parar, D-052) e emite `arvore.mudou` com até 256 pastas; acima disso, "todas". A interface relista só as que estão abertas nela. Assinar começa depois de `servico.iniciar()` e da primeira carga da interface (`did-finish-load`), para não disputar a partida (RG-3), e acompanha `servico.aoMudar` (sobe ao ficar disponível, cai ao fechar ou ficar indisponível).
+Emenda: Emenda da auditoria e da execução: emenda a D-052 (assinatura recursiva por projeto em vez de uma por pasta aberta). Toda vez que a assinatura passa a ativa, o principal emite "todas". O filtro de escondidos age sobre o caminho do evento. Evento da própria raiz vira a raiz como pasta suja.
+Alternativas descartadas: processo utilitário só para o observador → isola a rede, mas custa um V8 a mais (cerca de 40 MB) e a rede já sai do observador pela D-145; `fs.watch` recursivo → é a reserva da D-052, sem sinal explícito de estouro; varredura periódica em disco local → não cumpre 2 s sem gastar CPU o tempo todo; principal guardar a lista de pastas abertas de cada interface → mais um canal e mais estado para economizar só o filtro que a interface já faz.
+Status: vigente
+
+## D-145 — Pasta em rede: consulta em vez de observador
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Projeto cuja raiz é de rede (chave UNC, ou letra que `tipoDeUnidade` dá como `rede`) não recebe assinatura nativa; a observação fica no estado `consulta` e a interface relista as pastas abertas desse projeto a cada 5 s, uma por vez, no máximo 32 por rodada (as mais rasas primeiro), cada leitura com o prazo de 2 s do principal. Sem faixa: o aviso "Pasta em rede ou removível: a atualização automática pode falhar" já sai ao abrir.
+Alternativas descartadas: o `@parcel/watcher` também em rede → a assinatura numa unidade caída prende uma linha do threadpool (D-105, D-106) e o `ReadDirectoryChangesW` em SMB falha em silêncio; nenhuma atualização em rede → R-02.4 não distingue rede.
+Status: vigente
+
+## D-146 — Listagem inteira numa resposta compacta; virtualização na interface
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: `arvore.listarPasta` devolve a pasta toda, já filtrada e ordenada, como listas paralelas (`nomes`, `tipos`, `links`) até 100.000 itens; acima disso os 100.000 primeiros e `total`, e a interface mostra "e mais <n> itens" (o texto da D-113 e da D-138 (5)). A interface desenha só as linhas visíveis, com altura fixa de 24 px. Substitui o teto de 2.000 da D-113 (2), como ela previa.
+Emenda: Emenda da auditoria: o teto é de 50.000 itens (não 100.000). A justificativa correta é o custo de ordenar e validar a resposta no processo principal; o preload não valida nada. A ordenação usa uma chave calculada uma vez por nome.
+Alternativas descartadas: paginação com cache e versão no principal → estado por pasta no principal e corridas entre páginas de versões diferentes; um objeto por item → a validação de 20.000 objetos no preload roda na mesma linha de execução da página e arrisca a tarefa de 100 ms de CA-02.4.
+Status: vigente
+
+## D-147 — Links resolvidos com teto
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Na listagem, até 256 links (link simbólico ou junção) são resolvidos: alvo dentro do projeto vira pasta ou arquivo com a marca de link; alvo fora vira `fora` (pasta mostra "Fora do projeto" ao abrir); alvo inexistente vira `quebrado`. Do 257º em diante o link vai como `nao-conferido`, desenhado como pasta com marca de link, e é conferido quando aberto (se for arquivo, a linha vira arquivo). O observador não segue links (D-050).
+Emenda: Emenda da auditoria e da revisão: os links são resolvidos em lote de até 16, cada um com prazo de 300 ms, dentro de um orçamento que cabe no prazo de 2 s da listagem; estourou, vira `nao-conferido`. O alvo é lido com `readlink` antes: alvo em rede (UNC) ou de dispositivo vira `fora` sem tocar a rede. Link `fora` sai sempre como pasta.
+Alternativas descartadas: resolver todos → um `node_modules` do pnpm tem milhares de junções, estoura o prazo de 2 s e marcaria o projeto indisponível; não resolver nenhum → R-02.10 pede a distinção dentro e fora.
+Status: vigente
+
+## D-148 — Prazo estourado em subpasta não derruba o projeto sozinho
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Emenda a D-125 (1) e fecha o achado "Subpasta que estoura o prazo de 2 s marca o projeto inteiro como indisponível" da dívida do C2. `TEMPO_ESGOTADO` numa subpasta mostra o erro só nela ("Não foi possível ler <caminho>: tempo esgotado") e pede à sonda (D-106, processo descartável) a conferência da raiz; só a raiz indisponível marca o projeto. Na raiz, continua como hoje.
+Alternativas descartadas: manter a D-125 → uma subpasta lenta (junção para disco externo dormindo) derruba o projeto; não reconferir a raiz → com a rede caída, cada pasta mostraria o próprio erro e o projeto continuaria "disponível".
+Status: vigente
+
+## D-149 — Estado da árvore só na sessão, num armazém próprio da árvore
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Pastas abertas, listagens, seleção, item com foco e rolagem ficam por projeto em `src/interface/arvore/estado-da-arvore.ts` (fora de `loja.ts`), lidos por `useSyncExternalStore`; somem quando o projeto fecha. Fechar uma pasta descarta as listagens de baixo, mas lembra as subpastas abertas, que voltam abertas ao reabrir.
+Alternativas descartadas: gravar em `projetos.json` → a spec só pede a troca de projeto (R-02.5, CA-C.4) e mudaria o formato dos dados com migração (D-049); dentro da loja → cada abertura de pasta trocaria o retrato inteiro da loja e redesenharia a casca, e `loja.ts` é disputado por outras fatias.
+Status: vigente
+
+## D-150 — Ícones copiados, com origem registrada e verificação própria no build
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Os SVGs das duas famílias ficam em `src/interface/icones/svg/symbols/` e `.../material/`, copiados à mão uma vez de uma versão fixa (Symbols: `miguelsolorio/vscode-symbols`; Material: `material-extensions/vscode-material-icon-theme`, também publicado no npm como `material-icon-theme`), com `ORIGEM.json` (endereço, versão ou commit, licença SPDX, SHA-256 de cada arquivo) e o texto da licença ao lado. `scripts/verificar-icones.mjs`, chamado no começo do `build`, reprova: licença fora da lista do `licencas.mjs` (a mesma lista, num módulo comum), arquivo diferente do hash registrado ou sem registro, e qualquer elemento ou atributo fora de uma lista de permissão (sem `script`, `foreignObject`, `image`, `use`/`href` externo, `on*`, `style` com `url(` que não seja `#id`, DOCTYPE, entidade, instrução de processamento). Exibidos por `<img>` com o endereço do arquivo servido por `app://` (`assetsInlineLimit: 0`, D-122). Nada é baixado em tempo de execução nem no build.
+Emenda: Na execução: Symbols 0.0.26 e material-icon-theme 5.40.0, as duas MIT, baixadas uma vez com autorização do Eduardo em 2026-11-14. A verificação roda dentro do build por importação direta, sem depender de guarda de execução.
+Alternativas descartadas: `material-icon-theme` como dependência npm → só cobre uma família e traz milhares de arquivos ao `node_modules`; SVG desenhado à mão → a spec e a D-026 pedem as duas famílias; SVG embutido no DOM → contra R-02.8 e a D-051; endereço `data:` → contra a D-122; analisador de XML como dependência nova → a lista de permissão sobre um leitor de marcação pequeno basta para arquivos de ícone.
+Status: vigente
+
+## D-151 — Nesta fatia, clicar ou dar Enter num arquivo só seleciona
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Abrir aba (R-02.3) é da fatia 06. Enter e clique numa pasta abrem e fecham; num arquivo, selecionam a linha (efeito visível, D-104).
+Alternativas descartadas: aviso "em breve" → texto sem spec; não mostrar arquivos → contra R-02.1.
+Status: vigente
+
+## D-152 — Copiar caminho e mostrar no Explorer pelo principal
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: A interface manda `projetoId` + `pastaId` + relativo; o principal monta o caminho a partir do caminho de exibição do projeto, escreve com `clipboard.writeText` e, para o Explorer, confere o item por `lstat` (local, dentro do projeto, com o prazo de 2 s) e chama `shell.showItemInFolder`, que abre a pasta-mãe com o item marcado sem executar nada. Falha vai para a lista de avisos com "Não foi possível ler <caminho>: <motivo>" (modelo da D-113).
+Alternativas descartadas: `navigator.clipboard` na interface → a permissão é negada (D-051) e a interface precisaria do caminho absoluto; abrir a própria pasta no Explorer → não marca o arquivo e não serve para arquivo.
+Status: vigente
+
+## D-153 — Falha da observação: faixa na árvore com "Atualizar"
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Erro do observador → relista tudo uma vez e reassina; três erros em 60 s, ou assinatura que não sobe em 2 s, deixam a observação `falhou`. Enquanto falhou, a árvore daquele projeto mostra no topo a faixa "A árvore pode estar desatualizada" com o botão "Atualizar" (fundo `--faixa-aviso`), que reassina e relista tudo. A faixa não entra na pilha de avisos.
+Alternativas descartadas: aviso na pilha global → a pilha só tem "Fechar" e o problema continua depois de fechado; relistar sem reassinar → a árvore ficaria certa uma vez e parada de novo.
+Status: vigente
+
+## D-154 — Nome reservado do temporário de gravação, definido agora
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: O padrão do temporário da D-048 é `.~mimic-<16 dígitos hexadecimais>.tmp`, definido em `src/compartilhado/arvore/escondidos.ts` junto com `.git`; a árvore e o observador o escondem desde já e a fatia 06 grava com ele.
+Alternativas descartadas: definir só na fatia 06 → a árvore teria de mudar de novo e um temporário de outra ferramenta com nome parecido poderia sumir sem decisão.
+Status: vigente
+
+## D-155 — Marcador visível para caractere invisível (R-02.12)
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: Controle C0 e DEL aparecem pelo símbolo de controle do Unicode (U+2400 a U+2421, ␛ para ESC); os demais (C1, `Bidi_Control` como U+202E, U+2028, U+2029, U+FEFF, U+200B a U+200D) como `⟨U+202E⟩`; os dois em `--fraco`, com nome acessível "caractere U+202E". O resto do nome continua texto.
+Emenda: Emenda da revisão: é marcado todo `Default_Ignorable_Code_Point`, com exceção do que faz parte de um emoji (ZWJ entre pictogramas, seletor de variação depois de emoji, tags de bandeira).
+Alternativas descartadas: tirar os caracteres → o nome mostrado não seria o do disco (a D-109 vale para nome de projeto, não de arquivo); mostrar cru → a inversão de direção faz `gpj.exe` parecer outro nome.
+Status: vigente
+
+## D-156 — Largura ajustável da árvore fica para a fatia 10
+Data: 2026-11-14
+Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
+Decisão: R-02.13 (160 a 480 px) não tem critério nesta fatia e exige gravar a largura (CA-D.3, fatia 10). Até lá a árvore segue os 214 px que encolhem até 160 (R-06.5).
+Alternativas descartadas: fazer agora → mexe em `layout.ts`, `AreaPrincipal.tsx` e no formato de `projetos.json` sem critério que feche aqui.
+Status: vigente
+
+## D-157 — Respostas às perguntas de regra, texto e visual da fatia 03, pela recomendação
+Data: 2026-11-14
+Decidido por: sessão, pela recomendação de cada pergunta; o Eduardo não estava disponível e pediu para ser avisado no fim. Pendente de confirmação dele.
+Decisão: (1) "Copiar caminho relativo" usa `\`. (2) "Atualizar" é o último item do menu de cada arquivo e pasta. (3) Pasta só com o ícone de aberta e fechada, sem a seta. (4) Teto de 50.000 itens por pasta, com a linha "e mais <n> itens". (5) Pastas abertas não voltam depois de fechar e reabrir o Mimic nesta fatia.
+Custo de reverter: baixo — cada item é um texto, um estilo ou uma constante.
+Status: vigente, a confirmar pelo Eduardo
