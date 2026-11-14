@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { teclaDoMenu } from './teclado-de-lista';
+import { posicaoDoMenu, teclaNoMenu } from './comportamento-do-menu';
 import './menu.css';
-
-/** Folga entre o menu e a âncora, e entre o menu e as bordas da janela (px). */
-const FOLGA = 8;
 
 export interface ItemDeMenu {
   id: string;
@@ -47,18 +44,12 @@ export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Pro
     const posicionar = () => {
       const elemento = menu.current;
       if (!elemento) return;
-      let x: number;
-      let topo: number;
-      if (px !== undefined && py !== undefined) {
-        // Num ponto: a posição sai do ponto, limitada às bordas da janela com a mesma folga (D-128).
-        x = Math.max(FOLGA, Math.min(px, window.innerWidth - FOLGA - elemento.offsetWidth));
-        topo = py;
-      } else {
-        const caixa = ancora.getBoundingClientRect();
-        x = caixa.right + FOLGA;
-        topo = caixa.top;
-      }
-      const y = Math.max(FOLGA, Math.min(topo, window.innerHeight - FOLGA - elemento.offsetHeight));
+      const { x, y } = posicaoDoMenu({
+        ponto: px !== undefined && py !== undefined ? { x: px, y: py } : undefined,
+        ancora: ancora.getBoundingClientRect(),
+        menu: { largura: elemento.offsetWidth, altura: elemento.offsetHeight },
+        janela: { largura: window.innerWidth, altura: window.innerHeight },
+      });
       elemento.style.setProperty('--menu-x', `${x}px`);
       elemento.style.setProperty('--menu-y', `${y}px`);
     };
@@ -82,26 +73,22 @@ export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Pro
     };
   }, []);
 
-  const devolverEFechar = () => {
-    ancora.focus();
-    aoFechar();
-  };
-
   const escolher = (id: string) => {
     ancora.focus();
     aoEscolher(id);
   };
 
   const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
-    if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
     const atual = botoes.current.findIndex((b) => b === document.activeElement);
-    const resultado = teclaDoMenu(evento.key, atual, itens.length);
-    if (!resultado) return;
+    const tratada = teclaNoMenu(evento, atual, itens, {
+      ancora,
+      aoFechar,
+      aoEscolher,
+      focarItem: (indice) => botoes.current[indice]?.focus(),
+    });
+    if (!tratada) return;
     evento.preventDefault();
     evento.stopPropagation();
-    if (resultado.tipo === 'fechar') devolverEFechar();
-    else if (resultado.tipo === 'mover') botoes.current[resultado.indice]?.focus();
-    else escolher(itens[resultado.indice]!.id);
   };
 
   return createPortal(

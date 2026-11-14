@@ -24,7 +24,7 @@ import { achatar, type Linha } from './linhas';
 import { NomeDoItem } from './NomeDoItem';
 import type { PedidoDeMenu } from './pedido-de-menu';
 import { acaoDaTecla } from './teclado-da-arvore';
-import { ALTURA_DA_LINHA, janela } from './virtualizacao';
+import { ALTURA_DA_LINHA, indicesDesenhados, janela } from './virtualizacao';
 import '../comum/tooltip.css';
 import './arvore.css';
 
@@ -381,9 +381,7 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
         />,
       );
     };
-    if (indiceAtual >= 0 && indiceAtual < inicio) desenhar(indiceAtual, true);
-    for (let i = inicio; i < fim; i++) desenhar(i, false);
-    if (indiceAtual >= fim) desenhar(indiceAtual, true);
+    for (const { indice, fora } of indicesDesenhados({ inicio, fim }, indiceAtual)) desenhar(indice, fora);
     corpo = (
       <>
         <ul
