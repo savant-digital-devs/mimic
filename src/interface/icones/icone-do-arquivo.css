@@ -1,0 +1,7 @@
+/* O ícone de arquivo e de pasta da árvore: 16 x 16 px, a medida do .ic do mockup (D-122). */
+.icone-do-arquivo {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}

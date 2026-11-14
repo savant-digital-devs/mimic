@@ -4,6 +4,13 @@ import { cpSync, mkdirSync } from 'node:fs';
 
 const ARTEFATOS = ['teste', 'diario'];
 
+// Os ícones copiados passam pela verificação antes de qualquer build (D-150, CA-09.4): licença, hash e conteúdo.
+const verificacao = spawnSync(process.execPath, ['scripts/verificar-icones.mjs'], { stdio: 'inherit' });
+if (verificacao.status !== 0) {
+  console.error('erro: a verificação dos ícones falhou; o build não começou.');
+  process.exit(1);
+}
+
 for (const artefato of ARTEFATOS) {
   console.log(`\n> build do artefato "${artefato}"`);
   const resultado = spawnSync(process.execPath, ['node_modules/electron-vite/bin/electron-vite.js', 'build'], {
@@ -17,5 +24,7 @@ for (const artefato of ARTEFATOS) {
   // O ícone vai ao lado do build: a janela o carrega de recursos/mimic.ico (D-073).
   mkdirSync(`saida/build-${artefato}/recursos`, { recursive: true });
   cpSync('recursos/icone/mimic.ico', `saida/build-${artefato}/recursos/mimic.ico`);
+  // As licenças dos ícones acompanham o artefato (MIT exige o aviso junto das cópias).
+  cpSync('src/interface/icones/LICENCAS', `saida/build-${artefato}/recursos/licencas-de-icones`, { recursive: true });
 }
 console.log('\nBuilds prontos em saida/build-teste e saida/build-diario.');
