@@ -1,12 +1,13 @@
 // Gera os dois artefatos: saida/build-teste (constante __MIMIC_TESTE__ verdadeira) e saida/build-diario (falsa).
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync } from 'node:fs';
+import { verificarERelatar } from './icones-verificacao.mjs';
 
 const ARTEFATOS = ['teste', 'diario'];
 
 // Os ícones copiados passam pela verificação antes de qualquer build (D-150, CA-09.4): licença, hash e conteúdo.
-const verificacao = spawnSync(process.execPath, ['scripts/verificar-icones.mjs'], { stdio: 'inherit' });
-if (verificacao.status !== 0) {
+// Chamada direta, no mesmo processo: não depende do código de saída de outro script.
+if (!verificarERelatar()) {
   console.error('erro: a verificação dos ícones falhou; o build não começou.');
   process.exit(1);
 }

@@ -10,7 +10,7 @@ import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Relogio } from '../projetos/sonda';
 import type { TipoDeUnidade } from '../projetos/tipo-de-unidade';
 import { criarAgrupador, type Agrupador } from './agrupador';
-import { pastaMaeDoRelativo, relativoDoEvento } from './caminho-do-evento';
+import { ehAPropriaRaiz, pastaMaeDoRelativo, relativoDoEvento } from './caminho-do-evento';
 
 /** Erros do observador que, dentro desta janela, deixam a observação `falhou` (D-153). */
 export const ERROS_ATE_FALHAR = 3;
@@ -57,6 +57,7 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
   const filtro = deps.filtro ?? (() => true);
   const acompanhados = new Map<string, Acompanhado>();
   const ouvintes = new Set<(m: MudancaDoProjeto) => void>();
+  const ligacoesEmAndamento = new Set<Promise<void>>();
   let pararDeOuvir: (() => void) | null = null;
   let iniciado = false;
   let encerrado = false;
@@ -124,6 +125,12 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
     if (encerrado || a.geracao !== geracao) return;
     const pastas: string[] = [];
     for (const evento of eventos) {
+      // A própria raiz (apagada ou renomeada) não se descarta: vira a pasta suja `''`, e a releitura da raiz leva o projeto a
+      // indisponível pelo caminho normal.
+      if (ehAPropriaRaiz(raiz, evento.caminho)) {
+        pastas.push('');
+        continue;
+      }
       const relativo = relativoDoEvento(raiz, evento.caminho);
       // O filtro olha o caminho do próprio evento (emenda 5): `.git\index` some, mesmo que a pasta-mãe seja `.git`.
       if (relativo === null || !filtro(relativo)) continue;
@@ -152,10 +159,13 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
   };
 
   /** Liga a observação de `a` na `raiz`. Nunca rejeita. */
-  const ligar = async (a: Acompanhado, raiz: string): Promise<void> => {
+  const ligarAgora = async (a: Acompanhado, raiz: string): Promise<void> => {
     const geracao = ++a.geracao;
     a.raiz = raiz;
     a.agrupador.descartar();
+    // A assinatura anterior (raiz que mudou com o projeto ainda disponível) sai antes de assinar de novo: sem isto ela ficaria
+    // viva e sem referência. O desligamento começa já (a referência some agora); a nova assinatura espera ele terminar.
+    const anterior = cancelarAssinatura(a);
     try {
       // D-145: rede não recebe assinatura nativa. A chave UNC já basta; letra de unidade pergunta o tipo (com cache, D-110).
       if (raiz.startsWith('\\\\')) {
@@ -174,6 +184,8 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
         mudarEstado(a, 'consulta');
         return;
       }
+      await anterior;
+      if (encerrado || a.geracao !== geracao) return;
       const resultado = await deps.observador.assinar(
         raiz,
         (eventos) => aoEventos(a, geracao, raiz, eventos),
@@ -196,7 +208,19 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
     } catch (erro) {
       registrarErro('arvore', 'arvore.ligar', erro);
       if (!encerrado && a.geracao === geracao) mudarEstado(a, 'falhou');
+    } finally {
+      // Em toda saída (rede, ligação antiga, falha) o cancelamento da anterior terminou antes de a ligação dar por feita:
+      // quem espera a ligação (`encerrar`) espera também ele. `cancelarAssinatura` nunca rejeita.
+      await anterior;
     }
+  };
+
+  /** `ligarAgora` registrado entre os em andamento: `encerrar` espera também eles (e o cancelamento de assinatura tardia). */
+  const ligar = (a: Acompanhado, raiz: string): Promise<void> => {
+    const ligacao = ligarAgora(a, raiz);
+    ligacoesEmAndamento.add(ligacao);
+    void ligacao.finally(() => ligacoesEmAndamento.delete(ligacao));
+    return ligacao;
   };
 
   const religar = async (a: Acompanhado, raiz: string): Promise<void> => {
@@ -300,7 +324,9 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
         cancelamentos.push(cancelarAssinatura(a));
       }
       acompanhados.clear();
-      await Promise.allSettled(cancelamentos);
+      // As ligações em andamento também: uma assinatura que chega depois do encerramento é cancelada dentro de `ligarAgora`,
+      // e o processo não pode sair antes disso.
+      await Promise.allSettled([...cancelamentos, ...ligacoesEmAndamento]);
     },
   };
 }
