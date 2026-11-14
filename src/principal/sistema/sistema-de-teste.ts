@@ -14,7 +14,7 @@ export interface ControleDoSistemaDeTeste {
   segurarSeletor(): void;
   /** Fecha o seletor segurado com este caminho (ou `null`, cancelado). */
   liberarSeletor(caminho: string | null): void;
-  /** Cada seletor aberto (valor vazio), pasta mostrada e link aberto, na ordem. Recusas do Sistema não chegam aqui. */
+  /** Cada seletor aberto (valor vazio), pasta mostrada, link aberto, item marcado no Explorer (`selecionarNoExplorer`) e texto copiado (`copiarTexto`), na ordem. Recusas do Sistema não chegam aqui. */
   chamadas(): Array<{ acao: string; valor: string }>;
 }
 
@@ -53,6 +53,12 @@ export function criarSistemaDeTeste(janela: () => BrowserWindow | null = () => n
       },
       abrirExterno: async (url) => {
         chamadas.push({ acao: 'abrirLink', valor: url });
+      },
+      marcarNoExplorer: (caminho) => {
+        chamadas.push({ acao: 'selecionarNoExplorer', valor: caminho });
+      },
+      escreverNaAreaDeTransferencia: (texto) => {
+        chamadas.push({ acao: 'copiarTexto', valor: texto });
       },
     },
   );

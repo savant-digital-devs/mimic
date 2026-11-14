@@ -17,6 +17,8 @@ interface Propriedades {
   itens: readonly ItemDeMenu[];
   /** De onde o menu abriu: ele aparece à direita dela, e o foco volta a ela ao fechar com Esc, Tab ou escolha. */
   ancora: HTMLElement;
+  /** Abre o menu neste ponto da janela (espaço vazio da árvore), em vez de ao lado da âncora; o foco ainda volta à âncora. */
+  ponto?: { x: number; y: number };
   /** Escolha por clique, Enter ou Espaço. O menu já devolveu o foco à âncora; quem abre decide o resto. */
   aoEscolher(id: string): void;
   /** O menu pediu para fechar (Esc, Tab, clique fora, foco que sai ou janela redimensionada). */
@@ -30,7 +32,9 @@ interface Propriedades {
  * mexer no foco. Fica no `body` (portal) com posição fixa, para não ser cortado pela área que rola da âncora, e acompanha a
  * âncora quando ela rola; a posição vai em `--menu-x` e `--menu-y` pelo CSSOM (D-123, D-128), nunca por atributo de estilo.
  */
-export function Menu({ rotulo, itens, ancora, aoEscolher, aoFechar }: Propriedades) {
+export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Propriedades) {
+  const px = ponto?.x;
+  const py = ponto?.y;
   const menu = useRef<HTMLDivElement>(null);
   const botoes = useRef<Array<HTMLButtonElement | null>>([]);
   // As funções da hora: o efeito dos ouvintes da janela não depende delas.
@@ -43,16 +47,26 @@ export function Menu({ rotulo, itens, ancora, aoEscolher, aoFechar }: Propriedad
     const posicionar = () => {
       const elemento = menu.current;
       if (!elemento) return;
-      const caixa = ancora.getBoundingClientRect();
-      const y = Math.max(FOLGA, Math.min(caixa.top, window.innerHeight - FOLGA - elemento.offsetHeight));
-      elemento.style.setProperty('--menu-x', `${caixa.right + FOLGA}px`);
+      let x: number;
+      let topo: number;
+      if (px !== undefined && py !== undefined) {
+        // Num ponto: a posição sai do ponto, limitada às bordas da janela com a mesma folga (D-128).
+        x = Math.max(FOLGA, Math.min(px, window.innerWidth - FOLGA - elemento.offsetWidth));
+        topo = py;
+      } else {
+        const caixa = ancora.getBoundingClientRect();
+        x = caixa.right + FOLGA;
+        topo = caixa.top;
+      }
+      const y = Math.max(FOLGA, Math.min(topo, window.innerHeight - FOLGA - elemento.offsetHeight));
+      elemento.style.setProperty('--menu-x', `${x}px`);
       elemento.style.setProperty('--menu-y', `${y}px`);
     };
     posicionar();
     botoes.current[0]?.focus();
     window.addEventListener('scroll', posicionar, true);
     return () => window.removeEventListener('scroll', posicionar, true);
-  }, [ancora]);
+  }, [ancora, px, py]);
 
   useEffect(() => {
     const dentro = (alvo: EventTarget | null) => alvo instanceof Node && menu.current?.contains(alvo) === true;
