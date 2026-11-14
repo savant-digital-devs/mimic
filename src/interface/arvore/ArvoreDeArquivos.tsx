@@ -210,9 +210,14 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
 
   // O foco que estava aqui dentro continua aqui dentro quando o elemento com ele sai (linha que sumiu do disco, raiz que
   // virou estado), e nunca entra se não estava (R-02.4, D-135 (4)). Lido antes do commit.
+  // O menu de contexto da árvore (portal no `body`) conta como dentro: fechado com a âncora já fora do DOM (linha que o disco
+  // tirou), o foco volta à árvore em vez de cair no corpo da página.
   const conteudo = useRef<HTMLDivElement>(null);
   const focoDentro = useRef(false);
-  focoDentro.current = conteudo.current?.contains(document.activeElement) ?? false;
+  const menuAberto = useRef(false);
+  const ativoAgora = document.activeElement;
+  focoDentro.current =
+    (conteudo.current?.contains(ativoAgora) ?? false) || (menuAberto.current && ativoAgora instanceof Element && ativoAgora.closest('[role="menu"]') !== null);
   /** Índice da linha que o teclado mandou focar, cumprido depois do desenho (ela pode ainda não estar no DOM). */
   const focoPedido = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -228,8 +233,10 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
       }
     }
     if (!focoDentro.current) return;
+    // Só devolve o foco que se perdeu (o elemento com ele saiu do DOM e o foco foi ao corpo): o que foi para outro lugar de
+    // propósito, como o primeiro item do menu que acabou de abrir, fica lá.
     const ativo = document.activeElement;
-    if (ativo instanceof HTMLElement && ativo !== document.body && ativo.isConnected && raizDoConteudo.contains(ativo)) return;
+    if (ativo instanceof HTMLElement && ativo !== document.body && ativo.isConnected) return;
     const destino = raizDoConteudo.querySelector<HTMLElement>('[data-foco-inicial]');
     if (destino) focarElemento(destino);
   });
@@ -259,6 +266,9 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
   // Menu de contexto (tarefa 9): a árvore só faz o pedido; quem desenha é `menu`.
   const [pedido, setPedido] = useState<PedidoDeMenu | null>(null);
   const fecharMenu = useCallback(() => setPedido(null), []);
+  useLayoutEffect(() => {
+    menuAberto.current = pedido !== null;
+  }, [pedido]);
   const menuPeloTeclado = useRef(0);
   const pedirMenuDoItem = (linha: Linha, ancora: HTMLElement) => {
     if (linha.papel !== 'item') return;
