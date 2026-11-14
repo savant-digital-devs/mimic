@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { canaisDoArtefato } from '../../../src/compartilhado/canais';
+import { arvoreListarPasta } from '../../../src/compartilhado/canais-arvore';
 import { NOME_DA_VARIAVEL_DE_PROJETOS } from '../../../src/principal/canais/projetos-de-teste';
+import { criarRegistro, type EventoDoIpc } from '../../../src/principal/canais/registrar';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarJuncao } from '../../apoio/disco-windows';
 import { argumentosParaPrograma, PASTA_DOS_PROGRAMAS } from '../../apoio/terminais-na-interface';
@@ -624,6 +626,249 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(await chamar('app', 'estado', { administrador: true }), 'ENTRADA_INVALIDA');
       });
     });
+
+    // Plano 04, tarefa 5 (fatia 03): os canais da árvore, sobre o mesmo `PROJETO` (ok.txt, a junção `atalho` para fora e `grande`,
+    // com 2.001 arquivos). A interface manda só ids e relativo (D-050); copiar e Explorer respondem `null`, e o que o Sistema de
+    // teste registra (`sistemaChamadas`) é o que o principal entregou ao Explorer e à área de transferência (D-152).
+    describe('árvore', () => {
+      let pastaId = '';
+      /** Um projeto aberto e fechado só para a árvore: o id e a pasta de verdade de um projeto que não está mais na visão. */
+      let fechado = { projetoId: '', pastaId: '' };
+
+      const item = (relativo: unknown) => ({ projetoId, pastaId, relativo });
+      const chamadasDoSistema = async (acao: string) =>
+        ((await chamar('teste', 'sistemaChamadas', {})) as { valor: { chamadas: Array<{ acao: string; valor: string }> } }).valor.chamadas.filter((c) => c.acao === acao).map((c) => c.valor);
+      /** Os dois projetos inexistentes (id desconhecido e projeto fechado), cada um com uma pasta. */
+      const inexistentes = () => [
+        { projetoId: DESCONHECIDO, pastaId },
+        fechado,
+      ];
+
+      beforeAll(async () => {
+        await vi.waitFor(async () => expect((await doProjeto(projetoId))?.estado).toBe('disponivel'), { timeout: 10_000, interval: 100 });
+        pastaId = (await doProjeto(projetoId))!.pastaId;
+        const outro = await novoProjeto('fechado-arvore');
+        fechado = { projetoId: outro, pastaId: (await doProjeto(outro))!.pastaId };
+        expect(await chamar('projetos', 'fechar', { projetoId: outro })).toEqual({ ok: true, valor: null });
+        expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
+      }, 60_000);
+
+      describe('arvore.listarPasta', () => {
+        it('arvore.listarPasta: sucesso', async () => {
+          const raiz = await chamar('arvore', 'listarPasta', item(''));
+          expect(raiz).toEqual({
+            ok: true,
+            valor: { total: 3, nomes: ['atalho', 'grande', 'ok.txt'], tipos: ['pasta', 'pasta', 'arquivo'], links: ['fora', 'nao', 'nao'] },
+          });
+          semVazamento(raiz, SEGREDO);
+          // A pasta inteira numa resposta só, na ordem natural (D-146): `arquivo2` antes de `arquivo10`.
+          const grande = (await chamar('arvore', 'listarPasta', item('grande'))) as { ok: true; valor: { total: number; nomes: string[]; tipos: string[]; links: string[] } };
+          expect(grande.ok).toBe(true);
+          expect(grande.valor.total).toBe(2_001);
+          expect(grande.valor.nomes).toHaveLength(2_001);
+          expect(grande.valor.nomes.slice(0, 3)).toEqual(['arquivo0.txt', 'arquivo1.txt', 'arquivo2.txt']);
+          expect(grande.valor.nomes[10]).toBe('arquivo10.txt');
+          expect(new Set(grande.valor.tipos)).toEqual(new Set(['arquivo']));
+          expect(grande.valor.links).toHaveLength(2_001);
+        });
+        it('arvore.listarPasta: entrada-invalida', async () => {
+          falhou(await chamar('arvore', 'listarPasta', item(42)), 'ENTRADA_INVALIDA');
+          falhou(await chamar('arvore', 'listarPasta', { projetoId, pastaId: '', relativo: '' }), 'ENTRADA_INVALIDA');
+          // Só relativo: absoluto, subida de pasta e caminho de rede não passam (D-050).
+          for (const relativo of [join(base, 'fora'), '..\\fora', '\\\\192.0.2.1\\x', 'C:']) {
+            const resposta = await chamar('arvore', 'listarPasta', item(relativo));
+            falhou(resposta, 'ENTRADA_INVALIDA');
+            semVazamento(resposta, SEGREDO);
+          }
+        });
+        it('arvore.listarPasta: campo-desconhecido', async () => {
+          const resposta = await chamar('arvore', 'listarPasta', { ...item(''), raizReal: join(base, 'fora'), [SENTINELA]: SENTINELA });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta, SEGREDO);
+        });
+        it('arvore.listarPasta: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) {
+            const resposta = await chamar('arvore', 'listarPasta', { ...pedido, relativo: '' });
+            falhou(resposta, 'NAO_ENCONTRADO');
+            semVazamento(resposta);
+          }
+          // A pasta de outro projeto não serve: projeto e pasta têm de casar.
+          falhou(await chamar('arvore', 'listarPasta', { projetoId, pastaId: fechado.pastaId, relativo: '' }), 'NAO_ENCONTRADO');
+        });
+        it('arvore.listarPasta: fora-do-projeto', async () => {
+          for (const relativo of ['atalho', 'atalho\\segredo.txt']) {
+            const resposta = await chamar('arvore', 'listarPasta', item(relativo));
+            falhou(resposta, 'FORA_DO_PROJETO');
+            semVazamento(resposta, SEGREDO, 'segredo.txt');
+          }
+          // Recusar o que está fora não derruba o projeto.
+          expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+        });
+        it('arvore.listarPasta: recurso-inexistente', async () => {
+          const resposta = await chamar('arvore', 'listarPasta', item('nao-existe'));
+          falhou(resposta, 'NAO_ENCONTRADO');
+          semVazamento(resposta, 'nao-existe');
+          // Subpasta que não existe não marca o projeto indisponível (D-125: só a raiz).
+          expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
+        });
+        it('CA-02.1: arvore.listarPasta recusa ..\\x com ENTRADA_INVALIDA sem tocar o disco, projeto fechado com NAO_ENCONTRADO e junção para fora com FORA_DO_PROJETO', async () => {
+          // `..\x` é recusado pelo texto, antes de perguntar a raiz: com o projeto fechado (sem raiz) a resposta continua
+          // ENTRADA_INVALIDA, não NAO_ENCONTRADO; e `..\fora`, que existe ao lado do projeto, não é lido.
+          falhou(await chamar('arvore', 'listarPasta', item('..\\x')), 'ENTRADA_INVALIDA');
+          falhou(await chamar('arvore', 'listarPasta', { ...fechado, relativo: '..\\x' }), 'ENTRADA_INVALIDA');
+          const vizinha = await chamar('arvore', 'listarPasta', item('..\\fora'));
+          falhou(vizinha, 'ENTRADA_INVALIDA');
+          semVazamento(vizinha, SEGREDO, 'segredo.txt');
+          falhou(await chamar('arvore', 'listarPasta', { ...fechado, relativo: '' }), 'NAO_ENCONTRADO');
+          const juncao = await chamar('arvore', 'listarPasta', item('atalho'));
+          falhou(juncao, 'FORA_DO_PROJETO');
+          semVazamento(juncao, SEGREDO, 'segredo.txt');
+        });
+      });
+
+      describe('arvore.atualizar', () => {
+        it('arvore.atualizar: sucesso', async () => {
+          // Reassina e emite `todas` para a interface reler as pastas abertas (D-153).
+          await mimic.janela.evaluate(() => {
+            const w = window as unknown as { __arvore: Array<{ projetoId: string; mudanca: { tipo: string } }>; __desligarArvore: () => void };
+            w.__arvore = [];
+            w.__desligarArvore = window.mimic.aoEvento.arvore.mudou((m) => w.__arvore.push(m));
+          });
+          try {
+            expect(await chamar('arvore', 'atualizar', { projetoId, pastaId })).toEqual({ ok: true, valor: null });
+            await expect
+              .poll(() => mimic.janela.evaluate(() => (window as unknown as { __arvore: Array<{ projetoId: string; mudanca: { tipo: string } }> }).__arvore), { timeout: 10_000 })
+              .toContainEqual({ projetoId, pastaId, mudanca: { tipo: 'todas' } });
+            await expect.poll(async () => chamar('arvore', 'estadoDaObservacao', { projetoId, pastaId }), { timeout: 10_000 }).toEqual({ ok: true, valor: { estado: 'ativa' } });
+          } finally {
+            await mimic.janela.evaluate(() => (window as unknown as { __desligarArvore: () => void }).__desligarArvore());
+          }
+        });
+        it('arvore.atualizar: entrada-invalida', async () => falhou(await chamar('arvore', 'atualizar', { projetoId: 42, pastaId }), 'ENTRADA_INVALIDA'));
+        it('arvore.atualizar: campo-desconhecido', async () => {
+          const resposta = await chamar('arvore', 'atualizar', { projetoId, pastaId, relativo: '', [SENTINELA]: SENTINELA });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta);
+        });
+        it('arvore.atualizar: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('arvore', 'atualizar', pedido), 'NAO_ENCONTRADO');
+        });
+      });
+
+      describe('arvore.estadoDaObservacao', () => {
+        it('arvore.estadoDaObservacao: sucesso', async () => {
+          // Projeto local disponível: assinatura nativa ativa (D-144).
+          await expect.poll(async () => chamar('arvore', 'estadoDaObservacao', { projetoId, pastaId }), { timeout: 10_000 }).toEqual({ ok: true, valor: { estado: 'ativa' } });
+        });
+        it('arvore.estadoDaObservacao: entrada-invalida', async () => falhou(await chamar('arvore', 'estadoDaObservacao', { projetoId, pastaId: 7 }), 'ENTRADA_INVALIDA'));
+        it('arvore.estadoDaObservacao: campo-desconhecido', async () => {
+          const resposta = await chamar('arvore', 'estadoDaObservacao', { projetoId, pastaId, estado: 'ativa' });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta);
+        });
+        it('arvore.estadoDaObservacao: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('arvore', 'estadoDaObservacao', pedido), 'NAO_ENCONTRADO');
+        });
+      });
+
+      describe('arvore.copiarCaminho', () => {
+        const copiar = (relativo: unknown, forma: unknown = 'absoluto') => chamar('arvore', 'copiarCaminho', { ...item(relativo), forma });
+
+        it('arvore.copiarCaminho: sucesso', async () => {
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          expect(await copiar('grande\\arquivo1.txt')).toEqual({ ok: true, valor: null });
+          expect(await copiar('grande\\arquivo1.txt', 'relativo')).toEqual({ ok: true, valor: null });
+          // O absoluto parte do caminho de exibição do projeto; o relativo vai com `\` (pergunta 1 do plano 04).
+          expect((await chamadasDoSistema('copiarTexto')).slice(antes)).toEqual([join(base, 'projeto', 'grande', 'arquivo1.txt'), 'grande\\arquivo1.txt']);
+        });
+        it('arvore.copiarCaminho: entrada-invalida', async () => {
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          falhou(await copiar('ok.txt', 'url'), 'ENTRADA_INVALIDA');
+          falhou(await copiar(42), 'ENTRADA_INVALIDA');
+          falhou(await copiar(join(base, 'projeto', 'ok.txt')), 'ENTRADA_INVALIDA');
+          expect((await chamadasDoSistema('copiarTexto')).length).toBe(antes);
+        });
+        it('arvore.copiarCaminho: campo-desconhecido', async () => {
+          const resposta = await chamar('arvore', 'copiarCaminho', { ...item('ok.txt'), forma: 'absoluto', texto: SENTINELA });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta);
+        });
+        it('arvore.copiarCaminho: projeto-inexistente', async () => {
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          for (const pedido of inexistentes()) falhou(await chamar('arvore', 'copiarCaminho', { ...pedido, relativo: 'ok.txt', forma: 'absoluto' }), 'NAO_ENCONTRADO');
+          expect((await chamadasDoSistema('copiarTexto')).length).toBe(antes);
+        });
+        it('arvore.copiarCaminho: fora-do-projeto', async () => {
+          // O canal não toca o disco (monta o texto do caminho de exibição): "fora" para ele é o relativo que sai do projeto,
+          // recusado pelo texto como em todo canal com relativo; nada vai para a área de transferência.
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          for (const relativo of ['..\\fora\\segredo.txt', 'src\\..\\..\\fora']) {
+            const resposta = await copiar(relativo);
+            falhou(resposta, 'ENTRADA_INVALIDA');
+            semVazamento(resposta, SEGREDO);
+          }
+          expect((await chamadasDoSistema('copiarTexto')).length).toBe(antes);
+        });
+        it('arvore.copiarCaminho: recurso-inexistente', async () => {
+          // O recurso que não existe é a raiz como item: ela não tem menu de item.
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          falhou(await copiar(''), 'ENTRADA_INVALIDA');
+          falhou(await copiar('', 'relativo'), 'ENTRADA_INVALIDA');
+          expect((await chamadasDoSistema('copiarTexto')).length).toBe(antes);
+        });
+        it('CA-02.9: arvore.copiarCaminho com relativo vazio dá ENTRADA_INVALIDA', async () => {
+          const antes = (await chamadasDoSistema('copiarTexto')).length;
+          for (const forma of ['absoluto', 'relativo']) {
+            const resposta = await copiar('', forma);
+            falhou(resposta, 'ENTRADA_INVALIDA');
+            semVazamento(resposta);
+          }
+          expect((await chamadasDoSistema('copiarTexto')).length).toBe(antes);
+        });
+      });
+
+      describe('arvore.mostrarNoExplorer', () => {
+        const mostrar = (relativo: unknown) => chamar('arvore', 'mostrarNoExplorer', item(relativo));
+
+        it('arvore.mostrarNoExplorer: sucesso', async () => {
+          const antes = (await chamadasDoSistema('selecionarNoExplorer')).length;
+          expect(await mostrar('grande\\arquivo1.txt')).toEqual({ ok: true, valor: null });
+          // A junção é o próprio item: o Explorer marca o link dentro do projeto, sem seguir para fora.
+          expect(await mostrar('atalho')).toEqual({ ok: true, valor: null });
+          expect((await chamadasDoSistema('selecionarNoExplorer')).slice(antes)).toEqual([join(base, 'projeto', 'grande', 'arquivo1.txt'), join(base, 'projeto', 'atalho')]);
+        });
+        it('arvore.mostrarNoExplorer: entrada-invalida', async () => {
+          const antes = (await chamadasDoSistema('selecionarNoExplorer')).length;
+          for (const relativo of [42, '', '..\\fora\\segredo.txt', join(base, 'fora', 'segredo.txt')]) falhou(await mostrar(relativo), 'ENTRADA_INVALIDA');
+          expect((await chamadasDoSistema('selecionarNoExplorer')).length).toBe(antes);
+        });
+        it('arvore.mostrarNoExplorer: campo-desconhecido', async () => {
+          const resposta = await chamar('arvore', 'mostrarNoExplorer', { ...item('ok.txt'), caminho: join(base, 'fora', 'segredo.txt') });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta, SEGREDO);
+        });
+        it('arvore.mostrarNoExplorer: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('arvore', 'mostrarNoExplorer', { ...pedido, relativo: 'ok.txt' }), 'NAO_ENCONTRADO');
+        });
+        it('arvore.mostrarNoExplorer: fora-do-projeto', async () => {
+          const antes = (await chamadasDoSistema('selecionarNoExplorer')).length;
+          const resposta = await mostrar('atalho\\segredo.txt');
+          falhou(resposta, 'FORA_DO_PROJETO');
+          semVazamento(resposta, SEGREDO, 'segredo.txt');
+          expect((await chamadasDoSistema('selecionarNoExplorer')).length).toBe(antes);
+        });
+        it('arvore.mostrarNoExplorer: recurso-inexistente', async () => {
+          const antes = (await chamadasDoSistema('selecionarNoExplorer')).length;
+          const resposta = await mostrar('nao-existe.txt');
+          falhou(resposta, 'NAO_ENCONTRADO');
+          semVazamento(resposta, 'nao-existe');
+          expect((await chamadasDoSistema('selecionarNoExplorer')).length).toBe(antes);
+          // O aviso leva o caminho de exibição do item e o motivo (D-152, modelo da D-113).
+          const avisos = (await chamar('avisos', 'listar', {})) as { valor: Array<{ texto: string }> };
+          expect(avisos.valor.map((a) => a.texto)).toContain(`Não foi possível ler ${join(base, 'projeto', 'nao-existe.txt')}: arquivo não encontrado`);
+        });
+      });
+    });
   });
 
   describe('a API da interface', () => {
@@ -674,5 +919,38 @@ describe('contrato entre processos, no artefato de teste', () => {
       const log = readFileSync(join(mimic.pastaDados, 'logs', 'mimic.log'), 'utf8');
       for (const proibido of [SENTINELA, SEGREDO, 'conteudo do arquivo']) expect(log).not.toContain(proibido);
     });
+  });
+});
+
+// A resposta compacta da árvore (D-146) é conferida no principal, pelo esquema de saída do canal, antes de sair para a
+// interface: um tratador que devolvesse listas de tamanhos diferentes não chega à página. Sem janela: o registro do principal
+// (o mesmo de `instalar.ts`) com o IPC trocado por um que guarda o ouvinte.
+describe('esquema de saída da árvore no registro do principal', () => {
+  it('CA-02.4: arvore.listarPasta recusa pelo esquema uma resposta com listas de tamanhos diferentes', async () => {
+    const ouvintes = new Map<string, (evento: EventoDoIpc, entrada: unknown) => unknown>();
+    const logs: Array<{ codigo: string; dados?: unknown }> = [];
+    const registro = criarRegistro({
+      ipc: { handle: (nome, ouvinte) => void ouvintes.set(nome, ouvinte) },
+      remetenteValido: () => true,
+      registrarLog: (evento) => void logs.push({ codigo: evento.codigo, dados: evento.dados }),
+      alvosDeEvento: () => [],
+    });
+    let resposta: unknown = null;
+    registro.registrarCanal(arvoreListarPasta, () => ({ ok: true, valor: resposta as never }));
+    const evento: EventoDoIpc = { sender: { send: () => undefined, postMessage: () => undefined }, senderFrame: { url: 'app://bundle/index.html', parent: null } };
+    const pedir = () => Promise.resolve(ouvintes.get('arvore.listarPasta')!(evento, { projetoId: 'p', pastaId: 'p', relativo: '' }));
+
+    for (const desigual of [
+      { total: 2, nomes: ['a', 'b'], tipos: ['arquivo'], links: ['nao', 'nao'] },
+      { total: 2, nomes: ['a', 'b'], tipos: ['arquivo', 'arquivo'], links: ['nao'] },
+      { total: 1, nomes: ['a'], tipos: ['arquivo', 'pasta'], links: ['nao', 'nao'] },
+    ]) {
+      resposta = desigual;
+      expect(await pedir()).toMatchObject({ ok: false, erro: { codigo: 'INESPERADO' } });
+    }
+    expect(logs.filter((l) => l.codigo === 'canal.saida_invalida')).toHaveLength(3);
+    // Controle: a mesma resposta com as três listas do mesmo tamanho passa.
+    resposta = { total: 2, nomes: ['a', 'b'], tipos: ['arquivo', 'pasta'], links: ['nao', 'fora'] };
+    expect(await pedir()).toEqual({ ok: true, valor: resposta });
   });
 });
