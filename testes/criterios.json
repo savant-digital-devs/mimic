@@ -941,7 +941,8 @@
         "tipo": "manual",
         "arquivo": "testes/manuais/CA-06.8-encaixe.md",
         "titulo": "CA-06.8: menu de encaixe ao passar o mouse sobre maximizar (roteiro manual)",
-        "fatia": 2
+        "fatia": 2,
+        "lacuna": "roteiro escrito e não executado: o menu de encaixe é desenhado pelo Windows e não é exposto a automação confiável; minimizar, maximizar, restaurar, arrastar e duplo clique têm teste com entrada real em testes/entrada-real/CA-06.8.spec.ts"
       }
     ]
   },
