@@ -298,7 +298,7 @@
         "texto": "(teste em dívida, D-143) o evento do disco vira \"esta pasta mudou\", sem diferenciar caixa e sem confundir prefixo parecido",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/caminho-do-evento.test.ts",
-        "titulo": "CA-02.3: pasta-mãe do evento > raiz C:\\p e evento C:\\P\\src\\a.ts dão src, C:\\p\\a.ts dá vazio, C:\\p-outro\\a.ts e a própria raiz dão null",
+        "titulo": "CA-02.3: pasta-mãe do evento > raiz C:\\p e evento C:\\P\\src\\a.ts dão src, C:\\p\\a.ts dá vazio, C:\\p-outro\\a.ts dá null e a própria raiz dá vazio (a raiz como pasta suja)",
         "fatia": 3
       },
       {

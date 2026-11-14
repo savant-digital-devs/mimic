@@ -75,4 +75,20 @@ describe('abrirDadosDoMimic', () => {
     await dados.descarregar();
     expect(gravados).toEqual(['janela']);
   });
+
+  it('temPendente() reflete qualquer um dos três armazéns (D-140 (b), C2)', async () => {
+    const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+    expect(dados.temPendente()).toBe(false);
+    dados.projetos.alterar((p) => p);
+    expect(dados.temPendente()).toBe(true);
+    await dados.descarregar();
+    expect(dados.temPendente()).toBe(false);
+    dados.configuracoes.alterar((c) => c);
+    expect(dados.temPendente()).toBe(true);
+    await dados.descarregar();
+    dados.janela.alterar((j) => ({ ...j, x: 20 }));
+    expect(dados.temPendente()).toBe(true);
+    await dados.descarregar();
+    expect(dados.temPendente()).toBe(false);
+  });
 });

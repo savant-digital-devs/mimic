@@ -104,3 +104,66 @@ describe('Sistema.escolherPasta', () => {
     expect(await sistema.escolherPasta()).toBeNull();
   });
 });
+
+function montarComFerramentas() {
+  const marcarNoExplorer = vi.fn<(caminho: string) => void>();
+  const escreverNaAreaDeTransferencia = vi.fn<(texto: string) => void>();
+  const abrirNoShell = vi.fn<(caminho: string) => Promise<string>>(async () => '');
+  const sistema = criarSistema(() => null, abrirNoShell, {
+    seletor: async () => null,
+    abrirExterno: async () => undefined,
+    marcarNoExplorer,
+    escreverNaAreaDeTransferencia,
+  });
+  return { sistema, marcarNoExplorer, escreverNaAreaDeTransferencia, abrirNoShell };
+}
+
+const codigoDe = (r: Resultado<void>): string => (r.ok ? 'ok' : r.erro.codigo);
+
+describe('CA-02.9: Sistema.copiarTexto', () => {
+  it('texto vazio e texto de 32.768 caracteres dão ENTRADA_INVALIDA, e "a" chama o escritor com "a"', () => {
+    const { sistema, escreverNaAreaDeTransferencia } = montarComFerramentas();
+    expect(codigoDe(sistema.copiarTexto(''))).toBe('ENTRADA_INVALIDA');
+    expect(codigoDe(sistema.copiarTexto('a'.repeat(32_768)))).toBe('ENTRADA_INVALIDA');
+    expect(escreverNaAreaDeTransferencia).not.toHaveBeenCalled();
+    expect(sistema.copiarTexto('a')).toEqual(ok(undefined));
+    expect(escreverNaAreaDeTransferencia).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  it('o limite de 32.767 caracteres passa; não texto é recusado; escritor que lança vira INESPERADO', () => {
+    const { sistema, escreverNaAreaDeTransferencia } = montarComFerramentas();
+    expect(sistema.copiarTexto('b'.repeat(32_767))).toEqual(ok(undefined));
+    expect(codigoDe(sistema.copiarTexto(42 as unknown as string))).toBe('ENTRADA_INVALIDA');
+    escreverNaAreaDeTransferencia.mockImplementationOnce(() => {
+      throw new Error('área de transferência ocupada');
+    });
+    expect(codigoDe(sistema.copiarTexto('c'))).toBe('INESPERADO');
+    expect(escreverNaAreaDeTransferencia).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('CA-02.9: Sistema.selecionarNoExplorer', () => {
+  it('caminho UNC não chama o shell', async () => {
+    const { sistema, marcarNoExplorer, abrirNoShell } = montarComFerramentas();
+    for (const caminho of ['\\\\servidor\\x\\a.ts', '//servidor/x/a.ts', '\\\\?\\C:\\p\\a.ts', '\\\\.\\COM1']) {
+      expect(codigoDe(await sistema.selecionarNoExplorer(caminho)), caminho).toBe('ENTRADA_INVALIDA');
+    }
+    expect(marcarNoExplorer).not.toHaveBeenCalled();
+    expect(abrirNoShell).not.toHaveBeenCalled();
+  });
+
+  it('relativo, controle e não texto são recusados; caminho local chega ao shell como está; shell que lança vira INESPERADO', async () => {
+    const { sistema, marcarNoExplorer } = montarComFerramentas();
+    for (const caminho of ['src\\a.ts', 'C:a.ts', 'C:\\p\\a\n.ts', '', 7 as unknown as string]) {
+      expect(codigoDe(await sistema.selecionarNoExplorer(caminho)), String(caminho)).toBe('ENTRADA_INVALIDA');
+    }
+    expect(marcarNoExplorer).not.toHaveBeenCalled();
+    expect(await sistema.selecionarNoExplorer('C:\\p\\a, b & c.ts')).toEqual(ok(undefined));
+    expect(await sistema.selecionarNoExplorer('d:/p/x')).toEqual(ok(undefined));
+    expect(marcarNoExplorer.mock.calls.map((c) => c[0])).toEqual(['C:\\p\\a, b & c.ts', 'd:/p/x']);
+    marcarNoExplorer.mockImplementationOnce(() => {
+      throw new Error('shell');
+    });
+    expect(codigoDe(await sistema.selecionarNoExplorer('C:\\p\\a.ts'))).toBe('INESPERADO');
+  });
+});

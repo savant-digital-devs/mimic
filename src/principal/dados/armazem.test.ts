@@ -407,6 +407,70 @@ describe('gravação', () => {
   });
 });
 
+describe('temPendente (D-140 (b), C2)', () => {
+  it('false no início, true depois de alterar, false depois de descarregar bom, true depois de gravação que falha e false com o armazém bloqueado', async () => {
+    let falhar = false;
+    const { disco } = discoComDefeitos({
+      renomear: (_de, para) => {
+        if (falhar && para === arquivo) throw codigo('EPERM');
+      },
+    });
+    const armazem = criar({ disco });
+    await armazem.ler();
+    expect(armazem.temPendente).toBe(false);
+    armazem.alterar((v) => ({ ...v, nome: 'a' }));
+    expect(armazem.temPendente).toBe(true);
+    await armazem.descarregar();
+    expect(armazem.temPendente).toBe(false);
+    falhar = true;
+    armazem.alterar((v) => ({ ...v, nome: 'b' }));
+    await armazem.descarregar();
+    expect(armazem.temPendente).toBe(true);
+    falhar = false;
+    await armazem.descarregar();
+    expect(armazem.temPendente).toBe(false);
+
+    // Versão mais nova: o armazém bloqueia e nunca grava, então nada fica pendente.
+    gravar({ versaoEsquema: 2, nome: 'futuro', tamanho: 5 });
+    const bloqueado = criar();
+    await bloqueado.ler();
+    bloqueado.alterar((v) => ({ ...v, nome: 'c' }));
+    expect(bloqueado.temPendente).toBe(false);
+    await bloqueado.descarregar();
+  });
+
+  it('alterar durante uma gravação em curso deixa temPendente true depois dela, e a gravação seguinte leva a mudança', async () => {
+    let soltar: (() => void) | undefined;
+    const presa = new Promise<void>((r) => (soltar = r));
+    let segurar = true;
+    const disco: DiscoDoArmazem = {
+      ...discoReal,
+      async renomear(de, para) {
+        if (segurar && para === arquivo) {
+          segurar = false;
+          await presa;
+        }
+        return discoReal.renomear(de, para);
+      },
+    };
+    const armazem = criar({ disco });
+    await armazem.ler();
+    armazem.alterar((v) => ({ ...v, nome: 'primeira' }));
+    const gravacao = armazem.descarregar();
+    // Deixa a gravação chegar à renomeação presa.
+    await vi.waitFor(() => expect(segurar).toBe(false), { timeout: 2000, interval: 1 });
+    expect(segurar).toBe(false);
+    armazem.alterar((v) => ({ ...v, nome: 'segunda' }));
+    soltar!();
+    await gravacao;
+    expect(armazem.temPendente).toBe(true);
+    expect(lerJson()).toMatchObject({ nome: 'primeira' });
+    await armazem.descarregar();
+    expect(armazem.temPendente).toBe(false);
+    expect(lerJson()).toMatchObject({ nome: 'segunda' });
+  });
+});
+
 describe('campos descartados', () => {
   const pastaDe = (n: number) => ({ id: `f${n}`, caminho: `C:\\codigo\\p${n}`, ultimaChave: null });
   const projetoDe = (n: number, cor: unknown = `c${n}`) => ({ id: `p${n}`, nomeExibicao: `P${n}`, cor, aberto: true, interface: INTERFACE_PADRAO, pastas: [pastaDe(n)], config: {} });
