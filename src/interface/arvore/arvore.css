@@ -74,11 +74,11 @@
 .nd[data-nivel='23'] { padding-left: 330px; }
 .nd[data-nivel='24'] { padding-left: 344px; }
 
-.nd:not(.nd--estado):hover {
+.nd:not(.nd--estado):not([aria-selected='true']):hover {
   color: var(--texto);
   background: var(--sobre);
 }
-.nd:not(.nd--estado):active {
+.nd:not(.nd--estado):not([aria-selected='true']):active {
   background: var(--elevado);
 }
 /* Selecionada: fundo derivado, texto peso 500 e a barra lateral de 2 px --pc (o segundo sinal, R-06.2). */
