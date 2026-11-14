@@ -49,7 +49,7 @@ interface Propriedades {
 /**
  * A árvore de arquivos completa (F-02, D-146, D-149): o nome do projeto no topo, a faixa da observação (D-153) e a lista
  * virtualizada das pastas abertas, um `tree` com foco móvel. Só as linhas da janela visível são desenhadas, mais a linha
- * com foco quando ela está fora; o espaço das outras vai pelo `padding` da lista. Uma instância por projeto e pasta (a
+ * com foco quando ela está fora; o espaço das outras vai por dois blocos vazios da lista (`arvore.css`). Uma instância por projeto e pasta (a
  * troca de projeto refaz a lista e devolve a rolagem guardada no armazém).
  */
 export function ArvoreDeArquivos(propriedades: Propriedades) {

@@ -8,6 +8,7 @@ import { criarDadosDoMimic, montarProjetosJson, type CenarioDeDados } from '../.
 import { estadosDaFatia } from '../../apoio/montador';
 import '../../apoio/montagens/barra-de-projetos';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
+import { arvore, imagensEstranhas, itensDaArvore } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Plano 03, tarefa 11: a barra de projetos (F-01, R-01.5, R-01.11, R-01.13, R-06.7, R-06.8; auditoria I11 e M8). Dados
@@ -194,10 +195,14 @@ test('nome "<img src=x onerror=alert(1)>" aparece como texto e a página não ga
     await expect(icones(janela).nth(0)).toHaveAccessibleName(`${nome} (${projeto.pasta})`);
     await icones(janela).nth(0).focus();
     await expect(janela.getByRole('tooltip').filter({ hasText: nome })).toBeVisible();
-    // Nenhuma imagem nasceu do nome: nem a do `src=x`, nem outra fora dos ícones do próprio Mimic (o da barra de título é
-    // `<img>`), nem dentro da barra de projetos ou da dica; e o `onerror` não rodou (nenhum `alert`, conferido abaixo).
-    await expect(janela.locator('img[src="x"]')).toHaveCount(0);
-    await expect(janela.locator('img:not(.barra-de-titulo__icone):not(.tela-inicial__icone)')).toHaveCount(0);
+    // Nenhuma imagem nasceu do nome: nem a do `src=x`, nem outra fora dos ícones do próprio Mimic (o da barra de título e os
+    // ícones de arquivo da árvore são `<img>`), nem dentro da barra de projetos ou da dica; e o `onerror` não rodou (nenhum
+    // `alert`, conferido abaixo). A árvore também mostra o nome, no rótulo do topo: como texto.
+    await expect(itensDaArvore(janela).first()).toBeVisible();
+    await expect(arvore(janela).locator('.arvore__rotulo')).toHaveText(nome);
+    await expect(arvore(janela).locator('.arvore__rotulo *')).toHaveCount(0);
+    await expect(janela.locator('img[src="x"], img[onerror]')).toHaveCount(0);
+    expect(await imagensEstranhas(janela)).toEqual([]);
     await expect(barra(janela).locator('img')).toHaveCount(0);
     expect(dialogos).toBe(0);
     expect(mimic.violacoesDePolitica()).toEqual([]);

@@ -17,6 +17,7 @@ import {
   projetoNoPrincipal,
   projetosDaBarra,
   seletorDeVisao,
+  textosDaArvoreInteira,
 } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
@@ -80,8 +81,11 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
     await expect(icones(janela).nth(1)).toHaveAttribute('data-estado', 'disponivel');
     // Nada foi removido sozinho (R-01.11).
     expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
-    // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta (menos `.git`, que a árvore não mostra, R-02.1).
-    await expect(itensDaArvore(janela)).toHaveCount(readdirSync(segundo).filter((nome) => nome.toLowerCase() !== '.git').length);
+    // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta (menos `.git`, que a árvore não mostra, R-02.1). A
+    // lista é virtualizada (D-146): a primeira linha aparece e a lista inteira é lida rolando.
+    await expect(itensDaArvore(janela).first()).toBeVisible();
+    const naArvore = await textosDaArvoreInteira(janela);
+    expect(naArvore.toSorted()).toEqual(readdirSync(segundo).filter((nome) => nome.toLowerCase() !== '.git').toSorted());
 
     // Ativado à mão: a mensagem com "arquivo não encontrado", as três ações e nenhum seletor de visão (R-06.12).
     await icones(janela).nth(0).click();

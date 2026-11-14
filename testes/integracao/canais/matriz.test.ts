@@ -887,7 +887,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       const canais = canaisDoArtefato();
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
-      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.avisos.novo', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
+      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.arvore.mudou', 'aoEvento.avisos.novo', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
       expect(real.ipc).toBe('undefined');
       expect(real.eletron).toBe('undefined');
     });

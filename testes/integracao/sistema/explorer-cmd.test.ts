@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { comElectron } from '../../apoio/electron-arnes';
-import { dormir } from '../../apoio/processos';
+import { aindaExistem, dormir, fotografar, matarConferidos, type ProcessoConferido } from '../../apoio/processos';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
 const CENARIO = 'testes/apoio/cenario-sistema.ts';
@@ -43,11 +43,32 @@ describe('Explorer com arquivo no lugar da pasta', () => {
 
   it('shell.openPath com a barra final não roda nada', async () => {
     const { pasta, marcador } = armadilha();
-    await comElectron(CENARIO, (ponte) => ponte.chamar('abrirDireto', `${pasta}\\`));
+    // `loja\` com `loja` arquivo sem extensão: o Windows pode abrir o diálogo "Abrir com" (OpenWith.exe, por COM) em vez de
+    // rodar algo, e o `shell.openPath` às vezes só volta quando o diálogo fecha. O diálogo não é execução: a prova é o
+    // marcador ausente com o diálogo aberto e depois de fechado. O teste fecha só os diálogos que nasceram durante ele.
+    const inicio = Date.now() - 1_000;
+    let dialogos: ProcessoConferido[] = [];
+    await comElectron(CENARIO, async (ponte) => {
+      const chamada = ponte.chamar('abrirDireto', `${pasta}\\`);
+      await Promise.race([chamada, dormir(2000)]);
+      await dormir(2000);
+      expect(existsSync(marcador)).toBe(false);
+      dialogos = abrirComDesde(inicio);
+      matarConferidos(dialogos);
+      expect(typeof (await chamada)).toBe('string');
+    });
     await dormir(2000);
     expect(existsSync(marcador)).toBe(false);
+    expect(aindaExistem(dialogos)).toEqual([]);
   }, 180_000);
 });
+
+/** Os diálogos "Abrir com" do Windows (OpenWith.exe) criados a partir de `desde` (ms desde 1970). */
+function abrirComDesde(desde: number): ProcessoConferido[] {
+  return fotografar()
+    .filter((p) => p.nome.toLowerCase() === 'openwith.exe' && p.criado >= desde)
+    .map(({ pid, criado }) => ({ pid, criado }));
+}
 
 // O caso literal da CA-07.4: a pasta loja sumiu e só o loja.cmd ficou ao lado.
 describe('Explorer com só loja.cmd ao lado (a pasta loja não existe)', () => {

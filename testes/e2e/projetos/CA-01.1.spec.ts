@@ -5,7 +5,7 @@ import { iniciais } from '../../../src/compartilhado/projetos/regras';
 import { montarListagem } from '../../../src/principal/arvore/listagem';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
-import { abrirDaTelaInicial, abrirPelaInterface, arvore, focoDentroDe, itensDaArvore, projetosDaBarra, telaInicial } from '../../apoio/projetos-na-interface';
+import { abrirDaTelaInicial, abrirPelaInterface, arvore, focoDentroDe, itensDaArvore, projetosDaBarra, telaInicial, textosDaArvoreInteira } from '../../apoio/projetos-na-interface';
 
 // Plano 03, tarefa 14 (F-01, R-06.9): abrir a primeira pasta pela tela inicial, ponta a ponta.
 
@@ -32,8 +32,10 @@ test('CA-01.1: sem projeto, a pasta escolhida em "Abrir projeto" aparece na barr
     await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: iniciais(nome), nome, cor: 'c1', ativo: true, estado: 'disponivel' }]);
     await expect(telaInicial(janela)).toHaveCount(0);
 
-    // A árvore mostra o primeiro nível, com os nomes do disco, e tem o foco (R-06.9: abrir projeto foca a árvore).
-    await expect(itensDaArvore(janela)).toHaveText(primeiroNivel(projeto.pasta));
+    // A árvore mostra o primeiro nível, com os nomes do disco, e tem o foco (R-06.9: abrir projeto foca a árvore). A lista é
+    // virtualizada (D-146): a primeira linha aparece e a lista inteira é lida rolando.
+    await expect(itensDaArvore(janela).first()).toBeVisible();
+    expect(await textosDaArvoreInteira(janela)).toEqual(primeiroNivel(projeto.pasta));
     await expect.poll(() => focoDentroDe(arvore(janela))).toBe(true);
     await expect(janela.getByRole('alert')).toHaveCount(0);
     expect(mimic.violacoesDePolitica()).toEqual([]);

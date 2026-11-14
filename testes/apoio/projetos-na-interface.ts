@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { ABRIR_PROJETO, LOCALIZAR_PASTA, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../src/compartilhado/textos';
+import { ALTURA_DA_LINHA } from '../../src/interface/arvore/virtualizacao';
 import type { MimicAberto } from './abrir-mimic';
 import { montarProjetosJson, type ProjetoGerado } from './dados-do-mimic';
 
@@ -118,6 +119,69 @@ export async function marcaPronto(janela: Page, timeout = 30_000): Promise<{ ms:
   await janela.waitForFunction(() => window.mimicTeste?.marcas().some((m) => m.nome === 'pronto') === true, undefined, { timeout });
   const marca = await janela.evaluate(() => window.mimicTeste!.marcas().find((m) => m.nome === 'pronto')!);
   return { ms: marca.ms, ativo: marca.detalhe ?? null };
+}
+
+/**
+ * Os textos de todas as linhas da árvore, na ordem da lista inteira. A árvore é virtualizada (D-146): só as linhas da área
+ * visível, mais a folga, estão no DOM. Aqui a lista é rolada de uma altura visível por vez, cada passo espera a janela
+ * desenhada alcançar a rolagem, e as linhas são lidas pelo índice (`data-linha`); no fim a rolagem volta à de antes. Lança
+ * erro se algum índice entre 0 e o último não foi visto (lista com buraco). Para pastas de tamanho normal: a pasta no teto
+ * se confere pelas pontas.
+ */
+export async function textosDaArvoreInteira(janela: Page): Promise<string[]> {
+  return arvore(janela)
+    .getByRole('tree')
+    .evaluate(async (lista: HTMLElement, alturaDaLinha: number) => {
+      const quadro = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+      const linhasNoDom = () => Array.from(lista.querySelectorAll<HTMLElement>('[role="treeitem"][data-linha]'));
+      const textos = new Map<number, string>();
+      const anterior = lista.scrollTop;
+      for (let topo = 0; ; topo += Math.max(1, lista.clientHeight)) {
+        lista.scrollTop = topo;
+        // A última linha visível com esta rolagem (a janela desenhada pode ainda ser a de antes).
+        const conteudo = lista.scrollHeight;
+        const alvo = Math.floor((Math.min(conteudo, lista.scrollTop + lista.clientHeight) - 1) / alturaDaLinha);
+        for (let i = 0; i < 60 && !linhasNoDom().some((li) => Number(li.dataset['linha']) === alvo); i++) await quadro();
+        for (const li of linhasNoDom()) textos.set(Number(li.dataset['linha']), (li.textContent ?? '').replace(/\s+/g, ' ').trim());
+        if (lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 1) break;
+      }
+      lista.scrollTop = anterior;
+      await quadro();
+      const total = textos.size === 0 ? 0 : Math.max(...textos.keys()) + 1;
+      const saida: string[] = [];
+      for (let i = 0; i < total; i++) {
+        const texto = textos.get(i);
+        if (texto === undefined) throw new Error(`linha ${i} da árvore nunca foi desenhada`);
+        saida.push(texto);
+      }
+      return saida;
+    }, ALTURA_DA_LINHA);
+}
+
+/**
+ * As `<img>` da página que não são do próprio Mimic, pelo `outerHTML` (lista vazia: nenhuma imagem estranha). São do Mimic só
+ * o ícone da barra de título e o da tela inicial (pela classe) e os ícones de arquivo da árvore: `img.icone-do-arquivo`
+ * dentro de um `treeitem` da árvore, com endereço `app://` e só os atributos que `IconeDoArquivo` põe. Qualquer outra (por
+ * exemplo, uma nascida de um nome hostil, com `src=x` ou `onerror`, ou com a classe do ícone fora da árvore) é devolvida.
+ */
+export async function imagensEstranhas(janela: Page): Promise<string[]> {
+  return janela.locator('img').evaluateAll((imagens) => {
+    const atributosDoIcone = new Set(['class', 'src', 'alt', 'draggable', 'width', 'height']);
+    const doMimic = (img: Element): boolean => {
+      if (img.matches('.barra-de-titulo__icone, .tela-inicial__icone')) return img.getAttributeNames().every((a) => !a.startsWith('on'));
+      if (img.getAttribute('class') !== 'icone-do-arquivo') return false;
+      const item = img.closest('[role="treeitem"]');
+      return (
+        item !== null &&
+        img.parentElement === item &&
+        item.closest('aside[data-regiao="arvore"] [role="tree"]') !== null &&
+        (img as HTMLImageElement).src.startsWith('app://') &&
+        img.getAttribute('alt') === '' &&
+        img.getAttributeNames().every((a) => atributosDoIcone.has(a))
+      );
+    };
+    return imagens.filter((img) => !doMimic(img)).map((img) => img.outerHTML);
+  });
 }
 
 /** O elemento com o foco está dentro de `alvo`. */
