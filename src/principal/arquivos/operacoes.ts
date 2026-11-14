@@ -1,5 +1,6 @@
 import { open, readdir, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { LIMITE_DE_LINKS_RESOLVIDOS, type LinkDoItem, type TipoDeItem } from '../../compartilhado/arvore/contrato';
 import { caminhoExato, caminhoRealNativo, estaDentro, normalizarParaExibicao } from './canonico';
 import { validarRelativo } from './confinar';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
@@ -18,8 +19,15 @@ export interface OpcoesDeTeste {
 
 export interface EntradaDeListagem {
   nome: string;
-  tipo: 'arquivo' | 'pasta' | 'outro';
+  tipo: TipoDeItem;
+  /** Marca de link (D-147); `nao` para o que não é link simbólico nem junção. */
+  link: LinkDoItem;
 }
+
+/** Resolução de links na listagem (D-147, emenda 1 da auditoria): lote paralelo, prazo por link e orçamento do conjunto. */
+const LINKS_AO_MESMO_TEMPO = 16;
+const PRAZO_POR_LINK_MS = 300;
+const ORCAMENTO_DOS_LINKS_MS = 1000;
 
 const foraDoProjeto = <T>() => falha<T>('FORA_DO_PROJETO', 'O caminho resolve para fora da pasta do projeto.');
 
@@ -180,6 +188,65 @@ async function removerCriado(identificador: FileHandle, caminho: string): Promis
   }
 }
 
+type LinkResolvido = Pick<EntradaDeListagem, 'tipo' | 'link'>;
+
+const NAO_CONFERIDO: LinkResolvido = { tipo: 'pasta', link: 'nao-conferido' };
+
+/** Promessa que dá `null` passados `ms`, com o relógio limpável. */
+function esperar(ms: number): { promessa: Promise<null>; limpar(): void } {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const promessa = new Promise<null>((resolver) => {
+    relogio = setTimeout(() => resolver(null), ms);
+  });
+  return { promessa, limpar: () => clearTimeout(relogio) };
+}
+
+/**
+ * Onde um link aponta: sem alvo → `quebrado`; alvo dentro da raiz → `dentro`, senão `fora`; o tipo é o do alvo, só por
+ * metadado (`stat`). O conteúdo do alvo nunca é lido.
+ */
+async function resolverLink(caminho: string, chaveRaiz: string): Promise<LinkResolvido> {
+  let alvo: string;
+  try {
+    alvo = caminhoExato(await caminhoRealNativo(caminho));
+  } catch {
+    return { tipo: 'outro', link: 'quebrado' };
+  }
+  const link: LinkDoItem = estaDentro(chaveRaiz, alvo) ? 'dentro' : 'fora';
+  try {
+    const info = await stat(alvo);
+    return { tipo: info.isFile() ? 'arquivo' : info.isDirectory() ? 'pasta' : 'outro', link };
+  } catch {
+    return { tipo: 'outro', link: 'quebrado' };
+  }
+}
+
+/**
+ * Resolve até `LIMITE_DE_LINKS_RESOLVIDOS` links da pasta, no máximo `LINKS_AO_MESMO_TEMPO` de cada vez. Cada link tem
+ * prazo próprio (`PRAZO_POR_LINK_MS`, cortado pelo que resta do orçamento do conjunto); estourou, ou o orçamento acabou,
+ * o link fica `nao-conferido`. Nunca falha nem estoura o prazo da listagem: o pior caso é tudo `nao-conferido`.
+ * A chamada presa continua ocupando uma linha do threadpool até o Windows desistir (risco aceito da D-105).
+ */
+async function resolverLinks(pasta: string, nomes: readonly string[], chaveRaiz: string): Promise<LinkResolvido[]> {
+  const resolvidos: LinkResolvido[] = nomes.map(() => NAO_CONFERIDO);
+  const quantos = Math.min(nomes.length, LIMITE_DE_LINKS_RESOLVIDOS);
+  const inicio = Date.now();
+  let proximo = 0;
+  const trabalhador = async (): Promise<void> => {
+    while (proximo < quantos) {
+      const restante = ORCAMENTO_DOS_LINKS_MS - (Date.now() - inicio);
+      if (restante <= 0) return;
+      const indice = proximo++;
+      const prazo = esperar(Math.min(PRAZO_POR_LINK_MS, restante));
+      const resolvido = await Promise.race([resolverLink(join(pasta, nomes[indice] ?? ''), chaveRaiz), prazo.promessa]);
+      prazo.limpar();
+      if (resolvido !== null) resolvidos[indice] = resolvido;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LINKS_AO_MESMO_TEMPO, quantos) }, trabalhador));
+  return resolvidos;
+}
+
 export async function listarNoProjeto(
   raizReal: string,
   relativo: string,
@@ -202,7 +269,16 @@ export async function listarNoProjeto(
     // A leitura foi por nome: reconfere que o identificador ainda é o mesmo antes de entregar a lista.
     const depois = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!depois.ok) return depois;
-    return ok(entradas.map((e) => ({ nome: e.name, tipo: e.isFile() ? 'arquivo' : e.isDirectory() ? 'pasta' : 'outro' })));
+    // Links (link simbólico ou junção) por último, sobre a pasta já confirmada; o teto vale por chamada (D-147).
+    const nomesDosLinks = entradas.filter((e) => e.isSymbolicLink()).map((e) => e.name);
+    const links = nomesDosLinks.length > 0 ? await resolverLinks(depois.valor, nomesDosLinks, chaveRaiz) : [];
+    let proximoLink = 0;
+    return ok(
+      entradas.map((e): EntradaDeListagem => {
+        if (e.isSymbolicLink()) return { nome: e.name, ...(links[proximoLink++] ?? NAO_CONFERIDO) };
+        return { nome: e.name, tipo: e.isFile() ? 'arquivo' : e.isDirectory() ? 'pasta' : 'outro', link: 'nao' };
+      }),
+    );
   } catch (e) {
     return resultadoDeErroDeDisco(e);
   } finally {

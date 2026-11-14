@@ -91,7 +91,7 @@ function sistemaFalso(opcoes: { pasta?: string | null; explorer?: Resultado<void
   };
 }
 
-const entradas = (quantas: number): EntradaDeListagem[] => Array.from({ length: quantas }, (_, i) => ({ nome: `arquivo${i}`, tipo: 'arquivo' as const }));
+const entradas = (quantas: number): EntradaDeListagem[] => Array.from({ length: quantas }, (_, i) => ({ nome: `arquivo${i}`, tipo: 'arquivo' as const, link: 'nao' as const }));
 
 function montar(partes: Partial<DependenciasDosCanaisDeProjetos> & { servico?: ServicoParaCanais } = {}) {
   const ouvintes = new Map<string, (evento: EventoDoIpc, entrada: unknown) => unknown>();
@@ -372,11 +372,11 @@ describe('arvore.listar (árvore mínima, D-113)', () => {
     const listar = () =>
       Promise.resolve(
         ok<EntradaDeListagem[]>([
-          { nome: 'arquivo10.txt', tipo: 'arquivo' },
-          { nome: 'b', tipo: 'pasta' },
-          { nome: 'arquivo2.txt', tipo: 'arquivo' },
-          { nome: 'Ábaco', tipo: 'pasta' },
-          { nome: 'link', tipo: 'outro' },
+          { nome: 'arquivo10.txt', tipo: 'arquivo', link: 'nao' },
+          { nome: 'b', tipo: 'pasta', link: 'nao' },
+          { nome: 'arquivo2.txt', tipo: 'arquivo', link: 'nao' },
+          { nome: 'Ábaco', tipo: 'pasta', link: 'nao' },
+          { nome: 'link', tipo: 'outro', link: 'nao' },
         ]),
       );
     const { chamar } = montar({ listar });
@@ -399,12 +399,12 @@ describe('arvore.listar (árvore mínima, D-113)', () => {
     const listar = () =>
       Promise.resolve(
         ok<EntradaDeListagem[]>([
-          { nome: '.git', tipo: 'pasta' },
-          { nome: '.GIT', tipo: 'arquivo' },
-          { nome: '.gitignore', tipo: 'arquivo' },
-          { nome: '.github', tipo: 'pasta' },
-          { nome: '.env', tipo: 'arquivo' },
-          { nome: 'x.git', tipo: 'arquivo' },
+          { nome: '.git', tipo: 'pasta', link: 'nao' },
+          { nome: '.GIT', tipo: 'arquivo', link: 'nao' },
+          { nome: '.gitignore', tipo: 'arquivo', link: 'nao' },
+          { nome: '.github', tipo: 'pasta', link: 'nao' },
+          { nome: '.env', tipo: 'arquivo', link: 'nao' },
+          { nome: 'x.git', tipo: 'arquivo', link: 'nao' },
         ]),
       );
     const { chamar } = montar({ listar });
