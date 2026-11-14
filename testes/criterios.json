@@ -176,7 +176,14 @@
         "texto": "(teste em dívida, D-143) a árvore distingue link para dentro e para fora e não lista o conteúdo de fora (R-02.10)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/listar-links.test.ts",
-        "titulo": "CA-02.1: listagem com links > junção para dentro vira pasta dentro, junção para fora vira pasta fora e listar a própria junção dá FORA_DO_PROJETO, link de arquivo vira arquivo dentro, alvo apagado vira outro quebrado",
+        "titulo": "CA-02.1: listagem com links > junção para dentro vira pasta dentro, junção para fora vira pasta fora e listar a própria junção dá FORA_DO_PROJETO, alvo apagado vira outro quebrado",
+        "fatia": 3
+      },
+      {
+        "texto": "(teste em dívida, D-143) link simbólico de arquivo para dentro vira arquivo `dentro` (simulado no readdir e no readlink: a máquina não cria link simbólico sem privilégio)",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/arquivos/listar-links.test.ts",
+        "titulo": "CA-02.1: listagem com links > link de arquivo vira arquivo dentro (link simbólico simulado no readdir e no readlink: criar um exige privilégio que a máquina não dá)",
         "fatia": 3
       },
       {
@@ -190,7 +197,7 @@
         "texto": "(teste em dívida, D-143) a árvore nunca lista fora do projeto",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
-        "titulo": "CA-02.1: arvore.listarPasta recusa ..\\x com ENTRADA_INVALIDA sem tocar o disco, projeto fechado com NAO_ENCONTRADO e junção para fora com FORA_DO_PROJETO",
+        "titulo": "contrato entre processos, no artefato de teste > projetos, avisos e app.estado > árvore > arvore.listarPasta > CA-02.1: arvore.listarPasta recusa ..\\x com ENTRADA_INVALIDA sem tocar o disco, projeto fechado com NAO_ENCONTRADO e junção para fora com FORA_DO_PROJETO",
         "fatia": 3
       },
       {
@@ -401,14 +408,14 @@
         "texto": "(teste em dívida, D-143) a parte do processo principal da pasta com 20.000 filhos diretos",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/listagem-grande.test.ts",
-        "titulo": "CA-02.4: @tempo pasta de 20.000 arquivos lida e montada em até 300 ms no percentil 95 de 5 execuções",
+        "titulo": "pasta grande no processo principal > CA-02.4: @tempo pasta de 20.000 arquivos lida e montada em até 300 ms no percentil 95 de 5 execuções",
         "fatia": 3
       },
       {
         "texto": "(teste em dívida, D-143) a resposta compacta é validada no principal",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
-        "titulo": "CA-02.4: arvore.listarPasta recusa pelo esquema uma resposta com listas de tamanhos diferentes",
+        "titulo": "esquema de saída da árvore no registro do principal > CA-02.4: arvore.listarPasta recusa pelo esquema uma resposta com listas de tamanhos diferentes",
         "fatia": 3
       },
       {
@@ -549,7 +556,7 @@
         "texto": "(teste em dívida, D-143) a raiz não tem menu de item",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
-        "titulo": "CA-02.9: arvore.copiarCaminho com relativo vazio dá ENTRADA_INVALIDA",
+        "titulo": "contrato entre processos, no artefato de teste > projetos, avisos e app.estado > árvore > arvore.copiarCaminho > CA-02.9: arvore.copiarCaminho com relativo vazio dá ENTRADA_INVALIDA",
         "fatia": 3
       },
       {
