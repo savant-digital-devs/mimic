@@ -1,0 +1,208 @@
+{
+  "descricao": "Ícones copiados uma vez, sem edição à mão (D-150). Só a limpeza automática descrita em \"limpeza\" é aplicada; sha256Origem é o hash do arquivo antes dela. Nada é baixado no build nem em tempo de execução.",
+  "familias": {
+    "symbols": {
+      "endereco": "https://github.com/miguelsolorio/vscode-symbols",
+      "versao": "0.0.26 (etiqueta 0.0.26, commit 5c207346a91bba200cc666e43ce6fdac1fb72f80, publicada em 2026-05-30)",
+      "licenca": "MIT",
+      "arquivoDaLicenca": "LICENCAS/symbols.txt"
+    },
+    "material": {
+      "endereco": "https://github.com/material-extensions/vscode-material-icon-theme",
+      "versao": "material-icon-theme 5.40.0 no npm (integridade sha512-IrvgusbwtqxhUtVgUy0nToJcfN7CYVRdbBxKMfbo0vab9flVBHA5INZ9UiE5SgRj+PM6opCl5nn5TZdpm2UaxA==, publicado em 2026-10-26); etiqueta v5.40.0 do repositório, commit 045291ff033062a25441dd297fd51546326866f2",
+      "licenca": "MIT",
+      "arquivoDaLicenca": "LICENCAS/material.txt",
+      "observacao": "Tirado do pacote npm e não do repositório porque folder.svg, folder-open.svg e file.svg só existem no pacote (o repositório os gera no build deles)."
+    }
+  },
+  "limpeza": "Removidos xmlns:xlink, xml:space, data-name, enable-background e, quando só tinha regras simples de classe, o elemento style (convertido em atributos).",
+  "arquivos": {
+    "symbols/react.svg": {
+      "origem": "src/icons/files/react.svg",
+      "sha256": "fb0a35620ac367f3c06bb89dfcc129c65ec60dcdd0e249b2f7682792e8688e42"
+    },
+    "symbols/react-ts.svg": {
+      "origem": "src/icons/files/react-ts.svg",
+      "sha256": "3abba938ec239f120427d075b488b92358750d4475978dc21096abf3d25bccb4"
+    },
+    "symbols/typescript.svg": {
+      "origem": "src/icons/files/ts.svg",
+      "sha256": "d674ec522b669a9cee339a6ec904459f0f5251d8046ef20ba0a215c7f3ee6871"
+    },
+    "symbols/javascript.svg": {
+      "origem": "src/icons/files/js.svg",
+      "sha256": "84331f1b98c11928d63563c6c0748b25e68a79f7f6eaac54fdcb67bea684bc07"
+    },
+    "symbols/json.svg": {
+      "origem": "src/icons/files/brackets-yellow.svg",
+      "sha256": "784da51fce0bbe977c6dcfde5139c18cf6f0a806c386e2dbadae060091e65c47"
+    },
+    "symbols/html.svg": {
+      "origem": "src/icons/files/code-orange.svg",
+      "sha256": "1763ee54e0a981a4ad182e20b9c99cec8ace8d98defa29b418d5c8e1daa3543e"
+    },
+    "symbols/css.svg": {
+      "origem": "src/icons/files/brackets-purple.svg",
+      "sha256": "17718bebbc6401f0520a61f3c817c62acca5d27132c54b930a354ee2a1c25f57"
+    },
+    "symbols/markdown.svg": {
+      "origem": "src/icons/files/markdown.svg",
+      "sha256": "987266e3bc51dd3b502a2eca8e1adf6523cf212e9121be3ed1e3423795fba33c"
+    },
+    "symbols/sql.svg": {
+      "origem": "src/icons/files/database.svg",
+      "sha256": "0e75d9bc244271ab85db0d98ad67dd85fa222d4005afdb1bce01f209892eb3f9"
+    },
+    "symbols/yaml.svg": {
+      "origem": "src/icons/files/yaml.svg",
+      "sha256": "57463bd5e1a706d2bdde35faf78ba7369cabb47415c0d33391da0425f3789de1"
+    },
+    "symbols/python.svg": {
+      "origem": "src/icons/files/python.svg",
+      "sha256": "1ee0332ad258ad8f0f7ac1ee5704432abc71ed4ffa2d2b50c7f8e66889bc270c"
+    },
+    "symbols/shell.svg": {
+      "origem": "src/icons/files/shell.svg",
+      "sha256": "002de293c4a4db1b88ddd3476b5101e42671ef93f09a66958aebe5c141e1f220"
+    },
+    "symbols/npm.svg": {
+      "origem": "src/icons/files/npm.svg",
+      "sha256": "f13925c9066fb2b41963a89455a842e366323d769e5dbebef7f7ac3809396109"
+    },
+    "symbols/vite.svg": {
+      "origem": "src/icons/files/vite.svg",
+      "sha256": "dde7f413916d6fb937a858b6423c904800aabf60ebf3bb6c94b61a1147789937"
+    },
+    "symbols/tsconfig.svg": {
+      "origem": "src/icons/files/tsconfig.svg",
+      "sha256": "7f35105c379229a11972838819436d81a0027367be7a34065e7b61dc8d877a47"
+    },
+    "symbols/git.svg": {
+      "origem": "src/icons/files/git.svg",
+      "sha256": "198533bf915b1a45d561a4617676bb29705e90900d4263227b5a512082bfc2ae"
+    },
+    "symbols/env.svg": {
+      "origem": "src/icons/files/gear.svg",
+      "sha256": "22bf51a013149a5eef8b80a4c49febc2075b5b37c7a1f3322e55db1085ec5231"
+    },
+    "symbols/docker.svg": {
+      "origem": "src/icons/files/docker.svg",
+      "sha256": "b7c0265054d4a13493d63e942edab3379da18dd7d764a0ef351a0e88bdfcc7b4"
+    },
+    "symbols/imagem.svg": {
+      "origem": "src/icons/files/image.svg",
+      "sha256": "716ccc1552a29a30a8c8a8ebc36da0b86d4d8a2afe402d1a78302387db2baf21"
+    },
+    "symbols/generico.svg": {
+      "origem": "src/icons/files/document.svg",
+      "sha256": "f479dae106d04f5d87ad5e34369e69bf37f5ceeae9b0ccc81d492355cb77adac"
+    },
+    "symbols/pasta.svg": {
+      "origem": "src/icons/folders/folder.svg",
+      "sha256": "cbac3e926822cebd097ee63dd6be9cde9ef3ab4d66dc2823532f4b078c74c161"
+    },
+    "symbols/pasta-aberta.svg": {
+      "origem": "src/icons/folders/folder-open.svg",
+      "sha256": "1cde421cff71cb409698de3fe6e0ebd9102db88d4f54033e30aab50dbd59fc4b"
+    },
+    "material/react.svg": {
+      "origem": "icons/react.svg",
+      "sha256": "6a7fb2e8b5e168c0d0f605147138f0bb437eea6618008b82b708ce42e56bafae"
+    },
+    "material/react-ts.svg": {
+      "origem": "icons/react_ts.svg",
+      "sha256": "f5caa02786d9ce9650fa25442b6605630a60e40156083679036be101b145ad37"
+    },
+    "material/typescript.svg": {
+      "origem": "icons/typescript.svg",
+      "sha256": "8b35b2884fb96548c18671ca9c4e91ef0ee8eaa2a9f5209426cd799d63fad9ec",
+      "sha256Origem": "1822f88268b452ced242ed06a770302c15dff46bb8a2e077e95e19597f737397"
+    },
+    "material/javascript.svg": {
+      "origem": "icons/javascript.svg",
+      "sha256": "00eb9422f451901565f2eb8cbaf07718b2da03f9a866fae7f68cdc3807290d6b"
+    },
+    "material/json.svg": {
+      "origem": "icons/json.svg",
+      "sha256": "649ad4f4d01cec788959017710bb0c63281a645db8cef389c50008fbd059da03"
+    },
+    "material/html.svg": {
+      "origem": "icons/html.svg",
+      "sha256": "23e04ad5f1ae9cd16dc79fe52c4290e5bd80f2f7bfe4c0769e7485832b3eb146"
+    },
+    "material/css.svg": {
+      "origem": "icons/css.svg",
+      "sha256": "afe20f8da21f1f2de59b11e0bd0b6bc63866a43e42238af5daca6c5669493cd5"
+    },
+    "material/markdown.svg": {
+      "origem": "icons/markdown.svg",
+      "sha256": "42f95867350ed1f349ab29b3f254405f84ae65e6d42972d74b01442027eddfcd"
+    },
+    "material/sql.svg": {
+      "origem": "icons/database.svg",
+      "sha256": "e0679294defea90793f4107d6783fe7b25978d43c57035ae6c21e5c1ae8d7367"
+    },
+    "material/yaml.svg": {
+      "origem": "icons/yaml.svg",
+      "sha256": "666b724d61cfa091cd085a465faa3727989ba5286c8ac99a6fbf5229cb6c8f9e"
+    },
+    "material/python.svg": {
+      "origem": "icons/python.svg",
+      "sha256": "798fcd59653af34e5b8124d3fe45412eef79f9c1925e286dadd94f923486fd1f"
+    },
+    "material/shell.svg": {
+      "origem": "icons/console.svg",
+      "sha256": "c5f33efa92ce94d240e3dca2041f44c30dcad53e9b1cc937be0e757719a619ce"
+    },
+    "material/powershell.svg": {
+      "origem": "icons/powershell.svg",
+      "sha256": "b8ad2264d8f1fe82e7e0a2af062ce85a49083f7d9a8c51a16e77de2a7aec158f"
+    },
+    "material/npm.svg": {
+      "origem": "icons/npm.svg",
+      "sha256": "6bd740d3e31675d17e615d4c9ea4eab6714d1cd20a0d8220b87897236d82170b"
+    },
+    "material/vite.svg": {
+      "origem": "icons/vite.svg",
+      "sha256": "d3a742b2932f9a4ae66ed67fd1f4225475f438458d9a36d6a317a6d2576d7f50"
+    },
+    "material/git.svg": {
+      "origem": "icons/git.svg",
+      "sha256": "b0caee7c9cb4e602536e2f5a384740e7c8bc5ab94d98bfdde529f1eb97938213"
+    },
+    "material/env.svg": {
+      "origem": "icons/tune.svg",
+      "sha256": "786079eb0fe6434373f36f016470176df8983372756a3facd900ea39e5d36771"
+    },
+    "material/docker.svg": {
+      "origem": "icons/docker.svg",
+      "sha256": "3d032b712bbedea1dd8a1103c40cf5f27ce5b1af83ae0c9312fd15eb3c341c66"
+    },
+    "material/leia-me.svg": {
+      "origem": "icons/readme.svg",
+      "sha256": "ed41dbf841368745ed1c9e333c451f45224f53491b4cac4fda0b487df98cfa71"
+    },
+    "material/imagem.svg": {
+      "origem": "icons/image.svg",
+      "sha256": "838e1953a3a2ebf5c6a06b662892ba17e1c605c4379a77c61737639e51fb4f0a"
+    },
+    "material/generico.svg": {
+      "origem": "icons/file.svg",
+      "sha256": "083ea33462b93f80b202f29703ddf57174e34aa67f193b3029869137e7f6e1a5"
+    },
+    "material/pasta.svg": {
+      "origem": "icons/folder.svg",
+      "sha256": "5b8e272caf788ff0e9b6afee97601a9f9c7ad9d381e8d7b1e63ee78368ea1332"
+    },
+    "material/pasta-aberta.svg": {
+      "origem": "icons/folder-open.svg",
+      "sha256": "532456ac9460902d6f7f9ffdb015c09a3b8d87c2493504948f9d16a2f66e22b7"
+    }
+  },
+  "recusados": {
+    "material/tsconfig.svg": {
+      "origem": "icons/tsconfig.svg",
+      "motivo": "atributo fora da lista de permissão: data-mit-no-recolor"
+    }
+  }
+}

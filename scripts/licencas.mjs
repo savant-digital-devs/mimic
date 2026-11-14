@@ -1,8 +1,8 @@
 // Falha se alguma dependência instalada tiver licença fora da lista permitida.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expressaoPermitida, PERMITIDAS } from './licencas-permitidas.mjs';
 
-const PERMITIDAS = ['MIT', 'APACHE-2.0', 'BSD', 'ISC', '0BSD', 'CC0', 'BLUEOAK'];
 // Exceções nomeadas: ferramentas só de build (dependências de vite e de electron-vite), que não entram no
 // artefato nem no instalador. Qualquer outra licença fora da lista reprova.
 const EXCECOES = new Map([
@@ -15,17 +15,6 @@ const EXCECOES = new Map([
 // Os binários por plataforma do lightningcss (lightningcss-<plataforma>) herdam a exceção do pacote.
 function excecaoDe(nome) {
   return EXCECOES.get(nome.startsWith('lightningcss-') ? 'lightningcss' : nome);
-}
-
-function permitida(identificador) {
-  const alvo = identificador.toUpperCase();
-  return PERMITIDAS.some((p) => alvo === p || alvo.startsWith(`${p}-`) || alvo.startsWith(`${p}.`));
-}
-
-/** Aceita expressões SPDX: basta uma alternativa de um OR; um AND exige todas. */
-function expressaoPermitida(expressao) {
-  const limpa = expressao.replace(/[()]/g, ' ').trim();
-  return limpa.split(/\s+OR\s+/i).some((alternativa) => alternativa.split(/\s+AND\s+/i).every((id) => permitida(id.trim())));
 }
 
 function licencaDe(pacote) {

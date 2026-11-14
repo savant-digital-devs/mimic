@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "tipos": "tsc --noEmit",
     "licencas": "node scripts/licencas.mjs",
+    "verificar-icones": "node scripts/verificar-icones.mjs",
     "unitario": "vitest run --project unitario --passWithNoTests",
     "verificar": "node scripts/verificar.mjs",
     "verificar:entrega": "node scripts/verificar.mjs --entrega",
