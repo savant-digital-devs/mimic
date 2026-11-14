@@ -8,6 +8,8 @@ const comum = {
 
 export default defineConfig({
   define: { __MIMIC_TESTE__: 'true', __MIMIC_DEV__: 'false' },
+  // Como no build da interface (electron.vite.config.ts): imagem importada é endereço de arquivo, nunca `data:` embutido.
+  build: { assetsInlineLimit: 0 },
   test: {
     reporters: ['default', 'json'],
     outputFile: { json: 'saida/relatorios/vitest.json' },

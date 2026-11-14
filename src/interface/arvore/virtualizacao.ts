@@ -28,3 +28,15 @@ export function janela(rolagem: number, altura: number, total: number, folga = 1
   const fim = Math.max(inicio, Math.min(total, depoisDaUltima + folga));
   return { inicio, fim, antes: inicio * ALTURA_DA_LINHA, depois: (total - fim) * ALTURA_DA_LINHA };
 }
+
+/**
+ * Os índices desenhados, em ordem: os da janela, mais a linha com foco (`atual`) no lugar dela quando está fora da janela
+ * (`fora`, desenhada na posição absoluta), para o elemento com foco nunca ser desmontado. `atual` negativo: nenhuma.
+ */
+export function indicesDesenhados(j: Pick<Janela, 'inicio' | 'fim'>, atual: number): Array<{ indice: number; fora: boolean }> {
+  const saida: Array<{ indice: number; fora: boolean }> = [];
+  if (atual >= 0 && atual < j.inicio) saida.push({ indice: atual, fora: true });
+  for (let i = j.inicio; i < j.fim; i++) saida.push({ indice: i, fora: false });
+  if (atual >= j.fim) saida.push({ indice: atual, fora: true });
+  return saida;
+}
