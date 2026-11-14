@@ -8,6 +8,7 @@ import { MARCADOR_DE_PORTA } from '../../compartilhado/porta';
 import { MensagemDaInterface, MensagemDoPrincipal, RespostaAInterface, RespostaAoPrincipal } from '../../terminais/mensagens';
 import type { Supervisor } from '../terminais/supervisor';
 import { instalarCanais } from './instalar';
+import type { DependenciasDosCanaisDaArvore } from './arvore';
 import type { DependenciasDosCanaisDeProjetos } from './projetos';
 import { criarRegistro } from './registrar';
 
@@ -121,6 +122,9 @@ const PROJETOS_DE_MENTIRA = {
   administrador: () => Promise.resolve(false),
 } as unknown as DependenciasDosCanaisDeProjetos;
 
+/** Árvore de mentira: só a assinatura do evento do gerente é usada na instalação. */
+const ARVORE_DE_MENTIRA = { gerente: { aoMudar: () => () => undefined } } as unknown as DependenciasDosCanaisDaArvore;
+
 /** Registra tudo num registro que só anota, e junta as mensagens das duas portas de terminal. */
 export function montarInventario(): Inventario {
   const registro = criarRegistro({
@@ -129,7 +133,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

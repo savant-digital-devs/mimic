@@ -3,6 +3,7 @@
 // zod estrito. O principal registra os canais (src/principal/canais), o preload gera `window.mimic` a partir desta lista
 // e `docs/produto/canais.md` é gerado do que o principal registra de verdade.
 import { z } from 'zod';
+import { CANAIS_DA_ARVORE, EVENTOS_DA_ARVORE } from './canais-arvore';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
 import { definirCanaisDeTeste } from './canais-teste';
 import { definirCanal, definirEvento, type Canal, type Evento, type QualquerCanal } from './definir';
@@ -44,10 +45,11 @@ export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strict
 });
 
 /**
- * Canais do uso normal. Os de projetos, árvore mínima, avisos e `app.estado` vêm de `canais-projetos.ts`; os de teste
- * (grupo `teste`) vêm de `canais-teste.ts` e só existem no artefato de teste.
+ * Canais do uso normal. Os de projetos, árvore mínima, avisos e `app.estado` vêm de `canais-projetos.ts`; os da árvore
+ * completa (fatia 03), de `canais-arvore.ts`; os de teste (grupo `teste`) vêm de `canais-teste.ts` e só existem no
+ * artefato de teste.
  */
-export const CANAIS = [appVersao, terminaisListar, terminaisPedirPorta, ...CANAIS_DE_PROJETOS] as const;
+export const CANAIS = [appVersao, terminaisListar, terminaisPedirPorta, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE] as const;
 
 /** O estado de um terminal mudou. */
 export const terminaisMudou = definirEvento('terminais.mudou', ResumoDeTerminal);
@@ -55,7 +57,7 @@ export const terminaisMudou = definirEvento('terminais.mudou', ResumoDeTerminal)
 /** O principal concedeu a porta de um terminal; o MessagePort chega junto, e o preload o entrega à página. */
 export const terminaisPortaConcedida = definirEvento('terminais.portaConcedida', z.strictObject({ terminalId: identificador, pedidoId: identificador }), { comPorta: true });
 
-export const EVENTOS = [terminaisMudou, terminaisPortaConcedida, ...EVENTOS_DE_PROJETOS] as const;
+export const EVENTOS = [terminaisMudou, terminaisPortaConcedida, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */
 export function canaisDoArtefato(): readonly QualquerCanal[] {
