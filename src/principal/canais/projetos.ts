@@ -73,7 +73,10 @@ const PESO: Record<EntradaDeListagem['tipo'], number> = { pasta: 0, arquivo: 1, 
 const escondido = (nome: string): boolean => nome.toLowerCase() === '.git';
 
 /** Ordena, tira o que a árvore não mostra (R-02.1) e corta no limite; `total` conta o que seria mostrado. */
-export function ordenarECortar(entradas: readonly EntradaDeListagem[], limite: number = LIMITE_DA_ARVORE_MINIMA): { itens: EntradaDeListagem[]; total: number } {
+export function ordenarECortar(
+  entradas: readonly Pick<EntradaDeListagem, 'nome' | 'tipo'>[],
+  limite: number = LIMITE_DA_ARVORE_MINIMA,
+): { itens: Pick<EntradaDeListagem, 'nome' | 'tipo'>[]; total: number } {
   const visiveis = entradas.filter((e) => !escondido(e.nome));
   const ordenadas = visiveis.sort((a, b) => PESO[a.tipo] - PESO[b.tipo] || COLACAO.compare(a.nome, b.nome));
   return { itens: ordenadas.slice(0, limite).map(({ nome, tipo }) => ({ nome, tipo })), total: visiveis.length };
