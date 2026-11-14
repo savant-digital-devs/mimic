@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ALTURA_DA_LINHA } from '../../../src/interface/arvore/virtualizacao';
 import {
   contarLeituras,
+  esperarObservacao,
   emAspasDoPwsh,
   linhaDoNome,
   linhaDoRelativo,
@@ -36,6 +37,8 @@ async function abrirComSub(): Promise<{ projeto: ProjetoDeTeste; mimic: MimicAbe
   const linha = linhaDoNome(mimic.janela, 'sub');
   await linha.click();
   await expect(linhaDoRelativo(mimic.janela, `sub\\${nomeDoArquivo(0)}`)).toBeVisible();
+  // A observação ligada antes das mudanças (a medição de 2 s parte dela pronta).
+  await esperarObservacao(mimic.janela, 'ativa');
   return { projeto, mimic, janela: mimic.janela, sub };
 }
 

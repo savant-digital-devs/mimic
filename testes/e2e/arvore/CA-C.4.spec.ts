@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { ACESSO_NEGADO_NA_ARVORE, FECHAR_PROJETO } from '../../../src/compartilhado/textos';
-import { linhaDoNome, linhaDoRelativo, negarLeitura, projetoAtivo, quandoNoDisco, rolagemDaLista, rolarPara } from '../../apoio/arvore-na-interface';
+import { esperarObservacao, linhaDoNome, linhaDoRelativo, negarLeitura, projetoAtivo, quandoNoDisco, rolagemDaLista, rolarPara } from '../../apoio/arvore-na-interface';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { abrirMenu } from '../../apoio/configuracoes-do-projeto';
 import { abrirPelaInterface, icones, itensDaArvore, projetoNoPrincipal } from '../../apoio/projetos-na-interface';
@@ -28,13 +28,16 @@ function criarAeB(pasta: string): void {
 test('CA-C.4: abrir a e a\\b, trocar de projeto e voltar mantém as duas abertas e a mesma rolagem', async () => {
   const { mimic, pastas, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
-  criarAeB(pastas[0]!);
   try {
-    // `a` acabou de ser criada: a observação a traz para a raiz.
+    // `a` e `a\b` criadas com a observação já ligada (a releitura da ligação passou): a observação as traz para a raiz.
+    await esperarObservacao(janela, 'ativa');
+    criarAeB(pastas[0]!);
     const a = linhaDoNome(janela, 'a');
     await a.click();
+    await expect(a).toHaveAttribute('aria-expanded', 'true');
     const b = linhaDoRelativo(janela, 'a\\b');
     await b.click();
+    await expect(b).toHaveAttribute('aria-expanded', 'true');
     await expect(linhaDoRelativo(janela, 'a\\b\\fundo0.txt')).toBeVisible();
     const rolagem = await rolarPara(janela, 15 * 24 + 7);
     const escolhida = linhaDoRelativo(janela, 'a\\b\\fundo20.txt');
@@ -65,8 +68,9 @@ test('CA-C.4: abrir a e a\\b, trocar de projeto e voltar mantém as duas abertas
 test('fechar o projeto e abri-lo de novo não traz as pastas abertas (D-149, D-157 (5))', async () => {
   const { mimic, pastas, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
-  criarAeB(pastas[0]!);
   try {
+    await esperarObservacao(janela, 'ativa');
+    criarAeB(pastas[0]!);
     const a = linhaDoNome(janela, 'a');
     await a.click();
     await expect(a).toHaveAttribute('aria-expanded', 'true');
@@ -132,6 +136,8 @@ test('CA-C.4: @tempo renomear Arquivo.txt para arquivo.txt por fora aparece em a
     const antiga = linhaDoNome(janela, 'Arquivo.txt');
     const nova = linhaDoNome(janela, 'arquivo.txt');
     await expect(antiga).toBeVisible();
+    // A observação ligada: a medição começa com ela pronta para ver a mudança.
+    await esperarObservacao(janela, 'ativa');
 
     renameSync(join(pasta, 'Arquivo.txt'), join(pasta, 'arquivo.txt'));
     const inicio = await quandoNoDisco(() => existsSync(join(pasta, 'arquivo.txt')));

@@ -75,9 +75,9 @@ test('os nomes do corpus hostil aparecem como texto na árvore, e o que parece H
     for (const nome of NOMES_HOSTIS) expect(textos, nome).toContain(nome);
     const html = await mostrarLinha(janela, '&lt;img onerror&gt;.txt');
     await expect(html).toHaveText('&lt;img onerror&gt;.txt');
-    expect(await html.locator('.nome-do-item *').count()).toBe(0);
+    await expect(html.locator('.nome-do-item *')).toHaveCount(0);
     expect(await imagensEstranhas(janela)).toEqual([]);
-    expect(await janela.locator('[onerror], [onload], script:not([src])').count()).toBe(0);
+    await expect(janela.locator('[onerror], [onload], script:not([src])')).toHaveCount(0);
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
     await mimic.fechar();
