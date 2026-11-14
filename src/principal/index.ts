@@ -1,8 +1,11 @@
 import './seguranca/recusar-depuracao';
 import { randomUUID } from 'node:crypto';
 import { app, BrowserWindow } from 'electron';
+import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
 import { chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
+import { observadorDoArtefato } from './arquivos/observador';
+import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import type { AvisoDoArmazem } from './dados/armazem';
 import { AvisosDosDados } from './dados/avisos-dos-dados';
 import { ehAdministrador } from './projetos/administrador';
@@ -77,7 +80,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
   avisosDosDados.partida(dados.leituras);
   // Grava o que estiver pendente antes de sair, mesmo que outro ouvinte peça a saída de novo durante a gravação.
   // Limite de 5 s (D-140): uma escrita presa no disco não segura o Mimic aberto sem janela e com a trava de instância única.
-  descarregarAoSair(app, () => dados.descarregar(), { temPendente: () => dados.temPendente() });
+  // A observação de disco (D-144) também encerra dentro desse limite: nenhuma assinatura nativa segura o processo na saída.
+  // O gerente nasce depois (precisa do serviço); até lá, não há o que encerrar. `encerrar` é idempotente e nunca rejeita.
+  let encerrarObservacao: () => Promise<void> = () => Promise.resolve();
+  descarregarAoSair(app, () => Promise.all([dados.descarregar(), encerrarObservacao()]).then(() => undefined), { temPendente: () => dados.temPendente() });
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   const supervisor = new Supervisor({
@@ -97,18 +103,25 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // "versão mais nova" ou "ilegível", tudo vale em memória e nada é gravado por cima (CA-G.9).
   const sonda = new Sonda();
   sonda.instalarEncerramento(app);
+  // Um só `tipoDeUnidade` (com o cache por letra da D-110) para o serviço e para o gerente da observação.
+  const tipoDeUnidade = criarTipoDeUnidade();
   const servico = new ServicoDeProjetos({
     armazem: dados.projetos,
     inicial: dados.inicial.projetos,
     descartados: dados.descartados.projetos,
     somenteMemoria: avisoDosProjetos === 'versao-mais-nova' || avisoDosProjetos === 'ilegivel',
     sonda,
-    tipoDeUnidade: criarTipoDeUnidade(),
+    tipoDeUnidade,
     chaveDaPastaDeDados: await chaveCanonica(pastaDados).catch(() => pastaDados.toLowerCase()),
     terminais: supervisor,
     avisar: (aviso) => avisos.acrescentar(aviso),
     novoId: () => randomUUID(),
   });
+
+  // Observação de disco da árvore (D-144, D-145, D-153): uma assinatura por projeto disponível e local, sem `.git` nem o
+  // temporário de gravação (D-154). Só começa depois da partida dos projetos e da primeira carga da interface (RG-3).
+  const gerente = criarGerenteDeObservacao({ servico, observador: observadorDoArtefato(), tipoDeUnidade, filtro: (relativo) => !caminhoEscondido(relativo) });
+  encerrarObservacao = () => gerente.encerrar();
 
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
@@ -126,6 +139,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
         aplicarCorDaBarraDeTitulo(janela, ativo?.cor ?? null);
       },
     },
+    arvore: { servico, gerente, sistema, avisos, sonda },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -136,7 +150,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
   });
   // A partida verifica os abertos em segundo plano (cada um até 2 s): a janela abre com eles em "verificando". No log, só
   // as contagens, nunca nome nem caminho.
-  void servico.iniciar().then(
+  const projetosIniciados = servico.iniciar().then(
     () => {
       // O serviço também acusa descartados na partida (pasta de dados do Mimic, conflito que a chave revela): mesmo aviso, uma vez.
       avisosDosDados.descartadosDoServico(servico.descartados());
@@ -148,6 +162,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
   );
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   const janela = criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
+  // O ouvinte entra logo depois de criar a janela, antes de a carga poder terminar. A partida resolve mesmo quando falha (o
+  // erro já foi para o log): o gerente só olha a visão que existir.
+  const primeiraCarga = new Promise<void>((resolver) => janela.webContents.once('did-finish-load', () => resolver()));
+  void Promise.all([projetosIniciados, primeiraCarga]).then(() => gerente.iniciar());
   // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
   // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.
   aplicarCorDaBarraDeTitulo(janela, null);
