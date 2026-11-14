@@ -1,10 +1,12 @@
-import { open, readdir, stat, unlink, type FileHandle } from 'node:fs/promises';
-import { join } from 'node:path';
+import { open, readdir, readlink, stat, unlink, type FileHandle } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { LIMITE_DE_LINKS_RESOLVIDOS, type LinkDoItem, type TipoDeItem } from '../../compartilhado/arvore/contrato';
+import { escondidoNaArvore } from '../../compartilhado/arvore/escondidos';
 import { caminhoExato, caminhoRealNativo, estaDentro, normalizarParaExibicao } from './canonico';
 import { validarRelativo } from './confinar';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
 import { resultadoDeErroDeDisco } from './erro-de-disco';
+import { PRAZO_PADRAO_MS } from './prazo';
 
 /**
  * Pontos de injeção só para teste. `aoAbrir` roda entre a validação e a abertura (é onde o teste troca uma pasta por
@@ -28,6 +30,8 @@ export interface EntradaDeListagem {
 const LINKS_AO_MESMO_TEMPO = 16;
 const PRAZO_POR_LINK_MS = 300;
 const ORCAMENTO_DOS_LINKS_MS = 1000;
+/** Folga entre o fim dos links e o prazo da listagem inteira, para o resto da resposta caber nele. */
+const MARGEM_DA_LISTAGEM_MS = 200;
 
 const foraDoProjeto = <T>() => falha<T>('FORA_DO_PROJETO', 'O caminho resolve para fora da pasta do projeto.');
 
@@ -201,40 +205,87 @@ function esperar(ms: number): { promessa: Promise<null>; limpar(): void } {
   return { promessa, limpar: () => clearTimeout(relogio) };
 }
 
+/** Link para fora do projeto: pasta, sem conferir o alvo (ver `resolverLink`). */
+const FORA: LinkResolvido = { tipo: 'pasta', link: 'fora' };
+
 /**
- * Onde um link aponta: sem alvo → `quebrado`; alvo dentro da raiz → `dentro`, senão `fora`; o tipo é o do alvo, só por
- * metadado (`stat`). O conteúdo do alvo nunca é lido.
+ * Alvo textual de rede ou de dispositivo: começa por dois separadores (`\\servidor`, `//servidor`, `\\?\UNC\`, `\\.\`) ou
+ * pelo prefixo NT `\??\`. A única exceção é o prefixo de caminho longo de unidade local (`\\?\C:\`, `\??\C:\`), que é disco
+ * local. Só texto: nada aqui conecta.
+ */
+function alvoDeRedeOuDispositivo(alvo: string): boolean {
+  const c = alvo.replace(/\//g, '\\');
+  if (/^\\(?:\\\?|\?\?)\\[a-zA-Z]:(?:\\|$)/.test(c)) return false;
+  return c.startsWith('\\\\') || c.startsWith('\\??\\');
+}
+
+/**
+ * Onde um link aponta, sem tocar a rede nem o disco de fora antes de saber:
+ * 1. `readlink` lê o alvo gravado no próprio link (não segue nem conecta; numa junção devolve o alvo). Erro → `quebrado`.
+ * 2. Alvo de rede ou de dispositivo, cru ou depois de resolvido textualmente contra a pasta do link → `fora`, sem
+ *    `realpath` nem `stat` (um `\\servidor` fora do ar travaria a chamada até o Windows desistir).
+ * 3. Os demais: caminho real pelo sistema, como antes. Sem alvo → `quebrado`; fora da raiz → `fora`, também sem `stat`.
+ *    Dentro → o tipo do alvo, só por metadado (`stat`).
+ * O conteúdo do alvo nunca é lido.
+ *
+ * O tipo de `fora` é sempre `pasta`: no Windows o Node não distingue junção nem link de diretório sem seguir o link (o
+ * `lstat` e o `Dirent` de um link só dizem "link"), e a junção, o link mais comum aqui, sempre aponta para pasta. A pasta
+ * de fora mostra "Fora do projeto" ao abrir (D-147).
  */
 async function resolverLink(caminho: string, chaveRaiz: string): Promise<LinkResolvido> {
+  let alvoGravado: string;
+  try {
+    alvoGravado = await readlink(caminho);
+  } catch {
+    return { tipo: 'outro', link: 'quebrado' };
+  }
+  if (alvoDeRedeOuDispositivo(alvoGravado) || alvoDeRedeOuDispositivo(resolve(dirname(caminho), alvoGravado))) return FORA;
   let alvo: string;
   try {
     alvo = caminhoExato(await caminhoRealNativo(caminho));
   } catch {
     return { tipo: 'outro', link: 'quebrado' };
   }
-  const link: LinkDoItem = estaDentro(chaveRaiz, alvo) ? 'dentro' : 'fora';
+  if (!estaDentro(chaveRaiz, alvo)) return FORA;
   try {
     const info = await stat(alvo);
-    return { tipo: info.isFile() ? 'arquivo' : info.isDirectory() ? 'pasta' : 'outro', link };
+    return { tipo: info.isFile() ? 'arquivo' : info.isDirectory() ? 'pasta' : 'outro', link: 'dentro' };
   } catch {
     return { tipo: 'outro', link: 'quebrado' };
   }
 }
 
 /**
+ * Orçamento dos links de uma listagem que começou em `inicioDaListagem`: no máximo `ORCAMENTO_DOS_LINKS_MS` e sempre
+ * dentro do prazo da listagem inteira (`PRAZO_PADRAO_MS`), com `MARGEM_DA_LISTAGEM_MS` para o resto da resposta.
+ */
+function orcamentoDosLinks(inicioDaListagem: number): number {
+  const decorrido = Date.now() - inicioDaListagem;
+  return Math.min(ORCAMENTO_DOS_LINKS_MS, PRAZO_PADRAO_MS - MARGEM_DA_LISTAGEM_MS - decorrido);
+}
+
+/**
  * Resolve até `LIMITE_DE_LINKS_RESOLVIDOS` links da pasta, no máximo `LINKS_AO_MESMO_TEMPO` de cada vez. Cada link tem
  * prazo próprio (`PRAZO_POR_LINK_MS`, cortado pelo que resta do orçamento do conjunto); estourou, ou o orçamento acabou,
- * o link fica `nao-conferido`. Nunca falha nem estoura o prazo da listagem: o pior caso é tudo `nao-conferido`.
+ * o link fica `nao-conferido`. O orçamento sai do que resta do prazo da listagem (`orcamentoDosLinks`); sem sobra, tudo vai
+ * `nao-conferido` sem resolver nada. Nunca falha nem faz a listagem estourar o prazo: o pior caso é tudo `nao-conferido`.
  * A chamada presa continua ocupando uma linha do threadpool até o Windows desistir (risco aceito da D-105).
  */
-async function resolverLinks(pasta: string, nomes: readonly string[], chaveRaiz: string): Promise<LinkResolvido[]> {
+async function resolverLinks(
+  pasta: string,
+  nomes: readonly string[],
+  chaveRaiz: string,
+  inicioDaListagem: number,
+): Promise<LinkResolvido[]> {
   const resolvidos: LinkResolvido[] = nomes.map(() => NAO_CONFERIDO);
+  const orcamento = orcamentoDosLinks(inicioDaListagem);
+  if (orcamento <= 0) return resolvidos;
   const quantos = Math.min(nomes.length, LIMITE_DE_LINKS_RESOLVIDOS);
   const inicio = Date.now();
   let proximo = 0;
   const trabalhador = async (): Promise<void> => {
     while (proximo < quantos) {
-      const restante = ORCAMENTO_DOS_LINKS_MS - (Date.now() - inicio);
+      const restante = orcamento - (Date.now() - inicio);
       if (restante <= 0) return;
       const indice = proximo++;
       const prazo = esperar(Math.min(PRAZO_POR_LINK_MS, restante));
@@ -252,6 +303,8 @@ export async function listarNoProjeto(
   relativo: string,
   opcoes: OpcoesDeTeste = {},
 ): Promise<Resultado<EntradaDeListagem[]>> {
+  // O prazo da listagem conta daqui: o orçamento dos links é o que sobra dele (`orcamentoDosLinks`).
+  const inicio = Date.now();
   const valido = validarRelativo(relativo);
   if (!valido.ok) return valido;
   const raizOk = await resolverRaiz(raizReal);
@@ -269,13 +322,16 @@ export async function listarNoProjeto(
     // A leitura foi por nome: reconfere que o identificador ainda é o mesmo antes de entregar a lista.
     const depois = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!depois.ok) return depois;
-    // Links (link simbólico ou junção) por último, sobre a pasta já confirmada; o teto vale por chamada (D-147).
-    const nomesDosLinks = entradas.filter((e) => e.isSymbolicLink()).map((e) => e.name);
-    const links = nomesDosLinks.length > 0 ? await resolverLinks(depois.valor, nomesDosLinks, chaveRaiz) : [];
+    // Links (link simbólico ou junção) por último, sobre a pasta já confirmada; o teto vale por chamada (D-147). O que a
+    // árvore esconde (`.git`, temporário do Mimic) não gasta vaga nem orçamento: vai `nao-conferido` e a listagem o tira.
+    const ehLinkAResolver = (e: (typeof entradas)[number]): boolean => e.isSymbolicLink() && !escondidoNaArvore(e.name);
+    const nomesDosLinks = entradas.filter(ehLinkAResolver).map((e) => e.name);
+    const links = nomesDosLinks.length > 0 ? await resolverLinks(depois.valor, nomesDosLinks, chaveRaiz, inicio) : [];
     let proximoLink = 0;
     return ok(
       entradas.map((e): EntradaDeListagem => {
-        if (e.isSymbolicLink()) return { nome: e.name, ...(links[proximoLink++] ?? NAO_CONFERIDO) };
+        if (ehLinkAResolver(e)) return { nome: e.name, ...(links[proximoLink++] ?? NAO_CONFERIDO) };
+        if (e.isSymbolicLink()) return { nome: e.name, ...NAO_CONFERIDO };
         return { nome: e.name, tipo: e.isFile() ? 'arquivo' : e.isDirectory() ? 'pasta' : 'outro', link: 'nao' };
       }),
     );
