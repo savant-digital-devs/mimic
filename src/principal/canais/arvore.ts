@@ -23,6 +23,7 @@ import { registrarErro } from '../log/log';
 import type { ListaDeAvisos } from '../projetos/avisos';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Sonda } from '../projetos/sonda';
+import type { TipoDeUnidade } from '../projetos/tipo-de-unidade';
 import type { Sistema } from '../sistema/sistema';
 import type { Registro } from './registrar';
 
@@ -33,6 +34,8 @@ export interface DependenciasDosCanaisDaArvore {
   avisos: Pick<ListaDeAvisos, 'acrescentar'>;
   /** Confere a raiz fora do principal quando uma subpasta estoura o prazo (D-148). */
   sonda: Pick<Sonda, 'verificar'>;
+  /** Tipo da unidade da raiz (o mesmo do serviço e do gerente): letra de rede não vai ao Explorer (R-07.4). */
+  tipoDeUnidade: (chave: string) => Promise<TipoDeUnidade>;
   /** A listagem confinada à pasta do projeto (padrão: `listarNoProjeto`). Os testes trocam a borda. */
   listar?: (raizReal: string, relativo: string) => Promise<Resultado<EntradaDeListagem[]>>;
   /** Prazo da leitura de uma pasta (padrão: 2 s, D-105). */
@@ -47,11 +50,15 @@ const deRede = (caminho: string): boolean => /^[\\/]{2}/.test(caminho);
 /** `CONFLITO_DISCO` é estado de aba e não vira `<motivo>`. */
 const comMotivo = (codigo: CodigoErro): CodigoComMotivo => (codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);
 
+/** Resultados da sonda que dizem algo da pasta e marcam o projeto (D-148); INESPERADO é falha da própria sonda. */
+const CODIGOS_QUE_MARCAM: ReadonlySet<CodigoErro> = new Set<CodigoErro>(['TEMPO_ESGOTADO', 'NAO_ENCONTRADO', 'UNIDADE_INDISPONIVEL']);
+
 /** O relativo está direto na raiz (a pasta-mãe dele é a própria raiz)? */
 const naRaiz = (relativo: string): boolean => !relativo.includes('\\');
 
 export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCanaisDaArvore): void {
-  const { servico, gerente, sistema, avisos, sonda } = deps;
+  const { servico, gerente, sistema, avisos, sonda, tipoDeUnidade } = deps;
+  const tipoDaRaiz = (raiz: string): Promise<TipoDeUnidade> => tipoDeUnidade(raiz).catch((): TipoDeUnidade => 'desconhecida');
   const listar = deps.listar ?? ((raiz: string, relativo: string) => listarNoProjeto(raiz, relativo));
   const prazoMs = deps.prazoMs ?? PRAZO_PADRAO_MS;
 
@@ -65,15 +72,24 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
    * D-148: subpasta que estoura o prazo pede à sonda (processo descartável, D-106) a conferência da raiz, sem a resposta
    * esperar por ela; só a raiz indisponível marca o projeto. Uma conferência por projeto por vez: o pedido seguinte pega carona.
    */
+  /**
+   * Marca o projeto indisponível só se ele ainda está aberto, disponível e na mesma raiz que foi lida: depois da espera, ele
+   * pode ter fechado, mudado de pasta, ficado indisponível por outro caminho ou estar sendo revalidado.
+   */
+  const marcarSeAindaNaRaiz = async (projetoId: string, pastaId: string, raiz: string, codigo: CodigoErro): Promise<void> => {
+    if (servico.raizDe(projetoId, pastaId) !== raiz) return;
+    await servico.marcarIndisponivel(projetoId, codigo);
+  };
+
   const conferindo = new Map<string, Promise<void>>();
   const conferirRaiz = (projetoId: string, pastaId: string, raiz: string): void => {
     if (conferindo.has(projetoId)) return;
     const conferencia = (async () => {
       try {
         const verificado = await sonda.verificar(raiz);
-        // Enquanto a sonda conferia, o projeto pode ter fechado, mudado de pasta ou já ter ficado indisponível.
-        if (verificado.estado === 'indisponivel' && servico.raizDe(projetoId, pastaId) === raiz) {
-          await servico.marcarIndisponivel(projetoId, verificado.codigo);
+        // INESPERADO (a sonda não subiu, caiu ou foi encerrada) não diz nada da pasta: não marca.
+        if (verificado.estado === 'indisponivel' && CODIGOS_QUE_MARCAM.has(verificado.codigo)) {
+          await marcarSeAindaNaRaiz(projetoId, pastaId, raiz, verificado.codigo);
         }
       } catch (erro) {
         registrarErro('arvore', 'arvore.conferir_raiz', erro);
@@ -86,7 +102,7 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
 
   /** Tempo esgotado: na raiz, o projeto fica indisponível na hora (D-125 (1)); em subpasta, a sonda decide (D-148). */
   const tratarTempoEsgotado = async (projetoId: string, pastaId: string, raiz: string, daRaiz: boolean): Promise<void> => {
-    if (daRaiz) await servico.marcarIndisponivel(projetoId, 'TEMPO_ESGOTADO');
+    if (daRaiz) await marcarSeAindaNaRaiz(projetoId, pastaId, raiz, 'TEMPO_ESGOTADO');
     else conferirRaiz(projetoId, pastaId, raiz);
   };
 
@@ -102,7 +118,7 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
       const daRaiz = valido.valor === '';
       if (codigo === 'TEMPO_ESGOTADO') await tratarTempoEsgotado(projetoId, pastaId, raiz, daRaiz);
       // "Não encontrado" só derruba o projeto quando é a própria raiz que sumiu (D-125).
-      else if (codigo === 'NAO_ENCONTRADO' && daRaiz) await servico.marcarIndisponivel(projetoId, codigo);
+      else if (codigo === 'NAO_ENCONTRADO' && daRaiz) await marcarSeAindaNaRaiz(projetoId, pastaId, raiz, codigo);
       return lido;
     }
     return ok(montarListagem(lido.valor));
@@ -138,9 +154,9 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
     const projeto = projetoNaVisao(projetoId, pastaId);
     const raiz = servico.raizDe(projetoId, pastaId);
     if (!projeto || raiz === null) return falha('NAO_ENCONTRADO');
-    // R-07.4 e D-125 (2): pasta que não é local não vai ao Explorer. UNC pelo texto; letra de rede pelo estado da observação
-    // (o gerente põe em `consulta` o que `tipoDeUnidade` dá como rede, D-145).
-    if (deRede(raiz) || gerente.estado(projetoId) === 'consulta') {
+    // R-07.4 e D-125 (2): pasta que não é local não vai ao Explorer. UNC pelo texto; letra de rede perguntando o tipo da raiz
+    // (o mesmo `tipoDeUnidade`, com cache por letra, D-110), sem depender do estado da observação. Falha na consulta não recusa.
+    if (deRede(raiz) || (await tipoDaRaiz(raiz)) === 'rede') {
       avisos.acrescentar({ nivel: 'erro', texto: pastaIndisponivel(projeto.caminho, motivoDe('UNIDADE_INDISPONIVEL')) });
       return ok(null);
     }
