@@ -40,7 +40,7 @@ Total do curto prazo: 60% a 95% de uma janela, ou seja, cabe em uma janela, com 
 
 Cada fatia tem o mesmo ciclo: plano, auditoria do plano, tarefas em paralelo com revisão, bateria de testes, auditoria de entrega.
 
-- **C4. Fatia 03 — árvore de arquivos completa e ícones.** 80% a 130% de uma janela.
+- **C4. Fatia 03 — árvore de arquivos completa e ícones (desenvolvido, falta testar).** 80% a 130% de uma janela com testes; foi feito sem testes (D-143).
 - **C5. Fatia 04 — branch do git na barra de status.** 40% a 70%.
 - **C6. Fatia 05 — terminal completo (abas, novo terminal, indicador de comando rodando).** 100% a 160%.
 - **C7. Fatia 06 — editor, abas, salvar e localizar.** É a maior. 150% a 230%.
@@ -73,5 +73,5 @@ Total do longo prazo: 9 a 14 janelas.
 ## Onde está o estado
 
 - Situação atual e perguntas abertas: `docs/produto/ESTADO.md`.
-- Decisões (até D-142): `docs/produto/decisoes.md`.
+- Decisões (até D-157): `docs/produto/decisoes.md`.
 - Registro do processo da fatia 02: `.superpowers/sdd/03-casca-e-projetos/progress.md` (fora do git; vai para a branch `processo/continuidade` com `scripts/guardar-processo.sh`).

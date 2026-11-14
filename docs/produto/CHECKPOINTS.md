@@ -10,7 +10,8 @@ Atualizado em 2026-11-13. Duas situações possíveis para o que já foi feito: 
 - **C1 — Correções da bateria de testes:** Desenvolvido e validado por grupo. Cada teste que falhava passa quando rodado no seu grupo; a bateria completa com tudo junto não foi executada de novo.
 - **C2 — Fechamento da casca da janela:** Desenvolvido, falta testar (D-142). As duas correções entraram (indicador de comando em execução e limite de tempo ao sair) e a auditoria de entrega foi feita por leitura, por segurança e por interface: as duas aprovaram com ressalvas, sem achado bloqueante. O achado importante (pasta e arquivo iguais na árvore) foi corrigido. Nada disso foi executado: só lint, tipos e testes unitários do commit. Os achados menores estão no fim da dívida de testes.
 - **C3 — Cópia de segurança:** Feito em parte. O código está em `savant-digital-devs/mimic`; a área de processo ainda não foi enviada.
-- **C4 a C15:** Não iniciados.
+- **C4 — Árvore de arquivos completa e ícones (fatia 03):** Desenvolvido, falta testar (D-143). As 11 tarefas do plano `planos/04-arvore-e-icones.md` estão juntas na branch, cada onda revisada por leitura e corrigida, e a parte de tela teve auditoria de entrega por leitura (aprovada com ressalvas, sem achado bloqueante nem importante). Nada foi executado: só lint, tipos e os testes unitários que já existiam. Não foi para o repositório da Savant (D-143: só sobe checkpoint validado).
+- **C5 a C15:** Não iniciados.
 
 ## Dívida de testes
 
@@ -98,6 +99,16 @@ Tarefa 9, menu de contexto (CA-02.9, CA-02.10):
 
 - Unitário `src/interface/arvore/menu-da-arvore.test.ts`: itens na ordem de R-02.11, espaço vazio só com "Atualizar", "Copiar caminho relativo" com `forma: 'relativo'`.
 - E2e `testes/e2e/arvore/CA-02.9.spec.ts` (botão direito, tecla de menu, Shift+`F10`) e `testes/e2e/arvore/menu-da-arvore.spec.ts` (menu do espaço vazio no ponto, Esc, "Mostrar no Explorer" registrado, arquivo apagado depois de listado com o aviso "Não foi possível ler <caminho>: arquivo não encontrado").
+
+Achados menores da auditoria de entrega do C4, sem correção ainda:
+
+- Com a raiz do projeto em erro de leitura (que não seja acesso negado), não há menu nem botão "Atualizar" na árvore; só trocando de projeto.
+- A dica do nome inteiro pode não reaparecer numa linha que saiu e voltou à janela desenhada sem o mouse passar por outra.
+- Menu aberto sobre um item que o disco remove em seguida: ao fechar, o foco pode cair no corpo da página.
+- A partir do nível 12 de pastas, com a árvore em 214 px, o recuo empurra o nome para fora da vista (a dica mostra o nome).
+- Link `nao-conferido` que aponta para arquivo mostra erro de leitura ao ser aberto, em vez de virar linha de arquivo (D-147).
+- Arquivo selecionado que só muda de maiúscula para minúscula no disco perde a seleção.
+- Os textos de falha do menu ("Não foi possível copiar o caminho", "atualizar a árvore", "mostrar no Explorer") são provisórios, a confirmar pelo Eduardo, junto com as cinco respostas da D-157.
 
 Itens levantados na execução do C4, fora das seções de teste das tarefas:
 

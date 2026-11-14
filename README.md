@@ -150,11 +150,11 @@ A v1 é construída em fatias, cada uma com testes automáticos, revisão indepe
 
 **Em andamento**
 
-- Casca da janela desenvolvida e auditada por leitura; falta a verificação completa com os testes (a lista está em `docs/produto/CHECKPOINTS.md`).
+- Casca da janela e árvore de arquivos completa (pastas em qualquer nível, ícones por tipo, atualização quando o disco muda, menu de contexto): desenvolvidas e auditadas por leitura; falta a verificação completa com os testes (a lista está em `docs/produto/CHECKPOINTS.md`).
 
 **A construir**
 
-- Árvore completa, terminal com abas, editor, alteração externa e salvamento automático, recuperação, abrir pelo nome, preview de Markdown, painel de contexto e inteligência de linguagem.
+- Branch do git na barra de status, terminal com abas, editor, alteração externa e salvamento automático, recuperação, abrir pelo nome, preview de Markdown, painel de contexto e inteligência de linguagem.
 
 O que entrou em cada versão está no [`CHANGELOG.md`](CHANGELOG.md) e nos [lançamentos](https://github.com/savant-digital-devs/mimic/releases). O andamento detalhado está em [`docs/produto/ESTADO.md`](docs/produto/ESTADO.md), o roteiro em [`docs/produto/MAPA.md`](docs/produto/MAPA.md) e o que cada etapa entrega em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md).
 

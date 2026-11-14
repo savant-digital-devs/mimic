@@ -13,7 +13,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-Fechamento da casca da janela, feito sem a verificação completa por decisão registrada (D-142). Situação: desenvolvido, falta testar.
+Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com ícones (fatia 03), feitos sem a verificação completa por decisão registrada (D-142 e D-143). Situação das duas: desenvolvido, falta testar.
+
+### Adicionado
+
+- **Árvore de arquivos completa:** abre e fecha pastas em qualquer nível, com pastas antes dos arquivos e ordem natural dos nomes (`arquivo2` antes de `arquivo10`). Desenha só as linhas visíveis, para pastas de até 50.000 itens.
+- **Atualização quando o disco muda:** o Mimic observa a pasta do projeto e relê só as pastas abertas que mudaram, mantendo rolagem, seleção e foco. Em pasta de rede, relê a cada 5 segundos.
+- **Ícones por tipo de arquivo** em duas famílias (Symbols e Material, licença MIT), copiados no repositório com origem e hash registrados e conferidos no build. Nada é baixado ao rodar.
+- **Menu de contexto da árvore:** copiar caminho, copiar caminho relativo, mostrar no Explorer e atualizar; pelo botão direito, pela tecla de menu ou por `Shift+F10`.
+- **Teclado na árvore:** setas, Home, End, PageUp e PageDown, com o padrão de árvore para leitor de tela.
+- **Links e junções:** marcados na árvore; alvo fora do projeto aparece como "Fora do projeto" e nunca é lido, e link para a rede não gera conexão ao listar.
+- **Nomes com caractere invisível** ganham um marcador visível, para um nome não se passar por outro.
+- **Faixa "A árvore pode estar desatualizada"** com o botão Atualizar quando a observação do disco falha.
+
+### Alterado
+
+- Uma subpasta que demora a responder mostra o erro só nela; o projeto só fica indisponível se a raiz também não responder.
+- O canal `arvore.listar` e a árvore de primeiro nível foram substituídos pela árvore completa.
 
 ### Corrigido
 
@@ -24,8 +40,8 @@ Fechamento da casca da janela, feito sem a verificação completa por decisão r
 ### Verificação
 
 - Lint, tipos e testes unitários passando.
-- Auditoria de entrega por leitura do código, por segurança e por interface: aprovada com ressalvas, sem achado bloqueante.
-- **Pendente:** os testes destas correções, a verificação completa e a verificação de entrega. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
+- Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
+- **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
 ## [0.2.0-alpha.1] — 2026-11-13
 
