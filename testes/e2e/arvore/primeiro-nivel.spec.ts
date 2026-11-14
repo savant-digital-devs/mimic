@@ -2,18 +2,18 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { LIMITE_DA_PASTA } from '../../../src/compartilhado/arvore/contrato';
 import { ACESSO_NEGADO_NA_ARVORE, maisItensNaArvore, PASTA_VAZIA } from '../../../src/compartilhado/textos';
+import { ALTURA_DA_LINHA } from '../../../src/interface/arvore/virtualizacao';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
+import { textosDaArvoreInteira } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 import { abrirComDados, arvore, regiaoComFoco } from '../../apoio/visoes';
 
-// Plano 03, tarefa 12, passo 4 (I20, D-113, D-125). A árvore mínima lista o primeiro nível da pasta do projeto ativo por
-// `arvore.listar`: pastas antes, até 2.000 itens com "e mais <n> itens", e os estados vazia, acesso negado e carregando.
-
-// Dívida (plano 04, tarefa 11): a árvore mínima e `arvore.listar` saíram; este teste será reescrito sobre a árvore completa.
-// Até lá, só compila: o teto antigo fica aqui e a listagem vem de `arvore.listarPasta`.
-const LIMITE_DA_ARVORE_MINIMA = 2_000;
+// A árvore completa no primeiro nível (F-02, D-146, D-149), sobre o lugar do antigo e2e da árvore mínima (plano 03, tarefa
+// 12, passo 4; dívida da tarefa 11 do plano 04): o nome do projeto no topo, o primeiro nível na ordem do principal, o foco
+// móvel, o teto de `LIMITE_DA_PASTA` com "e mais <n> itens" e os estados vazia, acesso negado e carregando.
 
 const ICACLS = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe');
 const WHOAMI = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe');
@@ -34,8 +34,10 @@ async function abrirPasta(mimic: MimicAberto, pasta: string): Promise<void> {
 }
 
 const itens = (janela: Page) => arvore(janela).getByRole('treeitem');
+/** A linha com o foco, pelo índice na lista inteira (`data-linha`): a virtualização não desenha todas. */
+const linhaComFoco = (janela: Page) => janela.evaluate(() => Number((document.activeElement as HTMLElement | null)?.dataset['linha'] ?? -1));
 
-test('o nome do projeto no topo e o primeiro nível, pastas antes; setas, Home e End movem sem abrir pastas', async () => {
+test('o nome do projeto no topo e o primeiro nível inteiro, pastas antes; setas, Home e End movem o foco móvel', async () => {
   const projeto = await criarProjeto('basico');
   const mimic = await abrirMimic();
   const { janela } = mimic;
@@ -48,26 +50,42 @@ test('o nome do projeto no topo e o primeiro nível, pastas antes; setas, Home e
     // A ordem é a do principal (D-125): pastas antes, depois o Collator pt-BR numérico; `.git` não aparece.
     const resposta = (await janela.evaluate(() => window.mimic.projetos.listar({}))) as { valor: { projetos: Array<{ id: string; pastaId: string }> } };
     const { id, pastaId } = resposta.valor.projetos[0]!;
-    const listados = (await janela.evaluate((e) => window.mimic.arvore.listarPasta(e), { projetoId: id, pastaId, relativo: '' })) as { valor: { nomes: string[]; tipos: string[] } };
-    await expect(itens(janela)).toHaveText(listados.valor.nomes);
-    const tipos = listados.valor.tipos;
+    const listados = (await janela.evaluate((e) => window.mimic.arvore.listarPasta(e), { projetoId: id, pastaId, relativo: '' })) as {
+      valor: { nomes: string[]; tipos: string[]; total: number };
+    };
+    const { nomes, tipos, total } = listados.valor;
+    expect(total).toBe(nomes.length);
     expect(tipos.lastIndexOf('pasta')).toBeLessThan(tipos.indexOf('arquivo'));
-    expect(listados.valor.nomes).not.toContain('.git');
+    expect(nomes).not.toContain('.git');
+    await expect(itens(janela).first()).toBeVisible();
+    // A lista é virtualizada (D-146): lida inteira rolando, ela é o primeiro nível todo, na mesma ordem.
+    expect(await textosDaArvoreInteira(janela)).toEqual(nomes);
+    // Todas no primeiro nível, com a posição entre os irmãos (as que estão desenhadas agora).
+    await expect(itens(janela).first()).toHaveAttribute('aria-level', '1');
+    await expect(itens(janela).first()).toHaveAttribute('aria-setsize', String(nomes.length));
+    await expect(itens(janela).first()).toHaveAttribute('aria-posinset', '1');
 
-    // Foco móvel: um item só na tabulação; setas andam, Home e End vão às pontas; nenhuma pasta abre (não há grupo).
+    // Foco móvel: um item só na tabulação; setas andam, Home e End vão às pontas (End traz a última linha à vista).
     await janela.keyboard.press('Control+Shift+KeyE');
     await expect(itens(janela).first()).toBeFocused();
     await expect(tree.locator('[tabindex="0"]')).toHaveCount(1);
     await janela.keyboard.press('ArrowDown');
     await expect(itens(janela).nth(1)).toBeFocused();
     await expect(itens(janela).nth(1)).toHaveAttribute('aria-selected', 'true');
-    await janela.keyboard.press('ArrowRight');
-    await expect(itens(janela).nth(1)).toBeFocused();
-    await expect(tree.getByRole('group')).toHaveCount(0);
+    await expect(itens(janela).nth(1)).toHaveText(nomes[1]!);
+    await janela.keyboard.press('ArrowUp');
+    await expect(itens(janela).first()).toBeFocused();
     await janela.keyboard.press('End');
-    await expect(itens(janela).last()).toBeFocused();
+    await expect.poll(() => linhaComFoco(janela)).toBe(nomes.length - 1);
+    const ultima = tree.locator(`[data-linha="${nomes.length - 1}"]`);
+    await expect(ultima).toBeFocused();
+    await expect(ultima).toBeInViewport();
+    await expect(ultima).toHaveText(nomes.at(-1)!);
+    await expect(ultima).toHaveAttribute('aria-posinset', String(nomes.length));
+    await expect(tree.locator('[tabindex="0"]')).toHaveCount(1);
     await janela.keyboard.press('Home');
     await expect(itens(janela).first()).toBeFocused();
+    await expect(itens(janela).first()).toHaveText(nomes[0]!);
     expect(await regiaoComFoco(janela)).toBe('arvore');
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
@@ -91,22 +109,53 @@ test('pasta vazia mostra "Pasta vazia"', async () => {
   }
 });
 
-test('pasta com 2.001 arquivos mostra os 2.000 primeiros e o texto do resto, sem ação', async () => {
+const emPtBr = (n: number): string => n.toLocaleString('pt-BR');
+
+test(`pasta com ${emPtBr(LIMITE_DA_PASTA + 1)} arquivos mostra os ${emPtBr(LIMITE_DA_PASTA)} primeiros e a linha "e mais 1 item", sem ação`, async () => {
+  // Criar e apagar 50.001 arquivos vazios é o custo deste teste (perto de 20 s nesta máquina); a listagem e o desenho
+  // ficam no prazo normal das asserções.
   test.setTimeout(120_000);
   const base = pastaTemporaria('mimic-teste-arvore-grande-');
   const pasta = join(base, 'grande');
   mkdirSync(pasta);
-  for (let i = 0; i <= LIMITE_DA_ARVORE_MINIMA; i++) writeFileSync(join(pasta, `arquivo${i}.txt`), '');
+  for (let i = 0; i <= LIMITE_DA_PASTA; i++) writeFileSync(join(pasta, `arquivo${i}.txt`), '');
   const mimic = await abrirMimic();
+  const { janela } = mimic;
   try {
     await abrirPasta(mimic, pasta);
-    await expect(itens(mimic.janela)).toHaveCount(LIMITE_DA_ARVORE_MINIMA);
+    const tree = arvore(janela).getByRole('tree');
+    // Os nomes cortados mais a linha "mais": a posição entre irmãos conta as duas.
+    await expect(itens(janela).first()).toHaveAttribute('aria-setsize', String(LIMITE_DA_PASTA + 1));
+    await expect(itens(janela).first()).toHaveText('arquivo0.txt');
+    // Virtualizada (D-146): só as linhas da área visível, com folga, estão no DOM, e a lista rola dentro da área da árvore
+    // com a altura de todas as linhas (o espaço das não desenhadas não pode fazer a lista crescer em vez de rolar).
+    expect(await itens(janela).count()).toBeLessThan(100);
+    const medidas = await tree.evaluate((l) => ({ visivel: l.clientHeight, conteudo: l.scrollHeight, janela: window.innerHeight }));
+    expect(medidas.visivel).toBeLessThan(medidas.janela);
+    expect(medidas.conteudo).toBe((LIMITE_DA_PASTA + 1) * ALTURA_DA_LINHA);
+
+    await janela.keyboard.press('Control+Shift+KeyE');
+    await janela.keyboard.press('End');
+    await expect.poll(() => linhaComFoco(janela)).toBe(LIMITE_DA_PASTA);
+    const mais = tree.locator(`[data-linha="${LIMITE_DA_PASTA}"]`);
     // D-138 (5): no singular com um item a mais (o texto exato é provado em textos.test.ts).
-    const resto = arvore(mimic.janela).getByText(maisItensNaArvore(1), { exact: true });
-    await expect(resto).toBeVisible();
-    // A última linha não é item nem botão.
-    expect(await resto.evaluate((e) => e.getAttribute('role') ?? e.tagName.toLowerCase())).toBe('p');
-    await expect(arvore(mimic.janela).getByRole('button')).toHaveCount(0);
+    await expect(mais).toHaveText(maisItensNaArvore(1));
+    await expect(mais).toBeInViewport();
+    // A última linha é um item desabilitado: sem seleção, sem expansão e sem botão.
+    await expect(mais).toHaveAttribute('aria-disabled', 'true');
+    await expect(mais).toHaveAttribute('aria-posinset', String(LIMITE_DA_PASTA + 1));
+    await expect(mais).not.toHaveAttribute('aria-selected', /.*/);
+    await expect(mais).not.toHaveAttribute('aria-expanded', /.*/);
+    await janela.keyboard.press('Enter');
+    await expect(mais).not.toHaveAttribute('aria-selected', /.*/);
+    await expect(arvore(janela).getByRole('button')).toHaveCount(0);
+    // Acima dela, o último dos mostrados: `arquivo49999.txt` (ordem numérica, D-125); `arquivo50000.txt` ficou de fora.
+    await janela.keyboard.press('ArrowUp');
+    const ultimoItem = tree.locator(`[data-linha="${LIMITE_DA_PASTA - 1}"]`);
+    await expect(ultimoItem).toBeFocused();
+    await expect(ultimoItem).toHaveText(`arquivo${LIMITE_DA_PASTA - 1}.txt`);
+    await expect(tree.getByRole('treeitem', { name: `arquivo${LIMITE_DA_PASTA}.txt`, exact: true })).toHaveCount(0);
+    expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
     await mimic.fechar();
     rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -133,7 +182,7 @@ test('pasta com leitura negada por icacls mostra "Acesso negado"', async () => {
   }
 });
 
-test('arvore.listar atrasado mostra o indicador só depois de 200 ms', async () => {
+test('arvore.listarPasta atrasado mostra o indicador só depois de 200 ms', async () => {
   const { mimic, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
   try {

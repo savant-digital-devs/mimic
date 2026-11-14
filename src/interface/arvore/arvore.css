@@ -12,19 +12,32 @@
 
 /*
  * Lista virtualizada: altura fixa de 24 px por linha (ALTURA_DA_LINHA de virtualizacao.ts); o espaço das linhas que não
- * estão desenhadas vai pelo padding, com --arvore-antes e --arvore-depois postos pelo CSSOM. A âncora de rolagem do
- * navegador fica desligada: a árvore guarda a própria (R-02.4).
+ * estão desenhadas vai por dois blocos vazios (::before e ::after), com --arvore-antes e --arvore-depois postos pelo CSSOM.
+ * Não pelo padding da lista: a caixa de um item flex não encolhe abaixo do próprio padding, e um padding maior que a área
+ * visível fazia a lista crescer em vez de rolar (a janela de linhas desenhadas virava a lista inteira e o fim ficava fora
+ * da tela). A âncora de rolagem do navegador fica desligada: a árvore guarda a própria (R-02.4).
  */
 .arvore__lista {
   position: relative;
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: var(--arvore-antes, 0px) 0 var(--arvore-depois, 0px);
+  padding: 0;
   list-style: none;
   overflow-x: hidden;
   overflow-y: auto;
   overflow-anchor: none;
+}
+.arvore__lista::before,
+.arvore__lista::after {
+  content: '';
+  display: block;
+}
+.arvore__lista::before {
+  height: var(--arvore-antes, 0px);
+}
+.arvore__lista::after {
+  height: var(--arvore-depois, 0px);
 }
 
 /* Linha (.nd do mockup): 24 px, gap de 7 px, padding de 8 px mais 14 px por nível, ícone de 16 px. */
