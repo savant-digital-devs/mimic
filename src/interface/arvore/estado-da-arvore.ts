@@ -286,13 +286,18 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
   }
 
   /**
-   * O item selecionado (arquivo ou pasta) direto na mãe relida e ausente da listagem completa sumiu: a seleção sai.
-   * Listagem cortada não prova a ausência; a seleção fica.
+   * O item selecionado (arquivo ou pasta) direto na mãe relida e ausente da listagem completa: se há um nome igual sem caixa
+   * (renomeação só de caixa, CA-C.4), a seleção passa a ele; senão ele sumiu e a seleção sai. Listagem cortada não prova a
+   * ausência; a seleção fica.
    */
   function conciliarSelecao(projeto: Projeto, mae: string, listagem: ListagemDaPasta): void {
     const selecionado = projeto.selecionado;
     if (selecionado === null || selecionado === '' || pai(selecionado) !== mae || !listagemCompleta(listagem)) return;
-    if (!listagem.nomes.includes(ultimo(selecionado))) projeto.selecionado = null;
+    const nome = ultimo(selecionado);
+    if (listagem.nomes.includes(nome)) return;
+    const semCaixa = nome.toLowerCase();
+    const novo = listagem.nomes.find((n) => n.toLowerCase() === semCaixa);
+    projeto.selecionado = novo === undefined ? null : (mae === '' ? '' : mae + '\\') + novo;
   }
 
   function renomear(projeto: Projeto, de: string, para: string): void {

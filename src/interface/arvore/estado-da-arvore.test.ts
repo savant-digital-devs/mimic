@@ -414,6 +414,21 @@ describe('estado da árvore', () => {
     expect(m.estado.retrato(P.id).selecionado).toBeNull();
   });
 
+  it('o arquivo selecionado que muda só de caixa na mãe relida continua selecionado com o nome novo', async () => {
+    const m = montar();
+    await entrarCom(m, lista(['src/', 'Escolhido.ts']));
+    m.estado.abrir(P.id, 'src');
+    await m.responder('src', lista(['Dentro.ts']));
+    m.estado.selecionar(P.id, 'src\\Dentro.ts');
+    await m.mudou(P.id, P.pastaId, { tipo: 'pastas', pastas: ['src'] });
+    await m.responder('src', lista(['dentro.ts']));
+    expect(m.estado.retrato(P.id).selecionado).toBe('src\\dentro.ts');
+    m.estado.selecionar(P.id, 'Escolhido.ts');
+    await m.mudou(P.id, P.pastaId, { tipo: 'pastas', pastas: [''] });
+    await m.responder('', lista(['src/', 'escolhido.ts']));
+    expect(m.estado.retrato(P.id).selecionado).toBe('escolhido.ts');
+  });
+
   it('listagem cortada pelo teto não tira pasta aberta nem seleção que não vieram nela', async () => {
     const m = montar();
     await entrarCom(m, lista(['a/', 'b.ts']));
