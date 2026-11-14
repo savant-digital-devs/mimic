@@ -27,6 +27,13 @@ interface ModuloDoWatcher {
 
 const IGNORAR: Options['ignore'] = ['.git', '**/.git', '**/.git/**'];
 
+/**
+ * O backend nativo do Windows (ReadDirectoryChangesW), sempre. Sem ele, o `@parcel/watcher` tenta antes o Watchman rodando
+ * `watchman` pelo shell a cada assinatura: um processo a mais procurado no PATH e na pasta atual, que nesta máquina levava a
+ * assinatura a mais de 5 s (estourando o prazo de 2 s e deixando a observação em `falhou`).
+ */
+const OPCOES_DA_ASSINATURA: Options = { ignore: IGNORAR, backend: 'windows' };
+
 const TIPOS: Record<EventoDoWatcher['type'], EventoDeDisco['tipo']> = { create: 'criado', update: 'alterado', delete: 'removido' };
 
 const carregar = createRequire(__filename);
@@ -88,7 +95,7 @@ export function criarObservador(): Observador {
       let resultado: Resultado<AsyncSubscription>;
       try {
         resultado = await comPrazo(async (sinal) => {
-          const nativa = await w.subscribe(raiz, callback, { ignore: IGNORAR });
+          const nativa = await w.subscribe(raiz, callback, OPCOES_DA_ASSINATURA);
           if (sinal.aborted) {
             // Chegou depois do prazo: quem esperava já recebeu TEMPO_ESGOTADO; não pode sobrar assinatura.
             await desfazer(nativa);

@@ -98,6 +98,24 @@ export async function projetoAtivo(janela: Page): Promise<{ projetoId: string; p
   return { projetoId: ativo.id, pastaId: ativo.pastaId, caminho: ativo.caminho };
 }
 
+/**
+ * Espera a observação de disco do projeto ativo chegar a este estado (`arvore.estadoDaObservacao`). Com `ativa`, a releitura
+ * de tudo que o gerente pede ao assinar (emenda 3 do plano 04) já foi emitida. A ligação tem dois passos com prazo próprio de
+ * 2 s cada (o tipo da unidade pelo `powershell.exe`, D-110, e a assinatura, D-105): o prazo daqui cobre os dois com folga.
+ */
+export async function esperarObservacao(janela: Page, estado: 'ativa' | 'falhou' | 'consulta' | 'parada'): Promise<void> {
+  const { projetoId, pastaId } = await projetoAtivo(janela);
+  await expect
+    .poll(
+      async () => {
+        const r = (await janela.evaluate((e) => window.mimic.arvore.estadoDaObservacao(e), { projetoId, pastaId })) as { ok: boolean; valor?: { estado: string } };
+        return r.ok ? r.valor!.estado : null;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(estado);
+}
+
 /** As chamadas do Sistema de teste com esta ação (`copiarTexto`, `selecionarNoExplorer`, `mostrarNoExplorer`...). */
 export async function chamadasDoSistema(janela: Page, acao: string): Promise<string[]> {
   return (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === acao).map((c) => c.valor);
