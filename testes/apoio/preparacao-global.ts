@@ -14,6 +14,17 @@ function processoVivo(pid: number): boolean {
   }
 }
 
+/**
+ * O processo vivo com este PID ainda é o Mimic aberto com esta pasta de dados. O Windows reaproveita PIDs depressa (numa
+ * suíte de 8 minutos, o PID de um Mimic já fechado pode virar o de uma aba do navegador): só o PID não prova que sobrou Mimic.
+ */
+function aindaEhOMimic(pid: number, pastaDados: string): boolean {
+  if (!Number.isInteger(pid) || typeof pastaDados !== 'string') return true;
+  const saida = execFileSync('pwsh', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`], { encoding: 'utf8' });
+  // Sem linha de comando legível (processo protegido ou que acabou agora), vale o PID, como antes.
+  return saida.trim() === '' || saida.includes(pastaDados);
+}
+
 /** Processos cuja linha de comando leva a pasta de dados temporária desta execução. */
 function sobrasPorLinhaDeComando(execucao: string): string[] {
   const filtro = `$_.ProcessId -ne $PID -and $_.CommandLine -like '*mimic-teste-${execucao}-*'`;
@@ -58,7 +69,7 @@ export default async function preparacaoGlobal(): Promise<() => Promise<void>> {
     const violacoes = lerLinhas(ARQUIVO_VIOLACOES);
     if (violacoes.length > 0) falhas.push(`Houve violações da política de conteúdo: ${JSON.stringify(violacoes)}`);
 
-    const vivos = (lerLinhas(ARQUIVO_PROCESSOS) as { pid: number }[]).filter(({ pid }) => processoVivo(pid));
+    const vivos = (lerLinhas(ARQUIVO_PROCESSOS) as { pid: number; pastaDados: string }[]).filter(({ pid, pastaDados }) => processoVivo(pid) && aindaEhOMimic(pid, pastaDados));
     if (vivos.length > 0) falhas.push(`Sobraram processos principais do Mimic: ${vivos.map(({ pid }) => pid).join(', ')}`);
 
     const sobras = sobrasPorLinhaDeComando(execucao);
