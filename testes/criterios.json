@@ -159,56 +159,56 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) `.git` não aparece (como pasta e, num worktree, como arquivo); o temporário do Mimic é escondido (D-154)",
+        "texto": "`.git` não aparece (como pasta e, num worktree, como arquivo); o temporário do Mimic é escondido (D-154)",
         "tipo": "unitario",
         "arquivo": "src/compartilhado/arvore/escondidos.test.ts",
         "titulo": "CA-02.1: nomes escondidos da árvore > .git e .GIT escondem, .github .gitignore e git não, o temporário .~mimic-<16 hex>.tmp esconde e .~mimic-123.tmp e x.tmp não, e caminhoEscondido pega .git em qualquer componente",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a raiz aparece ordenada, pastas primeiro, caixa mista e acentos, e `.git` não aparece",
+        "texto": "a raiz aparece ordenada, pastas primeiro, caixa mista e acentos, e `.git` não aparece",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/listagem.test.ts",
         "titulo": "CA-02.1: montarListagem > pastas antes dos arquivos, Ábaco abelha éter Zebra nessa ordem, link de pasta no grupo das pastas, e .git fora da lista e do total",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore distingue link para dentro e para fora e não lista o conteúdo de fora (R-02.10)",
+        "texto": "a árvore distingue link para dentro e para fora e não lista o conteúdo de fora (R-02.10)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/listar-links.test.ts",
         "titulo": "CA-02.1: listagem com links > junção para dentro vira pasta dentro, junção para fora vira pasta fora e listar a própria junção dá FORA_DO_PROJETO, alvo apagado vira outro quebrado",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) link simbólico de arquivo para dentro vira arquivo `dentro` (simulado no readdir e no readlink: a máquina não cria link simbólico sem privilégio)",
+        "texto": "link simbólico de arquivo para dentro vira arquivo `dentro` (simulado no readdir e no readlink: a máquina não cria link simbólico sem privilégio)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/listar-links.test.ts",
         "titulo": "CA-02.1: listagem com links > link de arquivo vira arquivo dentro (link simbólico simulado no readdir e no readlink: criar um exige privilégio que a máquina não dá)",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a resolução de links tem teto e não derruba a listagem (emenda 1); `.git` de worktree não aparece",
+        "texto": "a resolução de links tem teto e não derruba a listagem (emenda 1); `.git` de worktree não aparece",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/listar-links.test.ts",
         "titulo": "CA-02.1: listagem com links > 300 junções dão 256 conferidas e 44 nao-conferido, e .git como arquivo (worktree) não aparece",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore nunca lista fora do projeto",
+        "texto": "a árvore nunca lista fora do projeto",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
         "titulo": "contrato entre processos, no artefato de teste > projetos, avisos e app.estado > árvore > arvore.listarPasta > CA-02.1: arvore.listarPasta recusa ..\\x com ENTRADA_INVALIDA sem tocar o disco, projeto fechado com NAO_ENCONTRADO e junção para fora com FORA_DO_PROJETO",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a raiz aparece ordenada, pastas primeiro, e `.git` não aparece como pasta",
+        "texto": "a raiz aparece ordenada, pastas primeiro, e `.git` não aparece como pasta",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.1.spec.ts",
         "titulo": "CA-02.1: a raiz com Beta alfa Ápice zeta.ts Árvore.md e .git aparece como alfa Ápice Beta Árvore.md zeta.ts, sem .git",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) `.git` não aparece como arquivo num worktree",
+        "texto": "`.git` não aparece como arquivo num worktree",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.1.spec.ts",
         "titulo": "CA-02.1: num worktree o arquivo .git não aparece na árvore",
@@ -220,81 +220,82 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) cada arquivo mostra o ícone do seu tipo (R-02.7): nome conhecido antes da extensão, `README.md` e `readme.MD` → leia-me, `package.json` → npm, `tsconfig.app.json`, `vite.config.mts`, `.env.local`, `docker-compose.yml`, `App.JSX`",
+        "texto": "cada arquivo mostra o ícone do seu tipo (R-02.7): nome conhecido antes da extensão, `README.md` e `readme.MD` → leia-me, `package.json` → npm, `tsconfig.app.json`, `vite.config.mts`, `.env.local`, `docker-compose.yml`, `App.JSX`",
         "tipo": "unitario",
         "arquivo": "src/compartilhado/icones/tipos-de-arquivo.test.ts",
         "titulo": "CA-02.2: tipo do arquivo pelo nome > cada nome e extensão de R-02.7 dá o seu tipo, com nome conhecido antes da extensão e sem diferenciar maiúsculas",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) arquivo sem tipo conhecido mostra o ícone genérico",
+        "texto": "arquivo sem tipo conhecido mostra o ícone genérico",
         "tipo": "unitario",
         "arquivo": "src/compartilhado/icones/tipos-de-arquivo.test.ts",
         "titulo": "CA-02.2: tipo do arquivo pelo nome > o que não tem tipo conhecido (`notas.xyz`, `.bashrc`, `Makefile`) cai no genérico",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) ícone de pasta aberta e fechada e de cada tipo vem de Symbols por padrão, com fallback para Material (R-09.1, R-09.2)",
+        "texto": "ícone de pasta aberta e fechada e de cada tipo vem de Symbols por padrão, com fallback para Material (R-09.1, R-09.2)",
         "tipo": "unitario",
         "arquivo": "src/interface/icones/catalogo.test.ts",
         "titulo": "CA-02.2: catálogo de ícones > sem escolha todo tipo dá o endereço da família Symbols, e a escolha de uma família sem o arquivo cai na outra",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o catálogo lista as famílias que têm o arquivo de cada tipo",
+        "texto": "o catálogo lista as famílias que têm o arquivo de cada tipo",
         "tipo": "unitario",
         "arquivo": "src/interface/icones/catalogo.test.ts",
         "titulo": "CA-02.2: catálogo de ícones > familiasDe bate com os arquivos de cada família",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) abrir e fechar pasta; leitura só ao abrir (R-02.2)",
+        "texto": "abrir e fechar pasta; leitura só ao abrir (R-02.2)",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/estado-da-arvore.test.ts",
         "titulo": "CA-02.2: estado da árvore > abrir src lê src uma vez e fechar e abrir lê de novo",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore mostra o conteúdo da pasta aberta com recuo por nível",
+        "texto": "a árvore mostra o conteúdo da pasta aberta com recuo por nível",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/linhas.test.ts",
         "titulo": "CA-02.2: linhas da árvore > raiz com a aberta e b.ts dá as linhas com níveis, posição e irmãos certos",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) abrir e fechar pasta pelas setas e por Enter, navegação de R-02.14",
+        "texto": "abrir e fechar pasta pelas setas e por Enter, navegação de R-02.14",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/teclado-da-arvore.test.ts",
         "titulo": "CA-02.2: teclado da árvore > cada tecla de R-02.14 age certo em pasta fechada, pasta aberta e arquivo de nível 2, e End numa lista de 20.000 vai a 19.999",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) atalhos da janela seguem funcionando (D-121) e o menu abre pelo teclado",
+        "texto": "atalhos da janela seguem funcionando (D-121) e o menu abre pelo teclado",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/teclado-da-arvore.test.ts",
         "titulo": "CA-02.2: teclado da árvore > Ctrl+seta e AltGr não são capturados, e Shift+F10 e a tecla de menu pedem o menu",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) clicar mostra o conteúdo e o ícone de pasta aberta; clicar de novo esconde e volta o de fechada",
+        "texto": "clicar mostra o conteúdo e o ícone de pasta aberta; clicar de novo esconde e volta o de fechada",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.2.spec.ts",
         "titulo": "CA-02.2: clicar numa pasta fechada mostra os filhos e o ícone vira pasta-aberta, e clicar de novo esconde e volta para pasta",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o mesmo pelo teclado (R-02.14)",
+        "texto": "o mesmo pelo teclado (R-02.14)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.2.spec.ts",
         "titulo": "CA-02.2: abrir e fechar a pasta por Enter e pelas setas troca o ícone do mesmo jeito",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o `tree` virtualizado é lido com nível, posição e estado",
+        "texto": "o `tree` virtualizado é lido com nível, posição e estado",
         "tipo": "manual",
         "arquivo": "testes/manuais/CA-02.2-leitor-de-tela.md",
         "titulo": "CA-02.2: roteiro do leitor de tela na árvore (src expandido, nível 1, 1 de 5; linha de estado lida como desabilitada)",
-        "fatia": 3
+        "fatia": 3,
+        "lacuna": "roteiro escrito e não executado: a fala de um leitor de tela real não é automatizável; os atributos de árvore (nível, posição, total, expandido, desabilitado) têm teste em testes/e2e/arvore/acessibilidade.spec.ts e CA-02.2.spec.ts"
       }
     ]
   },
@@ -302,91 +303,91 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) o evento do disco vira \"esta pasta mudou\", sem diferenciar caixa e sem confundir prefixo parecido",
+        "texto": "o evento do disco vira \"esta pasta mudou\", sem diferenciar caixa e sem confundir prefixo parecido",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/caminho-do-evento.test.ts",
         "titulo": "CA-02.3: pasta-mãe do evento > raiz C:\\p e evento C:\\P\\src\\a.ts dão src, C:\\p\\a.ts dá vazio, C:\\p-outro\\a.ts dá null e a própria raiz dá vazio (a raiz como pasta suja)",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore reflete a mudança em até 2 s com uma emissão por janela (D-052, D-144)",
+        "texto": "a árvore reflete a mudança em até 2 s com uma emissão por janela (D-052, D-144)",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/agrupador.test.ts",
         "titulo": "CA-02.3: agrupador de pastas sujas > eventos a 0, 100 e 200 ms emitem uma vez aos 300 ms, um evento só emite aos 150 ms, 257 pastas viram todas, pasta repetida sai uma vez e descartar impede a emissão",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o observador só assina projeto disponível em disco local ou removível (D-144, D-145)",
+        "texto": "o observador só assina projeto disponível em disco local ou removível (D-144, D-145)",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/gerente-de-observacao.test.ts",
         "titulo": "CA-02.3: gerente de observação > disponível local assina e fica ativa, UNC e rede ficam em consulta sem assinar, e projeto que fica indisponível cancela e fica parada",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) assinatura tardia não fica pendurada e `.git` não gera evento",
+        "texto": "assinatura tardia não fica pendurada e `.git` não gera evento",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/gerente-de-observacao.test.ts",
         "titulo": "CA-02.3: gerente de observação > a assinatura que volta depois de 2 s é cancelada e .git\\index alterado não emite",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) emenda 3: sem janela de perda entre a leitura e a assinatura (a interface relê as pastas abertas)",
+        "texto": "emenda 3: sem janela de perda entre a leitura e a assinatura (a interface relê as pastas abertas)",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/gerente-de-observacao.test.ts",
         "titulo": "CA-02.3: gerente de observação > toda vez que a assinatura passa a ativa, na primeira e na reassinatura, emite todas",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore reflete criar, apagar e renomear em até 2 segundos (observador nativo de verdade)",
+        "texto": "a árvore reflete criar, apagar e renomear em até 2 segundos (observador nativo de verdade)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/observador-real.test.ts",
         "titulo": "CA-02.3: @tempo observador real > criar, apagar e renomear um arquivo numa subpasta entregam a pasta certa em até 1 s do fim da operação",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) uma rajada de arquivos vira uma pasta suja por janela (D-052; prepara CA-02.5)",
+        "texto": "uma rajada de arquivos vira uma pasta suja por janela (D-052; prepara CA-02.5)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/observador-real.test.ts",
         "titulo": "CA-02.3: @tempo observador real > criar 20.000 arquivos numa pasta emite no máximo uma vez a cada 300 ms e nunca todas",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) nenhuma assinatura sobra depois de encerrar",
+        "texto": "nenhuma assinatura sobra depois de encerrar",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/observador-real.test.ts",
         "titulo": "CA-02.3: @tempo observador real > depois de encerrar o processo de teste sai sem linha de execução pendurada",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o observador não segura o processo na saída (D-140)",
+        "texto": "o observador não segura o processo na saída (D-140)",
         "tipo": "artefato-diario",
         "arquivo": "testes/artefato-diario/CA-02.3-saida-com-observador.test.ts",
         "titulo": "CA-02.3: saída do artefato de uso diário > fechar o Mimic com projetos abertos termina o processo dentro do limite de 5 s, sem linha do observador pendurada",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore relista só o que mudou, sem leitura velha sobrescrevendo nova",
+        "texto": "a árvore relista só o que mudou, sem leitura velha sobrescrevendo nova",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/estado-da-arvore.test.ts",
         "titulo": "CA-02.3: estado da árvore > a resposta velha é descartada, dois arvore.mudou durante uma leitura geram uma leitura a mais, todas relista só as abertas e mudança de projeto que não é o ativo não lê",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) pasta em rede é reconsultada a cada 5 s com teto (D-145)",
+        "texto": "pasta em rede é reconsultada a cada 5 s com teto (D-145)",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/estado-da-arvore.test.ts",
         "titulo": "CA-02.3: estado da árvore > em consulta, 40 pastas abertas dão 32 lidas por rodada, as mais rasas primeiro, e esquecer para o relógio",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a árvore reflete em até 2 segundos",
+        "texto": "a árvore reflete em até 2 segundos",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.3.spec.ts",
         "titulo": "CA-02.3: @tempo criar, apagar e renomear um arquivo pelo terminal numa pasta aberta aparece na árvore em até 2 s",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) sem mover rolagem nem foco",
+        "texto": "sem mover rolagem nem foco",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.3.spec.ts",
         "titulo": "CA-02.3: @tempo com a árvore rolada e o foco numa linha, scrollTop e o elemento com foco são os mesmos antes e depois das mudanças",
@@ -398,70 +399,70 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) a resposta é única e compacta, com teto de 50.000 itens por pasta (emenda 2 da auditoria do plano)",
+        "texto": "a resposta é única e compacta, com teto de 50.000 itens por pasta (emenda 2 da auditoria do plano)",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/listagem.test.ts",
         "titulo": "CA-02.4: montarListagem > 50.001 entradas dão 50.000 nomes e total 50.001, e as três listas têm o mesmo tamanho",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a parte do processo principal da pasta com 20.000 filhos diretos",
+        "texto": "a parte do processo principal da pasta com 20.000 filhos diretos",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/listagem-grande.test.ts",
         "titulo": "pasta grande no processo principal > CA-02.4: @tempo pasta de 20.000 arquivos lida e montada em até 300 ms no percentil 95 de 5 execuções",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a resposta compacta é validada no principal",
+        "texto": "a resposta compacta é validada no principal",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
         "titulo": "esquema de saída da árvore no registro do principal > CA-02.4: arvore.listarPasta recusa pelo esquema uma resposta com listas de tamanhos diferentes",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) subpasta lenta não derruba o projeto sem a sonda (D-148)",
+        "texto": "subpasta lenta não derruba o projeto sem a sonda (D-148)",
         "tipo": "unitario",
         "arquivo": "src/principal/canais/arvore.test.ts",
         "titulo": "CA-02.4: canais da árvore > TEMPO_ESGOTADO em subpasta não marca indisponível com a sonda dizendo disponível e marca com a sonda dizendo indisponível, e na raiz marca direto",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) uma conferência da sonda por projeto por vez (D-148)",
+        "texto": "uma conferência da sonda por projeto por vez (D-148)",
         "tipo": "unitario",
         "arquivo": "src/principal/canais/arvore.test.ts",
         "titulo": "CA-02.4: canais da árvore > duas subpastas estourando juntas pedem uma conferência só",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) pasta grande mostra \"e mais <n> itens\"",
+        "texto": "pasta grande mostra \"e mais <n> itens\"",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/linhas.test.ts",
         "titulo": "CA-02.4: linhas da árvore > 50.001 itens dão 50.000 linhas e uma linha mais com resto 1",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) só as linhas visíveis são desenhadas",
+        "texto": "só as linhas visíveis são desenhadas",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/virtualizacao.test.ts",
         "titulo": "CA-02.4: janela da virtualização > rolagem 0 com altura 240 e total 20.000 dá as linhas 0 a 19 com folga, rolagem no fim dá as últimas e total 0 dá janela vazia",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a primeira tela aparece em até 1 segundo",
+        "texto": "a primeira tela aparece em até 1 segundo",
         "tipo": "e2e",
         "arquivo": "testes/desempenho/CA-02.4.spec.ts",
         "titulo": "CA-02.4: @tempo a primeira tela da pasta de 20.000 filhos aparece em até 1 s depois do clique",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) nenhuma tarefa da interface passa de 100 ms",
+        "texto": "nenhuma tarefa da interface passa de 100 ms",
         "tipo": "e2e",
         "arquivo": "testes/desempenho/CA-02.4.spec.ts",
         "titulo": "CA-02.4: @tempo nenhuma tarefa longa passa de 100 ms durante a abertura e a rolagem até o fim",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) um clique responde em até 100 ms no percentil 95",
+        "texto": "um clique responde em até 100 ms no percentil 95",
         "tipo": "e2e",
         "arquivo": "testes/desempenho/CA-02.4.spec.ts",
         "titulo": "CA-02.4: @tempo 100 cliques em linhas têm o percentil 95 da resposta até 100 ms",
@@ -481,21 +482,21 @@
     "fechaNaFatia": 6,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) o marcador do caractere de inversão tem nome acessível (R-02.12, D-155; fecha na fatia 06)",
+        "texto": "o marcador do caractere de inversão tem nome acessível (R-02.12, D-155; fecha na fatia 06)",
         "tipo": "unitario",
         "arquivo": "src/compartilhado/textos.test.ts",
         "titulo": "CA-02.7: textos da árvore > caractereInvisivel(\"U+202E\") é \"caractere U+202E\"",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) os nomes aparecem como texto, com o marcador no caractere de inversão (R-02.12; fecha na fatia 06)",
+        "texto": "os nomes aparecem como texto, com o marcador no caractere de inversão (R-02.12; fecha na fatia 06)",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/nome-visivel.test.ts",
         "titulo": "CA-02.7: nome visível > a<U+202E>b dá texto, marcador com código U+202E e texto, ESC dá ␛, DEL dá ␡, U+200B dá marcador, HTML e emoji composto ficam como texto",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) marcador visível no caractere de inversão, com nome acessível (prepara CA-02.7)",
+        "texto": "marcador visível no caractere de inversão, com nome acessível (prepara CA-02.7)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.7-marcador.spec.ts",
         "titulo": "CA-02.7: o nome de projeto hostil com U+202E mostra o marcador e o leitor de tela lê \"caractere U+202E\"",
@@ -511,112 +512,112 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) a área de transferência só é escrita pelo principal, com limites (D-152)",
+        "texto": "a área de transferência só é escrita pelo principal, com limites (D-152)",
         "tipo": "unitario",
         "arquivo": "src/principal/sistema/sistema.test.ts",
         "titulo": "CA-02.9: Sistema.copiarTexto > texto vazio e texto de 32.768 caracteres dão ENTRADA_INVALIDA, e \"a\" chama o escritor com \"a\"",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) \"Mostrar no Explorer\" recusa caminho de rede sem chamar o shell",
+        "texto": "\"Mostrar no Explorer\" recusa caminho de rede sem chamar o shell",
         "tipo": "unitario",
         "arquivo": "src/principal/sistema/sistema.test.ts",
         "titulo": "CA-02.9: Sistema.selecionarNoExplorer > caminho UNC não chama o shell",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o Explorer só recebe item conferido, dentro do projeto",
+        "texto": "o Explorer só recebe item conferido, dentro do projeto",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/conferir-item-local.test.ts",
         "titulo": "CA-02.9: conferir item local > arquivo e pasta dão ok, junção para fora como item dá o caminho do link, item dentro de junção para fora dá FORA_DO_PROJETO e inexistente dá NAO_ENCONTRADO",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) item de projeto em rede é recusado sem acessar a rede",
+        "texto": "item de projeto em rede é recusado sem acessar a rede",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arquivos/conferir-item-local.test.ts",
         "titulo": "CA-02.9: conferir item local > raiz \\\\servidor\\x é recusada sem tocar o disco",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o menu do espaço vazio da árvore abre no ponto do clique (R-02.11)",
+        "texto": "o menu do espaço vazio da árvore abre no ponto do clique (R-02.11)",
         "tipo": "unitario",
         "arquivo": "src/interface/comum/menu.test.ts",
         "titulo": "CA-02.9: menu aberto num ponto > com o ponto perto da borda direita o menu fica dentro da janela com 8 px de folga",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o menu da árvore devolve o foco ao fechar",
+        "texto": "o menu da árvore devolve o foco ao fechar",
         "tipo": "unitario",
         "arquivo": "src/interface/comum/menu.test.ts",
         "titulo": "CA-02.9: menu aberto num ponto > Esc devolve o foco à âncora",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a raiz não tem menu de item",
+        "texto": "a raiz não tem menu de item",
         "tipo": "integracao",
         "arquivo": "testes/integracao/canais/matriz.test.ts",
         "titulo": "contrato entre processos, no artefato de teste > projetos, avisos e app.estado > árvore > arvore.copiarCaminho > CA-02.9: arvore.copiarCaminho com relativo vazio dá ENTRADA_INVALIDA",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) copiar caminho relativo e absoluto (D-152)",
+        "texto": "copiar caminho relativo e absoluto (D-152)",
         "tipo": "unitario",
         "arquivo": "src/principal/canais/arvore.test.ts",
         "titulo": "CA-02.9: canais da árvore > copiarCaminho absoluto de src\\a.ts num projeto C:\\p dá C:\\p\\src\\a.ts e o relativo dá src\\a.ts",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) \"Mostrar no Explorer\" em rede avisa e não chama o shell",
+        "texto": "\"Mostrar no Explorer\" em rede avisa e não chama o shell",
         "tipo": "unitario",
         "arquivo": "src/principal/canais/arvore.test.ts",
         "titulo": "CA-02.9: canais da árvore > mostrarNoExplorer de projeto em rede dá aviso e nenhuma chamada ao sistema",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a área de transferência contém o caminho relativo à pasta do projeto",
+        "texto": "a área de transferência contém o caminho relativo à pasta do projeto",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.9.spec.ts",
         "titulo": "CA-02.9: Copiar caminho relativo num arquivo de subpasta registra o relativo no substituto do sistema, e Copiar caminho registra o absoluto de exibição",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) menu de contexto do item (R-02.11)",
+        "texto": "menu de contexto do item (R-02.11)",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/menu-da-arvore.test.ts",
         "titulo": "CA-02.9: menu da árvore > o pedido de item mostra Copiar caminho, Copiar caminho relativo, Mostrar no Explorer e Atualizar, nessa ordem",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a ação manda só projeto, pasta e caminho relativo, nunca absoluto",
+        "texto": "a ação manda só projeto, pasta e caminho relativo, nunca absoluto",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/menu-da-arvore.test.ts",
         "titulo": "CA-02.9: menu da árvore > Copiar caminho relativo chama copiarCaminho com forma relativo e o relativo do item",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) a área de transferência contém o caminho relativo (pela interface)",
+        "texto": "a área de transferência contém o caminho relativo (pela interface)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.9.spec.ts",
         "titulo": "CA-02.9: botão direito num arquivo de src e Copiar caminho relativo registram o relativo no substituto do sistema",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o menu abre pelo teclado (R-02.14)",
+        "texto": "o menu abre pelo teclado (R-02.14)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.9.spec.ts",
         "titulo": "CA-02.9: a tecla de menu e Shift+F10 abrem o menu do item com foco e copiam o mesmo relativo",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) \"Mostrar no Explorer\" marca o item (D-152)",
+        "texto": "\"Mostrar no Explorer\" marca o item (D-152)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/menu-da-arvore.spec.ts",
         "titulo": "CA-02.9: Mostrar no Explorer num arquivo registra selecionarNoExplorer com o caminho do arquivo no substituto",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) erro da ação vai para a lista de avisos",
+        "texto": "erro da ação vai para a lista de avisos",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/menu-da-arvore.spec.ts",
         "titulo": "CA-02.9: Mostrar no Explorer num arquivo apagado depois de listado avisa \"Não foi possível ler <caminho>: arquivo não encontrado\"",
@@ -628,42 +629,42 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) com o observador falhando a observação fica `falhou`, e \"Atualizar\" reassina e relista (D-153)",
+        "texto": "com o observador falhando a observação fica `falhou`, e \"Atualizar\" reassina e relista (D-153)",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/gerente-de-observacao.test.ts",
         "titulo": "CA-02.10: gerente de observação > três erros em 60 s deixam a observação falhou, dois erros e o terceiro aos 61 s continuam ativa, e atualizar em falhou reassina e emite todas",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o substituto que falha só existe no artefato de teste (D-128 (3))",
+        "texto": "o substituto que falha só existe no artefato de teste (D-128 (3))",
         "tipo": "artefato-diario",
         "arquivo": "testes/artefato-diario/CA-02.10-observador-de-teste.test.ts",
         "titulo": "CA-02.10: substituto do observador no artefato de uso diário > o nome MIMIC_TESTE_OBSERVADOR não aparece no asar",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) com o observador substituído por um que falha, aparece o aviso com \"Atualizar\"",
+        "texto": "com o observador substituído por um que falha, aparece o aviso com \"Atualizar\"",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.10.spec.ts",
         "titulo": "CA-02.10: com o observador que falha aparece \"A árvore pode estar desatualizada\" com \"Atualizar\" e um arquivo criado por fora não aparece",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) \"Atualizar\" corrige a árvore",
+        "texto": "\"Atualizar\" corrige a árvore",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-02.10.spec.ts",
         "titulo": "CA-02.10: \"Atualizar\" faz o arquivo criado por fora aparecer e a faixa continua enquanto o observador falhar",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) \"Atualizar\" também no menu da árvore (R-02.4)",
+        "texto": "\"Atualizar\" também no menu da árvore (R-02.4)",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/menu-da-arvore.test.ts",
         "titulo": "CA-02.10: menu da árvore > o pedido do espaço vazio mostra só Atualizar",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o menu do espaço vazio só tem \"Atualizar\"",
+        "texto": "o menu do espaço vazio só tem \"Atualizar\"",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/menu-da-arvore.spec.ts",
         "titulo": "CA-02.10: botão direito no espaço vazio abre o menu no ponto com Atualizar, e Esc fecha e devolve o foco",
@@ -1275,28 +1276,28 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) o build falha com um SVG de teste contendo script ou referência externa (verificação dos ícones, cópia temporária)",
+        "texto": "o build falha com um SVG de teste contendo script ou referência externa (verificação dos ícones, cópia temporária)",
         "tipo": "unitario",
         "arquivo": "testes/meta/verificar-icones.test.ts",
         "titulo": "CA-09.4: verificação dos ícones > cada injeção reprova com a mensagem certa (script, onload, image e use externos, style com url, foreignObject, DOCTYPE com entidade, hash alterado, SVG sem registro, licença GPL-3.0) e a pasta original passa",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) o build falha com um SVG de teste contendo script ou referência externa (build de verdade)",
+        "texto": "o build falha com um SVG de teste contendo script ou referência externa (build de verdade)",
         "tipo": "unitario",
         "arquivo": "testes/meta/verificar-icones.test.ts",
         "titulo": "CA-09.4: verificação dos ícones > npm run build com o SVG de script injetado sai com código diferente de zero",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) ao listar uma pasta com todos os tipos, nenhuma requisição de rede acontece (com o filtro de CA-G.1)",
+        "texto": "ao listar uma pasta com todos os tipos, nenhuma requisição de rede acontece (com o filtro de CA-G.1)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-09.4.spec.ts",
         "titulo": "CA-09.4: com um arquivo de cada tipo de R-02.7 e as pastas abertas, nenhuma requisição sai de app:// e cada img da árvore tem src de app://",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) as licenças das duas famílias de ícones seguem no pacote",
+        "texto": "as licenças das duas famílias de ícones seguem no pacote",
         "tipo": "artefato-diario",
         "arquivo": "testes/artefato-diario/CA-09.4-licencas.test.ts",
         "titulo": "CA-09.4: licenças dos ícones no artefato de uso diário > o build desempacotado contém recursos/licencas-de-icones/ com as duas licenças",
@@ -1584,7 +1585,7 @@
     "fechaNaFatia": 17,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) pedidos forjados nos canais da árvore são recusados sem acesso de rede",
+        "texto": "pedidos forjados nos canais da árvore são recusados sem acesso de rede",
         "tipo": "e2e",
         "arquivo": "testes/e2e/gerais/CA-G.2-arvore.spec.ts",
         "titulo": "CA-G.2: pedidos forjados a arvore.listarPasta, arvore.copiarCaminho e arvore.mostrarNoExplorer com .., UNC, \\\\?\\, nome reservado, fluxo alternativo e junção para fora são recusados sem rede",
@@ -1910,21 +1911,21 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) `arquivo2` vem antes de `arquivo10`",
+        "texto": "`arquivo2` vem antes de `arquivo10`",
         "tipo": "unitario",
         "arquivo": "src/principal/arvore/listagem.test.ts",
         "titulo": "CA-C.3: montarListagem > arquivo2 vem antes de arquivo10 (ordem natural)",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) ordem natural na tela",
+        "texto": "ordem natural na tela",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-C.3.spec.ts",
         "titulo": "CA-C.3: arquivo2 aparece antes de arquivo10",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) oculto e ignorado aparecem; `.git` de subpasta não",
+        "texto": "oculto e ignorado aparecem; `.git` de subpasta não",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-C.3.spec.ts",
         "titulo": "CA-C.3: um arquivo oculto e um ignorado pelo git aparecem e a pasta sub\\.git não aparece",
@@ -1936,49 +1937,49 @@
     "fechaNaFatia": 3,
     "clausulas": [
       {
-        "texto": "(teste em dívida, D-143) renomear mudando só a caixa chega ao observador (remoção e criação na mesma pasta)",
+        "texto": "renomear mudando só a caixa chega ao observador (remoção e criação na mesma pasta)",
         "tipo": "integracao",
         "arquivo": "testes/integracao/arvore/observador-real.test.ts",
         "titulo": "CA-C.4: @tempo observador real > renomear só a caixa de um arquivo entrega a pasta certa em até 1 s do fim da operação",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) as pastas abertas continuam abertas depois de trocar de projeto e voltar",
+        "texto": "as pastas abertas continuam abertas depois de trocar de projeto e voltar",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/estado-da-arvore.test.ts",
         "titulo": "CA-C.4: estado da árvore > entrar de volta relista as abertas e mantém abertas, selecionado e rolagem",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) renomear só a caixa mantém a pasta aberta; pasta que sumiu sai das abertas",
+        "texto": "renomear só a caixa mantém a pasta aberta; pasta que sumiu sai das abertas",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/estado-da-arvore.test.ts",
         "titulo": "CA-C.4: estado da árvore > Src no lugar de src na listagem da raiz mantém a pasta aberta com o nome novo, e NAO_ENCONTRADO numa subpasta a tira das abertas",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) pasta com leitura negada mostra \"Acesso negado\" e pasta vazia mostra o estado",
+        "texto": "pasta com leitura negada mostra \"Acesso negado\" e pasta vazia mostra o estado",
         "tipo": "unitario",
         "arquivo": "src/interface/arvore/linhas.test.ts",
         "titulo": "CA-C.4: linhas da árvore > pasta aberta vazia dá linha vazia, negada dá linha negada e pasta lendo sem anterior dá só a linha dela",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) as pastas abertas continuam abertas depois de trocar de projeto e voltar",
+        "texto": "as pastas abertas continuam abertas depois de trocar de projeto e voltar",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-C.4.spec.ts",
         "titulo": "CA-C.4: abrir a e a\\b, trocar de projeto e voltar mantém as duas abertas e a mesma rolagem",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) uma pasta com leitura negada mostra \"Acesso negado\"",
+        "texto": "uma pasta com leitura negada mostra \"Acesso negado\"",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-C.4.spec.ts",
         "titulo": "CA-C.4: pasta com leitura negada mostra \"Acesso negado\" dentro dela e, restaurada a ACL, fechar e abrir mostra o conteúdo",
         "fatia": 3
       },
       {
-        "texto": "(teste em dívida, D-143) renomear mudando só a caixa aparece em até 2 segundos",
+        "texto": "renomear mudando só a caixa aparece em até 2 segundos",
         "tipo": "e2e",
         "arquivo": "testes/e2e/arvore/CA-C.4.spec.ts",
         "titulo": "CA-C.4: @tempo renomear Arquivo.txt para arquivo.txt por fora aparece em até 2 s",

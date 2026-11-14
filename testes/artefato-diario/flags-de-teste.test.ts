@@ -3,29 +3,15 @@
 // não contém os nomes, e a cópia de uso diário iniciada com as duas não muda nada (o projeto fica disponível e a detecção de
 // administrador é a real). O que o aplicativo concluiu é lido do log (só contagens e "sim"/"nao", nunca nome nem caminho).
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { abrirCopia, lerLog, tituloDaJanela } from '../../scripts/apoio/abrir-copia.mjs';
 import { artefatoEmpacotado, type ArtefatoEmpacotado } from '../apoio/artefato-empacotado';
+import { codigoDoAplicativo } from '../apoio/codigo-do-aplicativo';
 import { montarProjetosJson } from '../apoio/dados-do-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
 import { pastaTemporaria } from '../apoio/temporaria';
-
-/** Texto de todo o código do aplicativo (o asar é uma concatenação sem compressão; a variante D é uma pasta). */
-function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
-  if (artefato.conteudo.tipo === 'asar') return readFileSync(artefato.conteudo.arquivo, 'latin1');
-  const partes: string[] = [];
-  const andar = (pasta: string): void => {
-    for (const nome of readdirSync(pasta)) {
-      const caminho = join(pasta, nome);
-      if (statSync(caminho).isDirectory()) andar(caminho);
-      else partes.push(readFileSync(caminho, 'latin1'));
-    }
-  };
-  andar(artefato.conteudo.pasta);
-  return partes.join('\n');
-}
 
 // `MIMIC_TESTE_PASTAS_LENTAS` (D-128, a sonda demora a responder e o principal espera o mesmo tanto) entra só na busca pelo
 // nome: o comportamento é o mesmo guarda de `MIMIC_TESTE_PASTAS_MUDAS` (`if (__MIMIC_TESTE__)` na sonda e no principal).

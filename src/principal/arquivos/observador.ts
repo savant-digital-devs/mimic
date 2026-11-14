@@ -122,8 +122,9 @@ export function criarObservador(): Observador {
 }
 
 /**
- * O observador do artefato. No de teste, `MIMIC_TESTE_OBSERVADOR` troca pelo substituto: `falha` (assinar devolve INESPERADO) ou
- * `mudo` (assina e nunca emite); valor desconhecido é ignorado. Fora do artefato de teste o nome da variável nem existe (D-128 (3)).
+ * O observador do artefato. No de teste, a variável de ambiente lida abaixo troca pelo substituto: `falha` (assinar devolve
+ * INESPERADO) ou `mudo` (assina e nunca emite); valor desconhecido é ignorado. Fora do artefato de teste o nome da variável nem
+ * existe (D-128 (3)); por isso ele não aparece neste comentário, que o build de uso diário mantém.
  */
 export function observadorDoArtefato(): Observador {
   if (__MIMIC_TESTE__) {

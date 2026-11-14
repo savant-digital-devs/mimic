@@ -1,12 +1,14 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { PASTA_PADRAO, problemasDoSvg, tiposDoTexto, verificarERelatar, verificarPasta } from '../../scripts/icones-verificacao.mjs';
 import { pastaTemporaria } from '../apoio/temporaria';
 
 // Verificação dos ícones copiados (D-150, CA-09.4) sobre cópias temporárias da pasta do repositório: cada injeção reprova com a
-// mensagem certa e a pasta original passa. O `npm run build` com o SVG injetado (segunda cláusula) não roda aqui.
+// mensagem certa e a pasta original passa. O `npm run build` de verdade roda numa cópia temporária do repositório só com o que a
+// verificação lê (scripts, package.json, ícones e a lista de tipos): o build para na verificação, antes de precisar do resto.
 
 const criadas: string[] = [];
 afterAll(() => {
@@ -150,4 +152,29 @@ describe('CA-09.4: verificação dos ícones', () => {
       log.mockRestore();
     }
   });
+
+  it('npm run build com o SVG de script injetado sai com código diferente de zero', () => {
+    const montar = (): string => {
+      const raiz = pastaTemporaria('mimic-build-icones-');
+      criadas.push(raiz);
+      cpSync(resolve('scripts'), join(raiz, 'scripts'), { recursive: true });
+      cpSync(resolve('package.json'), join(raiz, 'package.json'));
+      cpSync(PASTA_PADRAO, join(raiz, 'src', 'interface', 'icones'), { recursive: true });
+      cpSync(resolve('src', 'compartilhado', 'icones'), join(raiz, 'src', 'compartilhado', 'icones'), { recursive: true });
+      return raiz;
+    };
+    const construir = (raiz: string) => spawnSync('npm run build', { cwd: raiz, shell: true, encoding: 'utf8' });
+
+    const injetada = montar();
+    writeFileSync(join(injetada, 'src', 'interface', 'icones', 'svg', 'symbols', 'generico.svg'), SVG('<script>alert(1)</script>'));
+    const reprovado = construir(injetada);
+    expect(reprovado.status).not.toBe(0);
+    expect(reprovado.stderr).toContain('a verificação dos ícones falhou; o build não começou');
+    expect(reprovado.stdout + reprovado.stderr).not.toContain('build do artefato');
+
+    // Controle: a mesma cópia sem a injeção passa da verificação e chega ao build (que aqui não tem o que construir).
+    const limpa = construir(montar());
+    expect(limpa.stderr).not.toContain('a verificação dos ícones falhou');
+    expect(limpa.stdout).toContain('build do artefato "teste"');
+  }, 60_000);
 });
