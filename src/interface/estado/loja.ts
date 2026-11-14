@@ -52,6 +52,8 @@ export interface Loja {
    */
   ativar(projetoId: string): Promise<void>;
   dispensarAviso(id: string): Promise<void>;
+  /** Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal. */
+  avisarErro(texto: string): void;
   guardarFoco(projetoId: string, foco: FocoDoProjeto): void;
 }
 
@@ -85,6 +87,7 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
   const maisNovaFalhou = new Set<string>();
   /** Avisos criados aqui (não estão na lista do principal): dispensar não vai ao principal. */
   const locais = new Set<string>();
+  let avisosLocais = 0;
   let abertura: Promise<string | null> | null = null;
 
   const mudar = (parcial: Partial<EstadoDaLoja>): void => {
@@ -277,6 +280,13 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
       } catch {
         // Já saiu da tela; o principal tira da lista dele na próxima leitura.
       }
+    },
+
+    avisarErro(texto) {
+      avisosLocais += 1;
+      const id = `interface:erro-${avisosLocais}`;
+      locais.add(id);
+      acrescentarAviso({ id, nivel: 'erro', texto });
     },
 
     guardarFoco(projetoId, foco) {

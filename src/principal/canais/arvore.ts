@@ -12,7 +12,7 @@ import {
   arvoreMostrarNoExplorer,
   arvoreMudou,
 } from '../../compartilhado/canais-arvore';
-import { pastaIndisponivel, semLeitura } from '../../compartilhado/textos';
+import { falhaAoAtualizarArvore, falhaAoCopiarCaminho, pastaIndisponivel, semLeitura } from '../../compartilhado/textos';
 import { conferirItemLocal } from '../arquivos/conferir-item-local';
 import { validarRelativo } from '../arquivos/confinar';
 import { listarNoProjeto, type EntradaDeListagem } from '../arquivos/operacoes';
@@ -124,8 +124,14 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
     return ok(montarListagem(lido.valor));
   });
 
+  /** Recusa de uma ação do menu da árvore: vira aviso de erro na tela (como o Explorer), sem caminho no texto. */
+  const recusar = <T>(recusa: Resultado<T>, texto: (motivo: string) => string): Resultado<T> => {
+    if (!recusa.ok) avisos.acrescentar({ nivel: 'erro', texto: texto(motivoDe(comMotivo(recusa.erro.codigo))) });
+    return recusa;
+  };
+
   registro.registrarCanal(arvoreAtualizar, async ({ projetoId, pastaId }) => {
-    if (!projetoNaVisao(projetoId, pastaId)) return falha('NAO_ENCONTRADO');
+    if (!projetoNaVisao(projetoId, pastaId)) return recusar(falha('NAO_ENCONTRADO'), falhaAoAtualizarArvore);
     await gerente.atualizar(projetoId);
     return ok(null);
   });
@@ -136,15 +142,18 @@ export function instalarIpcDaArvore(registro: Registro, deps: DependenciasDosCan
   });
 
   registro.registrarCanal(arvoreCopiarCaminho, ({ projetoId, pastaId, relativo, forma }) => {
-    const valido = validarRelativo(relativo);
-    if (!valido.ok) return valido;
-    // A raiz não tem menu de item.
-    if (valido.valor === '') return falha('ENTRADA_INVALIDA', 'Caminho inválido: é a própria raiz.');
-    const projeto = projetoNaVisao(projetoId, pastaId);
-    if (!projeto || servico.raizDe(projetoId, pastaId) === null) return falha('NAO_ENCONTRADO');
-    // O absoluto parte do caminho de exibição (o mesmo da dica e do diálogo); o relativo vai com `\` (pergunta 1). Não toca o disco.
-    const texto = forma === 'absoluto' ? win32.join(projeto.caminho, valido.valor) : valido.valor;
-    return nulo(sistema.copiarTexto(texto));
+    const copiar = (): Resultado<null> => {
+      const valido = validarRelativo(relativo);
+      if (!valido.ok) return valido;
+      // A raiz não tem menu de item.
+      if (valido.valor === '') return falha('ENTRADA_INVALIDA', 'Caminho inválido: é a própria raiz.');
+      const projeto = projetoNaVisao(projetoId, pastaId);
+      if (!projeto || servico.raizDe(projetoId, pastaId) === null) return falha('NAO_ENCONTRADO');
+      // O absoluto parte do caminho de exibição (o mesmo da dica e do diálogo); o relativo vai com `\` (pergunta 1). Não toca o disco.
+      const texto = forma === 'absoluto' ? win32.join(projeto.caminho, valido.valor) : valido.valor;
+      return nulo(sistema.copiarTexto(texto));
+    };
+    return recusar(copiar(), falhaAoCopiarCaminho);
   });
 
   registro.registrarCanal(arvoreMostrarNoExplorer, async ({ projetoId, pastaId, relativo }) => {

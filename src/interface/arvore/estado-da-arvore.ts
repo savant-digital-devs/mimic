@@ -195,6 +195,18 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
     for (const r of [...projeto.correndo.keys()]) if (noRamo(pasta, r)) projeto.correndo.delete(r);
   }
 
+  /**
+   * O item veio da mãe como link `nao-conferido` (D-147): "não encontrado" ao abri-lo é a conferência dizendo que o link
+   * está quebrado (ou não é pasta), não que ele sumiu. A pasta fica aberta com a linha de erro, em vez de fechar sem aviso.
+   */
+  function naoConferidoNaMae(projeto: Projeto, relativo: string): boolean {
+    const mae = projeto.leituras.get(pai(relativo));
+    const listagem = mae?.tipo === 'lida' ? mae.listagem : mae?.tipo === 'lendo' ? mae.anterior : null;
+    if (listagem === null || listagem === undefined) return false;
+    const i = listagem.nomes.indexOf(ultimo(relativo));
+    return i !== -1 && listagem.links[i] === 'nao-conferido';
+  }
+
   function marcarLendo(projeto: Projeto, relativo: string): void {
     const atual = projeto.leituras.get(relativo);
     const anterior = atual?.tipo === 'lida' ? atual.listagem : atual?.tipo === 'lendo' ? atual.anterior : null;
@@ -231,7 +243,7 @@ export function criarEstadoDaArvore(porta: PortaDaArvore, relogio: Relogio = REL
       conciliarFilhas(projeto, relativo, resposta.valor);
       conciliarSelecao(projeto, relativo, resposta.valor);
       mudou(projeto);
-    } else if (resposta.erro.codigo === 'NAO_ENCONTRADO' && relativo !== '') {
+    } else if (resposta.erro.codigo === 'NAO_ENCONTRADO' && relativo !== '' && !naoConferidoNaMae(projeto, relativo)) {
       // A subpasta sumiu: sai de `abertas` (com as de baixo) e a mãe é relida.
       tirarRamo(projeto, relativo, true);
       mudou(projeto);

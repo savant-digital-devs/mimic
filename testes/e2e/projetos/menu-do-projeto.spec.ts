@@ -104,7 +104,7 @@ test('no projeto indisponível o menu só tem "Remover da lista", que tira o pro
     await expect(iconesDaBarra(janela)).toHaveCount(2);
     // A pasta do segundo some com o Mimic aberto; "não encontrado" na raiz pela árvore marca o indisponível (D-125).
     rmSync(aberto.pastas[1]!, { recursive: true, force: true });
-    await janela.evaluate(() => window.mimic.arvore.listar({ projetoId: 'p2', pastaId: 'p2-pasta', relativo: '' }));
+    await janela.evaluate(() => window.mimic.arvore.listarPasta({ projetoId: 'p2', pastaId: 'p2-pasta', relativo: '' }));
     await expect(iconesDaBarra(janela).nth(1)).toHaveAttribute('data-estado', 'indisponivel');
 
     await abrirMenu(janela, 1, 'tecla-de-menu');

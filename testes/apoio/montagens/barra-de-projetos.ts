@@ -58,7 +58,7 @@ registrarEstado(2, 'projeto-indisponivel', async (janela) => {
     if (!visao.ok) throw new Error('projetos.listar falhou');
     const projeto = visao.valor.projetos.find((p) => p.caminho === caminho);
     if (!projeto) throw new Error('projeto aberto pela montagem não encontrado');
-    await window.mimic.arvore.listar({ projetoId: projeto.id, pastaId: projeto.pastaId, relativo: '' });
+    await window.mimic.arvore.listarPasta({ projetoId: projeto.id, pastaId: projeto.pastaId, relativo: '' });
   }, pasta!);
   await barra(janela).locator('button.icone-projeto[data-estado="indisponivel"]').waitFor();
 });

@@ -1,12 +1,12 @@
-// Canais e eventos de projetos, da árvore mínima, dos avisos e do estado do aplicativo (plano 03, tarefa 8). Entram no
+// Canais e eventos de projetos, dos avisos e do estado do aplicativo (plano 03, tarefa 8). Entram no
 // contrato por `canais.ts`. A interface nunca manda caminho (D-050): projeto só entra pelo seletor que o principal abre
-// (`projetos.abrir`, `projetos.localizarPasta`), e a árvore é pedida por `projetoId` + `pastaId` + caminho relativo.
+// (`projetos.abrir`, `projetos.localizarPasta`). Os canais da árvore ficam em `canais-arvore.ts`.
 // Os esquemas de saída conferem os tipos de `projetos/visao.ts` (`satisfies`): a forma que a interface consome é uma só.
 import { z } from 'zod';
 import { definirCanal, definirEvento } from './definir';
 import { CORES_DE_PROJETO } from './projetos/cores';
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, type InterfaceDoProjeto } from './projetos/interface-do-projeto';
-import { LIMITE_DA_ARVORE_MINIMA, type Aviso, type ProjetoNaBarra, type VisaoDosProjetos } from './projetos/visao';
+import { type Aviso, type ProjetoNaBarra, type VisaoDosProjetos } from './projetos/visao';
 
 const identificador = z.string().min(1).max(128);
 const SemEntrada = z.strictObject({});
@@ -105,16 +105,6 @@ export const projetosGuardarInterface = definirCanal(
   { casos: [...CASOS_SOBRE_O_PROJETO], naoSeAplica: SOBRE_O_PROJETO },
 );
 
-const EsquemaItemDaArvore = z.strictObject({ nome: z.string().max(1_024), tipo: z.enum(['arquivo', 'pasta', 'outro']) });
-
-/** Primeiro nível de uma pasta do projeto (árvore mínima, D-113): até 2.000 itens; `total` conta todos. */
-export const arvoreListar = definirCanal(
-  'arvore.listar',
-  z.strictObject({ projetoId: identificador, pastaId: identificador, relativo: z.string().max(4_096) }),
-  z.strictObject({ itens: z.array(EsquemaItemDaArvore).max(LIMITE_DA_ARVORE_MINIMA), total: z.number().int().min(0) }),
-  { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'projeto-inexistente', 'fora-do-projeto', 'recurso-inexistente'] },
-);
-
 export const avisosListar = definirCanal('avisos.listar', SemEntrada, z.array(EsquemaAviso).max(1_000), {
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
   naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': SEM_ARQUIVO, 'recurso-inexistente': SEM_RECURSO },
@@ -145,7 +135,6 @@ export const CANAIS_DE_PROJETOS = [
   projetosRenomear,
   projetosMudarCor,
   projetosGuardarInterface,
-  arvoreListar,
   avisosListar,
   avisosDispensar,
 ] as const;

@@ -63,14 +63,6 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
-### `arvore.listar`
-
-- API: `window.mimic.arvore.listar(entrada)`
-- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres) }`
-- Saída: `{ itens: lista de { nome: texto (até 1024 caracteres), tipo: "arquivo" | "pasta" | "outro" } (até 2000 itens), total: inteiro (a partir de 0) }` (dentro de `Resultado`)
-- Limite da mensagem: 1048576 bytes
-- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
-
 ### `arvore.listarPasta`
 
 - API: `window.mimic.arvore.listarPasta(entrada)`

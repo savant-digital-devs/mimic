@@ -18,7 +18,7 @@ export interface VisaoParaTeste {
   escrever(terminalId: string, dados: string): void;
   /** Entrega à loja da interface um aviso como se tivesse chegado por `avisos.novo` (o prazo de 8 s é contado na interface, D-120). */
   simularAviso(aviso: { id: string; nivel: 'erro' | 'aviso'; texto: string }): void;
-  /** Segura as respostas de `arvore.listar` na interface até `liberarArvore` (estado "carregando" da árvore, R-06.10). */
+  /** Segura as respostas de `arvore.listarPasta` na interface até `liberarArvore` (estado "carregando" da árvore, R-06.10). */
   segurarArvore(): void;
   liberarArvore(): void;
   /** Monta, desmonta e monta de novo uma sessão (como o StrictMode) e devolve o começo da saída que a segunda recebeu. */

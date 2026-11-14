@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { REGIAO_BARRA_DE_STATUS, tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
+import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
 import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -66,6 +67,15 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     document.addEventListener('focusin', aoFocar);
     return () => document.removeEventListener('focusin', aoFocar);
   }, [loja]);
+
+  // D-149: a memória da árvore de um projeto some quando ele sai da barra (fechado ou removido da lista). Aqui, e não na
+  // área principal, porque ela sai da tela quando o último projeto fecha; reaberto, o projeto volta com o mesmo id.
+  const naBarra = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const agora = new Set(estado.projetos.projetos.map((p) => p.id));
+    for (const id of naBarra.current) if (!agora.has(id)) estadoDaArvore().esquecer(id);
+    naBarra.current = agora;
+  }, [estado.projetos]);
 
   const trocarVisao = useTrocarVisao(ativo);
 

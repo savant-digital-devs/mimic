@@ -300,9 +300,8 @@ describe('contrato entre processos, no artefato de teste', () => {
   // Plano 03, tarefa 8. O projeto entra pelo seletor do principal (o Sistema de teste devolve a pasta que o teste escolheu):
   // nenhum canal recebe caminho. `PROJETO` é a pasta `projeto` (com ok.txt, a junção `atalho` para fora e `grande`, com
   // 2.001 arquivos); `FECHADO` é um projeto aberto e fechado, para o caso de id de projeto fechado.
-  describe('projetos, árvore mínima, avisos e app.estado', () => {
+  describe('projetos, avisos e app.estado', () => {
     let projetoId = '';
-    let pastaId = '';
     let fechadoId = '';
     const DESCONHECIDO = 'projeto-que-nao-existe';
 
@@ -346,7 +345,6 @@ describe('contrato entre processos, no artefato de teste', () => {
       projetoId = (aberto as { valor: { projetoId: string } }).valor.projetoId;
       // `expect.poll` só vale dentro de um teste; no beforeAll a espera é a do vi.
       await vi.waitFor(async () => expect((await doProjeto(projetoId))?.estado).toBe('disponivel'), { timeout: 10_000, interval: 100 });
-      pastaId = (await doProjeto(projetoId))!.pastaId;
       fechadoId = await novoProjeto('fechado');
       expect(await chamar('projetos', 'fechar', { projetoId: fechadoId })).toEqual({ ok: true, valor: null });
       expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
@@ -571,61 +569,6 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
       it('projetos.guardarInterface: projeto-inexistente', async () => {
         for (const resposta of await semProjeto('projetos', 'guardarInterface', (id) => ({ projetoId: id, visao: 'editor' }))) falhou(resposta, 'NAO_ENCONTRADO');
-      });
-    });
-
-    describe('arvore.listar', () => {
-      const pedido = (relativo: string) => ({ projetoId, pastaId, relativo });
-
-      it('arvore.listar: sucesso', async () => {
-        const resposta = (await chamar('arvore', 'listar', pedido(''))) as { ok: true; valor: { itens: Array<{ nome: string; tipo: string }>; total: number } };
-        expect(resposta.ok).toBe(true);
-        // Pastas antes (a junção `atalho` não é aberta: só listada pelo tipo que o sistema dá à entrada). No Windows o readdir
-        // do Node dá ponto de nova análise como link, nem arquivo nem pasta: `outro`. Fica explícito aqui porque, se a junção
-        // viesse como pasta, ela ('atalho' < 'grande') seria a primeira e a conferência abaixo falharia sem dizer por quê.
-        expect(resposta.valor.itens).toContainEqual({ nome: 'atalho', tipo: 'outro' });
-        expect(resposta.valor.itens[0]).toEqual({ nome: 'grande', tipo: 'pasta' });
-        expect(resposta.valor.itens).toContainEqual({ nome: 'ok.txt', tipo: 'arquivo' });
-        expect(resposta.valor.itens.map((i) => i.nome).sort()).toEqual(['atalho', 'grande', 'ok.txt']);
-        expect(resposta.valor.total).toBe(3);
-        semVazamento(resposta);
-      });
-      it('arvore.listar: entrada-invalida', async () => {
-        // `..\x` é recusado só pelo texto, sem tocar o disco; caminho absoluto também; mensagem acima do limite também.
-        falhou(await chamar('arvore', 'listar', pedido('..\\x')), 'ENTRADA_INVALIDA');
-        falhou(await chamar('arvore', 'listar', pedido(join(base, 'fora'))), 'ENTRADA_INVALIDA');
-        falhou(await chamar('arvore', 'listar', { projetoId, pastaId, relativo: 42 }), 'ENTRADA_INVALIDA');
-        falhou(await chamar('arvore', 'listar', { projetoId, pastaId, relativo: 'a'.repeat(2_000_000) }), 'ENTRADA_INVALIDA');
-        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
-      });
-      it('arvore.listar: campo-desconhecido', async () => {
-        const resposta = await chamar('arvore', 'listar', { ...pedido(''), raizReal: join(base, 'fora') });
-        falhou(resposta, 'ENTRADA_INVALIDA');
-        expect(JSON.stringify(resposta)).not.toContain(SEGREDO);
-      });
-      it('arvore.listar: projeto-inexistente', async () => {
-        for (const resposta of await semProjeto('arvore', 'listar', (id) => ({ projetoId: id, pastaId, relativo: '' }))) falhou(resposta, 'NAO_ENCONTRADO');
-        falhou(await chamar('arvore', 'listar', { projetoId, pastaId: SENTINELA, relativo: '' }), 'NAO_ENCONTRADO');
-      });
-      it('arvore.listar: fora-do-projeto', async () => {
-        const resposta = await chamar('arvore', 'listar', pedido('atalho'));
-        falhou(resposta, 'FORA_DO_PROJETO');
-        semVazamento(resposta, SEGREDO, 'segredo.txt');
-        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
-      });
-      it('arvore.listar: recurso-inexistente', async () => {
-        // Subpasta que não existe: NAO_ENCONTRADO, e o projeto continua disponível (só a raiz sumida o deixa indisponível).
-        const resposta = await chamar('arvore', 'listar', pedido('nao-existe'));
-        falhou(resposta, 'NAO_ENCONTRADO');
-        semVazamento(resposta, 'nao-existe');
-        expect((await doProjeto(projetoId))?.estado).toBe('disponivel');
-      });
-      it('a árvore mínima de uma pasta com 2.001 itens devolve 2.000 e total 2001 (D-113)', async () => {
-        const resposta = (await chamar('arvore', 'listar', pedido('grande'))) as { ok: true; valor: { itens: Array<{ nome: string }>; total: number } };
-        expect(resposta.ok).toBe(true);
-        expect(resposta.valor.total).toBe(2_001);
-        expect(resposta.valor.itens).toHaveLength(2_000);
-        expect(resposta.valor.itens.slice(0, 3).map((i) => i.nome)).toEqual(['arquivo0.txt', 'arquivo1.txt', 'arquivo2.txt']);
       });
     });
 
