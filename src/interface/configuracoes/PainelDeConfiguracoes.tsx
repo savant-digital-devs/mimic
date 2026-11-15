@@ -29,6 +29,7 @@ import {
   TODOS_OS_TIPOS_EM_SYMBOLS,
   versaoDoMimic,
 } from '../../compartilhado/textos';
+import { SecaoClickUp } from '../contexto/SecaoClickUp';
 import { configuracoesDoMimic } from '../estado/configuracoes';
 import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import { useLoja } from '../estado/usar-loja';
@@ -225,6 +226,9 @@ export function PainelDeConfiguracoes() {
           );
         })}
       </div>
+
+      {/* R-08.5 e R-16.6: o token do ClickUp do painel de contexto. */}
+      <SecaoClickUp />
 
       <h3 id={idDoSobre} className="config-mimic__titulo">
         {SOBRE}

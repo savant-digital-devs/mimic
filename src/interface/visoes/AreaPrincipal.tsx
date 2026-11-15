@@ -3,6 +3,9 @@ import { falhaAoCriarTerminal, REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITO
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
 import { MenuDaArvore } from '../arvore/MenuDaArvore';
+import { DivisoriaDoPainel } from '../contexto/DivisoriaDoPainel';
+import { alternarPainel } from '../contexto/painel';
+import { PainelDeContexto } from '../contexto/PainelDeContexto';
 import { abrirArquivo } from '../editor/abrir-arquivo';
 import { AreaDoEditor } from '../editor/AreaDoEditor';
 import type { ProjetoNaBarra } from '../estado/contrato';
@@ -20,7 +23,7 @@ import { ganchoTeste } from '../terminal/gancho-teste';
 import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { Divisoria } from './Divisoria';
 import { DivisoriaDaArvore } from './DivisoriaDaArvore';
-import { distribuir, larguraDoEditor, maximoDaArvore, type Lado } from './layout';
+import { distribuir, distribuirComPainel, larguraDoEditor, maximoDaArvore, maximoDoPainel, type Lado } from './layout';
 import { prontoParaMarcar } from './pronto';
 import type { AoEscolherVisao } from './SeletorDeVisao';
 import './visoes.css';
@@ -83,15 +86,22 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const principalRef = useRef<HTMLElement>(null);
   const acoes = useAcoesDoProjeto();
 
-  const { visao, arvore, divisoria, larguraDaArvore: larguraGravada } = ativo.interface;
+  /** A largura do painel de contexto durante o arrasto da divisória dele (R-16.2); gravada ao soltar. */
+  const [arrastoDoPainel, setArrastoDoPainel] = useState<number | null>(null);
+
+  const { visao, arvore, divisoria, larguraDaArvore: larguraGravada, painelAberto, larguraDoPainel: larguraGravadaDoPainel } = ativo.interface;
   const memoria = estado.memoriaDeFoco.get(ativo.id);
   const ladoLembrado: Lado = memoria?.lado ?? 'editor';
   const arvorePedida = arvore[visao] && ativo.estado !== 'indisponivel';
-  const { larguraDaArvore, larguraDaArea, ladosVisiveis } = distribuir(largura, 1, {
+  // O painel só existe com o projeto disponível (R-06.12: sem projeto e em projeto indisponível, seletor e chip não aparecem).
+  const painelPedido = painelAberto && ativo.estado === 'disponivel';
+  const { larguraDaArvore, larguraDaArea, ladosVisiveis, larguraDoPainel, painelSobreposto } = distribuirComPainel(largura, 1, {
     visao,
     arvoreVisivel: arvorePedida,
     ladoComFoco: ladoLembrado,
     larguraDaArvore: arrastoDaArvore ?? larguraGravada,
+    painelAberto: painelPedido,
+    larguraDoPainel: arrastoDoPainel ?? larguraGravadaDoPainel,
   });
   // Indisponível (R-01.11, tarefa 14): a área do indisponível ocupa a área principal, na região do editor; as visões ficam
   // montadas (os terminais seguem), escondidas e `inert`, e não há divisória.
@@ -110,6 +120,10 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   useLayoutEffect(() => {
     principalRef.current?.style.setProperty('--largura-do-editor', `${larguraDoEditor(fracao, larguraDaArea)}px`);
   }, [fracao, larguraDaArea]);
+  // A largura do painel fica no corpo da casca: o painel e a divisória dele (irmãos da área principal) leem a mesma medida.
+  useLayoutEffect(() => {
+    if (larguraDoPainel !== null) principalRef.current?.parentElement?.style.setProperty('--largura-painel-atual', `${larguraDoPainel}px`);
+  }, [larguraDoPainel]);
 
   // O pedido de foco feito antes deste desenho (troca de visão, árvore mostrada) é cumprido depois dele.
   useEffect(() => cumprirFocoPendente());
@@ -274,6 +288,9 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           pedirFoco({ regiao: lado, elemento: lembradoEm(lado) });
         },
       }),
+      // Ctrl+Shift+K abre e fecha o painel de contexto (R-06.8), de qualquer região: com o foco no editor o atalho é do
+      // Mimic (o CodeMirror não o trata, D-179) e o texto não muda (CA-06.13).
+      registrarAtalho({ codigo: 'KeyK', ctrl: true, shift: true, contexto: 'global', acao: () => alternarPainel(loja, ativo.id) }),
       // Ctrl+Shift+' cria um terminal no projeto ativo, de qualquer região.
       registrarAtalho({ codigo: 'Quote', ctrl: true, shift: true, contexto: 'global', acao: () => void novoTerminal() }),
     ];
@@ -343,6 +360,22 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           <AreaDeTerminais projeto={ativo} visivel={terminalVisivel} aoNovoTerminal={() => void novoTerminal()} aoPedirTerminal={aoPedirTerminal} />
         </section>
       </main>
+      {/* Painel de contexto (F-16): à direita da área principal ou, sem espaço, por cima dela (R-06.5). Fora das visões. */}
+      {larguraDoPainel !== null && (
+        <>
+          <DivisoriaDoPainel
+            largura={larguraDoPainel}
+            maximo={maximoDoPainel(largura, 1, visao, larguraDaArvore, painelSobreposto)}
+            sobreposto={painelSobreposto}
+            aoArrastar={setArrastoDoPainel}
+            aoGravar={(nova) => {
+              setArrastoDoPainel(null);
+              void loja.mudarInterface(ativo.id, { larguraDoPainel: nova });
+            }}
+          />
+          <PainelDeContexto projeto={ativo} sobreposto={painelSobreposto} />
+        </>
+      )}
     </>
   );
 }

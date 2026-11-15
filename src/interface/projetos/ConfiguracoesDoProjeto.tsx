@@ -1,15 +1,76 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent } from 'react';
+import { identificadorNaBranch, MODELO_PADRAO, MODELOS_DE_TASK, type ModeloDeTask } from '../../compartilhado/contexto/contrato';
 import { PALETA } from '../../compartilhado/estilo/tokens';
 import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projetos/cores';
 import { validarNome } from '../../compartilhado/projetos/regras';
 import type { ProjetoNaBarra } from '../../compartilhado/projetos/visao';
-import { CONFIGURACOES_DO_PROJETO, FECHAR, MARCA_DE_OBRIGATORIO, ROTULO_COR, ROTULO_NOME_DE_EXIBICAO, ROTULO_PASTA } from '../../compartilhado/textos';
+import {
+  CONFIGURACOES_DO_PROJETO,
+  FECHAR,
+  MARCA_DE_OBRIGATORIO,
+  MODELO_NENHUM,
+  MODELO_TIPO_IDENTIFICADOR,
+  naBranchAtual,
+  NENHUMA_TASK_NA_BRANCH_ATUAL,
+  ROTULO_COR,
+  ROTULO_NOME_DE_EXIBICAO,
+  ROTULO_PASTA,
+  TASK_NA_BRANCH,
+} from '../../compartilhado/textos';
 import { Dialogo } from '../comum/Dialogo';
 import { Tooltip } from '../comum/Tooltip';
+import { estadoDoContexto } from '../contexto/fonte-do-contexto';
 import type { AcoesDoProjeto } from './acoes-do-projeto';
 import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
 import { proximaCorPelaTecla } from './menu-do-projeto';
 import './configuracoes-do-projeto.css';
+
+const NOME_DO_MODELO: Readonly<Record<ModeloDeTask, string>> = { 'tipo-identificador': MODELO_TIPO_IDENTIFICADOR, nenhum: MODELO_NENHUM };
+
+/**
+ * "Task na branch" (R-07.3, R-16.1, D-090): o modelo pronto pelo qual o Mimic acha a task no nome da branch —
+ * "tipo/identificador" ou "nenhum" (só vínculo manual) —, com a prova ao vivo na branch atual. Vale na hora. A prova usa a
+ * mesma regra do principal (`identificadorNaBranch`), só com o nome da branch: nada sai para a rede.
+ */
+function TaskNaBranch({ projetoId }: { projetoId: string }) {
+  const id = useId();
+  const armazem = estadoDoContexto();
+  const contexto = useSyncExternalStore(armazem.assinar, () => armazem.retrato(projetoId));
+  useEffect(() => armazem.pedir(projetoId), [armazem, projetoId]);
+  // A escolha aparece na hora; o principal confirma pelo evento do contexto.
+  const [escolhido, setEscolhido] = useState<ModeloDeTask | null>(null);
+  const modelo = escolhido ?? contexto?.modelo ?? MODELO_PADRAO;
+  const achada = identificadorNaBranch(contexto?.branch ?? null, modelo);
+
+  const escolher = (novo: ModeloDeTask) => {
+    if (novo === modelo) return;
+    setEscolhido(novo);
+    void armazem.porta.definirModelo({ projetoId, modelo: novo }).then(
+      (resposta) => {
+        if (!resposta.ok) setEscolhido(null);
+      },
+      () => setEscolhido(null),
+    );
+  };
+
+  return (
+    <div className="configuracoes__campo" data-parte="task-na-branch">
+      <span id={id} className="configuracoes__rotulo">
+        {TASK_NA_BRANCH}
+      </span>
+      <div role="radiogroup" aria-labelledby={id} className="configuracoes__modelos">
+        {MODELOS_DE_TASK.map((opcao) => (
+          <button key={opcao} type="button" role="radio" className="opcao" aria-checked={modelo === opcao} data-modelo={opcao} onClick={() => escolher(opcao)}>
+            {NOME_DO_MODELO[opcao]}
+          </button>
+        ))}
+      </div>
+      <p className="configuracoes__prova" aria-live="polite" data-parte="prova-da-task">
+        {achada === null ? NENHUMA_TASK_NA_BRANCH_ATUAL : naBranchAtual(achada)}
+      </p>
+    </div>
+  );
+}
 
 interface Propriedades {
   projeto: ProjetoNaBarra;
@@ -26,7 +87,7 @@ interface Propriedades {
  * campo ou com Enter, depois de `validarNome`. Vazio ou só espaços: "Informe um nome para o projeto", o digitado fica, o foco
  * volta ao campo e o nome anterior continua. O campo limpa o que entra e não passa de 40 caracteres visíveis (D-109). Esc
  * fecha sem gravar o nome em edição. Nada aqui muda a tela por conta própria: nome e cor chegam pela `projetos.mudou`.
- * "Task na branch" e "Confiar nesta pasta" entram nas fatias 11 e 16.
+ * "Task na branch" (fatia 11) vem depois da cor; "Confiar nesta pasta" entra na fatia 16.
  */
 export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFocoA, aoFechar }: Propriedades) {
   const idDoCampo = useId();
@@ -239,6 +300,8 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
           })}
         </div>
       </div>
+
+      <TaskNaBranch projetoId={projeto.id} />
 
       <div className="dialogo__acoes">
         <button type="button" className="botao" onClick={fechar}>

@@ -562,6 +562,7 @@ export const origemDoConteudo = (autor: string, origem: string): string => `${au
 export const ORIGEM_CLICKUP = 'ClickUp';
 export const ORIGEM_GITHUB = 'GitHub';
 export const SEM_DESCRICAO = 'Sem descrição';
+export const IMAGEM_SEM_NOME = 'sem nome';
 export const MAIS_COMENTARIOS_NO_CLICKUP = 'Há comentários mais antigos. Abra a task no ClickUp para ver todos';
 export const ARQUIVOS_ALEM_DO_LIMITE = 'A lista de arquivos está incompleta. Abra a PR no GitHub para ver todos';
 export const SECAO_DESCRICAO = 'Descrição';

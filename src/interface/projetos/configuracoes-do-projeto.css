@@ -125,3 +125,16 @@
   border-radius: 50%;
   background: var(--sobre-cor);
 }
+
+/* "Task na branch" (R-07.3): os dois modelos prontos como opções (.opcao, de config-mimic.css) e a prova ao vivo abaixo. */
+.configuracoes__modelos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-4);
+}
+.configuracoes__prova {
+  margin: 0;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}
