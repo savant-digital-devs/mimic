@@ -11,22 +11,49 @@
 import { TextDocument, type TextDocumentContentChangeEvent } from 'vscode-languageserver-textdocument';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
 import {
+  ENDERECO_FORA_DO_PROJETO,
+  enderecoDaBiblioteca,
+  ERRO_USA_PRETTIER,
   LIMITE_DO_DOCUMENTO,
+  lerEnderecoDaBiblioteca,
   lerEnderecoDoDocumento,
   enderecoDoDocumento,
+  PRAZO_DO_PEDIDO_LONGO_MS,
   PRAZO_DO_PEDIDO_MS,
+  TIPOS_DE_CORRECAO,
+  type CorrecaoDoProtocolo,
   type EstadoDaLinguagem,
+  type LocalDoProtocolo,
 } from '../../compartilhado/linguagem/contrato';
 import { validarRelativo } from '../arquivos/confinar';
 import { registrar } from '../log/log';
+import { conferirEdicaoDoServidor, conferirEdicoesDeTexto } from './aplicador';
 import { caminhoParaEndereco, enderecoParaCaminho, relativoDentroDe } from './enderecos';
 import { ERRO_INTERNO, ERRO_METODO_INEXISTENTE, FalhaDoPedido } from './processo';
 import type { InstanciaDeServidor, SupervisorDeServidores } from './supervisor';
 import { respostaParaAInterface } from './resposta';
-import { mensagemDeProblema } from './texto-externo';
+import { cortar, LIMITE_DO_ROTULO, mensagemDeProblema } from './texto-externo';
 
-/** Como as respostas de vários servidores viram uma: a primeira que não é nula, ou as listas de sugestões somadas. */
-type Fusao = 'primeiro' | 'sugestoes';
+/**
+ * Como as respostas de vários servidores viram uma: a primeira que não é nula, as listas de sugestões somadas, ou as listas
+ * de qualquer outra coisa (locais, correções) uma depois da outra.
+ */
+type Fusao = 'primeiro' | 'sugestoes' | 'listas';
+
+/**
+ * O que o pedido leva ao servidor além do documento (D-231 a D-233): `posicao` (com o `context` que vier), `referencias`
+ * (posição e `includeDeclaration`), `renomear` (posição e o nome novo), `formatar` (as opções de indentação) e `correcoes`
+ * (a faixa, os tipos pedidos e os problemas do próprio servidor nessa faixa, que o intermediário guarda).
+ */
+type Forma = 'posicao' | 'referencias' | 'renomear' | 'formatar' | 'correcoes';
+
+/**
+ * Como a resposta chega à interface: `generica` (endereços traduzidos e textos limpos, como na parte A), `locais` (destinos de
+ * navegação, com a pasta das bibliotecas e o caminho de fora para a mensagem, D-230), `referencias` (locais com o trecho da
+ * linha, D-231), `preparo` (a faixa do nome a renomear), `plano` (a edição conferida pelo aplicador, D-232), `edicoes` (as
+ * edições de um documento, conferidas) e `correcoes` (título e plano de cada correção, D-233).
+ */
+type FormaDaResposta = 'generica' | 'locais' | 'referencias' | 'preparo' | 'plano' | 'edicoes' | 'correcoes';
 
 interface PedidoDeDocumento {
   /** A capacidade que o servidor precisa ter declarado para receber o pedido. */
@@ -35,22 +62,35 @@ interface PedidoDeDocumento {
   fusao: Fusao;
   /** Sem resposta de nenhum servidor (prazo, queda, erro): `nulo` responde vazio; `erro` responde erro, para a ação avisar a pessoa. */
   aoFalhar: 'nulo' | 'erro';
+  forma: Forma;
+  resposta: FormaDaResposta;
 }
 
+const curto = { prazoMs: PRAZO_DO_PEDIDO_MS, aoFalhar: 'nulo' } as const;
+const longo = { prazoMs: PRAZO_DO_PEDIDO_LONGO_MS } as const;
+
 /**
- * Lista fechada dos pedidos que a interface pode fazer sobre um documento (R-15.15). Todos levam `textDocument.uri` e
- * `position`. Pedido novo (definição, referências, renomear, formatar, correções) entra aqui, com o prazo de R-15.7.
+ * Lista fechada dos pedidos que a interface pode fazer sobre um documento (R-15.15). Todos levam `textDocument.uri`; o resto
+ * depende da forma. Prazos de R-15.7: 5 s, e 30 s para renomear e referências.
  */
 export const PEDIDOS_DE_DOCUMENTO: Readonly<Record<string, PedidoDeDocumento>> = {
-  'textDocument/completion': { capacidade: 'completionProvider', prazoMs: PRAZO_DO_PEDIDO_MS, fusao: 'sugestoes', aoFalhar: 'nulo' },
-  'textDocument/hover': { capacidade: 'hoverProvider', prazoMs: PRAZO_DO_PEDIDO_MS, fusao: 'primeiro', aoFalhar: 'nulo' },
-  'textDocument/signatureHelp': { capacidade: 'signatureHelpProvider', prazoMs: PRAZO_DO_PEDIDO_MS, fusao: 'primeiro', aoFalhar: 'nulo' },
+  'textDocument/completion': { capacidade: 'completionProvider', ...curto, fusao: 'sugestoes', forma: 'posicao', resposta: 'generica' },
+  'textDocument/hover': { capacidade: 'hoverProvider', ...curto, fusao: 'primeiro', forma: 'posicao', resposta: 'generica' },
+  'textDocument/signatureHelp': { capacidade: 'signatureHelpProvider', ...curto, fusao: 'primeiro', forma: 'posicao', resposta: 'generica' },
+  'textDocument/definition': { capacidade: 'definitionProvider', ...curto, fusao: 'listas', forma: 'posicao', resposta: 'locais' },
+  'textDocument/typeDefinition': { capacidade: 'typeDefinitionProvider', ...curto, fusao: 'listas', forma: 'posicao', resposta: 'locais' },
+  'textDocument/implementation': { capacidade: 'implementationProvider', ...curto, fusao: 'listas', forma: 'posicao', resposta: 'locais' },
+  'textDocument/references': { capacidade: 'referencesProvider', ...longo, aoFalhar: 'erro', fusao: 'listas', forma: 'referencias', resposta: 'referencias' },
+  'textDocument/prepareRename': { capacidade: 'renameProvider', ...curto, fusao: 'primeiro', forma: 'posicao', resposta: 'preparo' },
+  'textDocument/rename': { capacidade: 'renameProvider', ...longo, aoFalhar: 'erro', fusao: 'primeiro', forma: 'renomear', resposta: 'plano' },
+  'textDocument/formatting': { capacidade: 'documentFormattingProvider', prazoMs: PRAZO_DO_PEDIDO_MS, aoFalhar: 'erro', fusao: 'primeiro', forma: 'formatar', resposta: 'edicoes' },
+  'textDocument/codeAction': { capacidade: 'codeActionProvider', ...curto, fusao: 'listas', forma: 'correcoes', resposta: 'correcoes' },
 };
 
 /**
- * Os demais métodos aceitos da interface: o ciclo da conexão, a sincronização dos documentos e `completionItem/resolve`, que
- * pede a edição de importação de uma sugestão aceita (D-227). Ele não leva documento nem posição: só a ficha que o
- * intermediário pôs na sugestão.
+ * Os demais métodos aceitos da interface: o ciclo da conexão, a sincronização dos documentos, `completionItem/resolve`, que
+ * pede a edição de importação de uma sugestão aceita (D-227; não leva documento nem posição, só a ficha que o intermediário
+ * pôs na sugestão), e `mimic/biblioteca`, o texto de uma biblioteca do Mimic pelo endereço `mimic-lib://` (D-230).
  */
 export const METODOS_DA_INTERFACE: readonly string[] = [
   'initialize',
@@ -62,6 +102,7 @@ export const METODOS_DA_INTERFACE: readonly string[] = [
   'textDocument/didClose',
   '$/cancelRequest',
   'completionItem/resolve',
+  'mimic/biblioteca',
   ...Object.keys(PEDIDOS_DE_DOCUMENTO),
 ];
 
@@ -90,6 +131,13 @@ const MAXIMO_DE_ALTERACOES = 2_000;
 /** Edições de importação numa sugestão resolvida, e o tamanho de cada texto: uma importação é uma linha. */
 const MAXIMO_DE_EDICOES_DA_SUGESTAO = 100;
 const LIMITE_DO_TEXTO_DA_EDICAO = 10_000;
+/** Locais de uma navegação ou de referências; arquivos sem aba de onde a lista de referências lê a linha (D-231). */
+const MAXIMO_DE_LOCAIS = 5_000;
+const MAXIMO_DE_ARQUIVOS_COM_TRECHO = 200;
+const LIMITE_DO_TRECHO = 300;
+const MAXIMO_DE_CORRECOES = 100;
+/** Nome novo de renomear e o texto do preparo. */
+const LIMITE_DO_NOME = 256;
 
 /**
  * Uma sugestão que o servidor pode completar depois (D-227): o `data` que ele mandou fica aqui, e a interface só vê a ficha
@@ -143,6 +191,14 @@ export interface OpcoesDoIntermediario {
   /** O estado dos servidores do projeto mudou (evento `linguagem.estadoMudou`). */
   estadoMudou(estado: EstadoDaLinguagem): void;
   agora?: () => number;
+  /** A pasta `linguagem/` do Mimic, raiz da pasta virtual das bibliotecas (D-230); `null` ou ausente: sem bibliotecas. */
+  pastaDasBibliotecas?: () => string | null;
+  /** O texto de uma biblioteca pelo relativo dentro da pasta (confinado, só declarações; `arquivos/apoio-da-linguagem.ts`). */
+  lerBiblioteca?: (relativo: string) => Promise<Resultado<string>>;
+  /** As linhas pedidas de um arquivo do projeto sem documento aberto, para as referências (D-231). */
+  lerTrechos?: (raiz: string, relativo: string, linhas: readonly number[]) => Promise<Map<number, string>>;
+  /** O projeto usa Prettier: formatar não formata (R-15.20, D-233). */
+  usaPrettier?: (raiz: string) => Promise<boolean>;
 }
 
 export interface Intermediario {
@@ -162,6 +218,10 @@ type Objeto = Record<string, unknown>;
 const ehObjeto = (valor: unknown): valor is Objeto => valor !== null && typeof valor === 'object' && !Array.isArray(valor);
 const ehInteiro = (valor: unknown, maximo = 0x7fffffff): valor is number => typeof valor === 'number' && Number.isInteger(valor) && valor >= 0 && valor <= maximo;
 const ehPosicao = (valor: unknown): valor is { line: number; character: number } => ehObjeto(valor) && ehInteiro(valor.line) && ehInteiro(valor.character);
+const lerFaixa = (valor: unknown): LocalDoProtocolo['range'] | null =>
+  ehObjeto(valor) && ehPosicao(valor.start) && ehPosicao(valor.end)
+    ? { start: { line: valor.start.line, character: valor.start.character }, end: { line: valor.end.line, character: valor.end.character } }
+    : null;
 const chaveDoArquivo = (arquivo: string): string => arquivo.toLowerCase();
 
 /** As alterações de um `didChange` no formato do protocolo, conferidas campo a campo; `null` se algo está fora do formato. */
@@ -224,7 +284,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
 
   const mandar = (projetoId: string, mensagem: Objeto): void => opcoes.enviar(projetoId, JSON.stringify({ jsonrpc: '2.0', ...mensagem }));
   const responder = (projetoId: string, id: string | number, resultado: unknown): void => mandar(projetoId, { id, result: resultado ?? null });
-  const responderErro = (projetoId: string, id: string | number, codigo: number): void => mandar(projetoId, { id, error: { code: codigo, message: 'Pedido recusado.' } });
+  const responderErro = (projetoId: string, id: string | number, codigo: number, mensagem = 'Pedido recusado.'): void => mandar(projetoId, { id, error: { code: codigo, message: mensagem } });
 
   const estadoDe = (projetoId: string): EstadoDaLinguagem => ({ projetoId, servidores: supervisor.estadoPara(projetoId), restrito: supervisor.restrito(projetoId) });
 
@@ -315,7 +375,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       const limpos: unknown[] = [];
       for (const item of params.diagnostics.slice(0, MAXIMO_DE_PROBLEMAS)) {
         if (!ehObjeto(item) || !ehObjeto(item.range) || !ehPosicao(item.range.start) || !ehPosicao(item.range.end)) continue;
-        const codigo = typeof item.code === 'string' || typeof item.code === 'number' ? String(item.code).slice(0, 100) : undefined;
+        // O código numérico fica número: é por ele que o TypeScript acha as correções do problema (D-233).
+        const codigo = typeof item.code === 'number' && Number.isFinite(item.code) ? item.code : typeof item.code === 'string' ? item.code.slice(0, 100) : undefined;
         limpos.push({
           range: { start: { line: item.range.start.line, character: item.range.start.character }, end: { line: item.range.end.line, character: item.range.end.character } },
           severity: ehInteiro(item.severity, 4) && item.severity >= 1 ? item.severity : 1,
@@ -433,30 +494,180 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     return enderecoDoDocumento(documento.projetoId, documento.pastaId, relativo);
   };
 
+  /**
+   * Destino de navegação visto pela interface (R-15.14, D-230): dentro do projeto do documento, `mimic-doc://`; nas
+   * bibliotecas do Mimic (as declarações da pasta `linguagem/`), `mimic-lib://`; em qualquer outro arquivo local,
+   * `mimic-fora:` com o caminho, só para a mensagem; o resto, `mimic-fora:` sem nada.
+   */
+  const navegacaoDe = (documento: Documento) => {
+    const doProjeto = tradutorDe(documento);
+    return (endereco: string): string => {
+      const noProjeto = doProjeto(endereco);
+      if (noProjeto !== null) return noProjeto;
+      const caminho = enderecoParaCaminho(endereco);
+      if (caminho === null) return ENDERECO_FORA_DO_PROJETO;
+      const pasta = opcoes.pastaDasBibliotecas?.() ?? null;
+      const relativo = pasta === null ? null : relativoDentroDe(pasta, caminho);
+      if (relativo !== null && validarRelativo(relativo).ok && /\.d\.[cm]?ts$/i.test(relativo)) return enderecoDaBiblioteca(relativo);
+      return `${ENDERECO_FORA_DO_PROJETO}${encodeURIComponent(caminho)}`;
+    };
+  };
+
+  /** Os locais de uma resposta (`Location`, `LocationLink`, ou listas deles), traduzidos e sem repetição. */
+  const locaisDe = (valor: unknown, traduzir: (endereco: string) => string): LocalDoProtocolo[] => {
+    const itens = Array.isArray(valor) ? valor : [valor];
+    const vistos = new Set<string>();
+    const locais: LocalDoProtocolo[] = [];
+    for (const item of itens.slice(0, MAXIMO_DE_LOCAIS)) {
+      if (!ehObjeto(item)) continue;
+      const endereco = typeof item.uri === 'string' ? item.uri : typeof item.targetUri === 'string' ? item.targetUri : null;
+      const faixa = lerFaixa(item.uri !== undefined ? item.range : (item.targetSelectionRange ?? item.targetRange));
+      if (endereco === null || faixa === null) continue;
+      const uri = traduzir(endereco);
+      const chave = `${uri}|${faixa.start.line}|${faixa.start.character}`;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      locais.push({ uri, range: faixa });
+    }
+    return locais;
+  };
+
+  /** Põe em cada referência do projeto a linha dela: do documento aberto, se há, senão do disco (D-231). */
+  const comTrechos = async (sessao: Sessao, locais: LocalDoProtocolo[]): Promise<LocalDoProtocolo[]> => {
+    const porArquivo = new Map<string, LocalDoProtocolo[]>();
+    for (const local of locais) {
+      if (!local.uri.startsWith('mimic-doc://')) continue;
+      const lista = porArquivo.get(local.uri) ?? [];
+      lista.push(local);
+      porArquivo.set(local.uri, lista);
+    }
+    let lidos = 0;
+    for (const [uri, lista] of porArquivo) {
+      const aberto = sessao.documentos.get(uri);
+      if (aberto) {
+        for (const local of lista) {
+          const linha = aberto.texto.getText({ start: { line: local.range.start.line, character: 0 }, end: { line: local.range.start.line + 1, character: 0 } });
+          local.trecho = linha.trim().slice(0, LIMITE_DO_TRECHO);
+        }
+        continue;
+      }
+      const partes = lerEnderecoDoDocumento(uri);
+      const raiz = partes === null ? null : opcoes.raizDe(partes.projetoId, partes.pastaId);
+      if (partes === null || raiz === null || !opcoes.lerTrechos || ++lidos > MAXIMO_DE_ARQUIVOS_COM_TRECHO) continue;
+      const trechos = await opcoes.lerTrechos(raiz, partes.relativo, [...new Set(lista.map((l) => l.range.start.line))]).catch(() => new Map<number, string>());
+      for (const local of lista) {
+        const trecho = trechos.get(local.range.start.line);
+        if (trecho !== undefined) local.trecho = trecho;
+      }
+    }
+    return locais;
+  };
+
+  /** As correções de uma resposta (D-233): só as que trazem a edição; as que só têm comando precisariam de `applyEdit`. */
+  const correcoesDe = (valor: unknown, traduzir: (endereco: string) => string | null): CorrecaoDoProtocolo[] => {
+    const correcoes: CorrecaoDoProtocolo[] = [];
+    for (const item of (Array.isArray(valor) ? valor : []).slice(0, MAXIMO_DE_CORRECOES)) {
+      if (!ehObjeto(item) || typeof item.title !== 'string' || !ehObjeto(item.edit) || item.disabled !== undefined) continue;
+      correcoes.push({
+        title: cortar(item.title, LIMITE_DO_ROTULO),
+        kind: typeof item.kind === 'string' ? item.kind.slice(0, 100) : null,
+        isPreferred: item.isPreferred === true,
+        plano: conferirEdicaoDoServidor(item.edit, traduzir),
+      });
+    }
+    return correcoes;
+  };
+
+  /** A faixa do nome a renomear (D-232): `Range`, `{ range, placeholder }` ou `{ defaultBehavior }`; o resto vira nulo. */
+  const preparoDe = (valor: unknown): unknown => {
+    if (!ehObjeto(valor)) return null;
+    if (valor.defaultBehavior === true) return { defaultBehavior: true };
+    const faixa = lerFaixa(ehObjeto(valor.range) ? valor.range : valor);
+    if (faixa === null) return null;
+    return typeof valor.placeholder === 'string' ? { range: faixa, placeholder: valor.placeholder.slice(0, LIMITE_DO_NOME) } : { range: faixa };
+  };
+
+  /** Os parâmetros que seguem ao servidor (só o que a forma pede, conferido); `null` se algo está fora do formato. */
+  const parametrosPara = (pedido: PedidoDeDocumento, params: Objeto, documento: Documento, instancia: InstanciaDeServidor): Objeto | null => {
+    const textDocument = { uri: documento.arquivo };
+    const posicao = ehPosicao(params.position) ? { line: params.position.line, character: params.position.character } : null;
+    switch (pedido.forma) {
+      case 'posicao':
+        return posicao && { textDocument, position: posicao, ...(ehObjeto(params.context) ? { context: params.context } : {}) };
+      case 'referencias':
+        return posicao && { textDocument, position: posicao, context: { includeDeclaration: ehObjeto(params.context) && params.context.includeDeclaration === true } };
+      case 'renomear': {
+        const nome = params.newName;
+        if (!posicao || typeof nome !== 'string' || nome === '' || nome.length > LIMITE_DO_NOME || /[\r\n]/.test(nome)) return null;
+        return { textDocument, position: posicao, newName: nome };
+      }
+      case 'formatar': {
+        const opcoesDoPedido = ehObjeto(params.options) ? params.options : {};
+        const largura = ehInteiro(opcoesDoPedido.tabSize, 16) && opcoesDoPedido.tabSize >= 1 ? opcoesDoPedido.tabSize : 4;
+        return { textDocument, options: { tabSize: largura, insertSpaces: opcoesDoPedido.insertSpaces !== false } };
+      }
+      case 'correcoes': {
+        const faixa = lerFaixa(params.range);
+        const contexto = ehObjeto(params.context) ? params.context : {};
+        const tipos = Array.isArray(contexto.only) ? contexto.only.filter((t): t is string => typeof t === 'string' && (TIPOS_DE_CORRECAO as readonly string[]).includes(t)) : [];
+        if (faixa === null || tipos.length === 0) return null;
+        // Os problemas são os do próprio servidor, como ele os publicou, na faixa pedida: a interface não os manda.
+        const problemas = (documento.problemas.get(instancia.definicao.id) ?? []).filter((p) => {
+          const r = (p as { range: { start: { line: number }; end: { line: number } } }).range;
+          return r.start.line <= faixa.end.line && r.end.line >= faixa.start.line;
+        });
+        return { textDocument, range: faixa, context: { diagnostics: problemas.slice(0, 100), only: tipos, triggerKind: 1 } };
+      }
+    }
+  };
+
   const aoPedir = (sessao: Sessao, id: string | number, metodo: string, pedido: PedidoDeDocumento, params: unknown): Resultado<null> => {
-    if (!ehObjeto(params) || !ehObjeto(params.textDocument) || !ehPosicao(params.position)) return falha('ENTRADA_INVALIDA');
+    if (!ehObjeto(params) || !ehObjeto(params.textDocument)) return falha('ENTRADA_INVALIDA');
     const documento = documentoDosParametros(sessao, params);
-    const alvos = documento?.instancias.filter((i) => documento.abertoEm.has(i.chave) && Boolean(i.capacidades()?.[pedido.capacidade])) ?? [];
+    let alvos = documento?.instancias.filter((i) => documento.abertoEm.has(i.chave) && Boolean(i.capacidades()?.[pedido.capacidade])) ?? [];
     // Sem documento, sem servidor pronto ou com pedidos demais em andamento: a resposta é vazia e imediata (R-15.7).
     if (!documento || alvos.length === 0 || sessao.pendentes.size >= MAXIMO_DE_PEDIDOS) {
       responder(sessao.projetoId, id, null);
       return ok(null);
     }
+    const paraCada = new Map<InstanciaDeServidor, Objeto>();
+    for (const instancia of alvos) {
+      const parametros = parametrosPara(pedido, params, documento, instancia);
+      if (parametros === null) return falha('ENTRADA_INVALIDA');
+      paraCada.set(instancia, parametros);
+    }
+    if (metodo === 'textDocument/prepareRename') {
+      // Servidor que renomeia sem preparo: a interface usa a palavra do cursor (`defaultBehavior`).
+      const comPreparo = alvos.filter((i) => {
+        const capacidade = i.capacidades()?.renameProvider;
+        return ehObjeto(capacidade) && capacidade.prepareProvider === true;
+      });
+      if (comPreparo.length === 0) {
+        responder(sessao.projetoId, id, { defaultBehavior: true });
+        return ok(null);
+      }
+      alvos = comPreparo;
+    }
     const controle = new AbortController();
     sessao.pendentes.set(id, controle);
     documento.pedidos.add(controle);
-    // Só o que o pedido precisa segue para o servidor: o endereço traduzido, a posição conferida e o contexto.
-    const paraOServidor = {
-      textDocument: { uri: documento.arquivo },
-      position: { line: params.position.line, character: params.position.character },
-      ...(ehObjeto(params.context) ? { context: params.context } : {}),
-    };
-    void Promise.all(alvos.map((instancia) => instancia.pedir(metodo, paraOServidor, { prazoMs: pedido.prazoMs, sinal: controle.signal }).then((valor) => ({ valor }), () => null))).then((respostas) => {
+    const terminar = (): boolean => {
       documento.pedidos.delete(controle);
-      if (sessao.pendentes.get(id) !== controle) return;
+      if (sessao.pendentes.get(id) !== controle) return false;
       sessao.pendentes.delete(id);
       // A sessão acabou enquanto o servidor respondia: não há mais quem ouça.
-      if (sessoes.get(sessao.projetoId) !== sessao) return;
+      return sessoes.get(sessao.projetoId) === sessao;
+    };
+    void (async () => {
+      // R-15.20: projeto com Prettier não é formatado pelo servidor; a interface mostra a mensagem.
+      if (pedido.forma === 'formatar' && (await opcoes.usaPrettier?.(documento.raiz).catch(() => false))) {
+        if (terminar()) responderErro(sessao.projetoId, id, ERRO_USA_PRETTIER, 'O projeto usa Prettier.');
+        return;
+      }
+      const respostas = await Promise.all(
+        alvos.map((instancia) => instancia.pedir(metodo, paraCada.get(instancia), { prazoMs: pedido.prazoMs, sinal: controle.signal }).then((valor) => ({ valor }), () => null)),
+      );
+      if (!terminar()) return;
       if (controle.signal.aborted) return responder(sessao.projetoId, id, null);
       if (pedido.fusao === 'sugestoes') {
         sessao.sugestoes.clear();
@@ -467,9 +678,54 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       }
       const validas = respostas.filter((r) => r !== null).map((r) => r.valor);
       if (validas.length === 0) return pedido.aoFalhar === 'erro' ? responderErro(sessao.projetoId, id, ERRO_INTERNO) : responder(sessao.projetoId, id, null);
-      const fundida = pedido.fusao === 'sugestoes' ? fundirSugestoes(validas) : (validas.find((v) => v !== null && v !== undefined) ?? null);
-      responder(sessao.projetoId, id, respostaParaAInterface(fundida, tradutorDe(documento)));
-    });
+      const fundida =
+        pedido.fusao === 'sugestoes'
+          ? fundirSugestoes(validas)
+          : pedido.fusao === 'listas'
+            ? validas.flatMap((v) => (Array.isArray(v) ? v : v === null || v === undefined ? [] : [v]))
+            : (validas.find((v) => v !== null && v !== undefined) ?? null);
+      switch (pedido.resposta) {
+        case 'generica':
+          return responder(sessao.projetoId, id, respostaParaAInterface(fundida, tradutorDe(documento)));
+        case 'locais':
+          return responder(sessao.projetoId, id, locaisDe(fundida, navegacaoDe(documento)));
+        case 'referencias': {
+          const locais = await comTrechos(sessao, locaisDe(fundida, navegacaoDe(documento)));
+          if (sessoes.get(sessao.projetoId) === sessao) responder(sessao.projetoId, id, locais);
+          return;
+        }
+        case 'preparo':
+          return responder(sessao.projetoId, id, preparoDe(fundida));
+        case 'plano':
+          return responder(sessao.projetoId, id, fundida === null ? null : conferirEdicaoDoServidor(fundida, tradutorDe(documento)));
+        case 'edicoes': {
+          if (fundida === null) return responder(sessao.projetoId, id, []);
+          const edicoes = conferirEdicoesDeTexto(fundida);
+          return edicoes === null ? responderErro(sessao.projetoId, id, ERRO_INTERNO) : responder(sessao.projetoId, id, edicoes);
+        }
+        case 'correcoes':
+          return responder(sessao.projetoId, id, correcoesDe(fundida, tradutorDe(documento)));
+      }
+    })();
+    return ok(null);
+  };
+
+  /** `mimic/biblioteca` (D-230): o texto de uma biblioteca do Mimic, pelo `mimic-lib://`; `null` se não abre. */
+  const aoPedirBiblioteca = (sessao: Sessao, id: string | number | undefined, params: unknown): Resultado<null> => {
+    if (id === undefined || !ehObjeto(params)) return falha('ENTRADA_INVALIDA');
+    const relativo = lerEnderecoDaBiblioteca(params.uri);
+    if (relativo === null || !validarRelativo(relativo).ok || !opcoes.lerBiblioteca) {
+      responder(sessao.projetoId, id, null);
+      return ok(null);
+    }
+    void opcoes.lerBiblioteca(relativo).then(
+      (lido) => {
+        if (sessoes.get(sessao.projetoId) === sessao) responder(sessao.projetoId, id, lido.ok ? { texto: lido.valor } : null);
+      },
+      () => {
+        if (sessoes.get(sessao.projetoId) === sessao) responder(sessao.projetoId, id, null);
+      },
+    );
     return ok(null);
   };
 
@@ -544,6 +800,14 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       completionProvider: { triggerCharacters: [...new Set(supervisor.definicoes.flatMap((d) => d.gatilhosDeSugestao))], resolveProvider: true },
       hoverProvider: true,
       signatureHelpProvider: { triggerCharacters: ['(', ','] },
+      // Fatia 14: a interface só pede o que algum servidor do documento declara; sem ele, a resposta é vazia.
+      definitionProvider: true,
+      typeDefinitionProvider: true,
+      implementationProvider: true,
+      referencesProvider: true,
+      renameProvider: { prepareProvider: true },
+      documentFormattingProvider: true,
+      codeActionProvider: { codeActionKinds: [...TIPOS_DE_CORRECAO] },
     },
     serverInfo: { name: 'Mimic' },
   });
@@ -607,6 +871,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
           return aoAlterar(sessao, params);
         case 'completionItem/resolve':
           return aoResolver(sessao, id, params);
+        case 'mimic/biblioteca':
+          return aoPedirBiblioteca(sessao, id, params);
         case 'textDocument/didClose': {
           const documento = documentoDosParametros(sessao, params);
           if (documento) fecharDocumento(sessao, documento);

@@ -377,7 +377,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Limite da mensagem: 31719424 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto
 - Casos que não se aplicam:
-  - recurso-inexistente: documento que não está aberto no intermediário, ou sugestão cuja ficha não existe mais (completionItem/resolve, D-227), responde nulo ao pedido, pelo evento
+  - recurso-inexistente: documento que não está aberto no intermediário, sugestão cuja ficha não existe mais (completionItem/resolve, D-227) ou biblioteca que não abre (mimic/biblioteca, D-230) responde nulo ao pedido, pelo evento
 
 ### `linguagem.estado`
 

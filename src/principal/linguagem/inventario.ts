@@ -125,6 +125,9 @@ const TS: DefinicaoDeServidor = {
     locale: 'en',
     plugins: [],
     tsserver: { path: tsserverRestrito(arquivos), logVerbosity: 'off', trace: 'off', useSyntaxServer: 'never' },
+    // D-235: renomear troca o nome em todos os arquivos (R-15.2), sem criar apelido na importação (`soma as somar`) e sem
+    // renomear o caminho de importação (seria renomear arquivo, que R-15.12 não aceita).
+    preferences: { providePrefixAndSuffixTextForRename: false, allowRenameOfImportPath: false },
   }),
   configuracao: () => null,
 };

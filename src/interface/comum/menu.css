@@ -48,3 +48,30 @@
 .menu__item:active {
   background: var(--elevado);
 }
+/*
+ * Itens com atalho e itens desabilitados com o motivo (R-15.21, menu de contexto do editor): o atalho à direita em --fraco; o
+ * desabilitado em --esmaecido, sem resposta ao clique, com o motivo numa linha abaixo.
+ */
+.menu__item:has(.menu__atalho) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+}
+.menu__atalho {
+  color: var(--fraco);
+  font-family: var(--fonte-interface);
+  font-size: var(--tamanho-pequeno);
+}
+.menu__item[aria-disabled='true'] {
+  color: var(--esmaecido);
+  cursor: default;
+}
+.menu__motivo {
+  display: block;
+  color: var(--fraco);
+  font-size: var(--tamanho-pequeno);
+}
+.menu:has(.menu__atalho) {
+  width: 300px;
+}

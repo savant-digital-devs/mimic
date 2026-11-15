@@ -56,9 +56,20 @@ const CAPACIDADES_DO_CLIENTE = {
       signatureInformation: { documentationFormat: ['markdown', 'plaintext'], parameterInformation: { labelOffsetSupport: true }, activeParameterSupport: true },
     },
     publishDiagnostics: { versionSupport: true, relatedInformation: false },
+    // Fatia 14 (D-231 a D-233): navegação, referências, renomear com preparo, formatar e correções com a edição dentro da
+    // resposta (sem `resolveSupport`: o TypeScript manda a edição junto; correção que só traz comando é descartada).
+    definition: { linkSupport: true },
+    typeDefinition: { linkSupport: true },
+    implementation: { linkSupport: true },
+    references: {},
+    rename: { prepareSupport: true },
+    formatting: {},
+    codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix', 'source.organizeImports'] } }, isPreferredSupport: true },
   },
-  // `configuration`: respondida pela lista fechada do inventário. Edição pedida pelo servidor e pastas de trabalho: não.
-  workspace: { configuration: true, applyEdit: false, workspaceFolders: false },
+  // `configuration`: respondida pela lista fechada do inventário. Edição pedida pelo servidor e pastas de trabalho: não. As
+  // edições de renomear e das correções vêm na resposta e passam pelo aplicador (R-15.12): só edição de texto, sem criar,
+  // renomear ou apagar arquivo.
+  workspace: { configuration: true, applyEdit: false, workspaceFolders: false, workspaceEdit: { documentChanges: true, resourceOperations: [] } },
   window: { workDoneProgress: false, showDocument: { support: false } },
 };
 

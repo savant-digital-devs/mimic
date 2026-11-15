@@ -6,6 +6,10 @@ import './menu.css';
 export interface ItemDeMenu {
   id: string;
   rotulo: string;
+  /** O atalho mostrado à direita (R-15.21). */
+  atalho?: string;
+  /** Desabilitado, com o motivo mostrado abaixo do rótulo (R-15.21): o item recebe foco, mas escolher não faz nada. */
+  desabilitado?: string;
 }
 
 interface Propriedades {
@@ -73,7 +77,9 @@ export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Pro
     };
   }, []);
 
+  const desabilitado = (id: string): boolean => itens.some((item) => item.id === id && item.desabilitado !== undefined);
   const escolher = (id: string) => {
+    if (desabilitado(id)) return;
     ancora.focus();
     aoEscolher(id);
   };
@@ -83,7 +89,9 @@ export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Pro
     const tratada = teclaNoMenu(evento, atual, itens, {
       ancora,
       aoFechar,
-      aoEscolher,
+      aoEscolher: (id) => {
+        if (!desabilitado(id)) aoEscolher(id);
+      },
       focarItem: (indice) => botoes.current[indice]?.focus(),
     });
     if (!tratada) return;
@@ -118,10 +126,22 @@ export function Menu({ rotulo, itens, ancora, ponto, aoEscolher, aoFechar }: Pro
           tabIndex={-1}
           className="menu__item"
           data-acao={item.id}
+          aria-disabled={item.desabilitado === undefined ? undefined : true}
+          aria-keyshortcuts={item.atalho}
           onClick={() => escolher(item.id)}
           onMouseEnter={(evento) => evento.currentTarget.focus()}
         >
-          {item.rotulo}
+          {item.atalho === undefined && item.desabilitado === undefined ? (
+            item.rotulo
+          ) : (
+            <>
+              <span>
+                {item.rotulo}
+                {item.desabilitado !== undefined && <span className="menu__motivo">{item.desabilitado}</span>}
+              </span>
+              {item.atalho !== undefined && <kbd className="menu__atalho">{item.atalho}</kbd>}
+            </>
+          )}
         </button>
       ))}
     </div>,

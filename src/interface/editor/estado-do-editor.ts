@@ -22,6 +22,7 @@ import type {
 } from '../../compartilhado/editor/contrato';
 import type { CodigoComMotivo, CodigoErro, Resultado } from '../../compartilhado/erros';
 import { abaVizinha } from '../../compartilhado/terminais/aba';
+import { PASTA_DAS_BIBLIOTECAS } from '../../compartilhado/linguagem/contrato';
 import { CONFIGURACOES, PROBLEMAS } from '../../compartilhado/textos';
 import { detectarIndentacao, INDENTACAO_PADRAO, type Indentacao } from './indentacao';
 import { linguagemDoArquivo, type IdDeLinguagem } from './linguagens';
@@ -72,12 +73,14 @@ export interface AbaDoEditor {
   nome: string;
   /**
    * `nao-exibivel`: aba sem editor (R-03.5). `configuracoes`: a aba especial das configurações do Mimic (R-08.5), sem arquivo.
-   * `problemas`: a lista "Problemas" do projeto (R-15.2, R-15.16), também sem arquivo.
+   * `problemas`: a lista "Problemas" do projeto (R-15.2, R-15.16), também sem arquivo. `referencias`: a lista "Referências de
+   * <símbolo>" (R-15.19), uma por projeto, sem arquivo.
    */
-  tipo: 'texto' | 'nao-exibivel' | 'configuracoes' | 'problemas';
+  tipo: 'texto' | 'nao-exibivel' | 'configuracoes' | 'problemas' | 'referencias';
   /** Por que a aba não exibe o arquivo: binário, ou grande demais depois de uma recarga (R-03.5 reaplicada). */
   naoExibivel: 'binario' | 'grande-demais' | null;
-  somenteLeitura: MotivoDeSomenteLeitura | null;
+  /** `biblioteca`: arquivo da pasta virtual das bibliotecas do Mimic (R-15.14, D-230), que nunca é gravado. */
+  somenteLeitura: MotivoDeSomenteLeitura | 'biblioteca' | null;
   codificacao: 'utf-8' | 'nao-suportada';
   bom: boolean;
   fimDeLinha: FimDeLinha;
@@ -127,8 +130,21 @@ export interface EstadoDoEditor {
   assinarTexto(ouvinte: () => void): () => void;
   /** Avisado quando o texto de uma aba muda (é o que reinicia a contagem do salvamento automático, R-08.1). */
   assinarEdicao(ouvinte: (abaId: string) => void): () => void;
-  /** Abre o arquivo (ou ativa a aba que já o tem) e a torna a ativa do projeto. */
-  abrir(projeto: { id: string; pastaId: string }, relativo: string): Promise<ResultadoDeAbrir>;
+  /**
+   * Abre o arquivo (ou acha a aba que já o tem) e a torna a ativa do projeto; com `ativar: false` (o aplicador de edições,
+   * R-15.12), a aba nova entra no fim da barra sem mudar a ativa.
+   */
+  abrir(projeto: { id: string; pastaId: string }, relativo: string, opcoes?: { ativar?: boolean }): Promise<ResultadoDeAbrir>;
+  /** Abre (ou ativa) a aba somente leitura de uma biblioteca do Mimic com o texto dado (R-15.14, D-230); devolve a aba. */
+  abrirBiblioteca(projetoId: string, relativo: string, texto: string): string;
+  /** Abre (ou ativa) a aba "Referências de <símbolo>" do projeto (R-15.19), com o nome dado; devolve a aba. */
+  abrirReferencias(projeto: { id: string; pastaId: string }, nome: string): string;
+  /**
+   * Aplica na aba uma transação que muda o texto como edição (o aplicador de edições, formatar, R-15.12): pelo editor, se a
+   * aba está na tela, senão direto no estado guardado; entra no histórico de desfazer da aba e conta como edição (suja,
+   * salvamento automático). Devolve falso se a aba não tem estado de texto.
+   */
+  editar(abaId: string, montar: (estado: EditorState) => TransactionSpec): boolean;
   /** Abre (ou ativa) a aba das configurações do Mimic no projeto (R-08.5); devolve a aba. */
   abrirConfiguracoes(projeto: { id: string; pastaId: string }): string;
   /** Abre (ou ativa) a aba "Problemas" do projeto (R-15.2); devolve a aba. */
@@ -189,9 +205,16 @@ const VAZIO: AbasDeUmProjeto = { abas: [], ativaId: null };
 /** A identidade da aba das configurações: `:` não entra em nome de arquivo, então nunca é a chave de um arquivo. */
 const CHAVE_DAS_CONFIGURACOES = ':configuracoes';
 const CHAVE_DOS_PROBLEMAS = ':problemas';
+const CHAVE_DAS_REFERENCIAS = ':referencias';
 
-/** A aba não tem arquivo (configurações, "Problemas"): não recarrega, não grava, não vai à árvore nem ao principal. */
-export const abaSemArquivo = (aba: AbaDoEditor): boolean => aba.tipo === 'configuracoes' || aba.tipo === 'problemas';
+/** A aba é de uma biblioteca do Mimic (R-15.14): tem texto, mas o arquivo não é do projeto. */
+export const abaDeBiblioteca = (aba: AbaDoEditor): boolean => aba.pastaId === PASTA_DAS_BIBLIOTECAS;
+
+/**
+ * A aba não tem arquivo do projeto (configurações, "Problemas", "Referências", biblioteca do Mimic): não recarrega, não grava,
+ * não vai à árvore nem ao principal.
+ */
+export const abaSemArquivo = (aba: AbaDoEditor): boolean => aba.tipo === 'configuracoes' || aba.tipo === 'problemas' || aba.tipo === 'referencias' || abaDeBiblioteca(aba);
 
 /** O nome do arquivo: o último trecho do relativo (que usa `\`). */
 export function nomeDoRelativo(relativo: string): string {
@@ -481,7 +504,8 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       };
     },
 
-    async abrir(projeto, relativo) {
+    async abrir(projeto, relativo, opcoes = {}) {
+      const ativar = opcoes.ativar !== false;
       let resposta: Resultado<ArquivoAberto>;
       try {
         resposta = await porta.abrir({ projetoId: projeto.id, pastaId: projeto.pastaId, relativo });
@@ -495,15 +519,59 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       // R-03.1: o mesmo arquivo real abre em uma aba só (a resposta é descartada, sem `editor.fechar`).
       const existente = atual.abas.find((a) => a.chave === aberto.chave && a.pastaId === projeto.pastaId);
       if (existente) {
-        if (atual.ativaId !== existente.id) trocarProjeto(projeto.id, { ...atual, ativaId: existente.id });
+        if (ativar && atual.ativaId !== existente.id) trocarProjeto(projeto.id, { ...atual, ativaId: existente.id });
         return { tipo: 'aba', abaId: existente.id };
       }
       const id = `aba-${++contador}`;
       const nome = nomeDoRelativo(aberto.relativo);
       let aba = novaAba(id, projeto, aberto.relativo, aberto.chave, nome);
       if (aberto.tipo === 'texto') aba = { ...aba, ...montarTexto(id, nome, aberto, { projetoId: projeto.id, pastaId: projeto.pastaId, relativo: aberto.relativo }) };
-      trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: id });
+      trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: ativar ? id : (atual.ativaId ?? id) });
       return { tipo: 'aba', abaId: id };
+    },
+
+    abrirBiblioteca(projetoId, relativo, texto) {
+      const atual = retrato.porProjeto.get(projetoId) ?? VAZIO;
+      const chave = `${PASTA_DAS_BIBLIOTECAS}\\${relativo.toLowerCase()}`;
+      const existente = atual.abas.find((a) => a.chave === chave && abaDeBiblioteca(a));
+      if (existente) {
+        if (atual.ativaId !== existente.id) trocarProjeto(projetoId, { ...atual, ativaId: existente.id });
+        return existente.id;
+      }
+      const id = `aba-${++contador}`;
+      const nome = nomeDoRelativo(relativo);
+      const projeto = { id: projetoId, pastaId: PASTA_DAS_BIBLIOTECAS };
+      // A versão do disco não existe: a aba nunca grava nem recarrega (somente leitura e sem arquivo do projeto).
+      const parcial = montarTexto(id, nome, { tipo: 'texto', relativo, chave, texto, codificacao: 'utf-8', bom: false, fimDeLinha: 'LF', misto: false, somenteLeitura: 'grande', versao: { tamanho: 0, modificadoEm: 0, hash: '' } }, { projetoId, pastaId: PASTA_DAS_BIBLIOTECAS, relativo });
+      const aba: AbaDoEditor = { ...novaAba(id, projeto, relativo, chave, nome), ...parcial, somenteLeitura: 'biblioteca' };
+      trocarProjeto(projetoId, { abas: [...atual.abas, aba], ativaId: id });
+      return id;
+    },
+
+    abrirReferencias(projeto, nome) {
+      const atual = retrato.porProjeto.get(projeto.id) ?? VAZIO;
+      const existente = atual.abas.find((a) => a.tipo === 'referencias');
+      if (existente) {
+        // Uma por projeto: a busca nova troca o nome da que já existe.
+        trocarProjeto(projeto.id, { ...atual, abas: atual.abas.map((a) => (a.id === existente.id ? { ...a, nome } : a)), ativaId: existente.id });
+        return existente.id;
+      }
+      const id = `aba-${++contador}`;
+      const aba: AbaDoEditor = { ...novaAba(id, projeto, '', CHAVE_DAS_REFERENCIAS, nome), tipo: 'referencias', naoExibivel: null, linguagem: 'texto' };
+      trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: id });
+      return id;
+    },
+
+    editar(abaId, montar) {
+      const estado = estados.get(abaId);
+      if (!estado) return false;
+      if (vista?.abaId === abaId) {
+        vista.despachar(montar(estado));
+        return true;
+      }
+      // Fora da tela: o mesmo caminho de uma transação do editor (suja, desfazer, salvamento automático).
+      this.receberEstado(abaId, estado.update(montar(estado)).state);
+      return true;
     },
 
     abrirConfiguracoes(projeto) {

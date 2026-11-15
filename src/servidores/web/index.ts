@@ -116,6 +116,13 @@ conexao.onInitialize(
       textDocumentSync: TextDocumentSyncKind.Incremental,
       completionProvider: { resolveProvider: false, triggerCharacters: ['.', ':', '<', '"', "'", '=', '/', '-', '@', '#', ' '] },
       hoverProvider: true,
+      // Fatia 14 (D-234): formatar nas cinco linguagens; definição, referências, renomear e correções no CSS, SCSS e LESS,
+      // dentro do próprio documento (o serviço não conhece outros arquivos).
+      documentFormattingProvider: true,
+      definitionProvider: true,
+      referencesProvider: true,
+      renameProvider: true,
+      codeActionProvider: { codeActionKinds: ['quickfix'] },
     },
     serverInfo: { name: 'mimic-web' },
   }),
@@ -162,6 +169,43 @@ conexao.onHover(async ({ textDocument, position }): Promise<Hover | null> => {
   if (documento.languageId === 'html') return servicoHtml.doHover(documento, position, htmlDe(documento));
   if (documento.languageId === 'json' || documento.languageId === 'jsonc') return servicoJson.doHover(documento, position, jsonDe(documento));
   return null;
+});
+
+conexao.onDocumentFormatting(({ textDocument, options }) => {
+  const documento = documentos.get(textDocument.uri);
+  if (!documento) return null;
+  const tudo = { start: documento.positionAt(0), end: documento.positionAt(documento.getText().length) };
+  const css = servicosCss[documento.languageId];
+  if (css) return css.format(documento, tudo, options);
+  if (documento.languageId === 'html') return servicoHtml.format(documento, tudo, options);
+  if (documento.languageId === 'json' || documento.languageId === 'jsonc') return servicoJson.format(documento, tudo, options);
+  return null;
+});
+
+conexao.onDefinition(({ textDocument, position }) => {
+  const documento = documentos.get(textDocument.uri);
+  const css = documento && servicosCss[documento.languageId];
+  return documento && css ? css.findDefinition(documento, position, folhaDe(css, documento)) : null;
+});
+
+conexao.onReferences(({ textDocument, position }) => {
+  const documento = documentos.get(textDocument.uri);
+  const css = documento && servicosCss[documento.languageId];
+  return documento && css ? css.findReferences(documento, position, folhaDe(css, documento)) : [];
+});
+
+conexao.onRenameRequest(({ textDocument, position, newName }) => {
+  const documento = documentos.get(textDocument.uri);
+  const css = documento && servicosCss[documento.languageId];
+  return documento && css ? css.doRename(documento, position, newName, folhaDe(css, documento)) : null;
+});
+
+conexao.onCodeAction(({ textDocument, range, context }) => {
+  const documento = documentos.get(textDocument.uri);
+  const css = documento && servicosCss[documento.languageId];
+  // Os problemas que o intermediário devolve são os que este servidor publicou: a mensagem é sempre texto.
+  const problemas = context.diagnostics.filter((p): p is typeof p & { message: string } => typeof p.message === 'string');
+  return documento && css ? css.doCodeActions2(documento, range, { ...context, diagnostics: problemas }, folhaDe(css, documento)) : [];
 });
 
 // A entrada padrão fechou: o Mimic saiu ou caiu. O processo sai na hora, sem esperar a conferência do PID do pai (CA-15.17).
