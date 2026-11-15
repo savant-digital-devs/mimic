@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { REGIAO_PROJETOS } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { BotaoAbrirProjeto } from '../casca/BotaoAbrirProjeto';
+import { BotaoConfiguracoes } from '../configuracoes/BotaoConfiguracoes';
+import { abaEmAlerta } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { reservaDaBarra } from '../foco/precedencia';
@@ -17,7 +19,7 @@ import './barra-de-projetos.css';
 
 /**
  * A barra de projetos (F-01, o .rail do mockup): `nav` "Projetos" de 54 px com um botão por projeto aberto, na ordem, e
- * "Abrir projeto" fixo no pé ("Configurações" entra na fatia 07, D-104). A lista rola quando não cabe (R-01.13); o projeto
+ * "Abrir projeto" e "Configurações" fixos no pé (R-07.1). A lista rola quando não cabe (R-01.13); o projeto
  * ativado ou focado fora da área visível rola para a vista. Clique, Enter e Espaço ativam; Ctrl+1 a Ctrl+9 ativam pela
  * posição, contando indisponíveis (R-06.8). Teclado: um só ícone na tabulação; setas e Home/End andam entre eles. Botão
  * direito, tecla de menu e Shift+F10 no ícone abrem o menu do projeto, de onde saem as configurações (R-07.2, R-07.3).
@@ -28,9 +30,9 @@ export function BarraDeProjetos() {
   // R-01.9: o ícone de quem não é o ativo mostra se algum terminal dele está em execução (o armazém ouve todos os projetos).
   const terminais = useSyncExternalStore(estadoDosTerminais().assinar, estadoDosTerminais().obter);
   const comTerminalEmExecucao = (projetoId: string): boolean => terminais.porProjeto.get(projetoId)?.abas.some((aba) => aba.emExecucao) ?? false;
-  // R-03.7: o ícone do projeto ganha o selo de alerta quando uma aba dele está com falha ao salvar ou em conflito.
+  // R-03.7: o ícone do projeto ganha o selo de alerta quando uma aba dele está com falha ao salvar, em conflito ou apagada no disco.
   const editor = useSyncExternalStore(estadoDoEditor().assinar, estadoDoEditor().obter);
-  const comAbaEmAlerta = (projetoId: string): boolean => editor.porProjeto.get(projetoId)?.abas.some((aba) => aba.conflito || aba.falha !== null) ?? false;
+  const comAbaEmAlerta = (projetoId: string): boolean => editor.porProjeto.get(projetoId)?.abas.some(abaEmAlerta) ?? false;
   const [focadoId, setFocadoId] = useState<string | null>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>());
   const navegacao = useRef<HTMLElement>(null);
@@ -137,6 +139,7 @@ export function BarraDeProjetos() {
       </ul>
       <div className="barra-de-projetos__pe">
         <BotaoAbrirProjeto variante="icone" />
+        <BotaoConfiguracoes />
       </div>
       {projetoDoMenu && ancoraDoMenu && (
         <MenuDoProjeto

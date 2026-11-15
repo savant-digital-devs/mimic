@@ -20,6 +20,29 @@
 
 /* Barra de projetos (.rail): barra-de-projetos.css, com a BarraDeProjetos (tarefa 11). */
 
+/* Configurações do Mimic sem projeto aberto (R-08.5): ocupam o lugar da tela inicial, com o título e "Fechar" no topo. */
+.casca__configuracoes {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.casca__configuracoes-topo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-6);
+  padding: var(--espaco-4) var(--espaco-8);
+  border-bottom: 1px solid var(--linha);
+}
+.casca__configuracoes-titulo {
+  margin: 0;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-forte);
+}
+
 /* Árvore (.tree): 214 px, --painel, encolhendo até 160 px (R-06.5, a AreaPrincipal põe a largura); o rótulo no topo (.lab). */
 .arvore {
   flex: none;

@@ -1,0 +1,199 @@
+/*
+ * Configurações do Mimic (R-08.5, F-09; fatia 07; D-122): tela "Configurações do Mimic" do mockup (.cfg, .rowc, .nm, .tog,
+ * .opt) e as linhas "interruptor", "botão" (alternar ligado) e "campo de texto" de docs/produto/tokens.md. Só tokens; as
+ * medidas sem token (interruptor de 34 por 18 px, botão de 14 px, coluna do nome de 160 px) seguem o mockup em px.
+ */
+.config-mimic {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8) var(--espaco-8) var(--espaco-8) calc(var(--espaco-8) + var(--espaco-3));
+}
+.config-mimic__titulo {
+  margin: var(--espaco-3) 0 0;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-forte);
+}
+/* .rowc: uma linha por configuração, com a linha divisória embaixo. */
+.config-mimic__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-6);
+  padding: var(--espaco-3) 0;
+  border-bottom: 1px solid var(--linha);
+}
+.config-mimic__rotulo {
+  flex: none;
+  width: 160px;
+  overflow-wrap: anywhere;
+}
+.config-mimic__texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.config-mimic__nome {
+  margin: 0;
+  font-weight: var(--peso-medio);
+}
+.config-mimic__apoio {
+  margin: 0;
+  color: var(--esmaecido);
+}
+.config-mimic__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.config-mimic__tipos,
+.config-mimic__sobre {
+  display: flex;
+  flex-direction: column;
+}
+.config-mimic__sobre {
+  gap: var(--espaco-3);
+}
+
+/* Campo de texto (tokens.md): fundo --campo, borda --borda-controle; sobre, borda --esmaecido; foco, anel duplo e borda --foco. */
+.config-mimic__campo {
+  box-sizing: border-box;
+  padding: var(--espaco-2) var(--espaco-4);
+  font: inherit;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+}
+.config-mimic__campo::placeholder {
+  color: var(--fraco);
+}
+.config-mimic__campo:hover {
+  border-color: var(--esmaecido);
+}
+.config-mimic__campo:focus-visible {
+  border-color: var(--foco);
+}
+.config-mimic__campo::selection {
+  background: var(--selecao-texto);
+}
+.config-mimic__numero {
+  width: 70px;
+}
+.config-mimic__filtro {
+  width: 220px;
+  max-width: 100%;
+}
+
+/*
+ * Interruptor (tokens.md): desligado, trilho --elevado com borda --borda-controle e botão --esmaecido à esquerda; sobre, borda
+ * --foco; pressionado, o botão alarga 2 px; ligado, trilho --pc e botão --sobre-cor à direita (segundo sinal: a posição).
+ */
+.interruptor {
+  flex: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 34px;
+  height: 18px;
+  padding: 0;
+  background: var(--elevado);
+  border: 1px solid var(--borda-controle);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.interruptor:hover {
+  border-color: var(--foco);
+}
+.interruptor__botao {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--esmaecido);
+}
+.interruptor:active .interruptor__botao {
+  width: 16px;
+}
+.interruptor[aria-checked='true'] {
+  background: var(--pc);
+  border-color: var(--pc);
+}
+.interruptor[aria-checked='true']:hover {
+  border-color: var(--foco);
+}
+.interruptor[aria-checked='true'] .interruptor__botao {
+  left: auto;
+  right: 1px;
+  background: var(--sobre-cor);
+}
+
+/*
+ * Opção de família (.opt do mockup; tokens.md, "botão" de alternar): repouso com texto --esmaecido e borda de controle;
+ * escolhida, borda --pc, texto --texto de peso 500 e a marca "✓" --pc; desabilitada, texto --fraco e borda --linha.
+ */
+.opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-width: 108px;
+  padding: var(--espaco-2) var(--espaco-4);
+  font: inherit;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.opcao:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.opcao:active {
+  background: var(--elevado);
+}
+.opcao[aria-checked='true'] {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+  border-color: var(--pc);
+}
+.opcao[aria-checked='true']::after {
+  content: '✓';
+  color: var(--pc);
+}
+.opcao:disabled {
+  color: var(--fraco);
+  border-color: var(--linha);
+  cursor: default;
+}
+.opcao:disabled:hover {
+  background: transparent;
+}
+
+/* Licenças de terceiros: fechadas até a pessoa abrir; o texto rola dentro da caixa. */
+.config-mimic__licenca > summary {
+  cursor: pointer;
+  color: var(--esmaecido);
+}
+.config-mimic__licenca > summary:hover {
+  color: var(--texto);
+}
+.config-mimic__licenca-texto {
+  max-height: 240px;
+  margin: var(--espaco-3) 0;
+  padding: var(--espaco-4);
+  overflow: auto;
+  font-family: var(--fonte-codigo);
+  font-size: var(--tamanho-pequeno);
+  white-space: pre-wrap;
+  color: var(--esmaecido);
+  background: var(--campo);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}

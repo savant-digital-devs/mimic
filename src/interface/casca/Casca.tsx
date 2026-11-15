@@ -1,9 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { tituloDaJanela } from '../../compartilhado/textos';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { CONFIGURACOES, FECHAR, tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
-import { estadoDoEditor } from '../editor/fonte-do-editor';
+import { abrirConfiguracoes, configuracoesSemProjeto, FOCO_DAS_CONFIGURACOES } from '../configuracoes/abrir-configuracoes';
+import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
+import { estadoDoEditor, salvamentoDoEditor } from '../editor/fonte-do-editor';
+import { configuracoesDoMimic } from '../estado/configuracoes';
 import { regiaoDoElemento } from '../estado/regiao';
 import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -64,6 +67,31 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   // R-03.4: o tamanho da fonte gravado vale desde a carga, para o editor e para todo terminal que abrir.
   useEffect(() => tamanhoDaFonte().iniciar(), []);
 
+  // R-08.5: as configurações do Mimic valem desde a carga (salvamento automático e ícones por tipo), e Ctrl+vírgula as abre.
+  // O salvamento automático nasce aqui, e não com a área do editor, para existir também sem projeto na tela.
+  useEffect(() => {
+    salvamentoDoEditor();
+    configuracoesDoMimic().iniciar();
+    return registrarAtalho({ codigo: 'Comma', ctrl: true, contexto: 'global', acao: () => abrirConfiguracoes(loja) });
+  }, [loja]);
+
+  // R-08.1: trocar de projeto grava na hora todas as abas sujas do projeto que sai.
+  const ativoId = ativo?.id ?? null;
+  const projetoAnterior = useRef(ativoId);
+  useEffect(() => {
+    const anterior = projetoAnterior.current;
+    projetoAnterior.current = ativoId;
+    if (anterior !== null && anterior !== ativoId) void salvamentoDoEditor().gravarDoProjeto(anterior);
+    // Com projeto ativo, as configurações são a aba especial dele: o painel sem projeto sai.
+    if (ativoId !== null) configuracoesSemProjeto.definir(false);
+  }, [ativoId]);
+  const configurandoSemProjeto = useSyncExternalStore(configuracoesSemProjeto.assinar, configuracoesSemProjeto.obter);
+  // Aberto sem projeto, o painel recebe o foco no primeiro controle (R-06.9: o foco vai para o que abriu).
+  const painelSemProjeto = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (configurandoSemProjeto && ativoId === null) painelSemProjeto.current?.querySelector<HTMLElement>(`[data-foco="${FOCO_DAS_CONFIGURACOES}"]`)?.focus();
+  }, [configurandoSemProjeto, ativoId]);
+
   // R-06.9: cada projeto lembra a região e o elemento em que o foco estava (a tarefa 12 devolve o foco ao trocar).
   useEffect(() => {
     const aoFocar = (evento: FocusEvent) => {
@@ -108,7 +136,22 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       <div className="casca__corpo">
         <BarraDeProjetos />
         {/* Árvore e área principal com as visões (tarefa 12): visoes/AreaPrincipal.tsx. */}
-        {ativo ? <AreaPrincipal ativo={ativo} /> : estado.carregado && <TelaInicial />}
+        {ativo ? (
+          <AreaPrincipal ativo={ativo} />
+        ) : configurandoSemProjeto ? (
+          // Sem projeto não há área do editor: as configurações do Mimic ocupam o lugar da tela inicial, com "Fechar".
+          <main ref={painelSemProjeto} className="casca__configuracoes" aria-label={CONFIGURACOES}>
+            <header className="casca__configuracoes-topo">
+              <h1 className="casca__configuracoes-titulo">{CONFIGURACOES}</h1>
+              <button type="button" className="botao" data-acao="fechar-configuracoes" onClick={() => configuracoesSemProjeto.definir(false)}>
+                {FECHAR}
+              </button>
+            </header>
+            <PainelDeConfiguracoes />
+          </main>
+        ) : (
+          estado.carregado && <TelaInicial />
+        )}
       </div>
       {ativo && <BarraDeStatus ativo={ativo} />}
       {caixaDeTeste}
