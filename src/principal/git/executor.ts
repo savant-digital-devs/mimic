@@ -7,8 +7,11 @@ import { execFile, type ChildProcess } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { registrar } from '../log/log';
 
-/** Os subcomandos que o executor aceita: todos só leem referências e configuração. */
-export const SUBCOMANDOS_DO_GIT = ['rev-parse', 'symbolic-ref', 'for-each-ref'] as const;
+/**
+ * Os subcomandos que o executor aceita: todos só leem referências e configuração. `config` (fatia 11, o remoto da PR) só
+ * passa na forma `config --get remote.<nome>.url`, conferida no executor: nenhuma outra chave e nenhuma forma que escreva.
+ */
+export const SUBCOMANDOS_DO_GIT = ['rev-parse', 'symbolic-ref', 'for-each-ref', 'config'] as const;
 export type SubcomandoDoGit = (typeof SUBCOMANDOS_DO_GIT)[number];
 
 export const LIMITE_DO_GIT_MS = 3_000;
@@ -115,7 +118,11 @@ export interface OpcoesDoExecutor {
   matar?: (filho: Pick<ChildProcess, 'pid' | 'kill'>) => void;
 }
 
-const ehSubcomando = (valor: unknown): valor is SubcomandoDoGit => (SUBCOMANDOS_DO_GIT as readonly unknown[]).includes(valor);
+const CHAVE_DO_REMOTO = /^remote\.[A-Za-z0-9_][A-Za-z0-9._-]{0,63}\.url$/;
+
+/** O subcomando é da lista e, sendo `config`, tem exatamente a forma de leitura do endereço de um remoto. */
+const ehSubcomando = (valor: unknown, args: readonly string[] = []): valor is SubcomandoDoGit =>
+  (SUBCOMANDOS_DO_GIT as readonly unknown[]).includes(valor) && (valor !== 'config' || (args.length === 3 && args[1] === '--get' && CHAVE_DO_REMOTO.test(args[2] ?? '')));
 
 export function criarExecutorDoGit(opcoes: OpcoesDoExecutor = {}): ExecutorDoGit {
   const limiteMs = opcoes.limiteMs ?? LIMITE_DO_GIT_MS;
@@ -127,8 +134,8 @@ export function criarExecutorDoGit(opcoes: OpcoesDoExecutor = {}): ExecutorDoGit
     new Promise<RespostaDoGit>((resolver) => {
       const subcomando: unknown = args[0];
       // A lista fechada é conferida aqui, e não só pelo tipo: um chamador novo não consegue rodar outra coisa.
-      if (!ehSubcomando(subcomando) || sinal?.aborted) {
-        if (!ehSubcomando(subcomando)) registrar({ nivel: 'erro', origem: 'git', codigo: 'git.subcomando_recusado' });
+      if (!ehSubcomando(subcomando, args) || sinal?.aborted) {
+        if (!ehSubcomando(subcomando, args)) registrar({ nivel: 'erro', origem: 'git', codigo: 'git.subcomando_recusado' });
         resolver({ tipo: 'falhou' });
         return;
       }

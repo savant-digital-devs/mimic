@@ -1,11 +1,20 @@
 import './seguranca/recusar-depuracao';
 import { randomUUID } from 'node:crypto';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, safeStorage } from 'electron';
 import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
 import { caminhoRealNativo, chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
+import { localizarArquivo } from './arquivos/arquivo-de-texto';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
+import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
+import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
+import { arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
+import { criarLeitorDeRemoto } from './git/remoto';
+import { resolverNoPath } from './git/resolver-git';
+import { criarExecutorDoGh } from './github/executor-do-gh';
+import { criarLeitorDePr } from './github/pr-do-github';
+import { criarClienteDoClickUp } from './rede/clickup';
 import { criarServicoDoEditor } from './editor/servico-do-editor';
 import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
@@ -156,9 +165,45 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // Abrir arquivo pelo nome (F-12): a lista de arquivos de cada projeto, montada na primeira busca e mantida pelos eventos da
   // mesma observação de disco da árvore (nenhuma assinatura nova). Encerra com ela.
   const indice = criarIndiceDeArquivos({ servico, gerente });
+  // Painel de contexto (F-16, D-086): a única rede feita pelo próprio Mimic sai do módulo `rede/clickup`, para o destino fixo
+  // do ClickUp; a PR vem do `gh` instalado, por caminho absoluto fora das pastas de projeto. O token fica cifrado pela proteção
+  // de dados do Windows num arquivo só de segredo, dentro da pasta de dados deste ambiente. Nada disto roda antes de a janela
+  // estar utilizável: o gerente começa junto com a leitura de git, lá embaixo.
+  const cofre = criarCofreDoClickUp(arquivoDeSegredoDoClickUp(pastaDados), {
+    disponivel: () => safeStorage.isEncryptionAvailable(),
+    cifrar: (texto) => safeStorage.encryptString(texto),
+    decifrar: (bytes) => safeStorage.decryptString(bytes),
+  });
+  // No artefato de teste nenhum pedido sai para o ClickUp de verdade e o `gh` de verdade não roda (D-210): a borda de rede
+  // recusa tudo ("sem conexão") e o `gh` conta como não instalado, até os substitutos da bateria de testes entrarem por aqui.
+  // Na cópia de uso diário este desvio não existe (a constante é resolvida no build).
+  const clickup = criarClienteDoClickUp({ versao: app.getVersion(), ...(__MIMIC_TESTE__ ? { transporte: () => Promise.reject(new Error('sem rede no artefato de teste')) } : {}) });
+  const gerenteDeContexto = criarGerenteDeContexto({
+    servico,
+    git: gerenteDeGit,
+    cofre,
+    clickup,
+    remoto: criarLeitorDeRemoto(),
+    prs: criarLeitorDePr({
+      executar: criarExecutorDoGh(),
+      resolver: (pastasDeProjeto) => (__MIMIC_TESTE__ ? Promise.resolve(null) : resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDeProjeto)),
+      // O caminho de arquivo da PR passa pelo mesmo confinamento do editor (R-16.8): link ou junção para fora conta como fora.
+      situacaoDoArquivo: async (raiz, relativo) => {
+        const local = await localizarArquivo(raiz, relativo);
+        if (local.ok) return 'existe';
+        return local.erro.codigo === 'FORA_DO_PROJETO' || local.erro.codigo === 'ENTRADA_INVALIDA' ? 'fora-do-projeto' : 'nao-existe';
+      },
+    }),
+    // Janela minimizada ou escondida: nenhum pedido automático sai (CA-16.18).
+    janelaVisivel: () => {
+      const janela = janelaAtual();
+      return janela !== null && !janela.isDestroyed() && janela.isVisible() && !janela.isMinimized();
+    },
+  });
   encerrarObservacao = () => {
     vigia.encerrar();
     indice.encerrar();
+    gerenteDeContexto.encerrar();
     return Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
   };
 
@@ -197,6 +242,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       registrarErroDaInterface: (nome) => registrar({ nivel: 'erro', origem: 'interface', codigo: 'interface.erro_inesperado', dados: { estado: nome } }),
     },
     indice: { indice },
+    contexto: { servico, gerente: gerenteDeContexto, cofre, clickup, sistema },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -280,8 +326,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
       gerente.iniciar();
       gerenteDeGit.iniciar();
       vigia.iniciar();
+      // R-16.5: a consulta automática da PR do projeto que já nasce ativo só sai daqui em diante, com o Mimic utilizável.
+      void cofre.carregar().then(() => gerenteDeContexto.iniciar());
     }
   });
+  // R-16.5: ao voltar (janela restaurada ou mostrada de novo), uma atualização, se alguma volta do intervalo foi perdida.
+  janela.on('restore', () => gerenteDeContexto.janelaVoltou());
+  janela.on('show', () => gerenteDeContexto.janelaVoltou());
   // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
   // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.
   aplicarCorDaBarraDeTitulo(janela, null);

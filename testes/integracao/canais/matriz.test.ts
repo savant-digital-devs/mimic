@@ -707,6 +707,149 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
+    // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
+    // `gh` de verdade não roda (D-210). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,
+    // branch nem argumento do `gh`.
+    describe('contexto', () => {
+      it('contexto.estado: sucesso', async () => {
+        const resposta = await chamar('contexto', 'estado', { projetoId });
+        expect(resposta.ok).toBe(true);
+        semVazamento(resposta);
+      });
+      it('contexto.estado: entrada-invalida', async () => {
+        falhou(await chamar('contexto', 'estado', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.estado: campo-desconhecido', async () => {
+        const resposta = await chamar('contexto', 'estado', { projetoId, branch: 'main', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('contexto.estado: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'estado', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('contexto.atualizar: sucesso', async () => {
+        expect(await chamar('contexto', 'atualizar', { projetoId, forcar: true })).toEqual({ ok: true, valor: null });
+      });
+      it('contexto.atualizar: entrada-invalida', async () => {
+        falhou(await chamar('contexto', 'atualizar', { projetoId, forcar: 'sim' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contexto', 'atualizar', { projetoId }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.atualizar: campo-desconhecido', async () => {
+        falhou(await chamar('contexto', 'atualizar', { projetoId, forcar: true, url: 'https://exemplo.invalid/' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.atualizar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'atualizar', (id) => ({ projetoId: id, forcar: false }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('contexto.vincular: sucesso', async () => {
+        // A pasta do projeto de teste não é repositório: não há branch a que vincular, e o endereço de outro host é recusado.
+        expect(await chamar('contexto', 'vincular', { projetoId, colado: '86ajvrv2w' })).toEqual({ ok: true, valor: { aceito: false } });
+        expect(await chamar('contexto', 'vincular', { projetoId, colado: 'https://app.clickup.com.outro.com/t/86ajvrv2w' })).toEqual({ ok: true, valor: { aceito: false } });
+      });
+      it('contexto.vincular: entrada-invalida', async () => {
+        falhou(await chamar('contexto', 'vincular', { projetoId, colado: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contexto', 'vincular', { projetoId, colado: 'x'.repeat(501) }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.vincular: campo-desconhecido', async () => {
+        falhou(await chamar('contexto', 'vincular', { projetoId, colado: '86ajvrv2w', branch: 'main' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.vincular: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'vincular', (id) => ({ projetoId: id, colado: '86ajvrv2w' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('contexto.desvincular: sucesso', async () => {
+        expect(await chamar('contexto', 'desvincular', { projetoId })).toEqual({ ok: true, valor: null });
+      });
+      it('contexto.desvincular: entrada-invalida', async () => {
+        falhou(await chamar('contexto', 'desvincular', {}), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.desvincular: campo-desconhecido', async () => {
+        falhou(await chamar('contexto', 'desvincular', { projetoId, branch: 'main' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.desvincular: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'desvincular', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('contexto.definirModelo: sucesso', async () => {
+        expect(await chamar('contexto', 'definirModelo', { projetoId, modelo: 'nenhum' })).toEqual({ ok: true, valor: null });
+        expect(await chamar('contexto', 'definirModelo', { projetoId, modelo: 'tipo-identificador' })).toEqual({ ok: true, valor: null });
+      });
+      it('contexto.definirModelo: entrada-invalida', async () => {
+        // Modelo é de lista fechada: expressão regular livre não entra (D-090).
+        falhou(await chamar('contexto', 'definirModelo', { projetoId, modelo: '^(a+)+$' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.definirModelo: campo-desconhecido', async () => {
+        falhou(await chamar('contexto', 'definirModelo', { projetoId, modelo: 'nenhum', regex: '.*' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.definirModelo: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'definirModelo', (id) => ({ projetoId: id, modelo: 'nenhum' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('contexto.abrirFora: sucesso', async () => {
+        // Sem task e sem PR não há endereço a montar: nada abre.
+        expect(await chamar('contexto', 'abrirFora', { projetoId, destino: 'clickup' })).toEqual({ ok: true, valor: { aberto: false } });
+        expect(await chamar('contexto', 'abrirFora', { projetoId, destino: 'github' })).toEqual({ ok: true, valor: { aberto: false } });
+      });
+      it('contexto.abrirFora: entrada-invalida', async () => {
+        falhou(await chamar('contexto', 'abrirFora', { projetoId, destino: 'https://exemplo.invalid/' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.abrirFora: campo-desconhecido', async () => {
+        // A interface nunca manda o endereço: campo a mais reprova a mensagem.
+        falhou(await chamar('contexto', 'abrirFora', { projetoId, destino: 'github', url: 'https://exemplo.invalid/' }), 'ENTRADA_INVALIDA');
+      });
+      it('contexto.abrirFora: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('contexto', 'abrirFora', (id) => ({ projetoId: id, destino: 'clickup' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    describe('clickup', () => {
+      const CANARIO = 'pk_1234567_CANARIODOTOKENCANARIODOTOKEN0001';
+      it('clickup.estado: sucesso', async () => {
+        expect(await chamar('clickup', 'estado', {})).toEqual({ ok: true, valor: { temToken: false, conta: null, recusado: false } });
+      });
+      it('clickup.estado: entrada-invalida', async () => {
+        falhou(await chamar('clickup', 'estado', 'x'), 'ENTRADA_INVALIDA');
+      });
+      it('clickup.estado: campo-desconhecido', async () => {
+        falhou(await chamar('clickup', 'estado', { token: true }), 'ENTRADA_INVALIDA');
+      });
+
+      it('clickup.guardarToken: sucesso', async () => {
+        // Formato errado: recusado antes de qualquer pedido. Formato certo: no artefato de teste não há rede (D-210), então a
+        // validação responde "sem conexão" e nada é guardado. Em nenhum dos dois o token volta.
+        const errado = await chamar('clickup', 'guardarToken', { token: `${CANARIO}!` });
+        expect(errado).toEqual({ ok: true, valor: { resultado: 'formato', conta: null, esperaS: null } });
+        const certo = await chamar('clickup', 'guardarToken', { token: ` ${CANARIO} ` });
+        expect(certo).toEqual({ ok: true, valor: { resultado: 'sem-conexao', conta: null, esperaS: null } });
+        semVazamento(certo, CANARIO);
+        expect(readFileSync(join(mimic.pastaDados, 'logs', 'mimic.log'), 'utf8')).not.toContain(CANARIO);
+        expect(await chamar('clickup', 'estado', {})).toMatchObject({ ok: true, valor: { temToken: false } });
+      });
+      it('clickup.guardarToken: entrada-invalida', async () => {
+        const resposta = await chamar('clickup', 'guardarToken', { token: 'x'.repeat(201) });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        falhou(await chamar('clickup', 'guardarToken', { token: '' }), 'ENTRADA_INVALIDA');
+      });
+      it('clickup.guardarToken: campo-desconhecido', async () => {
+        const resposta = await chamar('clickup', 'guardarToken', { token: CANARIO, destino: 'https://exemplo.invalid/' });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta, CANARIO);
+      });
+
+      it('clickup.removerToken: sucesso', async () => {
+        expect(await chamar('clickup', 'removerToken', {})).toEqual({ ok: true, valor: { removido: true } });
+        expect(existsSync(join(mimic.pastaDados, 'segredos', 'clickup.bin'))).toBe(false);
+      });
+      it('clickup.removerToken: entrada-invalida', async () => {
+        falhou(await chamar('clickup', 'removerToken', 7), 'ENTRADA_INVALIDA');
+      });
+      it('clickup.removerToken: campo-desconhecido', async () => {
+        falhou(await chamar('clickup', 'removerToken', { tudo: true }), 'ENTRADA_INVALIDA');
+      });
+    });
+
     // Fatia 05 (F-05): as abas de terminal do projeto. Só os casos da matriz (D-158: os critérios CA-05.x ficam para a
     // bateria do fim). A interface manda só o id do projeto ou do terminal (R-05.15): shell, argumentos, pasta e ambiente
     // nunca vêm dela, e campo a mais reprova a mensagem.

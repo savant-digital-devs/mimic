@@ -161,6 +161,42 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
 
+### `clickup.estado`
+
+- API: `window.mimic.clickup.estado(entrada)`
+- Entrada: `{}`
+- Saída: `{ temToken: verdadeiro ou falso, conta: texto (até 200 caracteres) | nulo, recusado: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `clickup.guardarToken`
+
+- API: `window.mimic.clickup.guardarToken(entrada)`
+- Entrada: `{ token: texto (1 a 200 caracteres) }`
+- Saída: `{ resultado: "guardado" | "formato" | "recusado" | "sem-conexao" | "limite" | "demorou" | "inesperada" | "sem-protecao" | "falha-ao-guardar", conta: texto (até 200 caracteres) | nulo, esperaS: inteiro (a partir de 0) | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `clickup.removerToken`
+
+- API: `window.mimic.clickup.removerToken(entrada)`
+- Entrada: `{}`
+- Saída: `{ removido: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
 ### `configuracoes.guardar`
 
 - API: `window.mimic.configuracoes.guardar(entrada)`
@@ -184,6 +220,72 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - projeto-inexistente: não recebe projeto
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
+
+### `contexto.abrirFora`
+
+- API: `window.mimic.contexto.abrirFora(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), destino: "clickup" | "github" }`
+- Saída: `{ aberto: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `contexto.atualizar`
+
+- API: `window.mimic.contexto.atualizar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), forcar: verdadeiro ou falso }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `contexto.definirModelo`
+
+- API: `window.mimic.contexto.definirModelo(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), modelo: "tipo-identificador" | "nenhum" }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `contexto.desvincular`
+
+- API: `window.mimic.contexto.desvincular(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `contexto.estado`
+
+- API: `window.mimic.contexto.estado(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `{ contexto: { projetoId: texto (1 a 128 caracteres), comGit: verdadeiro ou falso, branch: texto (até 200 caracteres) | nulo, nomeDaBranch: texto (até 1024 caracteres) | nulo, modelo: "tipo-identificador" | "nenhum", task: { id: texto | nulo, origem: "modelo" | "manual" | nulo, semToken: verdadeiro ou falso, carregando: verdadeiro ou falso, conteudo: { id: texto, titulo: texto (até 500 caracteres), estado: { nome: texto (até 200 caracteres), marca: "aberto" | "andamento" | "concluido" | "fechado" }, prioridade: "urgente" | "alta" | "normal" | "baixa" | nulo, responsaveis: lista de texto (até 200 caracteres) (até 200 itens), criadaEm: número, atualizadaEm: número, inicio: número, prazo: número, fechadaEm: número, vencida: verdadeiro ou falso, workspace: texto (até 200 caracteres) | nulo, lista: texto (até 200 caracteres) | nulo, sprint: texto (até 200 caracteres) | nulo, descricao: texto (até 100000 caracteres), listasDeVerificacao: lista de { nome: texto (até 200 caracteres), itens: lista de { nome: texto (até 500 caracteres), feito: verdadeiro ou falso } (até 200 itens) } (até 200 itens), subtarefas: lista de { id: texto, titulo: texto (até 500 caracteres), estado: { nome: texto (até 200 caracteres), marca: "aberto" | "andamento" | "concluido" | "fechado" } } (até 200 itens), campos: lista de { nome: texto (até 200 caracteres), valor: texto (até 500 caracteres), data: número } (até 200 itens), anexos: lista de { nome: texto (até 200 caracteres), tamanho: número } (até 200 itens), comentarios: lista de { autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres) } (até 100 itens), maisComentarios: verdadeiro ou falso } | nulo, atualizadoEm: número, erro: "sem-conexao" | "token-recusado" | "nao-encontrada" | "limite" | "demorou" | "inesperada" | nulo, esperarAte: número }, pr: { situacao: "ok" | "sem-branch" | "sem-remoto" | "host-nao-permitido" | "sem-gh" | "sem-login" | "sem-pr" | nulo, numero: inteiro | nulo, carregando: verdadeiro ou falso, conteudo: { numero: inteiro, titulo: texto (até 500 caracteres), estado: "aberta" | "rascunho" | "mesclada" | "fechada", base: texto (até 200 caracteres), cabeca: texto (até 200 caracteres), autor: texto (até 200 caracteres), decisao: "aprovada" | "mudancas-pedidas" | "revisao-pendente" | nulo, revisores: lista de { nome: texto (até 200 caracteres), estado: "aprovou" | "pediu-mudancas" | "comentou" | "pendente" | "dispensada" } (até 400 itens), verificacoes: lista de { nome: texto (até 200 caracteres), estado: "passou" | "falhou" | "andamento" | "pendente" | "pulada" | "neutra" } (até 200 itens), totalDeArquivos: inteiro (a partir de 0), adicoes: inteiro (a partir de 0), remocoes: inteiro (a partir de 0), arquivos: lista de { caminho: texto (até 500 caracteres), adicoes: inteiro (a partir de 0), remocoes: inteiro (a partir de 0), relativo: texto (até 500 caracteres) | nulo, motivo: "nao-existe" | "fora-do-projeto" | nulo } (até 300 itens), conversa: lista de { tipo: "comentario" | "revisao", autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres), estado: "aprovou" | "pediu-mudancas" | "comentou" | "pendente" | "dispensada" | nulo } (até 200 itens), comentariosDeRevisao: lista de { autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres), arquivo: texto (até 500 caracteres), linha: inteiro | nulo, resolvido: verdadeiro ou falso } (até 1000 itens) } | nulo, atualizadoEm: número, erro: "sem-conexao" | "demorou" | "inesperada" | nulo } } | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 8388608 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `contexto.vincular`
+
+- API: `window.mimic.contexto.vincular(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), colado: texto (1 a 500 caracteres) }`
+- Saída: `{ aceito: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
 ### `editor.abrir`
 
@@ -316,7 +418,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `projetos.guardarInterface`
 
 - API: `window.mimic.projetos.guardarInterface(entrada)`
-- Entrada: `{ projetoId: texto (1 a 128 caracteres), visao?: "editor" | "terminal" | "dividir", arvore?: { editor?: verdadeiro ou falso, terminal?: verdadeiro ou falso, dividir?: verdadeiro ou falso }, divisoria?: número (0.05 a 0.95) | nulo, larguraDaArvore?: inteiro (160 a 480) | nulo }`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), visao?: "editor" | "terminal" | "dividir", arvore?: { editor?: verdadeiro ou falso, terminal?: verdadeiro ou falso, dividir?: verdadeiro ou falso }, divisoria?: número (0.05 a 0.95) | nulo, larguraDaArvore?: inteiro (160 a 480) | nulo, painelAberto?: verdadeiro ou falso, larguraDoPainel?: inteiro (280 a 520) | nulo }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
@@ -328,7 +430,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.projetos.listar(entrada)`
 - Entrada: `{}`
-- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
+- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
@@ -519,6 +621,16 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Dados: `{ id: texto (1 a 128 caracteres), nivel: "erro" | "aviso", texto: texto (até 65534 caracteres) }`
 - Entrega: `window.mimic.aoEvento.avisos.novo(ouvinte)`
 
+### `clickup.mudou`
+
+- Dados: `{ temToken: verdadeiro ou falso, conta: texto (até 200 caracteres) | nulo, recusado: verdadeiro ou falso }`
+- Entrega: `window.mimic.aoEvento.clickup.mudou(ouvinte)`
+
+### `contexto.mudou`
+
+- Dados: `{ projetoId: texto (1 a 128 caracteres), contexto: { projetoId: texto (1 a 128 caracteres), comGit: verdadeiro ou falso, branch: texto (até 200 caracteres) | nulo, nomeDaBranch: texto (até 1024 caracteres) | nulo, modelo: "tipo-identificador" | "nenhum", task: { id: texto | nulo, origem: "modelo" | "manual" | nulo, semToken: verdadeiro ou falso, carregando: verdadeiro ou falso, conteudo: { id: texto, titulo: texto (até 500 caracteres), estado: { nome: texto (até 200 caracteres), marca: "aberto" | "andamento" | "concluido" | "fechado" }, prioridade: "urgente" | "alta" | "normal" | "baixa" | nulo, responsaveis: lista de texto (até 200 caracteres) (até 200 itens), criadaEm: número, atualizadaEm: número, inicio: número, prazo: número, fechadaEm: número, vencida: verdadeiro ou falso, workspace: texto (até 200 caracteres) | nulo, lista: texto (até 200 caracteres) | nulo, sprint: texto (até 200 caracteres) | nulo, descricao: texto (até 100000 caracteres), listasDeVerificacao: lista de { nome: texto (até 200 caracteres), itens: lista de { nome: texto (até 500 caracteres), feito: verdadeiro ou falso } (até 200 itens) } (até 200 itens), subtarefas: lista de { id: texto, titulo: texto (até 500 caracteres), estado: { nome: texto (até 200 caracteres), marca: "aberto" | "andamento" | "concluido" | "fechado" } } (até 200 itens), campos: lista de { nome: texto (até 200 caracteres), valor: texto (até 500 caracteres), data: número } (até 200 itens), anexos: lista de { nome: texto (até 200 caracteres), tamanho: número } (até 200 itens), comentarios: lista de { autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres) } (até 100 itens), maisComentarios: verdadeiro ou falso } | nulo, atualizadoEm: número, erro: "sem-conexao" | "token-recusado" | "nao-encontrada" | "limite" | "demorou" | "inesperada" | nulo, esperarAte: número }, pr: { situacao: "ok" | "sem-branch" | "sem-remoto" | "host-nao-permitido" | "sem-gh" | "sem-login" | "sem-pr" | nulo, numero: inteiro | nulo, carregando: verdadeiro ou falso, conteudo: { numero: inteiro, titulo: texto (até 500 caracteres), estado: "aberta" | "rascunho" | "mesclada" | "fechada", base: texto (até 200 caracteres), cabeca: texto (até 200 caracteres), autor: texto (até 200 caracteres), decisao: "aprovada" | "mudancas-pedidas" | "revisao-pendente" | nulo, revisores: lista de { nome: texto (até 200 caracteres), estado: "aprovou" | "pediu-mudancas" | "comentou" | "pendente" | "dispensada" } (até 400 itens), verificacoes: lista de { nome: texto (até 200 caracteres), estado: "passou" | "falhou" | "andamento" | "pendente" | "pulada" | "neutra" } (até 200 itens), totalDeArquivos: inteiro (a partir de 0), adicoes: inteiro (a partir de 0), remocoes: inteiro (a partir de 0), arquivos: lista de { caminho: texto (até 500 caracteres), adicoes: inteiro (a partir de 0), remocoes: inteiro (a partir de 0), relativo: texto (até 500 caracteres) | nulo, motivo: "nao-existe" | "fora-do-projeto" | nulo } (até 300 itens), conversa: lista de { tipo: "comentario" | "revisao", autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres), estado: "aprovou" | "pediu-mudancas" | "comentou" | "pendente" | "dispensada" | nulo } (até 200 itens), comentariosDeRevisao: lista de { autor: texto (até 200 caracteres), quando: número, texto: texto (até 10000 caracteres), arquivo: texto (até 500 caracteres), linha: inteiro | nulo, resolvido: verdadeiro ou falso } (até 1000 itens) } | nulo, atualizadoEm: número, erro: "sem-conexao" | "demorou" | "inesperada" | nulo } } | nulo }`
+- Entrega: `window.mimic.aoEvento.contexto.mudou(ouvinte)`
+
 ### `editor.mudouNoDisco`
 
 - Dados: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), chave: texto (até 4096 caracteres), estado: "alterado" | "apagado" | "presente" }`
@@ -541,7 +653,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `projetos.mudou`
 
-- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
+- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
 - Entrega: `window.mimic.aoEvento.projetos.mudou(ouvinte)`
 
 ### `terminais.mudou`

@@ -5,6 +5,7 @@ import type { Supervisor } from '../terminais/supervisor';
 import { instalarIpcDeTerminais, type DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
 import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvore';
+import { instalarIpcDoContexto, type DependenciasDosCanaisDoContexto } from './contexto';
 import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './editor';
 import { instalarIpcDoFechamento, type DependenciasDosCanaisDoFechamento } from './fechamento';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
@@ -37,6 +38,8 @@ export interface DependenciasDoPrincipal {
   fechamento: DependenciasDosCanaisDoFechamento;
   /** Abrir arquivo pelo nome: a busca na lista de arquivos do projeto (F-12; fatia 09). */
   indice: DependenciasDosCanaisDoIndice;
+  /** Painel de contexto: task, PR, vínculo por branch e o token do ClickUp (F-16; fatia 11). */
+  contexto: DependenciasDosCanaisDoContexto;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -55,6 +58,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDoEditor(registro, dependencias.editor);
   instalarIpcDoFechamento(registro, dependencias.fechamento);
   instalarIpcDoIndice(registro, dependencias.indice);
+  instalarIpcDoContexto(registro, dependencias.contexto);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,
