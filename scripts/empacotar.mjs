@@ -13,6 +13,11 @@ export const ARTEFATOS = ['teste', 'diario'];
 /** Módulos nativos que o principal carrega por nome (o teste de fumaça usa createRequire, que a varredura não enxerga). */
 const NATIVOS = ['node-pty', '@parcel/watcher'];
 export const UNPACK = '**/*.{node,dll,exe}';
+/**
+ * A pasta dos servidores de linguagem (F-15, D-221) vai inteira para fora do asar: o node.exe embutido não lê de dentro dele,
+ * e o principal procura os servidores em app.asar.unpacked/linguagem (pastaDaLinguagem), conferindo o hash de cada arquivo.
+ */
+export const UNPACK_DIR = 'linguagem';
 
 function git(...argumentos) {
   const resultado = spawnSync('git', argumentos, { encoding: 'utf8' });
@@ -87,7 +92,7 @@ async function empacotarVarianteC(aplicativo, pastaFinal) {
   rmSync(pastaFinal, { recursive: true, force: true });
   cpSync(resolve('node_modules', 'electron', 'dist'), pastaFinal, { recursive: true });
   renameSync(join(pastaFinal, 'electron.exe'), join(pastaFinal, 'Mimic.exe'));
-  await createPackageWithOptions(aplicativo, join(pastaFinal, 'resources', 'app.asar'), { unpack: UNPACK });
+  await createPackageWithOptions(aplicativo, join(pastaFinal, 'resources', 'app.asar'), { unpack: UNPACK, unpackDir: UNPACK_DIR });
   return { executavel: join(pastaFinal, 'Mimic.exe'), argumentos: [] };
 }
 
