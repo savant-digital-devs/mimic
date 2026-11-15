@@ -65,7 +65,12 @@
   border-top: 1px solid var(--linha);
   white-space: nowrap;
 }
+/* A âncora da dica da branch (F-10) encolhe com a barra, para o nome cortar com reticências; o caminho cede antes dela. */
+.barra-de-status > .tooltip-ancora {
+  min-width: 0;
+}
 .barra-de-status__item {
+  flex-shrink: 1000;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

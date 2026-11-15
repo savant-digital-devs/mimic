@@ -1,0 +1,38 @@
+/*
+ * Branch na barra de status (F-10), do mockup aprovado (.st: `<b>fix/86abc-reserva</b> ↑2 ↓0`): o nome em --texto, peso
+ * médio, cortado com reticências; o complemento (setas, "· só local"…) na cor da barra, nunca cortado. Sem ação: cursor
+ * padrão e nenhum estado de sobre ou pressionado; o foco é o anel duplo comum (estilos.css). Só tokens de tokens.css.
+ */
+.branch-na-barra {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--espaco-2);
+  min-width: 0;
+  cursor: default;
+  border-radius: var(--raio-pequeno);
+}
+.branch-na-barra__nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+.branch-na-barra__complemento {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Só para leitor de tela: fora da vista, mas lido (o anúncio de mudança, R-10.3). */
+.branch-na-barra__anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

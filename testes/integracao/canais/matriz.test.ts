@@ -627,6 +627,32 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // Fatia 04 (F-10): o estado git do projeto para a barra de status. Só os casos da matriz (D-158: os critérios CA-10.x e
+    // CA-C.14, com repositórios de teste, ficam para a bateria do fim). A pasta do projeto fica na pasta temporária, fora de
+    // repositório: o principal responde "sem git" (ou "git não encontrado", numa máquina sem git no PATH).
+    describe('git.estado', () => {
+      it('git.estado: sucesso', async () => {
+        // `estado` nulo só antes da primeira leitura; depois, o que o principal leu, sem caminho nem texto do git.
+        await expect
+          .poll(async () => ((await chamar('git', 'estado', { projetoId })) as { valor?: { estado: { tipo: string } | null } }).valor?.estado?.tipo, { timeout: 10_000 })
+          .toMatch(/^(sem-git|git-nao-encontrado)$/);
+        semVazamento(await chamar('git', 'estado', { projetoId }));
+      });
+      it('git.estado: entrada-invalida', async () => {
+        falhou(await chamar('git', 'estado', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('git', 'estado', {}), 'ENTRADA_INVALIDA');
+      });
+      it('git.estado: campo-desconhecido', async () => {
+        // A interface não manda caminho nem argumento do git: campo a mais reprova a mensagem.
+        const resposta = await chamar('git', 'estado', { projetoId, caminho: join(base, 'fora'), args: ['status'], [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('git.estado: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('git', 'estado', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
     // Plano 04, tarefa 5 (fatia 03): os canais da árvore, sobre o mesmo `PROJETO` (ok.txt, a junção `atalho` para fora e `grande`,
     // com 2.001 arquivos). A interface manda só ids e relativo (D-050); copiar e Explorer respondem `null`, e o que o Sistema de
     // teste registra (`sistemaChamadas`) é o que o principal entregou ao Explorer e à área de transferência (D-152).

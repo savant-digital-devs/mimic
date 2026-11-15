@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { REGIAO_BARRA_DE_STATUS, tituloDaJanela } from '../../compartilhado/textos';
+import { tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
@@ -7,9 +7,11 @@ import { regiaoDoElemento } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 import { acompanharModalidade } from '../foco/modalidade';
+import { estadoDoGit } from '../git/fonte-do-git';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
 import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
 import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
+import { BarraDeStatus } from './BarraDeStatus';
 import { BarraDeTitulo } from './BarraDeTitulo';
 import { TelaInicial } from './TelaInicial';
 import './casca.css';
@@ -69,11 +71,18 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   }, [loja]);
 
   // D-149: a memória da árvore de um projeto some quando ele sai da barra (fechado ou removido da lista). Aqui, e não na
-  // área principal, porque ela sai da tela quando o último projeto fecha; reaberto, o projeto volta com o mesmo id.
+  // área principal, porque ela sai da tela quando o último projeto fecha; reaberto, o projeto volta com o mesmo id. O mesmo
+  // vale para o estado git (F-10), que além disso é pedido para todo projeto que entra na barra: ao trocar de projeto, a
+  // barra de status já tem o do novo ativo (CA-10.3).
   const naBarra = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const agora = new Set(estado.projetos.projetos.map((p) => p.id));
-    for (const id of naBarra.current) if (!agora.has(id)) estadoDaArvore().esquecer(id);
+    for (const id of naBarra.current) {
+      if (agora.has(id)) continue;
+      estadoDaArvore().esquecer(id);
+      estadoDoGit().esquecer(id);
+    }
+    for (const id of agora) estadoDoGit().pedir(id);
     naBarra.current = agora;
   }, [estado.projetos]);
 
@@ -87,11 +96,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
         {/* Árvore e área principal com as visões (tarefa 12): visoes/AreaPrincipal.tsx. */}
         {ativo ? <AreaPrincipal ativo={ativo} /> : estado.carregado && <TelaInicial />}
       </div>
-      {ativo && (
-        <footer className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status">
-          <span className="barra-de-status__item">{ativo.caminho}</span>
-        </footer>
-      )}
+      {ativo && <BarraDeStatus ativo={ativo} />}
       {caixaDeTeste}
       <Avisos />
     </div>

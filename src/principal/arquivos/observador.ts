@@ -1,5 +1,6 @@
 // Observador de disco (D-052, D-144): o único lugar que carrega o `@parcel/watcher`, por `createRequire` (como o teste de
-// fumaça dos nativos), atrás de uma interface própria. Uma assinatura recursiva por raiz, ignorando `.git` em qualquer nível.
+// fumaça dos nativos), atrás de uma interface própria. Uma assinatura recursiva por raiz, ignorando `.git` em qualquer nível
+// (o padrão, da árvore); quem observa outra coisa — a pasta do git, F-10 — passa a própria lista em `opcoes.ignorar`.
 // A assinatura passa pelo prazo de 2 s (D-105): a que chega depois é cancelada na hora. Nada aqui lança para fora: falha vira
 // `Resultado` ou `aoErro`, e o log leva só códigos, nunca caminho nem nome.
 import { createRequire } from 'node:module';
@@ -17,22 +18,35 @@ export interface Assinatura {
   cancelar(): Promise<void>;
 }
 
+export interface OpcoesDaAssinatura {
+  /**
+   * O que a assinatura ignora, no lugar do padrão (`.git` em qualquer nível): caminhos relativos à raiz ou globs, como o
+   * `@parcel/watcher` os recebe. Lista vazia não ignora nada.
+   */
+  ignorar?: readonly string[];
+}
+
 export interface Observador {
-  assinar(raiz: string, aoEventos: (eventos: readonly EventoDeDisco[]) => void, aoErro: (erro: unknown) => void): Promise<Resultado<Assinatura>>;
+  assinar(
+    raiz: string,
+    aoEventos: (eventos: readonly EventoDeDisco[]) => void,
+    aoErro: (erro: unknown) => void,
+    opcoes?: OpcoesDaAssinatura,
+  ): Promise<Resultado<Assinatura>>;
 }
 
 interface ModuloDoWatcher {
   subscribe(dir: string, fn: SubscribeCallback, opts?: Options): Promise<AsyncSubscription>;
 }
 
-const IGNORAR: Options['ignore'] = ['.git', '**/.git', '**/.git/**'];
+const IGNORAR: readonly string[] = ['.git', '**/.git', '**/.git/**'];
 
 /**
  * O backend nativo do Windows (ReadDirectoryChangesW), sempre. Sem ele, o `@parcel/watcher` tenta antes o Watchman rodando
  * `watchman` pelo shell a cada assinatura: um processo a mais procurado no PATH e na pasta atual, que nesta máquina levava a
  * assinatura a mais de 5 s (estourando o prazo de 2 s e deixando a observação em `falhou`).
  */
-const OPCOES_DA_ASSINATURA: Options = { ignore: IGNORAR, backend: 'windows' };
+const opcoesDaAssinatura = (ignorar: readonly string[] = IGNORAR): Options => ({ ignore: [...ignorar], backend: 'windows' });
 
 const TIPOS: Record<EventoDoWatcher['type'], EventoDeDisco['tipo']> = { create: 'criado', update: 'alterado', delete: 'removido' };
 
@@ -77,7 +91,7 @@ function chamarSemLancar(fn: () => void): void {
 
 export function criarObservador(): Observador {
   return {
-    async assinar(raiz, aoEventos, aoErro) {
+    async assinar(raiz, aoEventos, aoErro, opcoes) {
       const w = watcher();
       if (!w) return falha('INESPERADO');
       // Só a assinatura viva repassa eventos: antes de devolvida (prazo estourado) e depois de cancelada, o callback cala.
@@ -95,7 +109,7 @@ export function criarObservador(): Observador {
       let resultado: Resultado<AsyncSubscription>;
       try {
         resultado = await comPrazo(async (sinal) => {
-          const nativa = await w.subscribe(raiz, callback, OPCOES_DA_ASSINATURA);
+          const nativa = await w.subscribe(raiz, callback, opcoesDaAssinatura(opcoes?.ignorar));
           if (sinal.aborted) {
             // Chegou depois do prazo: quem esperava já recebeu TEMPO_ESGOTADO; não pode sobrar assinatura.
             await desfazer(nativa);
