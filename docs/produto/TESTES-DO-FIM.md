@@ -10,6 +10,8 @@ Do C5 em diante os checkpoints são desenvolvidos sem testes novos. Este arquivo
 - Teto de memória da D-101: medir de novo (rolagem do terminal passou a 10 mil linhas, fonte JetBrains Mono, CodeMirror no bundle).
 - Casos novos de `testes/integracao/canais/matriz.test.ts` (git, terminais, área de transferência, links, editor, configurações) foram escritos e nunca rodados.
 
+- `testes/meta/verificar-icones.test.ts`: o caso "cada injeção reprova…" passou do limite de 5 s com a suíte inteira rodando junto com o build (2026-11-15); sozinho passa em 1,6 s. Aumentar o limite do caso ou rodá-lo fora da concorrência.
+
 ## C5 — Branch na barra de status (fatia 04)
 
 - Unitários: `compartilhado/git/estado.ts` (os 10 tipos, textos e dica), esquema do estado, `resolverGit`, executor (argumentos fixos, lista fechada, ambiente, 3 s, teto de saída), leitor com executor substituto, `sinais-do-git.ts`, gerente (uma leitura por vez, 200 ms, resposta antiga descartada, consulta de 5 s, encerrar), opção `ignorar` do observador, armazém da interface.
