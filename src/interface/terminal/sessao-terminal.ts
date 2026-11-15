@@ -19,6 +19,8 @@ const LINHAS_INICIAIS = 30;
 export const LINHAS_DE_ROLAGEM = 10_000;
 /** Shift+Enter (R-05.14): a quebra de linha que vai ao programa, no lugar do Enter que executa (D-165). */
 export const NOVA_LINHA = '\n';
+/** Unidades de texto por mensagem de escrita: no pior caso (3 bytes por unidade) fica bem abaixo do teto de 1 MiB da porta. */
+const PEDACO_DE_ESCRITA = 200_000;
 /** Quanto a abertura do xterm espera a fonte embutida antes de seguir com a de reserva. */
 const PRAZO_DA_FONTE_MS = 3000;
 
@@ -161,9 +163,7 @@ export class SessaoDeTerminal {
     });
     this.terminal.loadAddon(this.fit);
     this.descartaveis.push(
-      this.terminal.onData((dados) => {
-        if (this.vivo) this.porta?.escrever(dados);
-      }),
+      this.terminal.onData((dados) => this.enviar(dados)),
       // R-05.8: o título vai para a aba como texto puro; a campainha fica disponível para quem quiser ouvi-la.
       this.terminal.onTitleChange((titulo) => this.servicos.aoTitulo(this.terminalId, titulo)),
       this.terminal.onBell(() => this.servicos.aoCampainha?.(this.terminalId)),
@@ -256,10 +256,11 @@ export class SessaoDeTerminal {
     // O xterm só abre com a fonte carregada (mede a célula ao abrir) e depois de visível (R-06.13).
     void (this.servicos.fontePronta ?? fonteDoTerminalPronta)().then(() => {
       this.abrindo = false;
-      if (this.descartada || this.aberto) return;
+      // Escondido de novo enquanto a fonte carregava: abrir sem caixa na tela mediria a célula com zero; fica para a próxima.
+      if (this.descartada || this.aberto || !this.visivel) return;
       this.terminal.open(this.elemento);
       this.aberto = true;
-      if (this.visivel) this.mostrar();
+      this.mostrar();
       if (this.focoPendente) this.focar();
     });
   }
@@ -302,8 +303,23 @@ export class SessaoDeTerminal {
     if (evento.type !== 'keydown') return false;
     if (acao === 'copiar') this.copiarSelecao();
     else if (acao === 'colar') void this.colar();
-    else if (this.vivo) this.porta?.escrever(NOVA_LINHA);
+    else this.enviar(NOVA_LINHA);
     return false;
+  }
+
+  /**
+   * Manda a digitação (ou a colagem) ao programa, só com o terminal vivo. O processo de terminais recusa mensagem acima de
+   * 1 MiB: o texto grande vai em pedaços, sem partir um caractere de duas unidades no meio.
+   */
+  private enviar(dados: string): void {
+    if (!this.vivo || !this.porta) return;
+    for (let inicio = 0; inicio < dados.length; ) {
+      let fim = Math.min(inicio + PEDACO_DE_ESCRITA, dados.length);
+      const ultima = dados.charCodeAt(fim - 1);
+      if (fim < dados.length && ultima >= 0xd800 && ultima <= 0xdbff) fim++;
+      this.porta.escrever(dados.slice(inicio, fim));
+      inicio = fim;
+    }
   }
 
   /** Copia a seleção e a limpa (R-05.6); sem seleção, não faz nada. */
