@@ -8,7 +8,10 @@ import {
   avisosNovo,
   projetosAbrir,
   projetosAtivar,
+  projetosConfiar,
   projetosFechar,
+  projetosManterRestrito,
+  projetosRevogarConfianca,
   projetosGuardarInterface,
   projetosListar,
   projetosLocalizarPasta,
@@ -52,6 +55,8 @@ export interface DependenciasDosCanaisDeProjetos {
   avisos: Pick<ListaDeAvisos, 'acrescentar' | 'listar' | 'dispensar' | 'aoNovo'>;
   /** RG-5: detecção feita uma vez na partida; o canal espera por ela. */
   administrador(): Promise<boolean>;
+  /** Confiança na pasta (R-15.8): os canais `projetos.confiar`, `projetos.revogarConfianca` e `projetos.manterRestrito`. */
+  confianca?: Pick<ServicoDeProjetos, 'confiar' | 'revogarConfianca' | 'manterRestrito'>;
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
 }
@@ -139,6 +144,13 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   registro.registrarCanal(projetosRenomear, async ({ projetoId, nome }) => nulo(await servico.renomear(projetoId, nome)));
   registro.registrarCanal(projetosMudarCor, async ({ projetoId, cor }) => nulo(await servico.mudarCor(projetoId, cor)));
   registro.registrarCanal(projetosGuardarInterface, async ({ projetoId, ...parcial }) => nulo(await servico.guardarInterface(projetoId, parcial)));
+
+  // R-15.8 (D-243): a confiança só muda por estes três, cada um depois de um gesto da pessoa na interface. Sem o serviço da
+  // confiança (testes antigos dos canais), respondem como projeto desconhecido.
+  const { confianca } = deps;
+  registro.registrarCanal(projetosConfiar, ({ projetoId }) => (confianca ? nulo(confianca.confiar(projetoId)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(projetosRevogarConfianca, ({ projetoId }) => (confianca ? nulo(confianca.revogarConfianca(projetoId)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(projetosManterRestrito, ({ projetoId }) => (confianca ? nulo(confianca.manterRestrito(projetoId)) : falha('NAO_ENCONTRADO')));
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));
   registro.registrarCanal(avisosDispensar, ({ id }) => {

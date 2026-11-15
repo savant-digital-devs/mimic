@@ -7,7 +7,8 @@ import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { localizarArquivo } from './arquivos/arquivo-de-texto';
 import { pastaDaLinguagem, verificarArquivosDaLinguagem } from './arquivos/servidores-de-linguagem';
-import { lerBiblioteca, lerTrechos, usaPrettier, versaoMaiorDoTypeScript } from './arquivos/apoio-da-linguagem';
+import { itensQuePedemConfianca, lerBiblioteca, lerTrechos, programasDoProjeto, usaPrettier, versaoMaiorDoTypeScript } from './arquivos/apoio-da-linguagem';
+import type { ItemDeConfianca } from '../compartilhado/linguagem/contrato';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
@@ -207,19 +208,69 @@ if (instanciaDona) void app.whenReady().then(async () => {
   });
   // Inteligência de linguagem (F-15, D-085): os servidores que acompanham o Mimic rodam no `node.exe` embutido, como filhos
   // do principal, e só iniciam quando o primeiro arquivo da linguagem é aberto. Aqui o supervisor só é criado; o
-  // intermediário nasce com os canais (precisa dos emissores dos eventos). Todo projeto é restrito nesta fatia (R-15.8):
-  // nada da pasta é executado. A versão do TypeScript do projeto só é lida, para escolher o 6 ou o 7 embutido (D-241).
+  // intermediário nasce com os canais (precisa dos emissores dos eventos). Sem confiança concedida pela pessoa, o projeto é
+  // restrito (R-15.8): nada da pasta é executado. A versão do TypeScript do projeto só é lida, para escolher o 6 ou o 7
+  // (D-241). A confiança é a guardada nos dados do Mimic (D-243), e vale "não" enquanto não se sabe se o Mimic roda como
+  // administrador, e sempre "não" se roda.
+  let elevado: boolean | null = null;
+  void administrador.then((valor) => {
+    elevado = valor;
+    if (!valor) for (const projeto of servico.visao().projetos) reavaliarConfianca(projeto.id);
+  });
+  const confiavel = (projetoId: string): boolean => elevado === false && servico.confiavel(projetoId);
+  // O que cada pasta tem e só roda com confiança (a faixa, o Tailwind e o ESLint): detectado só lendo, na primeira vez que o
+  // projeto fica disponível e a cada ativação.
+  const detectados = new Map<string, ItemDeConfianca[]>();
+  const raizDoProjeto = (projetoId: string): string | null => {
+    const projeto = servico.visao().projetos.find((p) => p.id === projetoId);
+    return projeto ? servico.raizDe(projeto.id, projeto.pastaId) : null;
+  };
   const servidoresDeLinguagem = criarSupervisorDeServidores({
     definicoes: SERVIDORES,
     verificar: () => verificarArquivosDaLinguagem(pastaDaLinguagem(__dirname)),
-    raizDoProjeto: (projetoId) => {
-      const projeto = servico.visao().projetos.find((p) => p.id === projetoId);
-      return projeto ? servico.raizDe(projeto.id, projeto.pastaId) : null;
-    },
+    raizDoProjeto,
     versaoMaiorDoTypeScript,
+    confiavel,
+    programasDoProjeto,
+    pedemConfianca: (projetoId) => detectados.get(projetoId) ?? [],
     versao: app.getVersion(),
   });
   let intermediario: Intermediario | null = null;
+  const detectar = (projetoId: string): void => {
+    const raiz = raizDoProjeto(projetoId);
+    if (raiz === null) return;
+    void itensQuePedemConfianca(raiz).then((itens) => {
+      const antes = detectados.get(projetoId);
+      if (antes && antes.join() === itens.join()) return;
+      detectados.set(projetoId, itens);
+      intermediario?.reavaliar(projetoId);
+    });
+  };
+  // A confiança de cada projeto como os servidores a viram por último: concedida ou revogada, o intermediário encerra ou
+  // libera na hora (revogar encerra os servidores do projeto, CA-15.7).
+  const confiancaVista = new Map<string, boolean>();
+  const reavaliarConfianca = (projetoId: string): void => {
+    const agora = confiavel(projetoId);
+    if ((confiancaVista.get(projetoId) ?? false) === agora) return;
+    confiancaVista.set(projetoId, agora);
+    intermediario?.confiancaMudou(projetoId);
+  };
+  let ativoVisto: string | null = null;
+  servico.aoMudar((visao) => {
+    for (const projeto of visao.projetos) {
+      if (projeto.estado === 'disponivel' && !detectados.has(projeto.id)) detectar(projeto.id);
+      reavaliarConfianca(projeto.id);
+    }
+    for (const projetoId of [...confiancaVista.keys()]) {
+      if (visao.projetos.some((p) => p.id === projetoId)) continue;
+      confiancaVista.delete(projetoId);
+      detectados.delete(projetoId);
+    }
+    if (visao.ativoId !== ativoVisto) {
+      ativoVisto = visao.ativoId;
+      if (ativoVisto !== null) detectar(ativoVisto);
+    }
+  });
   encerrarObservacao = () => {
     vigia.encerrar();
     indice.encerrar();
@@ -240,6 +291,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
       sistema,
       avisos,
       administrador: () => administrador,
+      // R-15.8: confiar, revogar e "Manter restrito", sempre por gesto da pessoa na interface.
+      confianca: servico,
       // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
       aoMudarProjetos: (visao) => {
         const janela = janelaAtual();
@@ -276,6 +329,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
           lerBiblioteca: (relativo) => lerBiblioteca(pastaDaLinguagem(__dirname), relativo),
           lerTrechos,
           usaPrettier,
+          pedemConfianca: (projetoId) => detectados.get(projetoId) ?? [],
           ...saidas,
         });
         intermediario = novo;

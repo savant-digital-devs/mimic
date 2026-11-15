@@ -17,6 +17,8 @@ import { pathToFileURL } from 'node:url';
 export const SERVIDORES_PROPRIOS = [
   { id: 'web', entrada: 'src/servidores/web/index.ts', arquivo: 'web.cjs' },
   { id: 'yaml', entrada: 'src/servidores/yaml/index.ts', arquivo: 'yaml.cjs', apelidos: { 'request-light': 'src/servidores/yaml/sem-rede.ts' } },
+  // ESLint (D-245): só o protocolo; o `eslint` é o do projeto confiável, carregado em tempo de execução, nunca embutido.
+  { id: 'eslint', entrada: 'src/servidores/eslint/index.ts', arquivo: 'eslint.cjs' },
 ];
 
 /** O Node embutido: o `node.exe` oficial, do pacote `node-win-x64` na versão fixada no package.json (os mesmos bytes do instalador). */
@@ -134,6 +136,24 @@ export const SERVIDORES_DE_TERCEIROS = [
         nome: 'basedpyright',
         destino: 'servidor',
         arquivos: ['package.json', 'LICENSE.txt', 'langserver.index.js', 'dist/pyright-langserver.js', /^dist\/typeshed-fallback\/(LICENSE|commit\.txt|stdlib\/.+)$/],
+      },
+    ],
+    proprios: [],
+  },
+  /**
+   * Tailwind CSS (`tailwind`, D-246): o `@tailwindcss/language-server` (MIT) é um arquivo feito pelo esbuild com as
+   * dependências dentro (a licença delas em `ThirdPartyNotices.txt`), mais o ajudante do `oxide` que ele cria por `fork` e o
+   * vigia de arquivos nativo do Windows x64 (`watcher-KA56QUOV.node`, o que o arquivo carrega em `win32-x64`). Sem o servidor
+   * de CSS dele e sem os vigias das outras plataformas.
+   */
+  {
+    id: 'tailwind',
+    pasta: 'tailwind',
+    pacotes: [
+      {
+        nome: '@tailwindcss/language-server',
+        destino: 'servidor',
+        arquivos: ['package.json', 'LICENSE', 'ThirdPartyNotices.txt', 'bin/tailwindcss-language-server', 'bin/oxide-helper.js', 'bin/watcher-KA56QUOV.node'],
       },
     ],
     proprios: [],

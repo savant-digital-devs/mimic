@@ -4,6 +4,7 @@
 // tamanho limitado. O conteúdo lido nunca vai para o log.
 import { readdir } from 'node:fs/promises';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
+import type { ItemDeConfianca } from '../../compartilhado/linguagem/contrato';
 import { lerArquivoLocalizado, localizarArquivo } from './arquivo-de-texto';
 
 /** A maior biblioteca que abre (a `lib.dom.d.ts` do TypeScript tem cerca de 2 MiB). */
@@ -87,6 +88,62 @@ export async function versaoMaiorDoTypeScript(raiz: string): Promise<number | nu
     }
   }
   return null;
+}
+
+/** Configuração do ESLint na raiz (plana, do ESLint 9 em diante, ou a antiga `.eslintrc`). */
+const ARQUIVOS_DO_ESLINT = /^(eslint\.config\.(js|cjs|mjs|ts|cts|mts)|\.eslintrc(\.(js|cjs|json|ya?ml))?)$/i;
+
+/** Os programas da pasta que a confiança libera (R-15.8, D-244): caminho real, confinado à pasta; `null` o que não existe. */
+export interface ProgramasDoProjeto {
+  /** `node_modules\typescript\lib\tsserver.js` do TypeScript 6 do projeto. */
+  tsserver: string | null;
+  /** `tsc.exe` do TypeScript 7 do projeto (o pacote da plataforma). */
+  tsc7: string | null;
+  /** O `python.exe` do ambiente do projeto (`.venv` ou `venv`). */
+  python: string | null;
+}
+
+/** Caminho real de um arquivo da pasta, se existe e não sai dela; `null` no resto. Nada é executado. */
+async function arquivoDaPasta(raiz: string, relativo: string): Promise<string | null> {
+  const local = await localizarArquivo(raiz, relativo);
+  return local.ok ? local.valor.real : null;
+}
+
+/** O `python.exe` do ambiente do projeto, procurado só em `.venv` e `venv` da raiz. */
+const pythonDoProjeto = async (raiz: string): Promise<string | null> =>
+  (await arquivoDaPasta(raiz, '.venv\\Scripts\\python.exe')) ?? (await arquivoDaPasta(raiz, 'venv\\Scripts\\python.exe'));
+
+/**
+ * Os programas do projeto que só rodam com confiança (D-244), só lendo a pasta: o TypeScript 6 ou 7 instalado em
+ * `node_modules` e o interpretador do ambiente do Python. Quem chama só chama em projeto confiável.
+ */
+export async function programasDoProjeto(raiz: string): Promise<ProgramasDoProjeto> {
+  const [tsserver, tsc7, python] = await Promise.all([
+    arquivoDaPasta(raiz, 'node_modules\\typescript\\lib\\tsserver.js'),
+    arquivoDaPasta(raiz, 'node_modules\\@typescript\\typescript-win32-x64\\lib\\tsc.exe'),
+    pythonDoProjeto(raiz),
+  ]);
+  return { tsserver, tsc7, python };
+}
+
+/**
+ * O que a pasta tem e só roda com confiança (R-15.8, CA-D.5, D-243), para a faixa do modo restrito: configuração do ESLint
+ * na raiz; `tailwindcss` entre as dependências do `package.json` da raiz (CA-15.6); o TypeScript 6 ou 7 instalado em
+ * `node_modules` (a faixa da D-091; o 5 e anteriores usam o embutido de todo jeito); o ambiente do Python em `.venv` ou
+ * `venv`. Só a raiz conta, e só lendo.
+ */
+export async function itensQuePedemConfianca(raiz: string): Promise<ItemDeConfianca[]> {
+  const itens: ItemDeConfianca[] = [];
+  const nomes = await readdir(raiz).catch(() => null);
+  if (nomes === null) return itens;
+  const pacote = await lerPacote(raiz, 'package.json');
+  if (nomes.some((nome) => ARQUIVOS_DO_ESLINT.test(nome)) || (pacote !== null && pacote.eslintConfig !== undefined)) itens.push('eslint');
+  const dependencias = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].map((chave) => pacote?.[chave]);
+  if (dependencias.some((lista) => lista !== null && typeof lista === 'object' && Object.hasOwn(lista, 'tailwindcss'))) itens.push('tailwind');
+  const instalado = numeroMaior((await lerPacote(raiz, 'node_modules\\typescript\\package.json'))?.version);
+  if (instalado === 6 || instalado === 7) itens.push('typescript');
+  if ((await pythonDoProjeto(raiz)) !== null) itens.push('python');
+  return itens;
 }
 
 export async function usaPrettier(raiz: string): Promise<boolean> {

@@ -23,6 +23,7 @@ import {
   TIPOS_DE_CORRECAO,
   type CorrecaoDoProtocolo,
   type EstadoDaLinguagem,
+  type ItemDeConfianca,
   type LocalDoProtocolo,
 } from '../../compartilhado/linguagem/contrato';
 import { validarRelativo } from '../arquivos/confinar';
@@ -199,6 +200,8 @@ export interface OpcoesDoIntermediario {
   lerTrechos?: (raiz: string, relativo: string, linhas: readonly number[]) => Promise<Map<number, string>>;
   /** O projeto usa Prettier: formatar não formata (R-15.20, D-233). */
   usaPrettier?: (raiz: string) => Promise<boolean>;
+  /** O que a pasta tem e só roda com confiança (D-243), já detectado: vai no estado, para a faixa. */
+  pedemConfianca?: (projetoId: string) => readonly ItemDeConfianca[];
 }
 
 export interface Intermediario {
@@ -212,6 +215,10 @@ export interface Intermediario {
   projetoAtivo(projetoId: string | null): void;
   /** A interface recarregou ou caiu: nenhuma sessão vale mais. */
   interfaceSaiu(): void;
+  /** A confiança no projeto mudou (R-15.8): o supervisor encerra ou libera, e os documentos e o estado são refeitos. */
+  confiancaMudou(projetoId: string): void;
+  /** O que a pasta tem mudou (D-243): os servidores de cada documento e o estado são refeitos. */
+  reavaliar(projetoId: string): void;
 }
 
 type Objeto = Record<string, unknown>;
@@ -286,7 +293,10 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
   const responder = (projetoId: string, id: string | number, resultado: unknown): void => mandar(projetoId, { id, result: resultado ?? null });
   const responderErro = (projetoId: string, id: string | number, codigo: number, mensagem = 'Pedido recusado.'): void => mandar(projetoId, { id, error: { code: codigo, message: mensagem } });
 
-  const estadoDe = (projetoId: string): EstadoDaLinguagem => ({ projetoId, servidores: supervisor.estadoPara(projetoId), restrito: supervisor.restrito(projetoId) });
+  const estadoDe = (projetoId: string): EstadoDaLinguagem => {
+    const pedem = opcoes.pedemConfianca?.(projetoId) ?? [];
+    return { projetoId, servidores: supervisor.estadoPara(projetoId), restrito: supervisor.restrito(projetoId), ...(pedem.length > 0 ? { pedemConfianca: [...pedem] } : {}) };
+  };
 
   /** Os problemas de todos os servidores do documento, com a origem de cada um, prontos para a interface. */
   const publicarProblemas = (documento: Documento): void => {
@@ -342,6 +352,29 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     sessoes.delete(projetoId);
   };
 
+  /**
+   * O que a pasta tem mudou (detectado depois de o documento abrir) ou a confiança mudou (D-243): cada documento do projeto
+   * passa a ter os servidores que valem agora (o Tailwind e o ESLint entram ou saem) e a interface recebe o estado novo.
+   */
+  const reavaliar = (projetoId: string): void => {
+    // Sem sessão o estado sai mesmo assim: a barra pede o estado ao ativar o projeto, sem esperar aba com inteligência.
+    for (const documento of sessoes.get(projetoId)?.documentos.values() ?? []) {
+      const agora = supervisor.instanciasPara(projetoId, documento.texto.languageId);
+      for (const antiga of documento.instancias) {
+        if (agora.includes(antiga)) continue;
+        sairDaInstancia(documento, antiga);
+        supervisor.documentosMudaram(antiga);
+      }
+      const novas = agora.filter((instancia) => !documento.instancias.includes(instancia));
+      documento.instancias = agora;
+      for (const instancia of novas) {
+        abrirNaInstancia(documento, instancia);
+        supervisor.documentosMudaram(instancia);
+      }
+    }
+    opcoes.estadoMudou(estadoDe(projetoId));
+  };
+
   const documentosDe = (instancia: InstanciaDeServidor): Documento[] => {
     const lista: Documento[] = [];
     for (const sessao of sessoes.values()) for (const documento of sessao.documentos.values()) if (documento.instancias.includes(instancia)) lista.push(documento);
@@ -392,7 +425,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       if (metodo === 'workspace/configuration') {
         // R-15.8: a configuração dos servidores é a lista fechada do inventário; nada é lido da pasta do projeto.
         const itens = ehObjeto(params) && Array.isArray(params.items) ? params.items.slice(0, 100) : [];
-        return itens.map((item) => instancia.definicao.configuracao(ehObjeto(item) && typeof item.section === 'string' ? item.section : undefined) ?? null);
+        const contexto = instancia.contextoDoComando?.() ?? null;
+        return itens.map((item) => instancia.definicao.configuracao(ehObjeto(item) && typeof item.section === 'string' ? item.section : undefined, contexto) ?? null);
       }
       if (PEDIDOS_DO_SERVIDOR_SEM_EFEITO.has(metodo)) return null;
       // R-15.12 e R-15.14: edição e abertura de documento pedidas pelo servidor, sem ação da pessoa, são recusadas.
@@ -907,6 +941,13 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     },
 
     projetoAtivo: (projetoId) => supervisor.projetoAtivo(projetoId),
+
+    confiancaMudou(projetoId) {
+      supervisor.confiancaMudou(projetoId);
+      reavaliar(projetoId);
+    },
+
+    reavaliar,
 
     interfaceSaiu() {
       for (const projetoId of [...sessoes.keys()]) encerrarSessao(projetoId);

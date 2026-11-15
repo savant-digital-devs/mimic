@@ -383,7 +383,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.linguagem.estado(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
-- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }` (dentro de `Resultado`)
+- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:
@@ -435,6 +435,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `projetos.confiar`
+
+- API: `window.mimic.projetos.confiar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
 ### `projetos.fechar`
 
 - API: `window.mimic.projetos.fechar(entrada)`
@@ -461,7 +472,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.projetos.listar(entrada)`
 - Entrada: `{}`
-- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
+- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo }, confiavelDesde?: texto (até 40 caracteres) | nulo, manterRestrito?: verdadeiro ou falso } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
@@ -472,6 +483,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `projetos.localizarPasta`
 
 - API: `window.mimic.projetos.localizarPasta(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.manterRestrito`
+
+- API: `window.mimic.projetos.manterRestrito(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
@@ -517,6 +539,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.projetos.renomear(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres), nome: texto (até 400 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `projetos.revogarConfianca`
+
+- API: `window.mimic.projetos.revogarConfianca(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
@@ -684,7 +717,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `linguagem.estadoMudou`
 
-- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }`
+- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }`
 - Entrega: `window.mimic.aoEvento.linguagem.estadoMudou(ouvinte)`
 
 ### `linguagem.mensagem`
@@ -694,7 +727,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `projetos.mudou`
 
-- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
+- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo, painelAberto: verdadeiro ou falso, larguraDoPainel: inteiro (280 a 520) | nulo }, confiavelDesde?: texto (até 40 caracteres) | nulo, manterRestrito?: verdadeiro ou falso } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
 - Entrega: `window.mimic.aoEvento.projetos.mudou(ouvinte)`
 
 ### `terminais.mudou`

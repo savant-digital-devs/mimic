@@ -7,14 +7,16 @@
 import {
   PRAZO_DE_INICIO_MS,
   type EstadoDoServidor,
+  type ItemDeConfianca,
   type MotivoDeIndisponivel,
   type ServidorDeLinguagem,
 } from '../../compartilhado/linguagem/contrato';
+import type { ProgramasDoProjeto } from '../arquivos/apoio-da-linguagem';
 import type { VerificacaoDaLinguagem } from '../arquivos/servidores-de-linguagem';
 import { registrar } from '../log/log';
 import { ambienteDoServidor } from './ambiente';
 import { caminhoParaEndereco } from './enderecos';
-import type { DefinicaoDeServidor } from './inventario';
+import type { ContextoDoComando, DefinicaoDeServidor } from './inventario';
 import { medirMemoriaDasArvores, type MedidorDeMemoria } from './memoria';
 import { BORDAS_DE_VERDADE, FalhaDoPedido, iniciarProcesso, type BordasDoProcesso, type ProcessoDeServidor } from './processo';
 
@@ -87,6 +89,8 @@ export interface InstanciaDeServidor {
   pedir(metodo: string, params: unknown, opcoes: { prazoMs: number; sinal?: AbortSignal }): Promise<unknown>;
   /** Aviso ao servidor; fora de `pronto` não faz nada. */
   avisar(metodo: string, params: unknown): void;
+  /** O contexto com que o processo atual foi montado (a configuração do Python depende dele, D-244); `null` sem processo. */
+  contextoDoComando?(): ContextoDoComando | null;
 }
 
 export interface OuvintesDoSupervisor {
@@ -108,10 +112,14 @@ export interface OpcoesDoSupervisor {
   raizDoProjeto(projetoId: string): string | null;
   versao: string;
   /**
-   * A pasta do projeto é confiável (R-15.8). Ponto de extensão da fatia 16 (faixa, diálogo e lista de pastas confiáveis):
-   * até lá não é passada e todo projeto é restrito. Iniciado como administrador, quem liga deve responder sempre `false`.
+   * A pasta do projeto é confiável (R-15.8; a confiança guardada nos dados do Mimic, D-243). Sem a função, todo projeto é
+   * restrito. Iniciado como administrador, quem liga responde sempre `false`.
    */
   confiavel?: (projetoId: string) => boolean;
+  /** Os programas da pasta que a confiança libera (D-244), lidos só em projeto confiável, a cada início do servidor. */
+  programasDoProjeto?: (raiz: string) => Promise<ProgramasDoProjeto>;
+  /** O que a pasta tem e só roda com confiança, já detectado (D-243); decide os servidores com `soCom`. */
+  pedemConfianca?: (projetoId: string) => readonly ItemDeConfianca[];
   /**
    * O número maior do TypeScript do projeto (R-15.9, D-241), lido a cada início do servidor que o usa; `null` se não há ou
    * não se sabe. Só leitura de arquivo: nada da pasta é executado.
@@ -178,11 +186,15 @@ class Instancia implements InstanciaDeServidor {
       verificar(): Promise<VerificacaoDaLinguagem>;
       /** O servidor executa código da pasta e o projeto não é confiável: não pode iniciar (R-15.8). */
       bloqueado(definicao: DefinicaoDeServidor, projetoId: string | null): boolean;
+      /** O projeto (não o compartilhado) é confiável agora. */
+      confiavel(projetoId: string | null): boolean;
     },
   ) {
     this.chave = projetoId === null ? definicao.id : `${definicao.id}|${projetoId}`;
   }
 
+  private contexto: ContextoDoComando | null = null;
+  contextoDoComando = (): ContextoDoComando | null => (this.processo ? this.contexto : null);
   estado = (): EstadoDoServidor => this.atual;
   capacidades = (): Readonly<Record<string, unknown>> | null => (this.atual === 'pronto' ? this.declaradas : null);
   pid = (): number | undefined => this.processo?.pid;
@@ -226,7 +238,14 @@ class Instancia implements InstanciaDeServidor {
     const lerVersao = this.definicao.usaVersaoDoTypeScript === true && raiz !== null ? this.dono.opcoes.versaoMaiorDoTypeScript : undefined;
     const typescriptDoProjeto = lerVersao && raiz !== null ? await lerVersao(raiz).catch(() => null) : null;
     if (geracao !== this.geracao) return;
-    const contexto = { arquivos: verificacao.arquivos, raizDoProjeto: raiz, typescriptDoProjeto };
+    // D-244: só em projeto confiável o Mimic procura os programas da pasta (o TypeScript instalado, o ambiente do Python).
+    const confiavel = this.dono.confiavel(this.projetoId);
+    const lerProgramas = confiavel && raiz !== null && this.definicao.mudaComConfianca === true ? this.dono.opcoes.programasDoProjeto : undefined;
+    const programas = lerProgramas && raiz !== null ? await lerProgramas(raiz).catch(() => null) : null;
+    if (geracao !== this.geracao) return;
+    // A confiança pode ter mudado durante as leituras: quem liga avisa e o servidor é reiniciado, mas o comando já sai certo.
+    const contexto: ContextoDoComando = { arquivos: verificacao.arquivos, raizDoProjeto: raiz, typescriptDoProjeto, confiavel: confiavel && this.dono.confiavel(this.projetoId), programas };
+    this.contexto = contexto;
     const { executavel, args, ambiente } = this.definicao.comando(contexto);
     const processo = iniciarProcesso(
       { executavel, args, pasta: verificacao.arquivos.pasta, ambiente: ambienteDoServidor((this.dono.opcoes.ambienteBase ?? (() => process.env))(), ambiente) },
@@ -364,7 +383,12 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
   // Servidor compartilhado que executasse código de pasta não teria de qual projeto pedir confiança: nunca inicia.
   const bloqueado = (definicao: DefinicaoDeServidor, projetoId: string | null): boolean => definicao.exigeConfianca && (projetoId === null || restrito(projetoId));
 
-  const dono = { opcoes, tempos, ouvintes: () => (encerrado ? undefined : ouvintes), verificar, bloqueado };
+  const confiavel = (projetoId: string | null): boolean => projetoId !== null && !restrito(projetoId);
+  /** Servidor que só existe com o item na pasta (Tailwind, ESLint) e o projeto não o tem (CA-15.6). */
+  const foraDoProjeto = (definicao: DefinicaoDeServidor, projetoId: string): boolean =>
+    definicao.soCom !== undefined && !(opcoes.pedemConfianca?.(projetoId) ?? []).includes(definicao.soCom);
+
+  const dono = { opcoes, tempos, ouvintes: () => (encerrado ? undefined : ouvintes), verificar, bloqueado, confiavel };
 
   const instanciaDe = (definicao: DefinicaoDeServidor, projetoId: string): Instancia => {
     const doProjeto = definicao.escopo === 'projeto' ? projetoId : null;
@@ -435,11 +459,11 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
     },
 
     instanciasPara(projetoId, linguagem) {
-      return opcoes.definicoes.filter((d) => d.linguagens.includes(linguagem)).map((d) => instanciaDe(d, projetoId));
+      return opcoes.definicoes.filter((d) => d.linguagens.includes(linguagem) && !foraDoProjeto(d, projetoId)).map((d) => instanciaDe(d, projetoId));
     },
 
     estadoPara(projetoId) {
-      return opcoes.definicoes.map((definicao) => {
+      return opcoes.definicoes.filter((definicao) => !foraDoProjeto(definicao, projetoId)).map((definicao) => {
         const chave = definicao.escopo === 'projeto' ? `${definicao.id}|${projetoId}` : definicao.id;
         const instancia = instancias.get(chave);
         if (instancia) return instancia.paraAInterface();
@@ -488,7 +512,16 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
 
     confiancaMudou(projetoId) {
       for (const instancia of instancias.values()) {
-        if (instancia.projetoId !== projetoId || !instancia.definicao.exigeConfianca) continue;
+        if (instancia.projetoId !== projetoId) continue;
+        if (!instancia.definicao.exigeConfianca) {
+          // D-244: o TypeScript e o Python trocam de linha de comando. Encerra à força (revogada, o que rodava era código da
+          // pasta) e volta com a nova se há documento; parado, o próximo início já monta a nova.
+          if (instancia.definicao.mudaComConfianca !== true || instancia.estado() === 'parado') continue;
+          void instancia.parar('parado', true).then(() => {
+            if ((ouvintes?.documentosDe(instancia) ?? 0) > 0) instancia.garantir();
+          });
+          continue;
+        }
         if (bloqueado(instancia.definicao, projetoId)) {
           // Revogada (R-15.8): encerra na hora, à força, sem esperar `shutdown` de quem executa código da pasta.
           if (!instancia.restrito()) void instancia.parar('indisponivel', true, 'modo-restrito');

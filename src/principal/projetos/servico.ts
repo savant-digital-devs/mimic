@@ -121,6 +121,8 @@ export class ServicoDeProjetos {
           painelAberto: p.interface.painelAberto,
           larguraDoPainel: p.interface.larguraDoPainel,
         },
+        // Só quando há o que dizer: ausente vale "não confiável" e "faixa não dispensada" (R-15.8).
+        ...this.camposDaConfianca(p),
       };
     });
     return { projetos, ativoId: this.dados.projetoAtivoId };
@@ -347,11 +349,62 @@ export class ServicoDeProjetos {
   }
 
   /**
-   * "Remover da lista" (R-01.11): nesta fatia é o mesmo que fechar (D-064: o registro fica fechado e guarda nome e cor). A
-   * confiança que R-01.7 manda esquecer ainda não existe (fatia 03 em diante).
+   * "Remover da lista" (R-01.11): fecha (D-064: o registro fica fechado e guarda nome e cor) e esquece a confiança e o
+   * "Manter restrito" (R-15.8, R-01.7): reaberta, a pasta começa restrita e a faixa volta.
    */
   removerDaLista(id: string): Promise<Resultado<void>> {
+    if (this.aberto(id)) this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: undefined, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }), false);
     return this.fechar(id);
+  }
+
+  // ——— Confiança na pasta (R-15.8, D-243) ———
+
+  /**
+   * A confiança gravada que ainda vale: a pasta está disponível agora e a chave canônica (caminho real) verificada é a mesma
+   * da concessão. Outra pasta (subpasta, pasta-mãe, "Localizar" para outro lugar, junção que passou a apontar para outra
+   * pasta) não herda nada. O administrador é decidido por quem liga o supervisor, não aqui.
+   */
+  private confiancaValida(projeto: ProjetoGravado): { desde: string } | null {
+    const confianca = projeto.pastas[0]?.confianca;
+    const vivo = this.vivos.get(projeto.id);
+    if (!confianca || !vivo || vivo.estado !== 'disponivel' || vivo.chave === null) return null;
+    return comparavel(vivo.chave) === comparavel(confianca.chave) ? { desde: confianca.desde } : null;
+  }
+
+  private camposDaConfianca(projeto: ProjetoGravado): Pick<ProjetoNaBarra, 'confiavelDesde' | 'manterRestrito'> {
+    const desde = this.confiancaValida(projeto)?.desde;
+    return { ...(desde === undefined ? {} : { confiavelDesde: desde }), ...(projeto.manterRestrito === true ? { manterRestrito: true } : {}) };
+  }
+
+  /** A pasta do projeto aberto é confiável (sem contar o administrador). */
+  confiavel(id: string): boolean {
+    const projeto = this.aberto(id);
+    return projeto !== undefined && this.confiancaValida(projeto) !== null;
+  }
+
+  /** "Confiar" do diálogo: grava a chave real de agora e a data. Projeto indisponível não recebe confiança. */
+  confiar(id: string, agora: Date = new Date()): Resultado<void> {
+    const vivo = this.vivos.get(id);
+    if (!this.aberto(id) || !vivo || vivo.estado !== 'disponivel' || vivo.chave === null) return falha('NAO_ENCONTRADO');
+    const chave = vivo.chave;
+    this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta, i) => (i === 0 ? { ...pasta, confianca: { chave, desde: agora.toISOString() } } : pasta)) }));
+    registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.confianca', dados: { estado: 'concedida' } });
+    return ok(undefined);
+  }
+
+  /** Revogar: apaga a confiança gravada. Quem ouve `aoMudar` encerra os servidores do projeto. */
+  revogarConfianca(id: string): Resultado<void> {
+    if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
+    this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }));
+    registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.confianca', dados: { estado: 'revogada' } });
+    return ok(undefined);
+  }
+
+  /** "Manter restrito" da faixa: lembrado no projeto (CA-D.5). */
+  manterRestrito(id: string): Resultado<void> {
+    if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
+    this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: true }));
+    return ok(undefined);
   }
 
   renomear(id: string, nome: string): Promise<Resultado<void>> {

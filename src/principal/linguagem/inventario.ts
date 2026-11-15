@@ -4,6 +4,8 @@
 //
 // Para registrar um servidor novo, veja `docs/produto/planos/12-inteligencia-contrato.md`.
 import { join } from 'node:path';
+import type { ItemDeConfianca } from '../../compartilhado/linguagem/contrato';
+import type { ProgramasDoProjeto } from '../arquivos/apoio-da-linguagem';
 import type { ArquivosDaLinguagem } from '../arquivos/servidores-de-linguagem';
 
 const MIB = 1_048_576;
@@ -14,6 +16,10 @@ export interface ContextoDoComando {
   raizDoProjeto: string | null;
   /** O número maior do TypeScript do projeto, só para servidor com `usaVersaoDoTypeScript` (D-241); `null` no resto. */
   typescriptDoProjeto: number | null;
+  /** A pasta do projeto é confiável (R-15.8) e o Mimic não roda como administrador; `false` no compartilhado. */
+  confiavel: boolean;
+  /** Os programas da pasta que a confiança libera (D-244), lidos só em projeto confiável; `null` no resto. */
+  programas: ProgramasDoProjeto | null;
 }
 
 export interface DefinicaoDeServidor {
@@ -27,8 +33,15 @@ export interface DefinicaoDeServidor {
   linguagens: readonly string[];
   /** `compartilhado`: um processo para todos os projetos (não depende de projeto). `projeto`: um por projeto aberto. */
   escopo: 'compartilhado' | 'projeto';
-  /** Só inicia em pasta confiável (R-15.8). Nenhum servidor desta fatia exige: a confiança chega na fatia 16. */
+  /** Só inicia em pasta confiável (R-15.8): executa código da pasta (ESLint, Tailwind). */
   exigeConfianca: boolean;
+  /**
+   * A linha de comando muda com a confiança (D-244: o TypeScript do projeto, o ambiente do Python): ao conceder ou revogar, o
+   * servidor encerra à força e volta com a linha de comando nova se há documento dele.
+   */
+  mudaComConfianca?: boolean;
+  /** Só existe no projeto que tem o item (Tailwind pela dependência, ESLint pela configuração; CA-15.6). */
+  soCom?: ItemDeConfianca;
   /** Caracteres que abrem a lista de sugestões (o cliente os recebe antes de o servidor iniciar). */
   gatilhosDeSugestao: readonly string[];
   /** Teto de memória da árvore de processos (R-15.5): o pico medido vezes 1,5 (D-094, item 9). */
@@ -54,7 +67,7 @@ export interface DefinicaoDeServidor {
    * Resposta a `workspace/configuration` (R-15.8): lista fechada do Mimic, por seção. O Mimic nunca lê configuração de
    * servidor de arquivo da pasta (`.vscode` e semelhantes). Seção que não está na lista responde `null`.
    */
-  configuracao(secao: string | undefined): unknown;
+  configuracao(secao: string | undefined, contexto: ContextoDoComando | null): unknown;
 }
 
 /**
@@ -113,7 +126,18 @@ const tsserverRestrito = (arquivos: ArquivosDaLinguagem): string => join(arquivo
  * de JavaScript, e a aquisição de tipos fica desligada pela configuração (`disableAutomaticTypeAcquisition`) e sem `npm` no
  * PATH limpo. Qualquer outra versão, ou sem a pasta `ts7`, usa o 6. O teto é o do 6 até a medição do 7 (D-241).
  */
-const usaTs7 = ({ arquivos, typescriptDoProjeto }: ContextoDoComando): boolean => typescriptDoProjeto === 7 && arquivos.terceiros.ts7 !== undefined;
+const usaTs7 = ({ arquivos, typescriptDoProjeto, programas }: ContextoDoComando): boolean =>
+  typescriptDoProjeto === 7 && (arquivos.terceiros.ts7 !== undefined || (programas?.tsc7 ?? null) !== null);
+
+/**
+ * Com confiança (R-15.8, R-15.9, D-244), o TypeScript do próprio projeto, quando instalado em `node_modules` e na faixa (6 ou
+ * 7): o 6 pelo `tsserver.js` original dele, que carrega as extensões do `tsconfig`; o 7 pelo `tsc.exe` do pacote da
+ * plataforma. Sem confiança, ou sem o instalado, o do Mimic. A aquisição de tipos continua desligada (sem `npm`, sem rede).
+ */
+const tsserverDoProjeto = ({ confiavel, programas, typescriptDoProjeto }: ContextoDoComando): string | null =>
+  confiavel && typescriptDoProjeto === 6 ? (programas?.tsserver ?? null) : null;
+const tsc7 = (contexto: ContextoDoComando): string =>
+  (contexto.confiavel ? contexto.programas?.tsc7 : null) ?? join(contexto.arquivos.terceiros.ts7 ?? '', 'typescript', 'lib', 'tsc.exe');
 
 /** Seções de configuração do TypeScript que levam `disableAutomaticTypeAcquisition` (o 7 lê de lá; o 6 ignora a chave). */
 const SECOES_DO_TYPESCRIPT = new Set(['typescript', 'javascript', 'js/ts']);
@@ -126,26 +150,28 @@ const TS: DefinicaoDeServidor = {
   escopo: 'projeto',
   terceiro: 'ts',
   usaVersaoDoTypeScript: true,
-  // O TypeScript que roda é sempre o do Mimic: nada da pasta é executado. O do projeto (fatia 16) é outra definição.
+  // Sem confiança o TypeScript que roda é sempre o do Mimic: nada da pasta é executado. Com ela, o do projeto (D-244).
   exigeConfianca: false,
+  mudaComConfianca: true,
   gatilhosDeSugestao: ['.', '"', "'", '/', '@', '<'],
   tetoDeMemoriaBytes: 2_930 * MIB,
   comando: (contexto) =>
     usaTs7(contexto)
-      ? { executavel: join(contexto.arquivos.terceiros.ts7 ?? '', 'typescript', 'lib', 'tsc.exe'), args: ['--lsp', '--stdio'] }
+      ? { executavel: tsc7(contexto), args: ['--lsp', '--stdio'] }
       : { executavel: contexto.arquivos.node, args: [join(contexto.arquivos.terceiros.ts ?? '', 'servidor', 'lib', 'cli.mjs'), '--stdio'] },
   opcoesDeInicio: (contexto) => (usaTs7(contexto) ? undefined : opcoesDoTs6(contexto)),
   configuracao: (secao) => (secao !== undefined && SECOES_DO_TYPESCRIPT.has(secao) ? { disableAutomaticTypeAcquisition: true } : null),
 };
 
-function opcoesDoTs6({ arquivos }: ContextoDoComando): unknown {
+function opcoesDoTs6(contexto: ContextoDoComando): unknown {
+  const { arquivos } = contexto;
   return {
     hostInfo: 'Mimic',
     disableAutomaticTypingAcquisition: true,
     maxTsServerMemory: 3_072,
     locale: 'en',
     plugins: [],
-    tsserver: { path: tsserverRestrito(arquivos), logVerbosity: 'off', trace: 'off', useSyntaxServer: 'never' },
+    tsserver: { path: tsserverDoProjeto(contexto) ?? tsserverRestrito(arquivos), logVerbosity: 'off', trace: 'off', useSyntaxServer: 'never' },
     // D-235: renomear troca o nome em todos os arquivos (R-15.2), sem criar apelido na importação (`soma as somar`) e sem
     // renomear o caminho de importação (seria renomear arquivo, que R-15.12 não aceita).
     preferences: { providePrefixAndSuffixTextForRename: false, allowRenameOfImportPath: false },
@@ -209,7 +235,13 @@ const ANALISE_DO_PYTHON = { diagnosticMode: 'openFilesOnly', typeCheckingMode: '
  *   do próprio servidor, que herdam as mesmas permissões.
  * - configuração pela lista fechada abaixo, sem caminho de interpretador.
  * Teto provisório até a medição (D-240).
+ *
+ * Com confiança (R-15.8, D-244) e um ambiente na raiz (`.venv` ou `venv`, com `Scripts\python.exe`): o processo ganha
+ * `--allow-child-process` e a configuração `python.pythonPath` aponta para esse interpretador, que o `basedpyright` executa
+ * para achar os pacotes do ambiente. Nenhum outro interpretador é procurado (o PATH limpo não tem `python`).
  */
+const pythonLiberado = ({ confiavel, programas }: ContextoDoComando): string | null => (confiavel ? (programas?.python ?? null) : null);
+
 const PYTHON: DefinicaoDeServidor = {
   id: 'python',
   nome: 'Python',
@@ -218,29 +250,91 @@ const PYTHON: DefinicaoDeServidor = {
   escopo: 'projeto',
   terceiro: 'python',
   exigeConfianca: false,
+  mudaComConfianca: true,
   gatilhosDeSugestao: ['.', '"', "'", '['],
   tetoDeMemoriaBytes: 1_536 * MIB,
-  comando: ({ arquivos, raizDoProjeto }) => ({
-    executavel: arquivos.node,
-    args: [
-      '--permission',
-      `--allow-fs-read=${arquivos.pasta}\\*`,
-      ...(raizDoProjeto === null ? [] : [`--allow-fs-read=${raizDoProjeto}`, `--allow-fs-read=${raizDoProjeto}\\*`]),
-      '--allow-worker',
-      join(arquivos.terceiros.python ?? '', 'servidor', 'langserver.index.js'),
-      '--stdio',
-    ],
-  }),
-  configuracao: (secao) => {
+  comando: (contexto) => {
+    const { arquivos, raizDoProjeto } = contexto;
+    return {
+      executavel: arquivos.node,
+      args: [
+        '--permission',
+        `--allow-fs-read=${arquivos.pasta}\\*`,
+        ...(raizDoProjeto === null ? [] : [`--allow-fs-read=${raizDoProjeto}`, `--allow-fs-read=${raizDoProjeto}\\*`]),
+        '--allow-worker',
+        ...(pythonLiberado(contexto) === null ? [] : ['--allow-child-process']),
+        join(arquivos.terceiros.python ?? '', 'servidor', 'langserver.index.js'),
+        '--stdio',
+      ],
+    };
+  },
+  configuracao: (secao, contexto) => {
     if (secao === 'basedpyright') return { analysis: ANALISE_DO_PYTHON };
     if (secao === 'basedpyright.analysis') return ANALISE_DO_PYTHON;
-    if (secao === 'python') return {};
+    if (secao === 'python') {
+      const python = contexto === null ? null : pythonLiberado(contexto);
+      return python === null ? {} : { pythonPath: python };
+    }
     return null;
   },
 };
 
 /**
- * PowerShell fica só com realce enquanto R-15.8 assim mandar (D-242): o PowerShellEditorServices roda no `pwsh` da máquina,
- * que executa os perfis e os módulos que o usuário tiver, e a matriz de canários (fatia 16) ainda não mostrou que pode mais.
+ * ESLint (R-15.3, R-15.8, D-085 item 5, D-245): o servidor próprio mínimo do Mimic (`src/servidores/eslint`), um processo por
+ * projeto, só em pasta confiável e só em projeto com configuração do ESLint na raiz. Ele carrega o `eslint` instalado no
+ * próprio projeto (resolvido a partir da raiz) e publica os problemas de cada documento aberto, com a regra como código e a
+ * origem `eslint`. Executa a configuração e as extensões do projeto, por isso exige confiança; sem o modelo de permissões do
+ * Node (as extensões leem e carregam módulos de qualquer lugar do projeto). O servidor não abre conexão nenhuma; o que a
+ * configuração do projeto fizer é o risco aceito da confiança (D-089 item 12). Teto provisório, o do Python, até a medição.
  */
-export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS, YAML, PYTHON];
+const ESLINT: DefinicaoDeServidor = {
+  id: 'eslint',
+  nome: 'ESLint',
+  origem: 'eslint',
+  linguagens: ['javascript', 'javascriptreact', 'typescript', 'typescriptreact'],
+  escopo: 'projeto',
+  exigeConfianca: true,
+  soCom: 'eslint',
+  gatilhosDeSugestao: [],
+  tetoDeMemoriaBytes: 1_536 * MIB,
+  comando: ({ arquivos }) => ({ executavel: arquivos.node, args: ['--max-old-space-size=1024', arquivos.servidores.eslint ?? '', '--stdio'] }),
+  configuracao: () => null,
+};
+
+/**
+ * Configuração do Tailwind pela lista fechada do Mimic (R-15.8): os padrões do servidor, sem Emmet, com a validação ligada.
+ * Nada vem de `.vscode`.
+ */
+const CONFIGURACAO_DO_TAILWIND = { emmetCompletions: false, validate: true, hovers: true, suggestions: true, codeActions: true, showPixelEquivalents: true, rootFontSize: 16 };
+
+/**
+ * Tailwind CSS (R-15.3, R-15.8, CA-15.6, D-246): o `@tailwindcss/language-server` 0.16.0 (MIT, um arquivo feito pelo esbuild,
+ * mais o ajudante do `oxide` e o vigia de arquivos nativo do Windows), um processo por projeto, só em pasta confiável e só em
+ * projeto com `tailwindcss` no `package.json`. Ele carrega o Tailwind e a configuração do próprio projeto (código da pasta),
+ * por isso exige confiança. Sem rede própria. Teto provisório até a medição.
+ */
+const TAILWIND: DefinicaoDeServidor = {
+  id: 'tailwind',
+  nome: 'Tailwind CSS',
+  origem: 'tailwindcss',
+  linguagens: ['html', 'css', 'scss', 'less', 'javascript', 'javascriptreact', 'typescript', 'typescriptreact'],
+  escopo: 'projeto',
+  terceiro: 'tailwind',
+  exigeConfianca: true,
+  soCom: 'tailwind',
+  gatilhosDeSugestao: ['"', "'", '`', ' ', '.', '(', '[', ']', '!', '/', '-', ':'],
+  tetoDeMemoriaBytes: 1_024 * MIB,
+  comando: ({ arquivos }) => ({ executavel: arquivos.node, args: [join(arquivos.terceiros.tailwind ?? '', 'servidor', 'bin', 'tailwindcss-language-server'), '--stdio'] }),
+  configuracao: (secao) => {
+    if (secao === 'tailwindCSS') return CONFIGURACAO_DO_TAILWIND;
+    if (secao === 'editor') return { tabSize: 2 };
+    return null;
+  },
+};
+
+/**
+ * PowerShell fica só com realce (D-242, D-247): o PowerShellEditorServices roda no `pwsh` da máquina, que executa os perfis e
+ * os módulos que o usuário tiver, e as decisões não dizem onde guardar o pacote baixado; a matriz de canários ainda não mostrou
+ * que pode mais.
+ */
+export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS, YAML, PYTHON, ESLINT, TAILWIND];

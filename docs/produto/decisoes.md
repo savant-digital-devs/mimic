@@ -2200,3 +2200,49 @@ Decidido por: sessão, no C14 parte E (R-15.8, CA-15.6)
 Decisão: nenhum servidor de PowerShell entra: R-15.8 manda só realce em modo restrito até a matriz de canários mostrar que pode mais, e todo projeto é restrito até a fatia 16. O PowerShellEditorServices roda no `pwsh` da máquina, que carrega perfis e módulos do usuário, e exige o pacote baixado no preparo com endereço e hash (D-085 item 5). Ficam para a fatia 16 ou depois: o download e o inventário dele, a definição com `exigeConfianca`, o motivo "indisponível: PowerShell 7 não encontrado" em `MOTIVOS_DE_INDISPONIVEL`, a telemetria e a verificação de atualização desligadas (R-15.9) e a linha na matriz de canários.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-243 — Confiança na pasta: guardada pela chave real nos dados do Mimic, faixa, diálogo e revogar
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F (fatia 16; R-15.8, R-07.3, R-01.11, RG-5, CA-15.7, CA-D.5, D-085, D-089 item 1, D-223)
+Decisão: (1) A confiança fica em `projetos.json`, na pasta do projeto: `confianca { chave, desde }`, com a chave canônica (caminho real) da verificação no momento de "Confiar". Vale só se a pasta está disponível e a chave verificada agora é a mesma: subpasta, pasta-mãe, "Localizar" para outro lugar ou junção que passou a apontar para outra pasta começam restritas. Campo opcional com `.catch`: ausente ou inválido é "não confiável", sem subir o formato (continua 4). O projeto ganha `manterRestrito` (a faixa não volta). "Remover da lista" apaga os dois; "Fechar" guarda. (2) Canais novos `projetos.confiar`, `projetos.revogarConfianca` e `projetos.manterRestrito` (só o id), cada um depois de um gesto na interface; a visão ganha `confiavelDesde` e `manterRestrito`, opcionais. (3) No principal, `confiavel` do supervisor é a confiança gravada válida e `false` enquanto a detecção do administrador não termina e sempre que ela diz sim; a cada `projetos.mudou` (e quando a detecção termina) a mudança vai ao intermediário (`confiancaMudou`), que encerra à força os servidores que executam código da pasta, reabre os documentos nos que valem agora e emite `linguagem.estadoMudou`. (4) O estado da linguagem ganha `pedemConfianca` (ESLint pela configuração na raiz ou `eslintConfig`, Tailwind pela dependência, TypeScript 6 ou 7 instalado em `node_modules`, `.venv` ou `venv` com `Scripts\python.exe`), detectado só lendo, quando o projeto fica disponível e a cada ativação. (5) Interface: a faixa entre a barra de título e o corpo, só em projeto restrito, disponível, com algum item, sem "Manter restrito" e fora do administrador; o diálogo com o caminho e o texto da spec, foco em "Não confiar" e teclas dos primeiros 500 ms engolidas; na barra, "Modo restrito" vira botão com "Confiar nesta pasta" (desabilitado com o motivo para administrador ou pasta indisponível) e, confiável, "Pasta confiável" com "Revogar confiança"; nas configurações, o interruptor com o texto de R-15.8 e "Confiável desde <data>" (formato de R-16.12), que ao ligar abre o diálogo e ao desligar revoga.
+Alternativas descartadas: lista separada de pastas confiáveis em outro arquivo → mais um arquivo e mais uma migração para o mesmo dado que já tem a chave real; confiança pelo caminho de exibição → seguiria uma junção trocada.
+Limite: a detecção é assíncrona; documento aberto antes dela entra no Tailwind e no ESLint quando ela termina (`reavaliar`).
+Custo de reverter: baixo.
+Status: vigente; os textos que a spec não fixa (D-248) e o lugar da faixa a confirmar pelo Eduardo
+
+## D-244 — O que a confiança libera no TypeScript e no Python
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F (R-15.8, R-15.9, D-091 item 3, D-226, D-240, D-241)
+Decisão: a definição ganha `mudaComConfianca` (TypeScript e Python): conceder ou revogar encerra o servidor à força e ele volta com a linha de comando nova se há documento. Só em projeto confiável o supervisor lê `programasDoProjeto` (caminho real confinado, nada executado para saber). TypeScript: com o 6 instalado em `node_modules`, `tsserver.path` é o `node_modules\typescript\lib\tsserver.js` do projeto (o tsserver original, que carrega as extensões do `tsconfig`); com o 7, o `tsc.exe` de `node_modules\@typescript\typescript-win32-x64\lib\`; sem eles, ou 5 e anteriores, o do Mimic. A aquisição de tipos continua desligada (sem `npm`, sem rede própria). Python: com `.venv` ou `venv` na raiz, o processo ganha `--allow-child-process` e `python.pythonPath` aponta para o interpretador desse ambiente; nenhum outro é procurado. A definição recebe o contexto em `configuracao(secao, contexto)`.
+Limite: a versão do projeto não aparece no estado do servidor (CA-D.15 pede); o `tsc.exe` do projeto não passa pela conferência de hash (é código da pasta confiável).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-245 — ESLint por servidor próprio mínimo que carrega o `eslint` do projeto
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F (R-15.3, R-15.8, CA-15.6, CA-15.14, D-085 item 5)
+Decisão: `src/servidores/eslint/index.ts` → `linguagem/eslint.cjs` (em `SERVIDORES_PROPRIOS`; embute só `vscode-languageserver` e `vscode-languageserver-textdocument`, já em `EMBUTIDOS`). Resolve `eslint` a partir da raiz do projeto (`createRequire`), usa `loadESLint` quando existe (escolhe a configuração plana ou a antiga, como a linha de comando), `isPathIgnored` e `lintText` com o texto da aba, sem `fix` e sem cache; publica a regra como código e a origem `eslint`, 300 ms depois da última alteração. Definição `eslint`: um processo por projeto, `exigeConfianca`, `soCom: 'eslint'` (só existe no projeto com a configuração), sem `--permission` (as extensões leem e carregam módulos do projeto), `--max-old-space-size=1024`, teto provisório de 1.536 MiB. Nenhum pacote novo.
+Custo de reverter: baixo.
+Status: vigente; o teto a confirmar pela medição
+
+## D-246 — Tailwind pelo `@tailwindcss/language-server` 0.16.0
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F (R-15.3, R-15.8, CA-15.6, CA-15.14)
+Decisão: o pacote já estava nas dependências de produção (MIT, sem script de instalação). Servidor de terceiros `tailwind` (`linguagem/tailwind/servidor/`): `bin/tailwindcss-language-server` (um arquivo do esbuild, com as licenças embutidas em `ThirdPartyNotices.txt`), `bin/oxide-helper.js` (criado por `fork`) e só o vigia nativo do Windows x64 (`watcher-KA56QUOV.node`, o que o arquivo associa a `win32-x64`), mais `package.json` e `LICENSE`. Definição `tailwind`: HTML, CSS, SCSS, LESS, JavaScript e TypeScript (com JSX), um processo por projeto, `exigeConfianca`, `soCom: 'tailwind'` (dependência `tailwindcss` no `package.json` da raiz), sem `--permission` (carrega o Tailwind e a configuração do projeto, vigia a pasta e cria processo), configuração `tailwindCSS` por lista fechada (sem Emmet) e `editor` com tabulação 2. Teto provisório de 1 GiB.
+Limite: o binário nativo e o `fork` nunca rodaram (CA-15.23 com Smart App Control); a configuração aceita pelo servidor não foi conferida contra o código dele.
+Custo de reverter: baixo.
+Status: vigente; o teto a confirmar pela medição
+
+## D-247 — PowerShell continua só com realce na fatia 16
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F (R-15.8, CA-15.6, D-085 item 5, D-242)
+Decisão: nada foi baixado. A D-085 diz "PowerShellEditorServices baixado no preparo, com endereço fixo e hash", mas nenhuma decisão fixa a versão, o endereço, a licença conferida nem onde o pacote fica (no repositório, em `node_modules`, na pasta de dados ou só no build); sem isso a regra do dono manda não baixar e registrar. Continua só realce em todo projeto, sem definição, sem o motivo "PowerShell 7 não encontrado" e sem linha na matriz. As cláusulas de PowerShell de CA-15.6 seguem abertas.
+Custo de reverter: baixo.
+Status: vigente; onde guardar o pacote, a versão e se ele vale o `pwsh` com perfis do usuário voltam ao Eduardo
+
+## D-248 — Textos da fatia 16 que a spec não fixa
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte F
+Decisão: título do diálogo "Confiar nesta pasta?", botão "Confiar"; na barra, "Pasta confiável" com "Revogar confiança" e o menu "Confiança na pasta"; os nomes dos itens da faixa "ESLint", "Tailwind", "TypeScript do projeto" e "ambiente do Python", juntos por vírgula e "e"; "Iniciado como administrador: todo projeto fica em modo restrito"; "A pasta precisa estar disponível". Todos em `textos.ts`.
+Custo de reverter: baixo.
+Status: vigente; a confirmar pelo Eduardo

@@ -1,0 +1,47 @@
+/*
+ * Confiança na pasta (R-15.8, D-243): a faixa do modo restrito segue a faixa da observação (D-153): fundo --faixa-aviso,
+ * texto --texto e a exclamação de alerta; fica entre a barra de título e o corpo, sem cobrir nada. O diálogo usa o texto
+ * corrido do diálogo e o caminho em --esmaecido. Só tokens.
+ */
+.confianca__faixa {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  color: var(--texto);
+  background: var(--faixa-aviso);
+}
+.confianca__marca {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding-top: var(--espaco-1);
+  display: grid;
+  place-items: center;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+.confianca__texto {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.confianca__caminho {
+  margin: 0 0 var(--espaco-3);
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}
+.confianca__aviso {
+  margin: 0 0 var(--espaco-4);
+}
+.confianca__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}

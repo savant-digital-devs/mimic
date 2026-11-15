@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { definirCanal, definirEvento } from './definir';
 import {
   ESTADOS_DO_SERVIDOR,
+  ITENS_DE_CONFIANCA,
   LIMITE_DA_MENSAGEM,
   MOTIVOS_DE_INDISPONIVEL,
   type EstadoDaLinguagem,
@@ -32,6 +33,7 @@ export const EsquemaEstadoDaLinguagem = z.strictObject({
   projetoId: identificador,
   servidores: z.array(EsquemaServidor).max(32),
   restrito: z.boolean(),
+  pedemConfianca: z.array(z.enum(ITENS_DE_CONFIANCA)).max(ITENS_DE_CONFIANCA.length).optional(),
 }) satisfies z.ZodType<EstadoDaLinguagem>;
 
 export const EsquemaMensagemDeLinguagem = z.strictObject({ projetoId: identificador, mensagem }) satisfies z.ZodType<MensagemDeLinguagem>;
