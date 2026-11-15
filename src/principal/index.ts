@@ -31,7 +31,7 @@ import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { aplicarCorDaBarraDeTitulo } from './janela/barra-de-titulo';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
 import { instalarFechamento, type Fechamento } from './janela/fechamento';
-import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
+import { declararEsquemas, registrarProtocoloApp, registrarProtocoloDoProjeto } from './janela/protocolo-app';
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
@@ -54,7 +54,7 @@ if (!instanciaDona) {
   // Identificador próprio do aplicativo: a barra de tarefas agrupa as janelas e usa o ícone do Mimic, não o do Electron.
   app.setAppUserModelId(ID_DO_APLICATIVO);
 
-  declararEsquemaApp();
+  declararEsquemas();
   instalarBloqueios();
 }
 
@@ -223,6 +223,9 @@ if (instanciaDona) void app.whenReady().then(async () => {
     (erro: unknown) => registrarErro('projetos', 'projetos.partida_falhou', erro),
   );
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
+  // Imagens do preview de Markdown (R-11.5, D-051): arquivo do projeto por outro esquema e outra origem, só de projeto
+  // aberto e disponível, confinado à pasta dele, de tipo fechado e até 5 MiB.
+  registrarProtocoloDoProjeto({ servico });
   const janela = criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
   // O ouvinte entra logo depois de criar a janela, antes de a carga poder terminar. A partida resolve mesmo quando falha (o
   // erro já foi para o log): o gerente só olha a visão que existir. A carga que falha também libera a observação; a janela

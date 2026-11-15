@@ -103,12 +103,13 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
     mkdirSync(resolve('saida', 'relatorios'), { recursive: true });
     appendFileSync(ARQUIVO_PROCESSOS, `${JSON.stringify({ pid: app.process().pid, pastaDados })}\n`);
 
-    // Só o esquema da própria interface passa. Não há endereço interno do DevTools nem do Playwright que
-    // seja indispensável: os testes não abrem o DevTools e o Playwright fala com o Electron por outro canal.
+    // Só os esquemas do próprio Mimic passam: o da interface e o das imagens do projeto no preview de Markdown (D-198), que
+    // o principal serve do disco, sem rede. Não há endereço interno do DevTools nem do Playwright que seja indispensável: os
+    // testes não abrem o DevTools e o Playwright fala com o Electron por outro canal.
     await app.evaluate(
       ({ session }, { prefixo }) => {
         session.defaultSession.webRequest.onBeforeRequest((detalhes, responder) => {
-          if (detalhes.url.startsWith('app://')) {
+          if (detalhes.url.startsWith('app://') || detalhes.url.startsWith('mimic-projeto://')) {
             responder({});
           } else {
             console.log(`${prefixo}${detalhes.url}`);

@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { protocol, session } from 'electron';
+import { ESQUEMA_DAS_IMAGENS } from '../../compartilhado/imagens-do-projeto';
 import { ESQUEMA, resolverCaminhoDoBundle } from './caminho-bundle';
+import { cabecalhosDaImagem, criarRespostaDeImagens, type DependenciasDasImagens, type RespostaDeImagem } from './imagens-do-projeto';
 
 const MARCADOR_NONCE = '__MIMIC_NONCE__';
 
@@ -28,7 +30,9 @@ export function politicaDeConteudo(nonce: string): string {
     "default-src 'none'",
     "script-src 'self'",
     `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data:",
+    // `mimic-projeto:` é só para as imagens do preview de Markdown (R-11.5, D-051): arquivo do projeto chega por esse esquema,
+    // de outra origem, e só como imagem. Nenhuma outra diretiva o aceita.
+    `img-src 'self' data: ${ESQUEMA_DAS_IMAGENS}:`,
     "font-src 'self'",
     "connect-src 'none'",
     "object-src 'none'",
@@ -38,10 +42,16 @@ export function politicaDeConteudo(nonce: string): string {
   ].join('; ');
 }
 
-/** Declara o esquema app:// como padrão e seguro. Tem de rodar antes do evento `ready`. */
-export function declararEsquemaApp(): void {
+/**
+ * Declara os dois esquemas do Mimic, de uma vez (o Electron só aceita uma declaração, antes do evento `ready`): `app://`, da
+ * interface, padrão e seguro; e `mimic-projeto://`, das imagens do projeto no preview de Markdown (D-051: outro esquema e
+ * outra origem), padrão e seguro para a página segura poder mostrá-lo, e sem mais nada: a página não o alcança por `fetch`,
+ * ele não entra em CORS e não registra service worker.
+ */
+export function declararEsquemas(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+    { scheme: ESQUEMA_DAS_IMAGENS, privileges: { standard: true, secure: true } },
   ]);
 }
 
@@ -87,5 +97,19 @@ export function registrarProtocoloApp(raiz: string): void {
     } catch {
       return naoEncontrado(nonce);
     }
+  });
+}
+
+/**
+ * Serve as imagens do preview de Markdown em `mimic-projeto://imagem/<projeto>/<pasta>/<relativo>` (R-11.5, D-051). Quem
+ * decide o que pode sair é `criarRespostaDeImagens` (projeto aberto, confinamento, tipo fechado, 5 MiB); aqui só o registro.
+ */
+export function registrarProtocoloDoProjeto(dependencias: DependenciasDasImagens): void {
+  const responder = criarRespostaDeImagens(dependencias);
+  protocol.handle(ESQUEMA_DAS_IMAGENS, async (pedido) => {
+    const resposta = await responder(pedido.method, pedido.url).catch((): RespostaDeImagem => ({ status: 404 }));
+    if (resposta.status !== 200) return new Response(null, { status: resposta.status, headers: cabecalhosDaImagem('text/plain; charset=utf-8') });
+    // Cópia num `ArrayBuffer` próprio: o corpo da resposta não divide memória com o que foi lido.
+    return new Response(new Uint8Array(resposta.bytes).buffer, { status: 200, headers: cabecalhosDaImagem(resposta.tipo) });
   });
 }
