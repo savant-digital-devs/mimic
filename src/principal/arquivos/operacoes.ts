@@ -33,10 +33,10 @@ const ORCAMENTO_DOS_LINKS_MS = 1000;
 /** Folga entre o fim dos links e o prazo da listagem inteira, para o resto da resposta caber nele. */
 const MARGEM_DA_LISTAGEM_MS = 200;
 
-const foraDoProjeto = <T>() => falha<T>('FORA_DO_PROJETO', 'O caminho resolve para fora da pasta do projeto.');
+export const foraDoProjeto = <T>() => falha<T>('FORA_DO_PROJETO', 'O caminho resolve para fora da pasta do projeto.');
 
 /** Caminho real do que existe em `caminho`, ou o motivo de não existir. */
-async function resolverReal(caminho: string): Promise<{ real: string } | { erro: unknown }> {
+export async function resolverReal(caminho: string): Promise<{ real: string } | { erro: unknown }> {
   try {
     return { real: await caminhoRealNativo(caminho) };
   } catch (erro) {
@@ -52,7 +52,7 @@ async function resolverReal(caminho: string): Promise<{ real: string } | { erro:
  * diverge. Em ambos os casos recusa. A janela restante (trocar e voltar entre as duas leituras) exigiria um
  * invasor com escrita na pasta do projeto, fora do modelo de ameaça.
  */
-async function confirmarDentro(identificador: FileHandle, caminho: string, raiz: string): Promise<Resultado<string>> {
+export async function confirmarDentro(identificador: FileHandle, caminho: string, raiz: string): Promise<Resultado<string>> {
   const aberto = await identificador.stat({ bigint: true });
   const resolvido = await resolverReal(caminho);
   if ('erro' in resolvido) return foraDoProjeto();
@@ -74,7 +74,7 @@ async function pastaDentro(pasta: string, raiz: string): Promise<Resultado<strin
  * A raiz precisa ser caminho absoluto (unidade ou UNC); texto vazio, relativo ou `C:` virariam o diretório de trabalho.
  * É resolvida pelo sistema como o alvo, para os dois lados compararem a caixa gravada em disco, sem dobrar caixa.
  */
-async function resolverRaiz(raizReal: string): Promise<Resultado<string>> {
+export async function resolverRaiz(raizReal: string): Promise<Resultado<string>> {
   if (typeof raizReal !== 'string' || !/^(?:[a-zA-Z]:[\\/]|\\\\[^\\/?.])/.test(raizReal)) {
     return falha('ENTRADA_INVALIDA', 'A raiz do projeto precisa ser um caminho absoluto.');
   }
