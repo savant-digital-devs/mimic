@@ -79,7 +79,8 @@ describe('troca de visão e foco (R-06.13)', () => {
     expect(aoAlternarEditorETerminal('terminal', null)).toEqual({ visao: 'editor', lado: 'editor' });
     expect(aoAlternarEditorETerminal('dividir', 'editor')).toEqual({ visao: 'dividir', lado: 'terminal' });
     expect(aoAlternarEditorETerminal('dividir', 'terminal')).toEqual({ visao: 'dividir', lado: 'editor' });
-    // Em Dividir com o foco fora dos dois lados, vai ao editor.
+    // Com o foco fora dos dois lados (na árvore, por exemplo), vai ao editor em qualquer visão (CA-D.1).
     expect(aoAlternarEditorETerminal('dividir', null)).toEqual({ visao: 'dividir', lado: 'editor' });
+    expect(aoAlternarEditorETerminal('editor', null)).toEqual({ visao: 'editor', lado: 'editor' });
   });
 });

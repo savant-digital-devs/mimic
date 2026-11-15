@@ -64,7 +64,13 @@ function Conteudo({ lista, ofertas, nomes }: { lista: readonly ResumoDaCopia[]; 
     setOcupadas((antes) => new Set(antes).add(chave));
     void ofertas.recuperar(oferta).then((resultado) => {
       setOcupadas((antes) => new Set([...antes].filter((c) => c !== chave)));
-      if (!resultado.ok) loja.avisarErro(falhaAoRecuperar(nomeDoRelativo(oferta.relativo), motivoDoCodigo(resultado.codigo)));
+      if (!resultado.ok) {
+        loja.avisarErro(falhaAoRecuperar(nomeDoRelativo(oferta.relativo), motivoDoCodigo(resultado.codigo)));
+        return;
+      }
+      // CA-D.1: a aba recuperada aparece. Com o projeto dela na visão Terminal, a visão muda para Editor (R-06.13).
+      const projeto = loja.obter().projetos.projetos.find((p) => p.id === oferta.projetoId);
+      if (projeto?.interface.visao === 'terminal') void loja.mudarInterface(projeto.id, { visao: 'editor' });
     });
   };
 
