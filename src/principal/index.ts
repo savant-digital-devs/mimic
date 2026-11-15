@@ -6,6 +6,8 @@ import { chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
+import { criarGerenteDeGit } from './git/gerente-de-git';
+import { criarLeitorDeGit } from './git/leitor';
 import type { AvisoDoArmazem } from './dados/armazem';
 import { AvisosDosDados } from './dados/avisos-dos-dados';
 import { ehAdministrador } from './projetos/administrador';
@@ -123,7 +125,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // Observação de disco da árvore (D-144, D-145, D-153): uma assinatura por projeto disponível e local, sem `.git` nem o
   // temporário de gravação (D-154). Só começa depois da partida dos projetos e da primeira carga da interface (RG-3).
   const gerente = criarGerenteDeObservacao({ servico, observador: observadorDoArtefato(), tipoDeUnidade, filtro: (relativo) => !caminhoEscondido(relativo) });
-  encerrarObservacao = () => gerente.encerrar();
+  // Branch na barra de status (F-10, D-051, D-052): lê o git de cada projeto disponível sem executar nada do repositório e
+  // observa a pasta do git resolvida. Começa junto com a observação da árvore e encerra com ela, dentro do mesmo limite.
+  const observador = observadorDoArtefato();
+  const gerenteDeGit = criarGerenteDeGit({ servico, leitor: criarLeitorDeGit(), observador, tipoDeUnidade });
+  encerrarObservacao = () => Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
 
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
@@ -142,6 +148,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       },
     },
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
+    git: { servico, gerente: gerenteDeGit },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -175,7 +182,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
     janela.once('closed', () => resolver(false));
   });
   void Promise.all([projetosIniciados, primeiraCarga]).then(([, carregou]) => {
-    if (carregou && !janela.isDestroyed()) gerente.iniciar();
+    if (carregou && !janela.isDestroyed()) {
+      gerente.iniciar();
+      gerenteDeGit.iniciar();
+    }
   });
   // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
   // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.

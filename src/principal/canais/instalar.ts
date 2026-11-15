@@ -4,6 +4,7 @@ import type { Supervisor } from '../terminais/supervisor';
 import { instalarIpcDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
 import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvore';
+import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
@@ -17,6 +18,8 @@ export interface DependenciasDoPrincipal {
   projetos: DependenciasDosCanaisDeProjetos;
   /** Árvore completa: listagem, observação, copiar caminho e Explorer por item (plano 04, tarefa 5). */
   arvore: DependenciasDosCanaisDaArvore;
+  /** Branch na barra de status: o estado git de cada projeto aberto (F-10; fatia 04). */
+  git: DependenciasDosCanaisDoGit;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -28,6 +31,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDeTerminais(registro, dependencias.supervisor);
   instalarIpcDeProjetos(registro, dependencias.projetos);
   instalarIpcDaArvore(registro, dependencias.arvore);
+  instalarIpcDoGit(registro, dependencias.git);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, { supervisor: dependencias.supervisor, contagemDeBarradas: dependencias.contagemDeBarradas, projetos: dependencias.projetosDeTeste, controleDoSistema: dependencias.controleDoSistema });
   }

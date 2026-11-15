@@ -102,6 +102,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
 
+### `git.estado`
+
+- API: `window.mimic.git.estado(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `{ estado: { tipo: "branch", nome: texto (1 a 1024 caracteres), aEnviar: inteiro (0 a 9999999), aPuxar: inteiro (0 a 9999999) } | { tipo: "so-local", nome: texto (1 a 1024 caracteres) } | { tipo: "remoto-apagado", nome: texto (1 a 1024 caracteres) } | { tipo: "head-destacado", hash: texto (7 a 64 caracteres) } | { tipo: "sem-commits", nome: texto (1 a 1024 caracteres) } | { tipo: "rebase", nome: texto (1 a 1024 caracteres) } | { tipo: "merge", nome: texto (1 a 1024 caracteres) } | { tipo: "sem-git" } | { tipo: "git-nao-encontrado" } | { tipo: "indisponivel", motivo: "tempo-esgotado" | "dono-duvidoso" | "corrompido" | "inesperado" } | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
 ### `projetos.abrir`
 
 - API: `window.mimic.projetos.abrir(entrada)`
@@ -259,6 +270,11 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - Dados: `{ id: texto (1 a 128 caracteres), nivel: "erro" | "aviso", texto: texto (até 65534 caracteres) }`
 - Entrega: `window.mimic.aoEvento.avisos.novo(ouvinte)`
+
+### `git.mudou`
+
+- Dados: `{ projetoId: texto (1 a 128 caracteres), estado: { tipo: "branch", nome: texto (1 a 1024 caracteres), aEnviar: inteiro (0 a 9999999), aPuxar: inteiro (0 a 9999999) } | { tipo: "so-local", nome: texto (1 a 1024 caracteres) } | { tipo: "remoto-apagado", nome: texto (1 a 1024 caracteres) } | { tipo: "head-destacado", hash: texto (7 a 64 caracteres) } | { tipo: "sem-commits", nome: texto (1 a 1024 caracteres) } | { tipo: "rebase", nome: texto (1 a 1024 caracteres) } | { tipo: "merge", nome: texto (1 a 1024 caracteres) } | { tipo: "sem-git" } | { tipo: "git-nao-encontrado" } | { tipo: "indisponivel", motivo: "tempo-esgotado" | "dono-duvidoso" | "corrompido" | "inesperado" } | nulo }`
+- Entrega: `window.mimic.aoEvento.git.mudou(ouvinte)`
 
 ### `projetos.mudou`
 
