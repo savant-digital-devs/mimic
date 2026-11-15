@@ -147,6 +147,11 @@ export interface OpcoesDoEstado {
   linguagem: IdDeLinguagem;
   indentacao: Indentacao;
   somenteLeitura: boolean;
+  /**
+   * A inteligência de linguagem da aba (F-15, `interface/linguagem/gerente-de-linguagem.ts`): a ligação com o cliente do
+   * projeto, sugestões, informação ao passar o mouse e problemas. Ausente na aba sem servidor e na somente leitura (R-15.11).
+   */
+  inteligencia?: Extension;
 }
 
 /** O estado inicial de uma aba de texto. As quebras do `texto` já são `\n` (D-171): não há `lineSeparator`. */
@@ -172,6 +177,8 @@ export function criarEstadoDeTexto(opcoes: OpcoesDoEstado): EditorState {
       linguagem(opcoes.linguagem),
       syntaxHighlighting(realce),
       extensaoDeLocalizar,
+      // Antes das teclas do editor: com a lista de sugestões aberta, Enter, Tab e Esc são dela (R-15.17).
+      opcoes.inteligencia ?? [],
       keymap.of([...closeBracketsKeymap, { key: 'Tab', run: inserirIndentacao(opcoes.indentacao), shift: indentLess }, ...historyKeymap, ...teclasPadrao]),
       tema,
       // O conteúdo é o alvo do foco da região "editor" (F6, troca de visão, abrir arquivo): `data-foco` e `tabindex`.

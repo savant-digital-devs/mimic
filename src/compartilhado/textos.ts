@@ -607,3 +607,37 @@ export const tamanhoDoAnexo = (bytes: number): string => {
 export const arquivoELinha = (arquivo: string, linha: number | null): string => (linha === null ? arquivo : `${arquivo}:${linha}`);
 export const ITEM_FEITO = 'feito';
 export const ITEM_PENDENTE = 'pendente';
+
+// Inteligência de linguagem (F-15; C14 parte A, fatia 13: CSS, HTML e JSON). Da spec: a contagem "N erros, M avisos" e o "—"
+// (R-15.2, R-15.6), os nomes dos estados (R-15.6) e o aviso de memória (R-15.5); "Reiniciar" é `REINICIAR`. O resto é
+// provisório, decidido na sessão (D-220), a confirmar pelo Eduardo.
+export const contagemDeProblemas = (erros: number, avisos: number): string =>
+  `${erros === 1 ? '1 erro' : `${NUMERO_PT_BR.format(erros)} erros`}, ${avisos === 1 ? '1 aviso' : `${NUMERO_PT_BR.format(avisos)} avisos`}`;
+/** R-15.6: a contagem com servidor do arquivo fora de "pronto". */
+export const CONTAGEM_INDISPONIVEL = '—';
+/** Nome falado da contagem que mostra "—" (a confirmar pelo Eduardo). */
+export const CONTAGEM_INDISPONIVEL_FALADA = 'Contagem de problemas indisponível: a inteligência não está pronta';
+/** R-15.6: os estados de um servidor; "pronto" e "parado" não aparecem na barra, só na lista (a confirmar pelo Eduardo). */
+export const NOMES_DOS_ESTADOS_DO_SERVIDOR = {
+  parado: 'parado',
+  iniciando: 'iniciando',
+  pronto: 'pronto',
+  reiniciando: 'reiniciando',
+  erro: 'erro',
+  'parado-por-memoria': 'parado por memória',
+  indisponivel: 'indisponível',
+} as const;
+/** R-15.6: o motivo de "indisponível" (lista fechada; a confirmar pelo Eduardo). */
+export const NOMES_DOS_MOTIVOS_DE_INDISPONIVEL = {
+  ausente: 'arquivos do servidor não encontrados',
+  integridade: 'arquivos do servidor alterados',
+} as const;
+export const estadoComMotivo = (estado: string, motivo: string | null): string => (motivo === null ? estado : `${estado}: ${motivo}`);
+/** R-15.5. */
+export const servidorReiniciadoPorMemoria = (linguagem: string): string => `O servidor de ${linguagem} foi reiniciado por uso de memória`;
+/** R-15.6: a lista de servidores do arquivo, aberta pelo estado na barra de status (a confirmar pelo Eduardo). */
+export const SERVIDORES_DO_ARQUIVO = 'Servidores de linguagem do arquivo';
+export const reiniciarServidor = (servidor: string, estado: string): string => `${REINICIAR} ${servidor} (${estado})`;
+/** Nome falado do estado na barra de status e o anúncio da mudança para erro (R-15.6; a confirmar pelo Eduardo). */
+export const estadoDaInteligencia = (linguagem: string, estado: string): string => `Inteligência de ${linguagem}: ${estado}`;
+export const servidorEmErro = (servidor: string): string => `O servidor de ${servidor} parou com erro`;

@@ -6,6 +6,7 @@ import { caminhoRealNativo, chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { localizarArquivo } from './arquivos/arquivo-de-texto';
+import { pastaDaLinguagem, verificarArquivosDaLinguagem } from './arquivos/servidores-de-linguagem';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
@@ -20,6 +21,9 @@ import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
 import { criarLeitorDeGit } from './git/leitor';
 import { criarIndiceDeArquivos } from './indice/indice-de-arquivos';
+import { criarIntermediario, type Intermediario } from './linguagem/intermediario';
+import { SERVIDORES } from './linguagem/inventario';
+import { criarSupervisorDeServidores } from './linguagem/supervisor';
 import type { AvisoDoArmazem } from './dados/armazem';
 import { AvisosDosDados } from './dados/avisos-dos-dados';
 import { ehAdministrador } from './projetos/administrador';
@@ -200,11 +204,26 @@ if (instanciaDona) void app.whenReady().then(async () => {
       return janela !== null && !janela.isDestroyed() && janela.isVisible() && !janela.isMinimized();
     },
   });
+  // Inteligência de linguagem (F-15, D-085): os servidores que acompanham o Mimic rodam no `node.exe` embutido, como filhos
+  // do principal, e só iniciam quando o primeiro arquivo da linguagem é aberto. Aqui o supervisor só é criado; o
+  // intermediário nasce com os canais (precisa dos emissores dos eventos). Todo projeto é restrito nesta fatia (R-15.8):
+  // nada da pasta é executado.
+  const servidoresDeLinguagem = criarSupervisorDeServidores({
+    definicoes: SERVIDORES,
+    verificar: () => verificarArquivosDaLinguagem(pastaDaLinguagem(__dirname)),
+    raizDoProjeto: (projetoId) => {
+      const projeto = servico.visao().projetos.find((p) => p.id === projetoId);
+      return projeto ? servico.raizDe(projeto.id, projeto.pastaId) : null;
+    },
+    versao: app.getVersion(),
+  });
+  let intermediario: Intermediario | null = null;
   encerrarObservacao = () => {
     vigia.encerrar();
     indice.encerrar();
     gerenteDeContexto.encerrar();
-    return Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
+    // Os servidores de linguagem encerram com o Mimic, dentro do mesmo limite: `shutdown`, `exit` e, em 3 s, à força (R-15.7).
+    return Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar(), servidoresDeLinguagem.encerrar()]).then(() => undefined);
   };
 
   instalarCanais(criarRegistroDoPrincipal(), {
@@ -243,6 +262,19 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     indice: { indice },
     contexto: { servico, gerente: gerenteDeContexto, cofre, clickup, sistema },
+    linguagem: {
+      servico,
+      criar: (saidas) => {
+        const novo = criarIntermediario({
+          supervisor: servidoresDeLinguagem,
+          projetoAberto: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
+          raizDe: (projetoId, pastaId) => servico.raizDe(projetoId, pastaId),
+          ...saidas,
+        });
+        intermediario = novo;
+        return novo;
+      },
+    },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -307,6 +339,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
     interfaceNoAr = false;
     instalado.cancelar();
     for (const projeto of servico.visao().projetos) editor.esquecerProjeto(projeto.id);
+    // O cliente de linguagem da interface antiga não existe mais: os documentos dele saem dos servidores.
+    intermediario?.interfaceSaiu();
   };
   janela.webContents.on('did-start-navigation', (detalhes) => {
     if (detalhes.isMainFrame && !detalhes.isSameDocument) interfaceSaiu();

@@ -804,6 +804,70 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // C14 parte A (F-15): inteligência de linguagem. Só os casos da matriz (D-158: os critérios CA-15.x ficam para a bateria
+    // do fim). A interface manda o id do projeto e a mensagem do protocolo; o endereço é `mimic-doc://`, nunca caminho.
+    describe('linguagem', () => {
+      const mensagem = (corpo: object): string => JSON.stringify({ jsonrpc: '2.0', ...corpo });
+      const iniciar = () => chamar('linguagem', 'enviar', { projetoId, mensagem: mensagem({ id: 1, method: 'initialize', params: { capabilities: {} } }) });
+
+      it('linguagem.enviar: sucesso', async () => {
+        expect(await iniciar()).toEqual({ ok: true, valor: null });
+        expect(await chamar('linguagem', 'enviar', { projetoId, mensagem: mensagem({ method: 'initialized', params: {} }) })).toEqual({ ok: true, valor: null });
+      });
+      it('linguagem.enviar: entrada-invalida', async () => {
+        falhou(await chamar('linguagem', 'enviar', { projetoId, mensagem: '{ não é json' }), 'ENTRADA_INVALIDA');
+        // Método fora da lista fechada (R-15.15).
+        falhou(await chamar('linguagem', 'enviar', { projetoId, mensagem: mensagem({ id: 2, method: 'workspace/executeCommand', params: {} }) }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.enviar: campo-desconhecido', async () => {
+        falhou(await chamar('linguagem', 'enviar', { projetoId, mensagem: mensagem({ method: 'initialized' }), caminho: join(base, 'fora') }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.enviar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('linguagem', 'enviar', (id) => ({ projetoId: id, mensagem: mensagem({ id: 1, method: 'initialize', params: {} }) }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('linguagem.enviar: fora-do-projeto', async () => {
+        await iniciar();
+        const abrir = (uri: string) => mensagem({ method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'css', version: 0, text: 'a {}' } } });
+        const outro = await chamar('linguagem', 'enviar', { projetoId, mensagem: abrir('mimic-doc://outro-projeto/pasta/a.css') });
+        falhou(outro, 'FORA_DO_PROJETO');
+        semVazamento(outro);
+        // Caminho absoluto não é endereço do canal: nunca chega a virar `file://`.
+        falhou(await chamar('linguagem', 'enviar', { projetoId, mensagem: abrir(`file:///${join(base, 'fora.css').replaceAll('\\', '/')}`) }), 'ENTRADA_INVALIDA');
+      });
+
+      it('linguagem.estado: sucesso', async () => {
+        const resposta = await chamar('linguagem', 'estado', { projetoId });
+        expect(resposta).toMatchObject({ ok: true, valor: { projetoId, restrito: true, servidores: [expect.objectContaining({ id: 'web' })] } });
+        semVazamento(resposta);
+      });
+      it('linguagem.estado: entrada-invalida', async () => {
+        falhou(await chamar('linguagem', 'estado', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.estado: campo-desconhecido', async () => {
+        falhou(await chamar('linguagem', 'estado', { projetoId, servidor: 'web' }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.estado: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('linguagem', 'estado', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('linguagem.reiniciar: sucesso', async () => {
+        expect(await chamar('linguagem', 'reiniciar', { projetoId, servidor: 'web' })).toEqual({ ok: true, valor: null });
+      });
+      it('linguagem.reiniciar: entrada-invalida', async () => {
+        falhou(await chamar('linguagem', 'reiniciar', { projetoId, servidor: '' }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.reiniciar: campo-desconhecido', async () => {
+        // A linha de comando é do inventário: a interface não manda executável nem argumento.
+        falhou(await chamar('linguagem', 'reiniciar', { projetoId, servidor: 'web', executavel: 'node.exe' }), 'ENTRADA_INVALIDA');
+      });
+      it('linguagem.reiniciar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('linguagem', 'reiniciar', (id) => ({ projetoId: id, servidor: 'web' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('linguagem.reiniciar: recurso-inexistente', async () => {
+        falhou(await chamar('linguagem', 'reiniciar', { projetoId, servidor: 'servidor-que-nao-existe' }), 'NAO_ENCONTRADO');
+      });
+    });
+
     describe('clickup', () => {
       const CANARIO = 'pk_1234567_CANARIODOTOKENCANARIODOTOKEN0001';
       it('clickup.estado: sucesso', async () => {

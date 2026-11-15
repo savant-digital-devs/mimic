@@ -37,8 +37,11 @@ export interface PortaDoEditor {
   fechar(e: Arquivo): Promise<Resultado<null>>;
 }
 
-/** Quem monta o `EditorState` de uma aba de texto (`extensoes.ts`); injetado para o armazém não depender do DOM. */
-export type FabricaDeEstado = (opcoes: { texto: string; nome: string; linguagem: IdDeLinguagem; indentacao: Indentacao; somenteLeitura: boolean }) => EditorState;
+/**
+ * Quem monta o `EditorState` de uma aba de texto (`extensoes.ts`); injetado para o armazém não depender do DOM. `arquivo` é
+ * a identidade do arquivo da aba: a inteligência de linguagem (F-15) monta com ela o endereço do documento.
+ */
+export type FabricaDeEstado = (opcoes: { texto: string; nome: string; linguagem: IdDeLinguagem; indentacao: Indentacao; somenteLeitura: boolean; arquivo: Arquivo }) => EditorState;
 
 /**
  * Quem monta a transação que troca o texto da aba pelo do disco (`extensoes.ts`): um passo próprio do histórico de desfazer,
@@ -53,6 +56,8 @@ export interface VistaDoEditor {
   recarregar(transacao: TransactionSpec): void;
   /** O estado da aba foi trocado por inteiro (passou a somente leitura, por exemplo). */
   trocarEstado(estado: EditorState): void;
+  /** Uma transação que não é da pessoa na aba da tela (os problemas vindos do servidor de linguagem, por exemplo). */
+  despachar(transacao: TransactionSpec): void;
 }
 
 export interface AbaDoEditor {
@@ -134,6 +139,13 @@ export interface EstadoDoEditor {
   receberEstado(abaId: string, estado: EditorState): void;
   /** O editor que está na tela (ou `null` quando sai dela). */
   ligarVista(vista: VistaDoEditor | null): void;
+  /** A aba que está na tela agora, se há uma. */
+  abaNaTela(): string | null;
+  /**
+   * Aplica no estado da aba uma transação que não muda o texto (efeitos, como os problemas da F-15): pelo editor, se a aba
+   * está na tela, senão direto no estado guardado. `montar` recebe o estado atual da aba.
+   */
+  transacionar(abaId: string, montar: (estado: EditorState) => TransactionSpec): void;
   /** A rolagem da aba ao sair da tela (o que `EditorView.scrollSnapshot()` devolve) e a primeira linha visível, para voltar a ela. */
   guardarRolagem(abaId: string, rolagem: unknown, linhaNoTopo?: number): void;
   rolagemDe(abaId: string): unknown;
@@ -288,9 +300,9 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
   });
 
   /** Cria o estado de uma aba de texto a partir do que o principal leu, e devolve o que muda no retrato dela. */
-  const montarTexto = (abaId: string, nome: string, aberto: TextoAberto): Partial<AbaDoEditor> => {
+  const montarTexto = (abaId: string, nome: string, aberto: TextoAberto, arquivo: Arquivo): Partial<AbaDoEditor> => {
     const indentacao = detectarIndentacao(aberto.texto.split('\n', 2_001));
-    const estado = fabrica({ texto: aberto.texto, nome, linguagem: linguagemDoArquivo(nome), indentacao, somenteLeitura: aberto.somenteLeitura !== null });
+    const estado = fabrica({ texto: aberto.texto, nome, linguagem: linguagemDoArquivo(nome), indentacao, somenteLeitura: aberto.somenteLeitura !== null, arquivo });
     estados.set(abaId, estado);
     salvos.set(abaId, estado.doc);
     bases.set(abaId, aberto.versao);
@@ -407,7 +419,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     if (!estado || agora.tipo !== 'texto' || (agora.somenteLeitura !== null) !== (somenteLeitura !== null)) {
       antesDaRecarga.delete(abaId);
       rolagens.delete(abaId);
-      const parcial = montarTexto(abaId, agora.nome, aberto);
+      const parcial = montarTexto(abaId, agora.nome, aberto, { projetoId: agora.projetoId, pastaId: agora.pastaId, relativo: agora.relativo });
       trocarAba(abaId, { ...EM_DIA, ...parcial });
       const novo = estados.get(abaId);
       if (vista?.abaId === abaId && novo) vista.trocarEstado(novo);
@@ -480,7 +492,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       const id = `aba-${++contador}`;
       const nome = nomeDoRelativo(aberto.relativo);
       let aba = novaAba(id, projeto, aberto.relativo, aberto.chave, nome);
-      if (aberto.tipo === 'texto') aba = { ...aba, ...montarTexto(id, nome, aberto) };
+      if (aberto.tipo === 'texto') aba = { ...aba, ...montarTexto(id, nome, aberto, { projetoId: projeto.id, pastaId: projeto.pastaId, relativo: aberto.relativo }) };
       trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: id });
       return { tipo: 'aba', abaId: id };
     },
@@ -558,6 +570,17 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       vista = nova;
     },
 
+    abaNaTela: () => vista?.abaId ?? null,
+
+    transacionar(abaId, montar) {
+      const estado = estados.get(abaId);
+      if (!estado) return;
+      // Na tela, pelo editor: o estado volta ao armazém por `receberEstado`, como toda transação.
+      if (vista?.abaId === abaId) return vista.despachar(montar(estado));
+      estados.set(abaId, estado.update(montar(estado)).state);
+      avisar(ouvintesDoTexto);
+    },
+
     guardarRolagem(abaId, rolagem, linhaNoTopo) {
       if (!estados.has(abaId)) return;
       rolagens.set(abaId, rolagem);
@@ -622,7 +645,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       const id = `aba-${++contador}`;
       const nome = nomeDoRelativo(copia.relativo);
       const indentacao = detectarIndentacao(copia.texto.split('\n', 2_001));
-      const estado = fabrica({ texto: copia.texto, nome, linguagem: linguagemDoArquivo(nome), indentacao, somenteLeitura: false });
+      const estado = fabrica({ texto: copia.texto, nome, linguagem: linguagemDoArquivo(nome), indentacao, somenteLeitura: false, arquivo: { projetoId: projeto.id, pastaId: projeto.pastaId, relativo: copia.relativo } });
       estados.set(id, estado);
       // O texto do disco não é conhecido: a aba conta como não salva pelo `recuperada`, não pela comparação.
       salvos.set(id, estado.toText(''));

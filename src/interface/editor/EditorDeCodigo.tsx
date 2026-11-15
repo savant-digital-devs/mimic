@@ -60,6 +60,7 @@ export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
         levarAoTopo(view, topo);
       },
       trocarEstado: (estado) => view.setState(estado),
+      despachar: (transacao) => view.dispatch(transacao),
     });
 
   useLayoutEffect(() => {

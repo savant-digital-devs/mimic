@@ -2,8 +2,9 @@
 // pelo nome) e o armazém único da página, com a fábrica de estado do CodeMirror. O aviso de arquivo que mudou no disco
 // (`editor.mudouNoDisco`, R-03.8 e R-03.9) entra aqui, uma vez, e vai ao armazém.
 import type { ApiMimic } from '../../compartilhado/canais';
-import { criarEstadoDoEditor, type EstadoDoEditor, type PortaDoEditor } from './estado-do-editor';
+import { criarEstadoDoEditor, type EstadoDoEditor, type FabricaDeEstado, type PortaDoEditor } from './estado-do-editor';
 import { configuracoesDoMimic } from '../estado/configuracoes';
+import { gerenteDeLinguagem } from '../linguagem/fonte-da-linguagem';
 import { criarEstadoDeTexto, montarRecarga } from './extensoes';
 import { criarSalvamentoAutomatico, type SalvamentoAutomatico } from './salvamento-automatico';
 
@@ -21,8 +22,11 @@ let unico: EstadoDoEditor | null = null;
 /** O armazém do editor da página: um só, criado na primeira chamada. */
 export function estadoDoEditor(): EstadoDoEditor {
   if (unico === null) {
-    const armazem = criarEstadoDoEditor(portaDoPrincipal(window.mimic), criarEstadoDeTexto, montarRecarga);
+    // Cada aba de texto ganha, na fábrica, a ligação com a inteligência de linguagem do projeto (F-15), quando há servidor.
+    const fabrica: FabricaDeEstado = (opcoes) => criarEstadoDeTexto({ ...opcoes, inteligencia: gerenteDeLinguagem().extensao(opcoes) });
+    const armazem = criarEstadoDoEditor(portaDoPrincipal(window.mimic), fabrica, montarRecarga);
     window.mimic.aoEvento.editor.mudouNoDisco((mudanca) => armazem.mudouNoDisco(mudanca));
+    gerenteDeLinguagem().ligar(armazem);
     unico = armazem;
   }
   return unico;

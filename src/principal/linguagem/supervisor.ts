@@ -1,0 +1,441 @@
+// Supervisor dos servidores de linguagem, no processo principal (R-15.4 a R-15.7, D-085 item 6). Só ele inicia e encerra
+// servidor: sob demanda (no primeiro documento da linguagem), com a conferência de integridade antes, o `initialize` com
+// prazo de 10 s, o reinício automático depois de queda (até 3 vezes, esperando 1, 5 e 15 s; a contagem zera depois de 10
+// minutos sem queda), o teto de memória da árvore de processos (uma vez reinicia, na segunda para), a ociosidade (10 minutos
+// sem documento) e o projeto inativo (30 minutos). Nada disso segura a edição: tudo aqui é assíncrono e fora do caminho da
+// tecla. O que cada servidor diz não vai para o log; o log leva só o id do servidor e o estado.
+import {
+  PRAZO_DE_INICIO_MS,
+  type EstadoDoServidor,
+  type MotivoDeIndisponivel,
+  type ServidorDeLinguagem,
+} from '../../compartilhado/linguagem/contrato';
+import type { VerificacaoDaLinguagem } from '../arquivos/servidores-de-linguagem';
+import { registrar } from '../log/log';
+import { ambienteDoServidor } from './ambiente';
+import { caminhoParaEndereco } from './enderecos';
+import type { DefinicaoDeServidor } from './inventario';
+import { medirMemoriaDasArvores, type MedidorDeMemoria } from './memoria';
+import { BORDAS_DE_VERDADE, FalhaDoPedido, iniciarProcesso, type BordasDoProcesso, type ProcessoDeServidor } from './processo';
+
+/** Os tempos de R-15.4 e R-15.5. A configuração de teste os reduz (D-092); o uso diário usa estes. */
+export interface TemposDoSupervisor {
+  /** Espera antes de cada reinício automático; o tamanho da lista é o número de reinícios. */
+  esperasDeReinicioMs: readonly number[];
+  /** Sem queda por este tempo, a contagem de quedas zera. */
+  janelaDeQuedasMs: number;
+  /** Sem documento aberto por este tempo, o servidor encerra. */
+  ociosoMs: number;
+  /** Projeto que não é o ativo por este tempo tem os servidores dele encerrados até voltar. */
+  projetoInativoMs: number;
+  /** De quanto em quanto tempo a memória das árvores é medida. */
+  intervaloDaMemoriaMs: number;
+}
+
+export const TEMPOS_PADRAO: TemposDoSupervisor = {
+  esperasDeReinicioMs: [1_000, 5_000, 15_000],
+  janelaDeQuedasMs: 10 * 60_000,
+  ociosoMs: 10 * 60_000,
+  projetoInativoMs: 30 * 60_000,
+  intervaloDaMemoriaMs: 60_000,
+};
+
+/** O que o cliente do Mimic declara aos servidores: o que o editor sabe desenhar e o que o intermediário responde. */
+const CAPACIDADES_DO_CLIENTE = {
+  general: { markdown: { parser: 'marked' }, positionEncodings: ['utf-16'] },
+  textDocument: {
+    synchronization: { dynamicRegistration: false, didSave: false, willSave: false },
+    completion: {
+      completionItem: { snippetSupport: true, documentationFormat: ['markdown', 'plaintext'], insertReplaceSupport: false },
+      completionList: { itemDefaults: ['commitCharacters', 'editRange', 'insertTextFormat'] },
+      contextSupport: true,
+    },
+    hover: { contentFormat: ['markdown', 'plaintext'] },
+    signatureHelp: {
+      contextSupport: true,
+      signatureInformation: { documentationFormat: ['markdown', 'plaintext'], parameterInformation: { labelOffsetSupport: true }, activeParameterSupport: true },
+    },
+    publishDiagnostics: { versionSupport: true, relatedInformation: false },
+  },
+  // `configuration`: respondida pela lista fechada do inventário. Edição pedida pelo servidor e pastas de trabalho: não.
+  workspace: { configuration: true, applyEdit: false, workspaceFolders: false },
+  window: { workDoneProgress: false, showDocument: { support: false } },
+};
+
+export interface InstanciaDeServidor {
+  /** O id do servidor, mais o projeto quando o escopo é `projeto`. */
+  readonly chave: string;
+  readonly definicao: DefinicaoDeServidor;
+  readonly projetoId: string | null;
+  estado(): EstadoDoServidor;
+  /** As capacidades que o servidor declarou no `initialize`; `null` fora de `pronto`. */
+  capacidades(): Readonly<Record<string, unknown>> | null;
+  /** Inicia o servidor se ele está parado. Quem está em erro, parado por memória ou indisponível só volta por `reiniciar`. */
+  garantir(): void;
+  /** Pedido ao servidor; fora de `pronto` rejeita com `FalhaDoPedido('encerrado')`. */
+  pedir(metodo: string, params: unknown, opcoes: { prazoMs: number; sinal?: AbortSignal }): Promise<unknown>;
+  /** Aviso ao servidor; fora de `pronto` não faz nada. */
+  avisar(metodo: string, params: unknown): void;
+}
+
+export interface OuvintesDoSupervisor {
+  /** O servidor acabou de ficar `pronto` (primeira vez ou depois de reiniciar): é a hora de reabrir os documentos nele (R-15.5). */
+  aoPronto(instancia: InstanciaDeServidor): void;
+  aoMudarEstado(instancia: InstanciaDeServidor): void;
+  aoAviso(instancia: InstanciaDeServidor, metodo: string, params: unknown): void;
+  /** Pedido do servidor ao editor: quem responde é o intermediário, nunca a interface. */
+  aoPedido(instancia: InstanciaDeServidor, metodo: string, params: unknown): unknown;
+  /** Quantos documentos estão abertos na instância (decide a ociosidade). */
+  documentosDe(instancia: InstanciaDeServidor): number;
+}
+
+export interface OpcoesDoSupervisor {
+  definicoes: readonly DefinicaoDeServidor[];
+  /** Confere os arquivos dos servidores contra o inventário; chamada uma vez por sessão que dá certo. */
+  verificar(): Promise<VerificacaoDaLinguagem>;
+  /** Pasta real do projeto aberto e disponível; `null` se não há. */
+  raizDoProjeto(projetoId: string): string | null;
+  versao: string;
+  tempos?: Partial<TemposDoSupervisor>;
+  bordas?: BordasDoProcesso;
+  medirMemoria?: MedidorDeMemoria;
+  ambienteBase?: () => NodeJS.ProcessEnv;
+}
+
+export interface SupervisorDeServidores {
+  /** O inventário com que o supervisor foi criado. */
+  readonly definicoes: readonly DefinicaoDeServidor[];
+  /** Liga quem recebe os eventos (o intermediário). Antes disso nenhum servidor inicia. */
+  ligar(ouvintes: OuvintesDoSupervisor): void;
+  /** As instâncias que atendem a linguagem no projeto (criadas paradas na primeira vez). */
+  instanciasPara(projetoId: string, linguagem: string): InstanciaDeServidor[];
+  /** O estado de cada servidor do inventário para o projeto, na ordem do inventário. */
+  estadoPara(projetoId: string): ServidorDeLinguagem[];
+  /** "Reiniciar" (R-15.5); `false` se o servidor não existe. */
+  reiniciar(projetoId: string, servidorId: string): boolean;
+  /** O número de documentos de uma instância mudou: reavalia a ociosidade. */
+  documentosMudaram(instancia: InstanciaDeServidor): void;
+  /** O projeto ativo mudou (ou não há nenhum): conta a inatividade dos servidores de projeto. */
+  projetoAtivo(projetoId: string | null): void;
+  /** O projeto saiu da barra: os servidores dele encerram. */
+  projetoFechou(projetoId: string): void;
+  /** Encerra tudo (saída do Mimic). Resolve quando nenhum servidor está de pé. */
+  encerrar(): Promise<void>;
+}
+
+class Instancia implements InstanciaDeServidor {
+  readonly chave: string;
+  private atual: EstadoDoServidor = 'parado';
+  private motivo: MotivoDeIndisponivel | null = null;
+  private processo: ProcessoDeServidor | undefined;
+  private declaradas: Record<string, unknown> | null = null;
+  /** Instantes das quedas dentro da janela. */
+  private quedas: number[] = [];
+  private reiniciadoPorMemoria = false;
+  private reinicio: NodeJS.Timeout | undefined;
+  /** Cresce a cada início e a cada parada: o que é de uma geração antiga é ignorado. */
+  private geracao = 0;
+  ocioso: NodeJS.Timeout | undefined;
+  inativo: NodeJS.Timeout | undefined;
+  /** Parado porque o projeto ficou inativo: volta sozinho quando o projeto voltar a ser o ativo. */
+  suspenso = false;
+
+  constructor(
+    readonly definicao: DefinicaoDeServidor,
+    readonly projetoId: string | null,
+    private readonly dono: {
+      opcoes: OpcoesDoSupervisor;
+      tempos: TemposDoSupervisor;
+      ouvintes(): OuvintesDoSupervisor | undefined;
+      verificar(): Promise<VerificacaoDaLinguagem>;
+    },
+  ) {
+    this.chave = projetoId === null ? definicao.id : `${definicao.id}|${projetoId}`;
+  }
+
+  estado = (): EstadoDoServidor => this.atual;
+  capacidades = (): Readonly<Record<string, unknown>> | null => (this.atual === 'pronto' ? this.declaradas : null);
+  pid = (): number | undefined => this.processo?.pid;
+
+  paraAInterface(): ServidorDeLinguagem {
+    const { id, nome, linguagens } = this.definicao;
+    return { id, nome, linguagens: [...linguagens], estado: this.atual, motivo: this.motivo, reiniciadoPorMemoria: this.reiniciadoPorMemoria };
+  }
+
+  private mudar(estado: EstadoDoServidor, motivo: MotivoDeIndisponivel | null = null): void {
+    if (this.atual === estado && this.motivo === motivo) return;
+    this.atual = estado;
+    this.motivo = motivo;
+    registrar({ nivel: estado === 'erro' || estado === 'indisponivel' || estado === 'parado-por-memoria' ? 'erro' : 'info', origem: 'linguagem', codigo: 'linguagem.estado', dados: { operacao: this.definicao.id, estado: motivo ? `${estado} ${motivo}` : estado } });
+    this.dono.ouvintes()?.aoMudarEstado(this);
+  }
+
+  garantir(): void {
+    this.suspenso = false;
+    if (this.atual === 'parado') void this.iniciar('iniciando');
+  }
+
+  private async iniciar(como: 'iniciando' | 'reiniciando'): Promise<void> {
+    const ouvintes = this.dono.ouvintes();
+    if (!ouvintes) return;
+    const geracao = ++this.geracao;
+    this.mudar(como);
+    const verificacao = await this.dono.verificar();
+    if (geracao !== this.geracao) return;
+    if (!verificacao.ok) return this.mudar('indisponivel', verificacao.motivo);
+    const raiz = this.projetoId === null ? null : this.dono.opcoes.raizDoProjeto(this.projetoId);
+    // Servidor de projeto sem a pasta disponível (o projeto fechou ou a unidade caiu no meio): fica parado até precisar de novo.
+    if (this.definicao.escopo === 'projeto' && raiz === null) return this.mudar('parado');
+    const { executavel, args, ambiente } = this.definicao.comando({ arquivos: verificacao.arquivos, raizDoProjeto: raiz });
+    const processo = iniciarProcesso(
+      { executavel, args, pasta: verificacao.arquivos.pasta, ambiente: ambienteDoServidor((this.dono.opcoes.ambienteBase ?? (() => process.env))(), ambiente) },
+      {
+        aoAviso: (metodo, params) => {
+          if (this.processo === processo) ouvintes.aoAviso(this, metodo, params);
+        },
+        aoPedido: (metodo, params) => ouvintes.aoPedido(this, metodo, params),
+        aoSair: () => this.saiu(processo),
+      },
+      this.dono.opcoes.bordas ?? BORDAS_DE_VERDADE,
+    );
+    this.processo = processo;
+    try {
+      const resposta = (await processo.pedir(
+        'initialize',
+        {
+          // O servidor acompanha o PID do principal e sai sozinho se ele morrer (CA-15.17).
+          processId: process.pid,
+          clientInfo: { name: 'Mimic', version: this.dono.opcoes.versao },
+          rootUri: raiz === null ? null : caminhoParaEndereco(raiz),
+          workspaceFolders: null,
+          capabilities: CAPACIDADES_DO_CLIENTE,
+          initializationOptions: this.definicao.opcoesDeInicio,
+        },
+        { prazoMs: PRAZO_DE_INICIO_MS },
+      )) as { capabilities?: unknown } | null;
+      if (this.processo !== processo || geracao !== this.geracao) return;
+      const capacidades = resposta?.capabilities;
+      this.declaradas = capacidades !== null && typeof capacidades === 'object' ? (capacidades as Record<string, unknown>) : {};
+      processo.avisar('initialized', {});
+      this.mudar('pronto');
+      ouvintes.aoPronto(this);
+    } catch {
+      // Não respondeu em 10 s ou respondeu erro: conta como queda (a saída do processo cuida do reinício).
+      if (this.processo === processo) processo.matar();
+    }
+  }
+
+  /** O processo saiu. Se era o atual e ninguém pediu, é queda: reinicia com espera crescente ou fica em erro (R-15.5). */
+  private saiu(processo: ProcessoDeServidor): void {
+    if (this.processo !== processo) return;
+    this.processo = undefined;
+    this.declaradas = null;
+    const agora = Date.now();
+    const { janelaDeQuedasMs, esperasDeReinicioMs } = this.dono.tempos;
+    const ultima = this.quedas[this.quedas.length - 1];
+    if (ultima !== undefined && agora - ultima > janelaDeQuedasMs) this.quedas = [];
+    this.quedas.push(agora);
+    const espera = esperasDeReinicioMs[this.quedas.length - 1];
+    if (espera === undefined) return this.mudar('erro');
+    this.mudar('reiniciando');
+    const geracao = ++this.geracao;
+    this.reinicio = setTimeout(() => {
+      this.reinicio = undefined;
+      if (geracao === this.geracao) void this.iniciar('reiniciando');
+    }, espera);
+  }
+
+  /** Tira o processo de cena sem contar como queda e deixa o servidor no estado pedido. */
+  async parar(estado: EstadoDoServidor = 'parado', aForca = false): Promise<void> {
+    this.geracao++;
+    clearTimeout(this.reinicio);
+    this.reinicio = undefined;
+    const processo = this.processo;
+    this.processo = undefined;
+    this.declaradas = null;
+    this.mudar(estado);
+    if (!processo) return;
+    if (aForca) processo.matar();
+    else await processo.encerrar();
+  }
+
+  /** "Reiniciar": a ação manual zera as contagens e começa de novo. */
+  async reiniciar(): Promise<void> {
+    this.quedas = [];
+    this.reiniciadoPorMemoria = false;
+    this.suspenso = false;
+    await this.parar('parado');
+    await this.iniciar('iniciando');
+  }
+
+  /** A árvore passou do teto (R-15.5): a primeira vez reinicia com o aviso; a segunda para, com a ação manual. */
+  acimaDoTeto(): void {
+    if (this.atual !== 'pronto') return;
+    registrar({ nivel: 'aviso', origem: 'linguagem', codigo: 'linguagem.teto_de_memoria', dados: { operacao: this.definicao.id, estado: this.reiniciadoPorMemoria ? 'parado' : 'reiniciado' } });
+    if (this.reiniciadoPorMemoria) {
+      void this.parar('parado-por-memoria', true);
+      return;
+    }
+    this.reiniciadoPorMemoria = true;
+    void this.parar('reiniciando', true).then(() => this.iniciar('reiniciando'));
+  }
+
+  pedir(metodo: string, params: unknown, opcoes: { prazoMs: number; sinal?: AbortSignal }): Promise<unknown> {
+    if (this.atual !== 'pronto' || !this.processo) return Promise.reject(new FalhaDoPedido('encerrado'));
+    return this.processo.pedir(metodo, params, opcoes);
+  }
+
+  avisar(metodo: string, params: unknown): void {
+    if (this.atual === 'pronto') this.processo?.avisar(metodo, params);
+  }
+}
+
+export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): SupervisorDeServidores {
+  const tempos: TemposDoSupervisor = { ...TEMPOS_PADRAO, ...opcoes.tempos };
+  const instancias = new Map<string, Instancia>();
+  let ouvintes: OuvintesDoSupervisor | undefined;
+  let ativoId: string | null = null;
+  let encerrado = false;
+  let relogioDaMemoria: NodeJS.Timeout | undefined;
+
+  // A conferência dos arquivos é feita uma vez e guardada enquanto der certo: o hash do `node.exe` não é refeito a cada início.
+  let verificada: Promise<VerificacaoDaLinguagem> | undefined;
+  const verificar = (): Promise<VerificacaoDaLinguagem> => {
+    const promessa = (verificada ??= opcoes.verificar().catch((): VerificacaoDaLinguagem => ({ ok: false, motivo: 'integridade' })));
+    void promessa.then((resultado) => {
+      if (!resultado.ok && verificada === promessa) verificada = undefined;
+    });
+    return promessa;
+  };
+
+  const dono = { opcoes, tempos, ouvintes: () => (encerrado ? undefined : ouvintes), verificar };
+
+  const instanciaDe = (definicao: DefinicaoDeServidor, projetoId: string): Instancia => {
+    const doProjeto = definicao.escopo === 'projeto' ? projetoId : null;
+    const chave = doProjeto === null ? definicao.id : `${definicao.id}|${doProjeto}`;
+    let instancia = instancias.get(chave);
+    if (!instancia) {
+      instancia = new Instancia(definicao, doProjeto, dono);
+      instancias.set(chave, instancia);
+    }
+    return instancia;
+  };
+
+  const medir = async (): Promise<void> => {
+    const vivas = [...instancias.values()].filter((i) => i.pid() !== undefined);
+    if (vivas.length === 0) return;
+    const somas = await (opcoes.medirMemoria ?? medirMemoriaDasArvores)(vivas.map((i) => i.pid()!)).catch(() => new Map<number, number>());
+    for (const instancia of vivas) {
+      const pid = instancia.pid();
+      const bytes = pid === undefined ? undefined : somas.get(pid);
+      if (bytes !== undefined && bytes > instancia.definicao.tetoDeMemoriaBytes) instancia.acimaDoTeto();
+    }
+  };
+
+  /** A medição só roda enquanto há servidor de pé. */
+  const ajustarMedicao = (): void => {
+    const haVivo = [...instancias.values()].some((i) => i.pid() !== undefined);
+    if (haVivo && !relogioDaMemoria && !encerrado) {
+      relogioDaMemoria = setInterval(() => void medir(), tempos.intervaloDaMemoriaMs);
+      relogioDaMemoria.unref();
+    } else if (!haVivo && relogioDaMemoria) {
+      clearInterval(relogioDaMemoria);
+      relogioDaMemoria = undefined;
+    }
+  };
+
+  const avaliarInatividade = (instancia: Instancia): void => {
+    if (instancia.projetoId === null) return;
+    if (instancia.projetoId === ativoId) {
+      clearTimeout(instancia.inativo);
+      instancia.inativo = undefined;
+      // Voltou a ser o ativo: o servidor suspenso volta, se ainda há documento dele (R-15.4).
+      if (instancia.suspenso && (ouvintes?.documentosDe(instancia) ?? 0) > 0) instancia.garantir();
+      return;
+    }
+    if (instancia.inativo || instancia.estado() === 'parado') return;
+    instancia.inativo = setTimeout(() => {
+      instancia.inativo = undefined;
+      instancia.suspenso = true;
+      void instancia.parar('parado');
+    }, tempos.projetoInativoMs);
+    instancia.inativo.unref();
+  };
+
+  return {
+    definicoes: opcoes.definicoes,
+
+    ligar(novos) {
+      ouvintes = {
+        ...novos,
+        aoMudarEstado: (instancia) => {
+          ajustarMedicao();
+          // Servidor de projeto que sobe com o projeto fora de cena já começa a contar a inatividade.
+          const real = instancias.get(instancia.chave);
+          if (real) avaliarInatividade(real);
+          novos.aoMudarEstado(instancia);
+        },
+      };
+    },
+
+    instanciasPara(projetoId, linguagem) {
+      return opcoes.definicoes.filter((d) => d.linguagens.includes(linguagem)).map((d) => instanciaDe(d, projetoId));
+    },
+
+    estadoPara(projetoId) {
+      return opcoes.definicoes.map((definicao) => {
+        const chave = definicao.escopo === 'projeto' ? `${definicao.id}|${projetoId}` : definicao.id;
+        const instancia = instancias.get(chave);
+        if (instancia) return instancia.paraAInterface();
+        return { id: definicao.id, nome: definicao.nome, linguagens: [...definicao.linguagens], estado: 'parado' as const, motivo: null, reiniciadoPorMemoria: false };
+      });
+    },
+
+    reiniciar(projetoId, servidorId) {
+      const definicao = opcoes.definicoes.find((d) => d.id === servidorId);
+      if (!definicao || encerrado) return false;
+      void instanciaDe(definicao, projetoId).reiniciar();
+      return true;
+    },
+
+    documentosMudaram(instancia) {
+      const real = instancias.get(instancia.chave);
+      if (!real) return;
+      clearTimeout(real.ocioso);
+      real.ocioso = undefined;
+      if ((ouvintes?.documentosDe(real) ?? 0) > 0) return;
+      real.ocioso = setTimeout(() => {
+        real.ocioso = undefined;
+        if ((ouvintes?.documentosDe(real) ?? 0) === 0) void real.parar('parado');
+      }, tempos.ociosoMs);
+      real.ocioso.unref();
+    },
+
+    projetoAtivo(projetoId) {
+      ativoId = projetoId;
+      for (const instancia of instancias.values()) avaliarInatividade(instancia);
+    },
+
+    projetoFechou(projetoId) {
+      for (const [chave, instancia] of instancias) {
+        if (instancia.projetoId !== projetoId) continue;
+        clearTimeout(instancia.ocioso);
+        clearTimeout(instancia.inativo);
+        instancias.delete(chave);
+        void instancia.parar('parado');
+      }
+    },
+
+    async encerrar() {
+      encerrado = true;
+      clearInterval(relogioDaMemoria);
+      relogioDaMemoria = undefined;
+      const todas = [...instancias.values()];
+      for (const instancia of todas) {
+        clearTimeout(instancia.ocioso);
+        clearTimeout(instancia.inativo);
+      }
+      await Promise.allSettled(todas.map((instancia) => instancia.parar('parado')));
+    },
+  };
+}

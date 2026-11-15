@@ -1,0 +1,62 @@
+/*
+ * Inteligência de linguagem na barra de status (R-15.6, R-15.16; tokens.md, "Inteligência de linguagem"). O estado do
+ * servidor é um botão sem aparência de botão (abre a lista de servidores), na cor da barra; a marca antes do texto dá a
+ * forma de cada estado: anel para iniciando e reiniciando, círculo cheio para erro, triângulo para parado por memória e
+ * indisponível. O foco é o anel duplo comum (estilos.css). Só tokens de tokens.css.
+ */
+.estado-da-inteligencia {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--esmaecido);
+  font: inherit;
+  cursor: pointer;
+}
+.estado-da-inteligencia:hover {
+  color: var(--texto);
+}
+.estado-da-inteligencia[data-estado='erro'] {
+  color: var(--texto);
+}
+.estado-da-inteligencia__marca {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+}
+.estado-da-inteligencia[data-estado='iniciando'] .estado-da-inteligencia__marca,
+.estado-da-inteligencia[data-estado='reiniciando'] .estado-da-inteligencia__marca {
+  border: 1.5px solid var(--esmaecido);
+  border-radius: 50%;
+}
+.estado-da-inteligencia[data-estado='erro'] .estado-da-inteligencia__marca {
+  border-radius: 50%;
+  background: var(--erro);
+}
+.estado-da-inteligencia[data-estado='parado-por-memoria'] .estado-da-inteligencia__marca,
+.estado-da-inteligencia[data-estado='indisponivel'] .estado-da-inteligencia__marca {
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* A contagem "N erros, M avisos" (sem ação nesta fatia: a lista "Problemas" chega com o TypeScript). */
+.contagem-de-problemas {
+  cursor: default;
+}
+
+/* Só para leitor de tela: o anúncio da mudança para erro (R-15.6). */
+.estado-da-inteligencia__anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
