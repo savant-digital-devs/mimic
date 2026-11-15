@@ -4,6 +4,7 @@
 // e `docs/produto/canais.md` é gerado do que o principal registra de verdade.
 import { z } from 'zod';
 import { CANAIS_DA_ARVORE, EVENTOS_DA_ARVORE } from './canais-arvore';
+import { CANAIS_DO_CONTEXTO, EVENTOS_DO_CONTEXTO } from './canais-contexto';
 import { CANAIS_DO_EDITOR, EVENTOS_DO_EDITOR } from './canais-editor';
 import { CANAIS_DO_FECHAMENTO, EVENTOS_DO_FECHAMENTO } from './canais-fechamento';
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
@@ -57,6 +58,8 @@ export const CANAIS = [
   ...CANAIS_DO_FECHAMENTO,
   // Fatia 09: abrir arquivo pelo nome (F-12), de `canais-indice.ts`.
   ...CANAIS_DO_INDICE,
+  // Fatia 11: painel de contexto, task do ClickUp e PR do GitHub (F-16), de `canais-contexto.ts`.
+  ...CANAIS_DO_CONTEXTO,
 ] as const;
 
 export const EVENTOS = [
@@ -67,6 +70,7 @@ export const EVENTOS = [
   ...EVENTOS_DO_EDITOR,
   ...EVENTOS_DO_FECHAMENTO,
   ...EVENTOS_DO_INDICE,
+  ...EVENTOS_DO_CONTEXTO,
 ] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */

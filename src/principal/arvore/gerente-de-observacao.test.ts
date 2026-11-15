@@ -41,7 +41,7 @@ function visaoDe(projetos: ProjetoFalso[]): VisaoDosProjetos {
       caminho: p.raiz,
       estado: p.estado,
       motivo: null,
-      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
+      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
     })),
   };
 }

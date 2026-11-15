@@ -86,6 +86,7 @@ function projeto(id: string, caminho: string, extra: Partial<ProjetoGravado> & {
     cor: null,
     aberto: true,
     interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore } },
+    task: { modelo: 'tipo-identificador', vinculos: {} },
     pastas: [{ id: `${id}-pasta`, caminho, ultimaChave }],
     config: {},
     ...resto,
@@ -108,7 +109,7 @@ function montar(opcoes: { projetos?: ProjetoGravado[]; ativo?: string | null; so
   const terminais = { listar: vi.fn(() => []), encerrar: vi.fn(() => Promise.resolve()) };
   const tipoDeUnidade = vi.fn<DependenciasDoServico['tipoDeUnidade']>(() => Promise.resolve('fixa'));
   let contador = 0;
-  const inicial: Projetos = { versaoEsquema: 3, projetoAtivoId: opcoes.ativo ?? opcoes.projetos?.[0]?.id ?? null, projetos: opcoes.projetos ?? [] };
+  const inicial: Projetos = { versaoEsquema: 4, projetoAtivoId: opcoes.ativo ?? opcoes.projetos?.[0]?.id ?? null, projetos: opcoes.projetos ?? [] };
   const deps: DependenciasDoServico = {
     armazem: { alterar },
     inicial,
@@ -245,7 +246,7 @@ function ultimoGravado(m: Montagem): Projetos {
   const chamadas = m.alterar.mock.calls;
   const fn = chamadas[chamadas.length - 1]?.[0] as ((v: Projetos) => Projetos) | undefined;
   if (!fn) throw new Error('nada foi gravado');
-  return fn({ versaoEsquema: 3, projetoAtivoId: null, projetos: [] });
+  return fn({ versaoEsquema: 4, projetoAtivoId: null, projetos: [] });
 }
 
 describe('mesma pasta (R-01.3, D-107)', () => {
@@ -839,7 +840,7 @@ describe('nome, cor e interface (R-07.3, D-108)', () => {
     m.servico.aoMudar(ouvinte);
     expect(await m.servico.guardarInterface('a', { visao: 'dividir', divisoria: 0.3 })).toEqual({ ok: true, valor: undefined });
     expect(ouvinte).not.toHaveBeenCalled();
-    expect(doProjeto(m, 'a')?.interface).toEqual({ visao: 'dividir', arvore: INTERFACE_PADRAO.arvore, divisoria: 0.3, larguraDaArvore: null });
+    expect(doProjeto(m, 'a')?.interface).toEqual({ visao: 'dividir', arvore: INTERFACE_PADRAO.arvore, divisoria: 0.3, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null });
     expect(ultimoGravado(m).projetos[0]?.interface.visao).toBe('dividir');
   });
 
@@ -881,6 +882,6 @@ describe('visão publicada à interface (tarefa 8)', () => {
     const comExtra = { ...gravado, interface: { ...gravado.interface, futuro: 1, arvore: { ...gravado.interface.arvore, outra: true } } } as unknown as ProjetoGravado;
     const m = montar({ projetos: [comExtra] });
     await m.servico.iniciar();
-    expect(doProjeto(m, 'loja')?.interface).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null });
+    expect(doProjeto(m, 'loja')?.interface).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null });
   });
 });

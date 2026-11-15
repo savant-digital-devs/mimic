@@ -3,7 +3,7 @@ import { LIMITE_PARA_EDITAR_BYTES } from '../../compartilhado/editor/contrato';
 import { motivoDe } from '../../compartilhado/erros';
 import { enderecoDaImagem } from '../../compartilhado/imagens-do-projeto';
 import { ESQUEMA_DESCONHECIDO, esquemaDoLink, TAMANHO_MAXIMO_DO_LINK_RECEBIDO } from '../../compartilhado/links';
-import { IMAGEM_NAO_CARREGADA, imagemNaoCarregada, linkBloqueado, SEM_VISUALIZACAO, TAREFA_FEITA, TAREFA_PENDENTE, visualizacaoDe } from '../../compartilhado/textos';
+import { IMAGEM_NAO_CARREGADA, IMAGEM_SEM_NOME, imagemNaoCarregada, linkBloqueado, SEM_VISUALIZACAO, TAREFA_FEITA, TAREFA_PENDENTE, visualizacaoDe } from '../../compartilhado/textos';
 import { NomeDoItem } from '../arvore/NomeDoItem';
 import { abrirArquivo } from '../editor/abrir-arquivo';
 import type { AbaDoEditor } from '../editor/estado-do-editor';
@@ -22,6 +22,11 @@ export const ATRASO_DA_VISUALIZACAO_MS = 200;
 const rolagens = new Map<string, number>();
 
 interface ContextoDaPrevia {
+  /**
+   * Com `externo`, o documento veio de fora (task do ClickUp, PR do GitHub; R-15.10, R-16.8): sem imagem e sem caminho
+   * relativo — a imagem vira o texto de `externo.imagem` e só link `http` e `https` continua link (pelo ponto único).
+   */
+  externo?: { imagem(nome: string): string };
   projetoId: string;
   pastaId: string;
   /** O relativo do documento no projeto: links e imagens relativos partem da pasta dele. */
@@ -63,6 +68,8 @@ function LinkDaPrevia({ escrito, children }: { escrito: string; children: ReactN
   const contexto = useContextoDaPrevia();
   const destino = useMemo(() => destinoDoLink(escrito, contexto.relativo), [escrito, contexto.relativo]);
   const dica = textoDoDestino(destino);
+  // Perfil externo: âncora, caminho relativo e outro esquema não são link nenhum, só o texto que estava dentro deles.
+  if (contexto.externo && destino.tipo !== 'externo') return <>{children}</>;
   const aoTeclar = (evento: KeyboardEvent<HTMLAnchorElement>) => {
     if (evento.key !== 'Enter' || evento.ctrlKey || evento.altKey || evento.metaKey || evento.shiftKey) return;
     evento.preventDefault();
@@ -96,6 +103,14 @@ function ImagemDaPrevia({ escrito, alternativo }: { escrito: string; alternativo
   const contexto = useContextoDaPrevia();
   const relativo = useMemo(() => relativoDaImagem(escrito, contexto.relativo), [escrito, contexto.relativo]);
   const [falhou, setFalhou] = useState(false);
+  // Perfil externo (R-16.12): nenhuma imagem é carregada, de lugar nenhum; fica o nome dela e para onde ir vê-la.
+  if (contexto.externo) {
+    return (
+      <span className="previa__sem-imagem" data-parte="imagem-externa">
+        <span className="previa__motivo">{contexto.externo.imagem(alternativo.trim() === '' ? IMAGEM_SEM_NOME : alternativo)}</span>
+      </span>
+    );
+  }
   if (relativo === null || falhou) {
     return (
       <span className="previa__sem-imagem" role="img" aria-label={imagemNaoCarregada(alternativo)} data-parte="imagem-nao-carregada">
@@ -281,6 +296,42 @@ function Blocos({ blocos }: { blocos: readonly Bloco[] }) {
         }
       })}
     </>
+  );
+}
+
+/**
+ * Markdown vindo de fora (descrição e comentários de task e de PR), no perfil "externo" (R-15.10, R-16.8): o mesmo
+ * renderizador de lista fechada do preview, sem HTML no caminho, sem imagem e sem caminho relativo; link só `http` e `https`,
+ * aberto pelo ponto único do principal. Não tem rolagem nem foco próprios: quem o usa é o corpo do painel de contexto.
+ */
+export function MarkdownExterno({ texto, imagem }: { texto: string; imagem(nome: string): string }) {
+  const loja = useLoja();
+  const documento = useMemo(() => montarDocumento(texto), [texto]);
+  const contexto = useMemo<ContextoDaPrevia>(
+    () => ({
+      externo: { imagem },
+      projetoId: '',
+      pastaId: '',
+      relativo: '',
+      mostrarDestino: () => undefined,
+      ativarLink(escrito) {
+        const alvo = destinoDoLink(escrito, '');
+        if (alvo.tipo !== 'externo') return;
+        const bloquear = () => loja.avisar(linkBloqueado(esquemaDoLink(alvo.url) ?? ESQUEMA_DESCONHECIDO));
+        if (alvo.url.length > TAMANHO_MAXIMO_DO_LINK_RECEBIDO) return bloquear();
+        void window.mimic.links.abrir({ url: alvo.url }).then((resposta) => {
+          if (!resposta.ok) bloquear();
+        }, bloquear);
+      },
+    }),
+    [loja, imagem],
+  );
+  return (
+    <Contexto.Provider value={contexto}>
+      <div className="previa__documento previa__documento--externo">
+        <Blocos blocos={documento.blocos} />
+      </div>
+    </Contexto.Provider>
   );
 }
 

@@ -11,16 +11,26 @@ import './barra-de-titulo.css';
 const CARACTERES_MINIMOS_DO_NOME = 8;
 
 /**
- * R-06.12, o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o seletor vira três ícones; no 2 o
- * nome do arquivo ou do terminal some. Antes disso (nível 0) é o próprio layout que encolhe: primeiro o nome do arquivo ou
- * do terminal, depois o do projeto, até 8 caracteres.
+ * R-06.12, o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o chip mostra só a task; no 2, só
+ * um ícone; no 3 o seletor vira três ícones; no 4 o nome do arquivo ou do terminal some. Antes disso (nível 0) é o próprio
+ * layout que encolhe: primeiro o nome do arquivo ou do terminal, depois o do projeto, até 8 caracteres. Sem chip (projeto
+ * sem git), os dois primeiros níveis não mudam nada e a medição passa por eles.
  */
-const NIVEL_DO_SELETOR_COMPACTO = 1;
-const NIVEL_SEM_ITEM = 2;
+const NIVEL_DO_CHIP_SO_COM_A_TASK = 1;
+const NIVEL_DO_CHIP_SO_COM_O_ICONE = 2;
+const NIVEL_DO_SELETOR_COMPACTO = 3;
+const NIVEL_SEM_ITEM = 4;
 
 interface Propriedades {
   ativo: ProjetoNaBarra | null;
   administrador: boolean;
+  /**
+   * O chip de contexto (F-16), à direita do seletor, cortado conforme o espaço (R-06.12). Como o seletor, só com projeto ativo
+   * e disponível, e fora da área de arrasto (CA-D.4).
+   */
+  chip?: (corte: 'inteiro' | 'so-task' | 'so-icone') => ReactNode;
+  /** O texto inteiro do chip: quando muda, a barra mede de novo o que cabe. */
+  chaveDoChip?: string;
   /**
    * O seletor de visão (tarefa 12), compacto (três ícones) quando a barra não comporta os nomes. Só aparece com projeto ativo
    * e disponível (R-06.12); fica fora da área de arrasto, para o clique não mover a janela (CA-D.4).
@@ -36,7 +46,7 @@ interface Propriedades {
  * 48 px; ícone, nomes e seletor não arrastam. O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos
  * controles (`corDaBarraDeTitulo`). O título da janela (R-06.12) sai daqui, do mesmo item que a barra mostra.
  */
-export function BarraDeTitulo({ ativo, administrador, seletor }: Propriedades) {
+export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip }: Propriedades) {
   const barra = useRef<HTMLElement>(null);
   const identidade = useRef<HTMLDivElement>(null);
   const cor = ativo?.cor ?? null;
@@ -77,7 +87,7 @@ export function BarraDeTitulo({ ativo, administrador, seletor }: Propriedades) {
       vivo = false;
     };
   }, []);
-  const conteudo = `${largura}|${fontes}|${ativo?.id ?? ''}|${nome ?? ''}|${item ?? ''}|${administrador}|${comSeletor}`;
+  const conteudo = `${largura}|${fontes}|${ativo?.id ?? ''}|${nome ?? ''}|${item ?? ''}|${administrador}|${comSeletor}|${chaveDoChip ?? ''}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const caixa = identidade.current;
@@ -120,6 +130,9 @@ export function BarraDeTitulo({ ativo, administrador, seletor }: Propriedades) {
       </div>
       <div className="barra-de-titulo__arrasto" data-parte="arrasto" aria-hidden="true" />
       {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
+      {comSeletor && chip && (
+        <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
+      )}
     </header>
   );
 }

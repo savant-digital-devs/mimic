@@ -33,6 +33,20 @@ function blocosDaCercaDeIpc() {
 const PADRAO_DE_FS = { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/, dados/ e log/ podem importar fs.' };
 
 /**
+ * R-16.8 e D-086: a rede sai de um módulo único do principal (src/principal/rede/). Fora dele, nenhum arquivo do src/ importa
+ * cliente HTTP nem soquete (os módulos do Node, o `net` do Electron, bibliotecas de pedido) nem usa `fetch`, `XMLHttpRequest`,
+ * `WebSocket` ou `EventSource`. O padrão entra em todo bloco de no-restricted-imports, porque a regra não se soma entre blocos.
+ */
+const SO_NO_MODULO_DE_REDE = 'Rede só em src/principal/rede/ (R-16.8, D-086).';
+const PADRAO_DE_REDE = {
+  group: ['http', 'node:http', 'https', 'node:https', 'http2', 'node:http2', 'net', 'node:net', 'tls', 'node:tls', 'dgram', 'node:dgram', 'undici', 'undici/*', 'axios', 'node-fetch', 'got', 'ws'],
+  message: SO_NO_MODULO_DE_REDE,
+};
+const NET_DO_ELECTRON = { name: 'electron', importNames: ['net', 'ClientRequest'], message: SO_NO_MODULO_DE_REDE };
+const MODULO_DE_REDE = 'src/principal/rede/**';
+const GLOBAIS_DE_REDE = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({ name, message: SO_NO_MODULO_DE_REDE }));
+
+/**
  * Fronteiras de importação entre camadas (plano 03, tarefa 4): compartilhado não importa principal nem interface; interface não
  * importa principal; a sonda só importa compartilhado e principal/arquivos/verificar-pasta. A regra no-restricted-imports não se
  * soma entre blocos (vale o último que casa), por isso o bloco de código repete o padrão do fs. Casa pelo texto do import (regex).
@@ -61,7 +75,7 @@ function blocosDeFronteiras() {
     },
   ];
   return camadas.flatMap(({ pasta, proibidos }) => [
-    { files: [`${pasta}/**/*.{ts,tsx}`], ignores: ['src/**/*.test.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [PADRAO_DE_FS, ...proibidos] }] } },
+    { files: [`${pasta}/**/*.{ts,tsx}`], ignores: ['src/**/*.test.ts'], rules: { 'no-restricted-imports': ['error', { paths: [NET_DO_ELECTRON], patterns: [PADRAO_DE_FS, PADRAO_DE_REDE, ...proibidos] }] } },
     { files: [`${pasta}/**/*.test.ts`], rules: { 'no-restricted-imports': ['error', { patterns: proibidos }] } },
   ]);
 }
@@ -83,19 +97,25 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
   },
   {
+    // Rede só no módulo de rede (R-16.8): vale para todo o src/, inclusive arquivos, dados e log, que o bloco do fs não cobre.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [MODULO_DE_REDE, 'src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NET_DO_ELECTRON], patterns: [PADRAO_DE_REDE] }],
+      'no-restricted-globals': ['error', ...GLOBAIS_DE_REDE],
+    },
+  },
+  {
     // Só os módulos de arquivos, de dados e de log (grava mimic.log) importam fs (D-050); testes e scripts ficam de fora.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/log/**', 'src/**/*.test.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/, dados/ e log/ podem importar fs.' },
-          ],
-        },
-      ],
-    },
+    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/log/**', MODULO_DE_REDE, 'src/**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: [NET_DO_ELECTRON], patterns: [PADRAO_DE_FS, PADRAO_DE_REDE] }] },
+  },
+  {
+    // O módulo de rede importa o cliente HTTP, e continua sem fs.
+    files: [MODULO_DE_REDE],
+    ignores: ['src/**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [PADRAO_DE_FS] }] },
   },
   ...blocosDeFronteiras(),
   ...blocosDaCercaDeIpc(),

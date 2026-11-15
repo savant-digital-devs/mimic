@@ -2,7 +2,7 @@
 // `data-regiao`; a região atual é a do elemento com foco. As barras de abas do editor e do terminal são regiões próprias,
 // cada uma antes do seu conteúdo (spec, "Vocabulário e estados"), e ficam dentro do lado delas na área principal.
 
-export const REGIOES = ['barra-de-titulo', 'barra-de-projetos', 'arvore', 'abas-do-editor', 'editor', 'abas-do-terminal', 'terminal', 'barra-de-status'] as const;
+export const REGIOES = ['barra-de-titulo', 'barra-de-projetos', 'arvore', 'abas-do-editor', 'editor', 'abas-do-terminal', 'terminal', 'painel-de-contexto', 'barra-de-status'] as const;
 
 export type Regiao = (typeof REGIOES)[number];
 

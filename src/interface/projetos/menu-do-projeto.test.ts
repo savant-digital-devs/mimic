@@ -13,7 +13,7 @@ const projeto = (estado: ProjetoNaBarra['estado']): ProjetoNaBarra => ({
   caminho: 'C:\\loja',
   estado,
   motivo: estado === 'indisponivel' ? 'arquivo não encontrado' : null,
-  interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: true }, divisoria: null, larguraDaArvore: null },
+  interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: true }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
 });
 
 describe('itensDoMenu (R-07.2)', () => {

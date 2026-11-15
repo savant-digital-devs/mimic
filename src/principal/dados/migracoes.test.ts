@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(pasta, { recursive: true, force: true }));
 
+const TASK_PADRAO = { modelo: 'tipo-identificador', vinculos: {} };
 const imediato = () => Promise.resolve();
 // Versão 0 guardava { nome }; a versão 1 guarda { nomeCompleto }.
 const migracoes = { 0: (antigo: unknown) => ({ ...(antigo as object), nomeCompleto: (antigo as { nome: string }).nome }) };
@@ -84,8 +85,9 @@ describe('migrações', () => {
   const armazemDeProjetos = (opcoes: { disco?: DiscoDoArmazem } = {}, migracoes = MIGRACOES_PROJETOS) =>
     new Armazem<Projetos>(join(pasta, 'projetos.json'), EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, migracoes, { esperar: imediato, ...opcoes });
 
-  it('a versão atual de projetos é a 3 e as migrações 1 → 2 e 2 → 3 existem', () => {
-    expect(VERSAO_PROJETOS).toBe(3);
+  it('a versão atual de projetos é a 4 e as migrações 1 → 2, 2 → 3 e 3 → 4 existem', () => {
+    expect(VERSAO_PROJETOS).toBe(4);
+    expect(typeof MIGRACOES_PROJETOS[3]).toBe('function');
     expect(typeof MIGRACOES_PROJETOS[1]).toBe('function');
     expect(typeof MIGRACOES_PROJETOS[2]).toBe('function');
   });
@@ -111,7 +113,7 @@ describe('migrações', () => {
     const gravado = JSON.parse(readFileSync(join(pasta, 'projetos.json'), 'utf8')) as Record<string, unknown>;
     for (const lido of [r.valor as unknown as Record<string, unknown>, gravado]) {
       expect(lido).toEqual({
-        versaoEsquema: 3,
+        versaoEsquema: 4,
         projetoAtivoId: 'b2',
         recursoDesconhecido: { manter: [1, 2] },
         projetos: [
@@ -121,11 +123,12 @@ describe('migrações', () => {
             cor: 'c5',
             aberto: true,
             interface: INTERFACE_PADRAO,
+            task: TASK_PADRAO,
             pastas: [{ id: 'a1-f', caminho: 'C:\\codigo\\loja', extraDaPasta: 'x', ultimaChave: null }],
             config: { tab: 2 },
             extraDoProjeto: true,
           },
-          { id: 'b2', nomeExibicao: 'Blog', cor: 'c2', aberto: true, interface: INTERFACE_PADRAO, pastas: [{ id: 'b2-f', caminho: 'C:\\codigo\\blog', ultimaChave: null }], config: {} },
+          { id: 'b2', nomeExibicao: 'Blog', cor: 'c2', aberto: true, interface: INTERFACE_PADRAO, task: TASK_PADRAO, pastas: [{ id: 'b2-f', caminho: 'C:\\codigo\\blog', ultimaChave: null }], config: {} },
         ],
       });
     }
@@ -138,7 +141,7 @@ describe('migrações', () => {
     expect(r.valor.projetos.map((p) => [p.id, p.cor])).toEqual([['a1', null], ['b2', 'c2']]);
   });
 
-  it('a versão 0 fictícia passa por 0 → 1 → 2 → 3 e a cópia é a da versão 0', async () => {
+  it('a versão 0 fictícia passa por 0 → 1 → 2 → 3 → 4 e a cópia é a da versão 0', async () => {
     // Versão 0 fictícia: a lista se chamava "itens" e o nome "nome".
     const v0 = JSON.stringify({ itens: [{ id: 'z9', nome: 'Antigo', cor: 'c4', pastas: [{ id: 'z9-f', caminho: 'C:\\velho' }], config: {} }] });
     writeFileSync(join(pasta, 'projetos.json'), v0);
@@ -148,9 +151,9 @@ describe('migrações', () => {
     };
     const r = await armazemDeProjetos({}, { 0: de0para1, ...MIGRACOES_PROJETOS }).ler();
     expect(r.valor).toEqual({
-      versaoEsquema: 3,
+      versaoEsquema: 4,
       projetoAtivoId: null,
-      projetos: [{ id: 'z9', nomeExibicao: 'Antigo', cor: 'c4', aberto: true, interface: INTERFACE_PADRAO, pastas: [{ id: 'z9-f', caminho: 'C:\\velho', ultimaChave: null }], config: {} }],
+      projetos: [{ id: 'z9', nomeExibicao: 'Antigo', cor: 'c4', aberto: true, interface: INTERFACE_PADRAO, task: TASK_PADRAO, pastas: [{ id: 'z9-f', caminho: 'C:\\velho', ultimaChave: null }], config: {} }],
     });
     expect(readFileSync(join(pasta, 'projetos.v0.json'), 'utf8')).toBe(v0);
     expect(existsSync(join(pasta, 'projetos.v1.json'))).toBe(false);
@@ -166,7 +169,7 @@ describe('migrações', () => {
     expect(existsSync(join(pasta, 'projetos.v1.json'))).toBe(false);
   });
 
-  it('migra a versão 2 para a 3: a interface gravada fica e ganha larguraDaArvore nula, depois de guardar projetos.v2.json', async () => {
+  it('migra a versão 2 para a atual: a interface gravada fica e ganha larguraDaArvore nula, depois de guardar projetos.v2.json', async () => {
     const interfaceV2 = { visao: 'dividir', arvore: { editor: false, terminal: true, dividir: false }, divisoria: 0.3 };
     const v2 = JSON.stringify({
       versaoEsquema: 2,
@@ -176,8 +179,8 @@ describe('migrações', () => {
     writeFileSync(join(pasta, 'projetos.json'), v2);
     const r = await armazemDeProjetos().ler();
     expect(r.descartados).toEqual([]);
-    expect(r.valor.versaoEsquema).toBe(3);
-    expect(r.valor.projetos[0]).toMatchObject({ id: 'a1', aberto: false, interface: { ...interfaceV2, larguraDaArvore: null } });
+    expect(r.valor.versaoEsquema).toBe(4);
+    expect(r.valor.projetos[0]).toMatchObject({ id: 'a1', aberto: false, interface: { ...interfaceV2, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null } });
     expect(readFileSync(join(pasta, 'projetos.v2.json'), 'utf8')).toBe(v2);
   });
 

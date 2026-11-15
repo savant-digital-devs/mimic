@@ -2,19 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
 import { ConfiguracoesPadrao, EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos, JanelaPadrao, ProjetosPadrao } from './esquemas';
 
-const interfaceGravada = { visao: 'dividir', arvore: { editor: true, terminal: true, dividir: false }, divisoria: 0.4, larguraDaArvore: 300 };
+const interfaceGravada = { visao: 'dividir', arvore: { editor: true, terminal: true, dividir: false }, divisoria: 0.4, larguraDaArvore: 300, painelAberto: true, larguraDoPainel: 400 };
 const projeto = {
   id: 'p1',
   nomeExibicao: 'Meu',
   cor: 'c3',
   aberto: true,
   interface: interfaceGravada,
+  task: { modelo: 'tipo-identificador', vinculos: {} },
   pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: 'c:\\users\\x\\codigo' }],
   config: {},
 };
 const ler = (p: object) => EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [p] }).projetos[0];
 
-describe('esquema de projetos (formato 3)', () => {
+describe('esquema de projetos (formato 4)', () => {
   it('aceita um projeto válido sem mudar nada e preserva campo desconhecido', () => {
     const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [{ ...projeto, futuro: 1 }] });
     expect(lido.projetos[0]).toEqual({ ...projeto, futuro: 1 });
@@ -71,7 +72,7 @@ describe('esquema de projetos (formato 3)', () => {
   });
 
   it('a interface padrão é a do mockup aprovado', () => {
-    expect(INTERFACE_PADRAO).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null });
+    expect(INTERFACE_PADRAO).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null });
   });
 
   it('pasta sem ultimaChave lê null e o caminho fica', () => {
@@ -92,9 +93,9 @@ describe('esquema de projetos (formato 3)', () => {
     expect(lido.projetos.map((p) => p.id)).toEqual(['p1']);
   });
 
-  it('o padrão é válido e está no formato 3', () => {
+  it('o padrão é válido e está no formato 4', () => {
     expect(EsquemaProjetos.parse(ProjetosPadrao)).toEqual(ProjetosPadrao);
-    expect(ProjetosPadrao.versaoEsquema).toBe(3);
+    expect(ProjetosPadrao.versaoEsquema).toBe(4);
   });
 });
 

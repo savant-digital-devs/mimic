@@ -20,7 +20,7 @@ export async function iniciar(opcoes: { chaveDaPastaDeDados: string }): Promise<
   let contador = 0;
   servico = new ServicoDeProjetos({
     armazem: { alterar: () => undefined },
-    inicial: { versaoEsquema: 3, projetoAtivoId: null, projetos: [] },
+    inicial: { versaoEsquema: 4, projetoAtivoId: null, projetos: [] },
     descartados: [],
     somenteMemoria: false,
     sonda,

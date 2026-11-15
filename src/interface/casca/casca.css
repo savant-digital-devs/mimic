@@ -16,6 +16,8 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  /* Referência do painel de contexto quando ele fica por cima da área principal (R-06.5). */
+  position: relative;
 }
 
 /* Barra de projetos (.rail): barra-de-projetos.css, com a BarraDeProjetos (tarefa 11). */

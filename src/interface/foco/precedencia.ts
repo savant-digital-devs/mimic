@@ -43,6 +43,11 @@ export function focoAoTrocarDeProjeto(troca: TrocaDeProjeto): PedidoDeFoco | nul
     if (lembrado.regiao === 'abas-do-editor') {
       return { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: 'editor', elemento: lembrados.editor ?? null }] };
     }
+    // O painel de contexto pode ter sido fechado desde então: aí o foco vai à visão que está na tela.
+    if (lembrado.regiao === 'painel-de-contexto') {
+      const lado = ladosNaTela[0] ?? 'editor';
+      return { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: lado, elemento: lembrados[lado] ?? null }] };
+    }
     return { regiao: lembrado.regiao, elemento: lembrado.elemento };
   }
   const destino = ladosNaTela[0] ?? 'editor';

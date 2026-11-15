@@ -41,7 +41,7 @@ function servicoFalso(inicial: { caminho?: string; raiz?: string | null; estado?
         caminho: estado.caminho,
         estado: estado.estado,
         motivo: null,
-        interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
+        interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
       },
     ],
   });

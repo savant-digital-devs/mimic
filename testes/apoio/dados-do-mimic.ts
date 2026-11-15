@@ -10,7 +10,7 @@ export type CenarioDeDados = 'vazio' | '3-projetos' | '5-projetos' | '9-projetos
  * por pasta). Uma mudança de formato troca SÓ este número e a função `montarProjetosJson` logo abaixo; os cenários não conhecem
  * o formato. O meta-teste confere que o gerado passa no esquema atual sem nenhum campo descartado nem preenchido.
  */
-export const FORMATO_DE_PROJETOS = 3;
+export const FORMATO_DE_PROJETOS = 4;
 
 export interface ProjetoGerado {
   id: string;
@@ -31,7 +31,8 @@ export function montarProjetosJson(projetos: ProjetoGerado[], projetoAtivoId: st
       cor: p.cor,
       aberto: true,
       // Padrões do mockup aprovado, escritos aqui por extenso: o dado de teste não depende do código que o lê.
-      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
+      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+      task: { modelo: 'tipo-identificador', vinculos: {} },
       pastas: [{ id: `${p.id}-pasta`, caminho: p.pasta, ultimaChave: null }],
       config: {},
     })),

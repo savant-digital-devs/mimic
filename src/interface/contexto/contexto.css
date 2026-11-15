@@ -1,0 +1,602 @@
+/*
+ * Painel de contexto e chip (F-16; .chip, .ctx, .pill, .kv, .cm e .sk do mockup; D-122: um .css por componente, só com
+ * tokens). Estados de tokens.md, "chip" e "aba e marca de estado do painel".
+ */
+
+/* Chip (R-16.2, R-16.11): borda --chip-borda (3:1, R-06.16), ponto --pc, texto --texto sobre a barra de título. */
+.chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  max-width: 100%;
+  padding: var(--espaco-1) var(--espaco-5);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--texto);
+  background: transparent;
+  border: 1px solid var(--chip-borda);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--sobre);
+}
+.chip:active {
+  background: var(--elevado);
+}
+.chip__ponto {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pc);
+}
+/* Painel aberto: aparência pressionada, e o ponto vira anel (o segundo sinal além da cor, R-06.2). */
+.chip[aria-pressed='true'] {
+  background: var(--aba-ativa-fundo);
+}
+.chip[aria-pressed='true'] .chip__ponto {
+  width: 9px;
+  height: 9px;
+  background: transparent;
+  border: 2px solid var(--pc);
+}
+/* Sem task e sem PR ("Vincular task"): texto esmaecido, borda de controle e ponto vazado. */
+.chip[data-sem-vinculo] {
+  color: var(--esmaecido);
+  border-color: var(--borda-controle);
+}
+.chip[data-sem-vinculo] .chip__ponto {
+  background: transparent;
+  border: 1px solid var(--esmaecido);
+}
+.chip__indicador {
+  width: 9px;
+  height: 9px;
+  color: var(--pc);
+}
+.chip__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Problema (R-16.11): a exclamação, com a forma própria do alerta (círculo --aviso, sinal --marca-texto). */
+.chip__alerta {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  border-radius: 50%;
+}
+.barra-de-titulo__chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Painel (.ctx): à direita, --painel, 318 px sem ajuste (a AreaPrincipal põe a largura), com a linha à esquerda. */
+.painel {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--largura-painel-atual, var(--largura-painel));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--painel);
+  border-left: 1px solid var(--linha);
+}
+/* Sem espaço ao lado (R-06.5): por cima da área principal, encostado à direita. O pai (.casca__corpo) é a referência. */
+.painel--sobreposto {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: -8px 0 16px color-mix(in srgb, var(--fundo) 70%, transparent);
+}
+.painel__topo {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  min-height: var(--altura-abas);
+  padding-right: var(--espaco-3);
+  border-bottom: 1px solid var(--linha);
+}
+.painel__abas {
+  display: flex;
+  min-width: 0;
+}
+.painel__aba {
+  margin-bottom: -1px;
+  padding: 0 var(--espaco-6);
+  font: inherit;
+  white-space: nowrap;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.painel__aba:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.painel__aba:active {
+  background: var(--elevado);
+}
+/* Aba sem conteúdo (sem PR): texto --fraco. */
+.painel__aba[data-sem-conteudo] {
+  color: var(--fraco);
+}
+.painel__aba[aria-selected='true'],
+.painel__aba[aria-selected='true']:hover {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+  background: var(--aba-ativa-fundo);
+  border-bottom-color: var(--pc);
+}
+.painel__aba:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+.painel__botoes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.painel__botoes .botao:disabled,
+.painel__estado-acoes .botao:disabled {
+  color: var(--fraco);
+  border-color: var(--linha);
+  cursor: default;
+}
+.painel__fechar {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--tamanho-destaque);
+  line-height: 1;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  cursor: pointer;
+}
+.painel__fechar:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+
+/* Segunda linha fixa (R-16.12): "atualizado há X" e "Abrir no ClickUp" ou "Abrir no GitHub". */
+.painel__segunda-linha {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  min-height: 26px;
+  padding: 0 var(--espaco-6);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  border-bottom: 1px solid var(--linha);
+}
+.painel__abrir-fora,
+.painel__arquivo {
+  padding: 0;
+  font: inherit;
+  color: var(--pc);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.painel__abrir-fora:hover,
+button.painel__arquivo:hover {
+  text-decoration-thickness: 2px;
+}
+.painel__arquivo {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Arquivo que não existe aqui (R-16.12): sem aparência de link, com o motivo ao lado. */
+.painel__arquivo--sem-link {
+  color: var(--esmaecido);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* O corpo rola na vertical (R-16.12); o que é largo rola dentro do próprio bloco. */
+.painel__corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  padding: var(--espaco-6) var(--espaco-7);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.painel__corpo:focus-visible {
+  outline-offset: -2px;
+}
+.painel__corpo pre,
+.painel__corpo .previa__tabela {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.painel__pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+.painel__titulo {
+  margin: 0;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-forte);
+  line-height: 1.35;
+}
+
+/* Marca de estado (.pill): pílula com a forma do estado e o texto na cor dele; nunca a cor vinda de fora (R-16.12). */
+.pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  max-width: 100%;
+  padding: var(--espaco-1) var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+  font-weight: var(--peso-forte);
+  border-radius: 999px;
+}
+.pilula--ok {
+  color: var(--ok);
+  background: var(--pilula-ok);
+}
+.pilula--aviso {
+  color: var(--aviso);
+  background: var(--pilula-aviso);
+}
+.pilula--neutra {
+  font-weight: var(--peso-medio);
+  color: var(--esmaecido);
+  background: var(--elevado);
+}
+.pilula__forma {
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.pilula[data-marca='andamento'] .pilula__forma {
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+.pilula[data-marca='concluido'] .pilula__forma {
+  background: currentColor;
+}
+.pilula[data-marca='fechado'] .pilula__forma {
+  height: 2px;
+  border-width: 1px;
+  border-radius: 0;
+  background: currentColor;
+}
+.pilula--fechada {
+  text-decoration: line-through;
+}
+
+/* Bloco de dados (.kv): rótulo --esmaecido e valor --texto, em duas colunas. */
+.painel__dados {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--espaco-2) var(--espaco-6);
+  margin: 0;
+}
+.painel__rotulo {
+  color: var(--esmaecido);
+}
+.painel__valor {
+  margin: 0;
+  min-width: 0;
+}
+.painel__vencida {
+  font-weight: var(--peso-forte);
+  color: var(--erro);
+}
+
+/* Seção recolhível: o título em caixa alta (.sub), com a seta que gira quando recolhida. */
+.painel__secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+.painel__titulo-da-secao {
+  margin: 0;
+  font: inherit;
+}
+.painel__alternar {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-1) 0;
+  font: inherit;
+  font-size: var(--tamanho-rotulo);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.painel__alternar:hover {
+  color: var(--texto);
+}
+.painel__seta {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+}
+.painel__seta[data-recolhida] {
+  transform: rotate(-90deg);
+}
+.painel__conteudo-da-secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+.painel__conteudo-da-secao[hidden] {
+  display: none;
+}
+.painel__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.painel__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+.painel__item--arquivo {
+  justify-content: space-between;
+}
+.painel__detalhe,
+.painel__vazio,
+.painel__quando {
+  color: var(--esmaecido);
+}
+.painel__detalhe {
+  flex: none;
+  font-size: var(--tamanho-pequeno);
+}
+.painel__vazio,
+.painel__subtitulo {
+  margin: 0;
+}
+.painel__subtitulo {
+  font-weight: var(--peso-medio);
+}
+.painel__sinal {
+  flex: none;
+  width: 1em;
+  text-align: center;
+}
+.painel__item[data-verificacao='passou'] .painel__sinal {
+  color: var(--ok);
+}
+.painel__item[data-verificacao='falhou'] .painel__sinal {
+  color: var(--erro);
+}
+.painel__item[data-verificacao='andamento'] .painel__sinal,
+.painel__item[data-verificacao='pendente'] .painel__sinal {
+  color: var(--aviso);
+}
+.painel__mostrar-mais {
+  align-self: flex-start;
+}
+.painel__resolvidos > summary {
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.painel__resolvidos[open] > summary {
+  margin-bottom: var(--espaco-3);
+}
+.painel__resolvidos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+/* Área marcada do conteúdo de terceiros (.cm; R-16.8): borda própria, com o autor e a origem no cabeçalho. */
+.terceiros {
+  min-width: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-medio);
+}
+.terceiros + .terceiros {
+  margin-top: var(--espaco-3);
+}
+.terceiros__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-1) var(--espaco-4);
+  margin-bottom: var(--espaco-2);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.terceiros__autor {
+  font-weight: var(--peso-forte);
+  color: var(--texto);
+}
+.terceiros__origem {
+  padding: 0 var(--espaco-2);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-pequeno);
+}
+.terceiros__texto {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.terceiros__corpo .previa__documento {
+  max-width: none;
+}
+.terceiros__corpo .previa__documento > :last-child {
+  margin-bottom: 0;
+}
+
+/* Estados sem conteúdo (R-16.9) e as ações deles. */
+.painel__estado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+.painel__estado-texto {
+  margin: 0;
+  color: var(--esmaecido);
+}
+.painel__estado-acoes,
+.painel__acoes-do-vinculo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+.painel__comando {
+  font-family: var(--fonte-codigo);
+  color: var(--texto);
+}
+
+/* Carregando (.sk): a pílula e as barras de esqueleto --elevado. */
+.painel__esqueleto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-5);
+}
+.painel__barra {
+  width: 70%;
+  height: 10px;
+  background: var(--elevado);
+  border-radius: var(--raio-pequeno);
+}
+.painel__barra--longa {
+  width: 100%;
+}
+.painel__barra--curta {
+  width: 40%;
+}
+
+/* Faixa de falha de atualização: como as faixas do editor (--faixa-aviso, marca --aviso). */
+.painel__faixa {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
+  background: var(--faixa-aviso);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+.painel__faixa-marca {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  border-radius: 50%;
+}
+
+/* Campo de vincular (tokens.md, "campo de texto"). */
+.painel__vincular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  width: 100%;
+}
+.painel__linha-do-campo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+.painel__campo {
+  flex: 1;
+  min-width: 120px;
+  padding: var(--espaco-2) var(--espaco-4);
+  font: inherit;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+}
+.painel__campo:hover {
+  border-color: var(--esmaecido);
+}
+.painel__campo:focus-visible {
+  border-color: var(--foco);
+}
+.painel__campo[aria-invalid='true'] {
+  border-color: var(--erro);
+}
+.painel__campo::selection {
+  background: var(--selecao-texto);
+}
+.painel__erro-do-campo {
+  margin: 0;
+  font-size: var(--tamanho-pequeno);
+  color: var(--erro);
+}
+.painel__erro-do-campo:empty {
+  display: none;
+}
+
+/* Divisória do painel: como a da árvore, sem largura própria (a linha é a borda esquerda do painel). */
+.divisoria--do-painel {
+  width: 0;
+  background: none;
+}
+.divisoria--do-painel::before {
+  inset: 0 -3px 0 -5px;
+}
+.divisoria--do-painel .divisoria__alca {
+  left: -1px;
+}
+/* Com o painel por cima da área principal, a divisória acompanha a borda esquerda dele. */
+.divisoria--sobreposta {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--largura-painel-atual, var(--largura-painel));
+  z-index: 4;
+}
+
+/* Diálogo do token e seção ClickUp das configurações. */
+.dialogo-do-token {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-6);
+}

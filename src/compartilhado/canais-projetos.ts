@@ -3,6 +3,7 @@
 // (`projetos.abrir`, `projetos.localizarPasta`). Os canais da árvore ficam em `canais-arvore.ts`.
 // Os esquemas de saída conferem os tipos de `projetos/visao.ts` (`satisfies`): a forma que a interface consome é uma só.
 import { z } from 'zod';
+import { LARGURA_MAXIMA_DO_PAINEL, LARGURA_MINIMA_DO_PAINEL } from './contexto/contrato';
 import { definirCanal, definirEvento } from './definir';
 import { CORES_DE_PROJETO } from './projetos/cores';
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, type InterfaceDoProjeto } from './projetos/interface-do-projeto';
@@ -22,6 +23,8 @@ const EsquemaInterface = z.strictObject({
   arvore: z.strictObject({ editor: z.boolean(), terminal: z.boolean(), dividir: z.boolean() }),
   divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable(),
   larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable(),
+  painelAberto: z.boolean(),
+  larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable(),
 }) satisfies z.ZodType<InterfaceDoProjeto>;
 
 const EsquemaProjetoNaBarra = z.strictObject({
@@ -102,6 +105,8 @@ export const projetosGuardarInterface = definirCanal(
     arvore: z.strictObject({ editor: z.boolean().optional(), terminal: z.boolean().optional(), dividir: z.boolean().optional() }).optional(),
     divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().optional(),
     larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().optional(),
+    painelAberto: z.boolean().optional(),
+    larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable().optional(),
   }),
   z.null(),
   { casos: [...CASOS_SOBRE_O_PROJETO], naoSeAplica: SOBRE_O_PROJETO },

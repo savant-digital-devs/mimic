@@ -1,0 +1,156 @@
+// Executor do `gh` do painel de contexto (R-16.7, D-086), no padrão do executor do git: o único lugar que roda o `gh.exe`.
+// Por caminho absoluto (resolvido fora das pastas de projeto), sem shell, com pasta de trabalho neutra (a pasta do Windows,
+// nunca a do projeto: nenhum `.git/config` é lido pelo `gh`), ambiente limpo, repositório sempre explícito e só as três
+// operações de leitura abaixo — quem chama escolhe a operação e os valores já validados, nunca os argumentos. Tempo limite
+// de 10 s (mata o processo e os filhos), teto de saída de 5 MiB. O Mimic não guarda credencial do GitHub nem pede o token do
+// `gh`: `GH_TOKEN` e `GITHUB_TOKEN` do ambiente do Mimic não passam. Nunca rejeita, e o log leva só códigos.
+import { execFile, type ChildProcess } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { branchAceita } from '../../compartilhado/contexto/contrato';
+import { registrar } from '../log/log';
+
+export const LIMITE_DO_GH_MS = 10_000;
+export const TETO_DA_SAIDA_DO_GH_BYTES = 5 * 1_048_576;
+const HOST = 'github.com';
+
+/** A lista fechada do que o Mimic pede ao `gh`. Todas leem. */
+export type PedidoAoGh =
+  /** As PRs cuja branch de origem é `branch`, em qualquer estado. */
+  | { operacao: 'listar-prs'; dono: string; nome: string; branch: string }
+  | { operacao: 'ver-pr'; dono: string; nome: string; numero: number }
+  /** As conversas de revisão (arquivo, linha, resolvida), que `gh pr view` não traz: uma consulta fixa de leitura. */
+  | { operacao: 'conversas'; dono: string; nome: string; numero: number };
+
+export type RespostaDoGh =
+  | { tipo: 'saiu'; codigo: number; saida: string; erro: string }
+  | { tipo: 'tempo-esgotado' }
+  | { tipo: 'nao-encontrado' }
+  | { tipo: 'falhou' };
+
+export type ExecutorDoGh = (gh: string, pedido: PedidoAoGh) => Promise<RespostaDoGh>;
+
+const CAMPOS_DA_LISTA = 'number,createdAt,state,isDraft,headRefName';
+const CAMPOS_DA_PR =
+  'number,title,state,isDraft,baseRefName,headRefName,author,additions,deletions,changedFiles,files,latestReviews,reviewRequests,reviewDecision,statusCheckRollup,comments,reviews';
+
+/** Consulta fixa: nada dela vem de fora; dono, nome e número entram como variáveis. */
+const CONSULTA_DAS_CONVERSAS =
+  'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved path line originalLine comments(first:20){nodes{author{login} body createdAt}}}}}}}';
+
+const DONO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
+
+/** Os argumentos da operação, ou `null` se algum valor não passa na lista fechada (nada é executado). */
+export function argumentosDoGh(pedido: PedidoAoGh): string[] | null {
+  if (!DONO.test(pedido.dono) || !REPOSITORIO.test(pedido.nome)) return null;
+  const repositorio = `${HOST}/${pedido.dono}/${pedido.nome}`;
+  if (pedido.operacao === 'listar-prs') {
+    // O nome da branch vai colado à opção (`--head=nome`) e nunca começa por hífen: não pode virar outra opção (CA-16.11).
+    if (!branchAceita(pedido.branch)) return null;
+    return ['pr', 'list', '--repo', repositorio, `--head=${pedido.branch}`, '--state', 'all', '--limit', '30', '--json', CAMPOS_DA_LISTA];
+  }
+  if (!Number.isSafeInteger(pedido.numero) || pedido.numero <= 0) return null;
+  if (pedido.operacao === 'ver-pr') return ['pr', 'view', String(pedido.numero), '--repo', repositorio, '--json', CAMPOS_DA_PR];
+  // `-f` manda o valor como texto (sem ler arquivo com `@`, sem converter); `-F` só no número.
+  return ['api', 'graphql', '--hostname', HOST, '-f', `query=${CONSULTA_DAS_CONVERSAS}`, '-f', `owner=${pedido.dono}`, '-f', `name=${pedido.nome}`, '-F', `number=${pedido.numero}`];
+}
+
+/** O que o `gh` precisa do Windows para achar a própria configuração e o cofre de credenciais do usuário. Nada mais passa. */
+const VARIAVEIS_QUE_PASSAM: ReadonlySet<string> = new Set(['SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'USERNAME', 'USERDOMAIN']);
+
+export function ambienteDoGh(base: NodeJS.ProcessEnv, gh: string): Record<string, string> {
+  const ambiente: Record<string, string> = {};
+  for (const [nome, valor] of Object.entries(base)) {
+    if (valor !== undefined && VARIAVEIS_QUE_PASSAM.has(nome.toUpperCase())) ambiente[nome] = valor;
+  }
+  const raizDoSistema = base.SystemRoot ?? 'C:\\Windows';
+  return {
+    ...ambiente,
+    PATH: [dirname(gh), join(raizDoSistema, 'System32'), raizDoSistema].join(';'),
+    // Só `github.com` (R-16.7), sem pergunta, sem aviso de versão nova, sem cor e sem paginador.
+    GH_HOST: HOST,
+    GH_PROMPT_DISABLED: '1',
+    GH_NO_UPDATE_NOTIFIER: '1',
+    GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',
+    GH_PAGER: '',
+    NO_COLOR: '1',
+  };
+}
+
+export type SubirGh = (
+  arquivo: string,
+  args: string[],
+  opcoes: { cwd: string; env: Record<string, string> },
+  aoTerminar: (erro: (Error & { code?: unknown }) | null, saida: string, erro2: string) => void,
+) => Pick<ChildProcess, 'pid' | 'kill'>;
+
+const subirDeVerdade: SubirGh = (arquivo, args, opcoes, aoTerminar) =>
+  execFile(arquivo, args, { ...opcoes, shell: false, windowsHide: true, encoding: 'utf8', maxBuffer: TETO_DA_SAIDA_DO_GH_BYTES }, aoTerminar);
+
+const matarDeVerdade = (filho: Pick<ChildProcess, 'pid' | 'kill'>): void => {
+  if (filho.pid === undefined) return;
+  const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+  execFile(taskkill, ['/PID', String(filho.pid), '/T', '/F'], { shell: false, windowsHide: true, timeout: 3_000 }, (erro) => {
+    if (erro) filho.kill();
+  });
+};
+
+export interface OpcoesDoExecutorDoGh {
+  limiteMs?: number;
+  ambiente?: () => NodeJS.ProcessEnv;
+  subir?: SubirGh;
+  matar?: (filho: Pick<ChildProcess, 'pid' | 'kill'>) => void;
+}
+
+export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDoGh {
+  const limiteMs = opcoes.limiteMs ?? LIMITE_DO_GH_MS;
+  const ambiente = opcoes.ambiente ?? (() => process.env);
+  const subir = opcoes.subir ?? subirDeVerdade;
+  const matar = opcoes.matar ?? matarDeVerdade;
+  /** Um `gh` por vez, para todos os projetos (o limitador único de R-16.5 do lado do GitHub). */
+  let fila: Promise<unknown> = Promise.resolve();
+
+  const executar = (gh: string, pedido: PedidoAoGh): Promise<RespostaDoGh> =>
+    new Promise<RespostaDoGh>((resolver) => {
+      const args = argumentosDoGh(pedido);
+      if (args === null) {
+        registrar({ nivel: 'erro', origem: 'gh', codigo: 'gh.pedido_recusado', dados: { operacao: pedido.operacao } });
+        resolver({ tipo: 'falhou' });
+        return;
+      }
+      let respondido = false;
+      let filho: Pick<ChildProcess, 'pid' | 'kill'> | undefined;
+      const relogio = setTimeout(() => {
+        registrar({ nivel: 'aviso', origem: 'gh', codigo: 'gh.tempo_esgotado', dados: { operacao: pedido.operacao, duracaoMs: limiteMs } });
+        responder({ tipo: 'tempo-esgotado' });
+        if (filho) matar(filho);
+      }, limiteMs);
+      function responder(resposta: RespostaDoGh): void {
+        if (respondido) return;
+        respondido = true;
+        clearTimeout(relogio);
+        resolver(resposta);
+      }
+      try {
+        const env = ambienteDoGh(ambiente(), gh);
+        // Pasta de trabalho neutra: a do Windows, que nunca é repositório nem pasta de projeto (CA-16.15).
+        const cwd = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows';
+        filho = subir(gh, args, { cwd, env }, (erro, saida, saidaDeErro) => {
+          if (!erro) return responder({ tipo: 'saiu', codigo: 0, saida, erro: saidaDeErro });
+          if (typeof erro.code === 'number') return responder({ tipo: 'saiu', codigo: erro.code, saida, erro: saidaDeErro });
+          if (erro.code === 'ENOENT') return responder({ tipo: 'nao-encontrado' });
+          if (!respondido) registrar({ nivel: 'aviso', origem: 'gh', codigo: 'gh.execucao_falhou', dados: { operacao: pedido.operacao, estado: typeof erro.code === 'string' ? erro.code : 'desconhecido' } });
+          responder({ tipo: 'falhou' });
+        });
+      } catch {
+        registrar({ nivel: 'aviso', origem: 'gh', codigo: 'gh.execucao_falhou', dados: { operacao: pedido.operacao, estado: 'nao-subiu' } });
+        responder({ tipo: 'falhou' });
+      }
+    });
+
+  return (gh, pedido) => {
+    const vez = fila.then(() => executar(gh, pedido));
+    fila = vez.catch(() => undefined);
+    return vez;
+  };
+}

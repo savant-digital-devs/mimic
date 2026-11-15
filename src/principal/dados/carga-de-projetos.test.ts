@@ -19,11 +19,12 @@ function projeto(id: string, opcoes: { cor?: Projeto['cor']; aberto?: boolean; n
     cor: opcoes.cor === undefined ? 'c1' : opcoes.cor,
     aberto: opcoes.aberto ?? true,
     interface: INTERFACE_PADRAO,
+    task: { modelo: 'tipo-identificador', vinculos: {} },
     pastas: caminhos.map((caminho, i) => ({ id: `${id}-f${i}`, caminho, ultimaChave: opcoes.chaves?.[i] ?? null })),
     config: {},
   };
 }
-const lista = (projetos: Projeto[], projetoAtivoId: string | null = null): Projetos => ({ versaoEsquema: 3, projetoAtivoId, projetos });
+const lista = (projetos: Projeto[], projetoAtivoId: string | null = null): Projetos => ({ versaoEsquema: 4, projetoAtivoId, projetos });
 
 describe('sanearProjetos: dado limpo', () => {
   it('não muda nada, não acrescenta descartados e devolve os do armazém', () => {

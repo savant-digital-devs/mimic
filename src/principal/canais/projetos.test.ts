@@ -25,7 +25,7 @@ function visaoCom(estado: 'disponivel' | 'indisponivel' = 'disponivel'): VisaoDo
         caminho: RAIZ,
         estado,
         motivo: estado === 'indisponivel' ? motivoDe('NAO_ENCONTRADO') : null,
-        interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
+        interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
       },
     ],
   };

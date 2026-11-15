@@ -7,6 +7,10 @@ import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
 import { abrirConfiguracoes, configuracoesSemProjeto, FOCO_DAS_CONFIGURACOES } from '../configuracoes/abrir-configuracoes';
 import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
+import { ChipDeContexto, textoDoChip } from '../contexto/ChipDeContexto';
+import { DialogoDoToken } from '../contexto/DialogoDoToken';
+import { estadoDoContexto } from '../contexto/fonte-do-contexto';
+import { esquecerPainel } from '../contexto/painel';
 import { estadoDoEditor, salvamentoDoEditor } from '../editor/fonte-do-editor';
 import { configuracoesDoMimic } from '../estado/configuracoes';
 import { regiaoDoElemento } from '../estado/regiao';
@@ -138,12 +142,16 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       if (agora.has(id)) continue;
       estadoDaArvore().esquecer(id);
       estadoDoGit().esquecer(id);
+      estadoDoContexto().esquecer(id);
+      esquecerPainel(id);
       estadoDosTerminais().esquecer(id);
       // As abas do editor do projeto que saiu somem; o principal já soltou os arquivos dele (planos/06-editor-contrato.md).
       estadoDoEditor().esquecer(id);
     }
     for (const id of agora) {
       estadoDoGit().pedir(id);
+      // O contexto (task e PR) de todo projeto aberto: ao trocar de projeto, o chip já mostra o que se tinha (R-16.5).
+      estadoDoContexto().pedir(id);
       // As abas de terminal de todo projeto aberto (F-05): os terminais seguem montados em segundo plano e o ícone do
       // projeto mostra "em execução" (R-01.9); a página pode ter carregado depois de eles existirem.
       estadoDosTerminais().pedir(id);
@@ -153,9 +161,19 @@ export function Casca({ caixaDeTeste }: Propriedades) {
 
   const trocarVisao = useTrocarVisao(ativo);
 
+  // O texto do chip do projeto ativo, para a barra de título medir de novo quando ele muda (R-06.12).
+  const contextos = estadoDoContexto();
+  const contextoDoAtivo = useSyncExternalStore(contextos.assinar, () => (ativoId === null ? null : contextos.retrato(ativoId)));
+  const chaveDoChip = contextoDoAtivo?.comGit ? textoDoChip(contextoDoAtivo, 'inteiro') : '';
+
   return (
     <div className="casca">
-      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} seletor={ativo ? (compacto) => <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={compacto} /> : undefined}
+      <BarraDeTitulo
+        ativo={ativo}
+        administrador={estado.administrador}
+        seletor={ativo ? (compacto) => <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={compacto} /> : undefined}
+        chip={ativo ? (corte) => <ChipDeContexto projeto={ativo} corte={corte} /> : undefined}
+        chaveDoChip={chaveDoChip}
       />
       <div className="casca__corpo">
         <BarraDeProjetos />
@@ -185,6 +203,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       {/* O diálogo único de fechamento (R-14.2) e a oferta de recuperação (R-13.2); os dois são modais. */}
       <DialogoDeFechamento />
       <DialogoDeRecuperacao />
+      {/* O diálogo do token do ClickUp (R-16.6): só abre por gesto da pessoa, no painel ou nas configurações. */}
+      <DialogoDoToken />
     </div>
   );
 }
