@@ -15,6 +15,7 @@ import {
 import { motivoDe } from '../../compartilhado/erros';
 import { ACESSO_NEGADO_NA_ARVORE, PASTA_VAZIA, semLeitura } from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
+import { aoRevelarNaArvore, pastasMae } from '../editor/revelar-na-arvore';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { focarElemento } from '../foco/focar';
 import { FaixaDaObservacao } from './FaixaDaObservacao';
@@ -42,6 +43,8 @@ interface Propriedades {
   lembrado: string | null;
   /** Chamado quando a primeira leitura da raiz termina (lida ou com erro): a marca `pronto`. */
   aoTerminarLeitura?: () => void;
+  /** Clique ou Enter num arquivo (R-02.3): quem recebe abre a aba, ou ativa a que já existe, e leva o foco ao editor. */
+  aoAbrirArquivo?: (relativo: string) => void;
   /** O menu de contexto (tarefa 9): o que devolve é desenhado enquanto o pedido está aberto; `fechar` o fecha. */
   menu?: (pedido: PedidoDeMenu, fechar: () => void) => ReactNode;
 }
@@ -77,7 +80,7 @@ interface Dica {
   alvo: HTMLElement;
 }
 
-function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propriedades) {
+function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, aoAbrirArquivo, menu }: Propriedades) {
   const estado = estadoDaArvore();
   const rotuloId = useId();
   const { id: projetoId, pastaId } = projeto;
@@ -254,6 +257,27 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
     setRolagem(lista.scrollTop);
   };
 
+  // R-02.6 e CA-02.11: o editor ativou uma aba e pede o arquivo dela à vista: as pastas-mãe abrem, a linha fica selecionada
+  // e, quando aparece (a leitura das pastas é assíncrona), a lista rola até ela. O foco não se move.
+  const [aRevelar, setARevelar] = useState<string | null>(null);
+  useEffect(
+    () =>
+      aoRevelarNaArvore((doProjeto, relativo) => {
+        if (doProjeto !== projetoId) return;
+        const abertas = estado.retrato(projetoId).abertas;
+        for (const pasta of pastasMae(relativo)) if (!abertas.has(pasta)) estado.abrir(projetoId, pasta);
+        estado.selecionar(projetoId, relativo);
+        setARevelar(relativo);
+      }),
+    [estado, projetoId],
+  );
+  const indiceARevelar = aRevelar === null ? undefined : mapa.get(aRevelar);
+  useLayoutEffect(() => {
+    if (indiceARevelar === undefined) return;
+    mostrarLinha(indiceARevelar);
+    setARevelar(null);
+  });
+
   const focarLinha = (indice: number) => {
     const linha = linhas[indice];
     if (!linha) return;
@@ -301,8 +325,10 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
         estado.fechar(projetoId, linha.chave);
         break;
       case 'ativar':
-        // D-151: num arquivo, Enter só seleciona (abrir aba é da fatia 06).
-        if (linha.papel === 'item') estado.selecionar(projetoId, linha.chave);
+        // R-02.3 (no lugar da D-151): Enter num arquivo seleciona a linha e abre a aba; no que não é arquivo, só seleciona.
+        if (linha.papel !== 'item') break;
+        estado.selecionar(projetoId, linha.chave);
+        if (linha.tipo === 'arquivo') aoAbrirArquivo?.(linha.chave);
         break;
       case 'menu': {
         const ancora = evento.target instanceof HTMLElement ? evento.target.closest<HTMLElement>('[data-linha]') : null;
@@ -336,6 +362,8 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, menu }: Propri
     if (li && document.activeElement !== li) li.focus();
     estado.selecionar(projetoId, linha.chave);
     if (linha.expansivel) estado.alternar(projetoId, linha.chave);
+    // R-02.3: o clique simples num arquivo abre a aba (o segundo clique de um duplo clique só a ativa de novo).
+    else if (linha.tipo === 'arquivo' && evento.button === 0) aoAbrirArquivo?.(linha.chave);
   };
 
   const aoPedirMenu = (evento: MouseEvent<HTMLUListElement>) => {

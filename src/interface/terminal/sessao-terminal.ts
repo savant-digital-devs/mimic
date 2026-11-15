@@ -140,13 +140,15 @@ export class SessaoDeTerminal {
     private readonly elemento: HTMLElement,
     private readonly servicos: ServicosDaSessao,
     cursor: string = NEUTRO,
+    /** R-03.4: o tamanho da fonte em vigor (o mesmo do editor); sem ele, o padrão do token. */
+    tamanhoDaFonte: number = Number.parseFloat(tipografia('--tamanho-codigo')),
   ) {
     this.terminal = new Terminal({
       cols: COLUNAS_INICIAIS,
       rows: LINHAS_INICIAIS,
       scrollback: LINHAS_DE_ROLAGEM,
       fontFamily: tipografia('--fonte-codigo'),
-      fontSize: Number.parseFloat(tipografia('--tamanho-codigo')),
+      fontSize: tamanhoDaFonte,
       cursorBlink: false,
       // R-06.3: cursor vazado quando o terminal não tem o foco.
       cursorInactiveStyle: 'outline',
@@ -288,6 +290,16 @@ export class SessaoDeTerminal {
   /** A cor do cursor é a do projeto dono do terminal (`--pc`); muda quando a cor do projeto muda. */
   definirCursor(cor: string): void {
     this.terminal.options.theme = temaDoTerminal(cor);
+  }
+
+  /**
+   * R-03.4: Ctrl+=, Ctrl+- e Ctrl+0 valem também para o terminal. A célula muda de tamanho, então a grade é medida de novo
+   * e o programa é avisado; o terminal escondido só é ajustado quando voltar à tela (R-06.13).
+   */
+  definirTamanhoDaFonte(px: number): void {
+    if (this.terminal.options.fontSize === px) return;
+    this.terminal.options.fontSize = px;
+    this.ajustar(false);
   }
 
   /**

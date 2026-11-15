@@ -3,7 +3,9 @@ import { tituloDaJanela } from '../../compartilhado/textos';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
+import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { regiaoDoElemento } from '../estado/regiao';
+import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 import { acompanharModalidade } from '../foco/modalidade';
@@ -59,6 +61,9 @@ export function Casca({ caixaDeTeste }: Propriedades) {
 
   useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);
 
+  // R-03.4: o tamanho da fonte gravado vale desde a carga, para o editor e para todo terminal que abrir.
+  useEffect(() => tamanhoDaFonte().iniciar(), []);
+
   // R-06.9: cada projeto lembra a região e o elemento em que o foco estava (a tarefa 12 devolve o foco ao trocar).
   useEffect(() => {
     const aoFocar = (evento: FocusEvent) => {
@@ -83,6 +88,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       estadoDaArvore().esquecer(id);
       estadoDoGit().esquecer(id);
       estadoDosTerminais().esquecer(id);
+      // As abas do editor do projeto que saiu somem; o principal já soltou os arquivos dele (planos/06-editor-contrato.md).
+      estadoDoEditor().esquecer(id);
     }
     for (const id of agora) {
       estadoDoGit().pedir(id);

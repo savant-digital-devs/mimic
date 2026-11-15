@@ -1,7 +1,7 @@
 /*
  * Visões da área principal (plano 03, tarefa 12; D-122): seletor de visão (.seg do mockup), os lados de Editor e Terminal,
- * a divisória de Dividir (.col + .col) e o editor provisório. Estados de tokens.md, "segmento do seletor de visão" e
- * "divisória". A grade da casca (.area-principal como item da linha) está em casca.css.
+ * e a divisória de Dividir (.col + .col). Estados de tokens.md, "segmento do seletor de visão" e "divisória". A grade da
+ * casca (.area-principal como item da linha) está em casca.css; o que vai dentro do lado do editor, em editor/editor.css.
  */
 
 /* Seletor de visão: grupo com borda --borda-controle (3:1, R-06.16), segmentos com texto --esmaecido sobre --fundo. */
@@ -98,32 +98,4 @@
 .divisoria:focus-visible .divisoria__alca,
 .divisoria--arrastando .divisoria__alca {
   background: var(--foco);
-}
-
-/* Editor provisório: a orientação de R-03.12 no centro, como o estado vazio do mockup (.center). */
-.editor-provisorio {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-.editor-provisorio:focus-visible {
-  outline-offset: -2px;
-  box-shadow: inset 0 0 0 4px var(--foco-interno);
-}
-.editor-provisorio__dicas {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--espaco-4);
-  color: var(--esmaecido);
-}
-.editor-provisorio__dica {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espaco-7);
 }
