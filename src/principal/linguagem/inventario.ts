@@ -3,6 +3,7 @@
 // linha de comando é montada só com caminhos dos arquivos que acompanham o Mimic (já com o hash conferido).
 //
 // Para registrar um servidor novo, veja `docs/produto/planos/12-inteligencia-contrato.md`.
+import { join } from 'node:path';
 import type { ArquivosDaLinguagem } from '../arquivos/servidores-de-linguagem';
 
 const MIB = 1_048_576;
@@ -36,10 +37,15 @@ export interface DefinicaoDeServidor {
    * atende todos os projetos. Sem a linguagem aqui, vale só o limite geral.
    */
   limitePorLinguagem?: Readonly<Record<string, number>>;
+  /**
+   * O servidor de terceiros (pasta de `linguagem/` com o hash de cada arquivo, D-226) de que a linha de comando depende: sem
+   * ele no inventário conferido, o servidor fica "indisponível: arquivos do servidor não encontrados" e nada roda.
+   */
+  terceiro?: string;
   /** A linha de comando. Sempre caminho absoluto de arquivo do Mimic; nunca nada da pasta do projeto em modo restrito. */
   comando(contexto: ContextoDoComando): { executavel: string; args: string[]; ambiente?: Record<string, string> };
-  /** `initializationOptions` do protocolo. */
-  opcoesDeInicio?: unknown;
+  /** `initializationOptions` do protocolo, montadas como o comando: só com caminhos de arquivos do Mimic. */
+  opcoesDeInicio?(contexto: ContextoDoComando): unknown;
   /**
    * Resposta a `workspace/configuration` (R-15.8): lista fechada do Mimic, por seção. O Mimic nunca lê configuração de
    * servidor de arquivo da pasta (`.vscode` e semelhantes). Seção que não está na lista responde `null`.
@@ -74,4 +80,53 @@ const WEB: DefinicaoDeServidor = {
   configuracao: () => null,
 };
 
-export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB];
+/** O `tsserver.js` sem extensões que o servidor de TypeScript cria por `fork` (D-226; `src/servidores/ts/tsserver.cjs`). */
+const tsserverRestrito = (arquivos: ArquivosDaLinguagem): string => join(arquivos.terceiros.ts ?? '', 'restrito', 'lib', 'tsserver.js');
+
+/**
+ * TypeScript, TSX, JavaScript e JSX em modo restrito (R-15.8, R-15.9, D-226): o `typescript-language-server` 6.0.3 com o
+ * `typescript` 6.0.3 que vem com o Mimic, um processo por projeto. O servidor cria o tsserver por `fork` sem `execPath`, então
+ * o tsserver roda no mesmo `node.exe` embutido, com o ambiente limpo que o supervisor montou. O que fecha a porta para o código
+ * da pasta, opção por opção:
+ * - `tsserver.path` absoluto para o tsserver do Mimic: com ele válido, o servidor nunca procura o `typescript` da pasta do
+ *   projeto (`node_modules/typescript`, `.yarn/sdks`, `.vscode/pnpify`), que só seria tentado se o caminho dado não servisse;
+ *   e os arquivos dele têm o hash conferido antes de cada sessão.
+ * - o tsserver do Mimic tira do TypeScript a função de carregar módulo: nenhuma extensão do `tsconfig` carrega, nem global.
+ * - `plugins` vazio: o servidor não passa `--globalPlugins` nem `--pluginProbeLocations`; e o tsserver nunca recebe
+ *   `--allowLocalPluginLoads` (o servidor não tem como pedir).
+ * - `disableAutomaticTypingAcquisition`: sem aquisição de tipos, o tsserver não cria o instalador que chamaria o `npm` (rede).
+ * - sem `npmLocation`, sem registro (`logVerbosity: off`) e sem `TSS_DEBUG` no ambiente (o tsserver não abre porta de depuração).
+ * - `workspace/configuration` responde vazio para tudo: valem as opções padrão, nada vem de `.vscode`.
+ *
+ * Um tsserver só por projeto (`useSyntaxServer: never`): o segundo, só de sintaxe, custava cerca de 140 MiB por projeto sem
+ * ganho medido (D-228). Números da prova sem janela (D-228): projeto pequeno com 30 pedidos, pico de 309 MiB; o repositório do
+ * Mimic (cerca de 600 arquivos e as dependências), pico de 1.953 MiB. Teto: 1.953 × 1,5. O tsserver fica com o teto de 3 GiB
+ * do V8 (`maxTsServerMemory`, o padrão do VS Code): sem ele o limite dependeria da memória da máquina.
+ */
+const TS: DefinicaoDeServidor = {
+  id: 'ts',
+  nome: 'TypeScript e JavaScript',
+  origem: 'ts',
+  linguagens: ['typescript', 'typescriptreact', 'javascript', 'javascriptreact'],
+  escopo: 'projeto',
+  terceiro: 'ts',
+  // O TypeScript que roda é sempre o do Mimic: nada da pasta é executado. O do projeto (fatia 16) é outra definição.
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['.', '"', "'", '/', '@', '<'],
+  tetoDeMemoriaBytes: 2_930 * MIB,
+  comando: ({ arquivos }) => ({
+    executavel: arquivos.node,
+    args: [join(arquivos.terceiros.ts ?? '', 'servidor', 'lib', 'cli.mjs'), '--stdio'],
+  }),
+  opcoesDeInicio: ({ arquivos }) => ({
+    hostInfo: 'Mimic',
+    disableAutomaticTypingAcquisition: true,
+    maxTsServerMemory: 3_072,
+    locale: 'en',
+    plugins: [],
+    tsserver: { path: tsserverRestrito(arquivos), logVerbosity: 'off', trace: 'off', useSyntaxServer: 'never' },
+  }),
+  configuracao: () => null,
+};
+
+export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS];

@@ -90,9 +90,19 @@ export function lerEnderecoDoDocumento(endereco: unknown): { projetoId: string; 
 
 /**
  * O id de linguagem do protocolo para o arquivo, pela extensão; `null` quando não há inteligência para ele nesta entrega
- * (R-15.3). É o que decide quais servidores atendem a aba. Fatias seguintes acrescentam TypeScript, YAML, Python e PowerShell.
+ * (R-15.3). É o que decide quais servidores atendem a aba. Fatias seguintes acrescentam YAML, Python e PowerShell. Os ids de
+ * TypeScript e JavaScript são os do protocolo (`typescriptreact` para TSX, `javascriptreact` para JSX): é por eles que o
+ * servidor escolhe como ler o arquivo.
  */
 const POR_EXTENSAO: Readonly<Record<string, string>> = {
+  ts: 'typescript',
+  mts: 'typescript',
+  cts: 'typescript',
+  tsx: 'typescriptreact',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsx: 'javascriptreact',
   css: 'css',
   scss: 'scss',
   less: 'less',
