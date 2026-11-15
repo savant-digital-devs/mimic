@@ -255,7 +255,7 @@ export const arquivoSalvo = (arquivo: string): string => `${arquivo} salvo`;
 export const PASTA_DO_PROJETO_NA_ABA = '.';
 /** R-14.6: pergunta da forma curta do diálogo de fechar aba suja (a spec fixa só os três botões). */
 export const salvarAntesDeFechar = (arquivo: string): string => `Salvar as alterações em ${arquivo} antes de fechar?`;
-/** R-03.8, adiantado: faixa simples da aba que não pôde gravar porque o disco mudou (as ações dela são da fatia 07). */
+/** R-03.8: faixa da aba em conflito (o texto da pessoa não está no disco e o disco mudou); as ações estão no bloco da fatia 07. */
 export const ARQUIVO_MUDOU_NO_DISCO = 'Este arquivo mudou no disco';
 /** R-03.3: menu de contexto do editor ("Colar" é `COLAR`). */
 export const RECORTAR = 'Recortar';
@@ -295,3 +295,89 @@ export const ATALHO_FECHAR_LOCALIZAR = 'Esc';
 export const ATALHO_DIFERENCIAR_MAIUSCULAS = 'Alt+C';
 /** O que o botão de alternância mostra (o nome dele é `DIFERENCIAR_MAIUSCULAS`). */
 export const MARCA_DE_MAIUSCULAS = 'Aa';
+
+// Alteração externa, conflito e arquivo apagado (R-03.8, R-03.9; fatia 07). Os textos entre aspas na spec são exatamente os dela.
+/** R-03.8: faixa da aba cuja recarga do disco foi desfeita (suja e sem salvamento automático até Ctrl+S). */
+export const DESFEZ_ALTERACAO_EXTERNA = 'Você desfez uma alteração feita fora do Mimic';
+/** R-03.8: ações da faixa do conflito, e a faixa de quem escolheu manter. */
+export const RECARREGAR_DO_DISCO = 'Recarregar do disco';
+export const MANTER_MINHA_VERSAO = 'Manter minha versão';
+export const MANTEVE_A_SUA_VERSAO = 'Você manteve a sua versão. Ctrl+S sobrescreve o arquivo do disco';
+/** R-03.8: diálogo de Ctrl+S na aba em conflito (o outro botão é `CANCELAR`). */
+export const SOBRESCREVER_COM_A_SUA_VERSAO = 'O arquivo mudou no disco. Sobrescrever com a sua versão?';
+export const SOBRESCREVER = 'Sobrescrever';
+/** R-03.9: faixa da aba cujo arquivo foi apagado no disco, as ações dela e a pergunta de Ctrl+S. */
+export const ARQUIVO_APAGADO_NO_DISCO = 'Este arquivo foi apagado no disco';
+export const SALVAR_PARA_RECRIAR = 'Salvar para recriar';
+export const FECHAR_ABA = 'Fechar aba';
+export const RECRIAR_ARQUIVO_APAGADO = 'Este arquivo foi apagado no disco. Recriar?';
+
+// Configurações do Mimic (R-07.1, R-08.5, F-09; fatia 07). Da spec e do mockup aprovado: "Configurações", "Salvamento
+// automático" e o apoio, "Tamanho da fonte", "Ícones por tipo de arquivo", "Filtrar tipos", "Symbols", "Material", as duas
+// ações em massa, "Desfazer", "Sobre" e "Abrir pasta de logs".
+export const CONFIGURACOES = 'Configurações';
+export const ATALHO_CONFIGURACOES = 'Ctrl+,';
+export const SALVAMENTO_AUTOMATICO = 'Salvamento automático';
+export const SALVAMENTO_AUTOMATICO_APOIO = 'Grava logo depois de você parar de digitar e ao trocar de aba, de projeto ou de janela';
+export const TAMANHO_DA_FONTE = 'Tamanho da fonte';
+export const ICONES_POR_TIPO = 'Ícones por tipo de arquivo';
+export const FILTRAR_TIPOS = 'Filtrar tipos';
+export const FAMILIA_SYMBOLS = 'Symbols';
+export const FAMILIA_MATERIAL = 'Material';
+export const SYMBOLS_PARA_TODOS = 'Symbols para todos';
+export const MATERIAL_PARA_TODOS = 'Material para todos';
+export const DESFAZER = 'Desfazer';
+export const SOBRE = 'Sobre';
+export const ABRIR_PASTA_DE_LOGS = 'Abrir pasta de logs';
+
+// Fatia 07: textos que a spec não fixa. Provisórios, decididos na sessão (D-186), a confirmar pelo Eduardo.
+/** Botão que confirma o diálogo de recriar (a spec só dá a pergunta). */
+export const RECRIAR = 'Recriar';
+/** Texto alternativo da marca da aba cujo arquivo foi apagado no disco (R-03.7, R-03.9). */
+export const ABA_APAGADA = 'apagado no disco';
+/** Fechar projeto com aba que não pôde ser gravada: o projeto não fecha e nada é descartado (a pergunta completa é da fatia 08). */
+export const projetoComArquivosNaoSalvos = (projeto: string, n: number): string =>
+  `${projeto} tem ${arquivosNaoSalvos(n)}. Salve ou feche ${n === 1 ? 'a aba' : 'as abas'} antes de fechar o projeto`;
+/** R-09.3: o aviso que segue cada ação em massa (a ação dele é `DESFAZER`). */
+export const TODOS_OS_TIPOS_EM_SYMBOLS = 'Todos os tipos passaram a usar os ícones Symbols';
+export const TODOS_OS_TIPOS_EM_MATERIAL = 'Todos os tipos passaram a usar os ícones Material';
+/** R-09.2: o filtro não achou nenhum tipo. */
+export const NENHUM_TIPO_ENCONTRADO = 'Nenhum tipo encontrado';
+/** Dica da opção desabilitada: a família não tem ícone para o tipo. */
+export const semIconeNaFamilia = (familia: string): string => `${familia} não tem ícone para este tipo`;
+/** "Sobre": a versão, o título das licenças e a falha de abrir a pasta de logs. */
+export const versaoDoMimic = (versao: string): string => `Versão ${versao}`;
+export const LICENCAS_DE_TERCEIROS = 'Licenças de terceiros';
+export const falhaAoAbrirPastaDeLogs = (motivo: string): string => `Não foi possível abrir a pasta de logs: ${motivo}`;
+/** Nomes das licenças mostradas em "Sobre". */
+export const LICENCA_DOS_ICONES_SYMBOLS = 'Ícones Symbols';
+export const LICENCA_DOS_ICONES_MATERIAL = 'Ícones Material';
+export const LICENCA_DA_FONTE_SORA = 'Fonte Sora';
+export const LICENCA_DA_FONTE_JETBRAINS_MONO = 'Fonte JetBrains Mono';
+/** R-09.2: o nome de cada linha da lista de ícones por tipo (os tipos de R-02.7 mais pasta fechada, pasta aberta e genérico). */
+export const NOMES_DOS_TIPOS_DE_ICONE = {
+  react: 'React (.jsx)',
+  'react-ts': 'React (.tsx)',
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  json: 'JSON',
+  html: 'HTML',
+  css: 'CSS',
+  markdown: 'Markdown',
+  sql: 'SQL',
+  yaml: 'YAML',
+  python: 'Python',
+  shell: 'Shell',
+  powershell: 'PowerShell',
+  npm: 'npm (package.json)',
+  vite: 'Vite',
+  tsconfig: 'tsconfig',
+  git: 'Git',
+  env: 'Ambiente (.env)',
+  docker: 'Docker',
+  'leia-me': 'Leia-me (README)',
+  imagem: 'Imagem',
+  generico: 'Genérico',
+  pasta: 'Pasta fechada',
+  'pasta-aberta': 'Pasta aberta',
+} as const;

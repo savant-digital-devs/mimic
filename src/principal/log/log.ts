@@ -29,8 +29,11 @@ export interface Log {
   registrarErro(origem: string, codigo: string, erro: unknown): void;
 }
 
+/** A pasta dos arquivos de log dentro da pasta de dados (a que "Abrir pasta de logs" mostra, R-08.5). */
+export const pastaDeLogs = (pastaDados: string): string => join(pastaDados, 'logs');
+
 export function criarLog(pastaDados: string): Log {
-  const pasta = join(pastaDados, 'logs');
+  const pasta = pastaDeLogs(pastaDados);
   const atual = join(pasta, 'mimic.log');
   const numerado = (n: number): string => join(pasta, `mimic.${n}.log`);
   let tamanho: number | undefined;

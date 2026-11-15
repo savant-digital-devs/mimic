@@ -248,7 +248,7 @@ describe('criarDadosDoMimic', () => {
     const { pastaDados } = await gerar('icone-invalido');
     const bruto = ler(pastaDados, 'configuracoes.json') as Record<string, unknown>;
     expect(typeof bruto['icones']).not.toBe('boolean');
-    expect(EsquemaConfiguracoes.parse(bruto).icones).toBe(true);
+    expect(EsquemaConfiguracoes.parse(bruto).icones).toEqual({});
   });
 
   it('autosave-desligado grava o salvamento automático desligado de forma explícita', async () => {

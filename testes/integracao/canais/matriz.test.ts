@@ -90,6 +90,22 @@ describe('contrato entre processos, no artefato de teste', () => {
     });
   });
 
+  // Fatia 07 (R-08.5, "Sobre"): "Abrir pasta de logs". No artefato de teste o Explorer é o substituto: nenhuma janela abre.
+  // Só os casos da matriz (D-158).
+  describe('app.abrirPastaDeLogs', () => {
+    it('app.abrirPastaDeLogs: sucesso', async () => {
+      const resposta = await chamar('app', 'abrirPastaDeLogs', {});
+      expect(resposta).toEqual({ ok: true, valor: null });
+      semVazamento(resposta);
+    });
+    it('app.abrirPastaDeLogs: entrada-invalida', async () => {
+      falhou(await chamar('app', 'abrirPastaDeLogs', SENTINELA), 'ENTRADA_INVALIDA');
+    });
+    it('app.abrirPastaDeLogs: campo-desconhecido', async () => {
+      falhou(await chamar('app', 'abrirPastaDeLogs', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+    });
+  });
+
   // Fatia 05 (R-05.6, R-05.7): área de transferência e links pelo ponto único do principal. Só os casos da matriz (D-158: os
   // critérios CA-05.9, CA-05.13 e CA-05.14 ficam para a bateria do fim). No artefato de teste a área de transferência é a
   // memória do Sistema de teste, e o que ele recebeu aparece em `teste.sistemaChamadas`: a do Windows não é tocada.
@@ -1147,6 +1163,33 @@ describe('contrato entre processos, no artefato de teste', () => {
           expect(existsSync(join(base, 'projeto', 'nao-existe.txt'))).toBe(false);
         });
 
+        // Fatia 07 (R-03.8): reler um arquivo que tem aba. Só os casos da matriz (D-158).
+        const recarregar = (relativo: unknown) => chamar('editor', 'recarregar', item(relativo));
+        it('editor.recarregar: sucesso', async () => {
+          const antes = await aberto('ok.txt');
+          const resposta = await recarregar('ok.txt');
+          expect(resposta).toMatchObject({ ok: true, valor: { tipo: 'texto', relativo: 'ok.txt', chave: 'ok.txt', texto: antes.texto, versao: { hash: antes.versao.hash } } });
+          semVazamento(resposta);
+        });
+        it('editor.recarregar: entrada-invalida', async () => {
+          falhou(await recarregar(42), 'ENTRADA_INVALIDA');
+          for (const relativo of ['', join(base, 'fora', 'segredo.txt'), '..\\fora\\segredo.txt']) falhou(await recarregar(relativo), 'ENTRADA_INVALIDA');
+        });
+        it('editor.recarregar: campo-desconhecido', async () => {
+          falhou(await chamar('editor', 'recarregar', { ...item('ok.txt'), [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+        });
+        it('editor.recarregar: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('editor', 'recarregar', { ...pedido, relativo: 'ok.txt' }), 'NAO_ENCONTRADO');
+        });
+        it('editor.recarregar: fora-do-projeto', async () => {
+          const resposta = await recarregar('atalho\\segredo.txt');
+          falhou(resposta, 'FORA_DO_PROJETO');
+          semVazamento(resposta, SEGREDO, 'segredo.txt');
+        });
+        it('editor.recarregar: recurso-inexistente', async () => {
+          falhou(await recarregar('nao-existe.txt'), 'NAO_ENCONTRADO');
+        });
+
         it('editor.fechar: sucesso', async () => {
           await aberto('ok.txt');
           expect(await chamar('editor', 'fechar', item('ok.txt'))).toEqual({ ok: true, valor: null });
@@ -1185,19 +1228,28 @@ describe('contrato entre processos, no artefato de teste', () => {
       it('configuracoes.guardar: sucesso', async () => {
         const antes = ((await chamar('configuracoes', 'ler', {})) as { valor: { tamanhoDaFonte: number } }).valor.tamanhoDaFonte;
         try {
-          expect(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 17 })).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
-          expect(await chamar('configuracoes', 'ler', {})).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          expect(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 17 })).toMatchObject({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          expect(await chamar('configuracoes', 'ler', {})).toMatchObject({ ok: true, valor: { tamanhoDaFonte: 17 } });
           // Sem campo nenhum, nada muda e a resposta são as configurações em vigor.
-          expect(await chamar('configuracoes', 'guardar', {})).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          expect(await chamar('configuracoes', 'guardar', {})).toMatchObject({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          // Fatia 07 (R-08.5, R-09.4): salvamento automático e ícones; dos ícones só fica o que difere do padrão (Symbols).
+          expect(await chamar('configuracoes', 'guardar', { salvamentoAutomatico: false, icones: { typescript: 'material', json: 'symbols' } })).toMatchObject({
+            ok: true,
+            valor: { tamanhoDaFonte: 17, salvamentoAutomatico: false, icones: { typescript: 'material' } },
+          });
+          expect(((await chamar('configuracoes', 'ler', {})) as { valor: { icones: Record<string, string> } }).valor.icones).toEqual({ typescript: 'material' });
         } finally {
-          await chamar('configuracoes', 'guardar', { tamanhoDaFonte: antes });
+          await chamar('configuracoes', 'guardar', { tamanhoDaFonte: antes, salvamentoAutomatico: true, icones: {} });
         }
       });
       it('configuracoes.guardar: entrada-invalida', async () => {
         for (const tamanhoDaFonte of [9, 25, 13.5, '13', null]) falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('configuracoes', 'guardar', { salvamentoAutomatico: 'sim' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('configuracoes', 'guardar', { icones: { typescript: 'outra' } }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('configuracoes', 'guardar', { icones: { 'tipo-que-nao-existe': 'material' } }), 'ENTRADA_INVALIDA');
       });
       it('configuracoes.guardar: campo-desconhecido', async () => {
-        falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 13, salvamentoAutomatico: true }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 13, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
       });
     });
   });

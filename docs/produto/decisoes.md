@@ -1715,3 +1715,55 @@ Decisão: (1) substitui a D-151: clique simples e Enter num arquivo abrem a aba 
 Pendências desta fatia: a direita da barra de status na visão Terminal (terminal ativo e estado), o nome do arquivo ativo na barra de título e no título da janela (R-06.4, R-06.12) e as marcas do seletor de visão (R-06.14) não foram feitos aqui.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-181 — Alteração externa: vigia dos arquivos abertos sobre a observação da árvore, sem conteúdo no evento
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, R-03.8, R-03.9), sobre a D-052, a D-056, a D-057 e a D-173
+Decisão: (1) o principal não abre assinatura nova: o gerente da observação da árvore passa a publicar também os caminhos dos eventos de cada projeto (`aoEventosDeDisco`), e o vigia (`src/principal/editor/vigia-dos-abertos.ts`) confere só os arquivos que têm aba e foram tocados (o próprio arquivo ou uma pasta acima dele). Projeto sem observação ativa (rede, observação que falhou) é conferido por consulta a cada 1,5 s. (2) A conferência junta os eventos por 100 ms, espera a gravação do Mimic terminar (`gravando`), compara tamanho e data com a versão conhecida (igual: nem lê) e só então o hash; mudança só de data não gera nada. (3) A exclusão só é avisada depois de uma segunda conferência, 300 ms mais tarde. (4) O evento `editor.mudouNoDisco` leva só projeto, chave do arquivo e o estado (`alterado`, `apagado`, `presente`), nunca conteúdo; a mesma alteração não é avisada duas vezes. (5) Para recarregar, a interface chama `editor.recarregar`, que reaplica as regras de R-03.5 e troca a versão conhecida pelo que leu.
+Limites: arquivo aberto dentro de `.git` não é observado (a assinatura da árvore ignora a pasta); aba de arquivo binário não é acompanhada (não está na lista de abertos); conteúdo trocado com o mesmo tamanho e a mesma data de modificação passa pelo atalho e só é percebido na gravação (que confere o hash).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-182 — Recarga no histórico de desfazer e a marca "desfez uma alteração externa"
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, R-03.8, CA-03.5, CA-03.6, CA-08.4)
+Decisão: (1) recarregar troca o texto inteiro numa transação isolada do histórico (`montarRecarga`), com o cursor na mesma linha e coluna ou no fim; na aba que está na tela a primeira linha visível é devolvida depois da troca, e na aba fora da tela fica guardado o número dela. (2) A aba guarda o texto de antes da última recarga: quando o texto volta a ser esse (Ctrl+Z) e difere do disco, a aba fica "desfez uma alteração externa" (suja, sem salvamento automático, com a faixa), até Ctrl+S ou até refazer. Vale para a recarga automática e para "Recarregar do disco". (3) Se a pessoa digita enquanto a recarga automática lê o disco, nada é trocado e a aba entra em conflito. (4) Ctrl+S em conflito abre o diálogo da spec ("Sobrescrever" e "Cancelar", foco inicial em "Cancelar") em qualquer momento do conflito, não só depois de "Manter minha versão" (CA-03.6). (5) Recarga que muda a aba entre editável e somente leitura refaz o estado do editor e perde o histórico de desfazer dessa aba; arquivo que na recarga virou binário ou passou de 50 MiB vira aba sem editor.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-183 — Arquivo apagado: recriar pelo modo `recriar` de `editor.salvar`, com uma quebra de linha só
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, R-03.9, D-057)
+Decisão: `editor.salvar` ganha `modo` (`conferir`, `sobrescrever`, `recriar`). Só `recriar` cria arquivo: resolve cada pasta-mãe que existe e confere que está dentro do projeto antes de criar as que faltam, e cria o arquivo de forma exclusiva (se ele voltou nesse meio-tempo, confere a base como uma gravação comum, sem sobrescrever). O arquivo recriado usa a marca de UTF-8 e a quebra de linha dominante que a aba tinha: arquivo de quebras mistas volta com uma quebra só, porque o disco não tem mais a de cada linha. O botão "Salvar para recriar" da faixa recria sem perguntar (o rótulo já diz); Ctrl+S pergunta "Este arquivo foi apagado no disco. Recriar?". `sobrescrever` grava sem conferir a base e mantém o fim de cada linha do que está em disco.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-184 — Salvamento automático: 1,5 s, gatilhos na interface e o que fica para a fatia 08
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, F-08, D-020, D-058)
+Decisão: (1) o atraso é de 1,5 s depois da última edição, com relógio injetável (`src/interface/editor/salvamento-automatico.ts`). (2) Gatilhos imediatos: o corpo do editor perde o foco para outro elemento da janela, a aba deixa de ser a ativa, o projeto deixa de ser o ativo (todas as sujas dele), a janela perde o foco (todas as sujas de todos os projetos) e fechar aba ou projeto (grava antes, em silêncio). (3) Depois de uma falha, só nova edição, Ctrl+S ou "Tentar de novo" tentam de novo; os gatilhos imediatos não insistem. (4) Enquanto as configurações não foram lidas, o salvamento automático fica desligado; ligar grava na hora o que pode. (5) "Fechar projeto" com aba que continua suja (automático desligado, falha, conflito, apagada) não fecha e mostra um aviso de erro; nada é descartado em silêncio. (6) O formato do `configuracoes.json` passa a 2: a migração liga o salvamento automático (o `false` do formato 1 era o padrão antigo, sem tela para escolher) e troca `icones` (booleano) pelo mapa de tipo para família.
+Pendências para a fatia 08 (F-14): o aviso único de fechamento com a lista de arquivos e "Salvar tudo e fechar"; esperar a gravação terminar ao fechar o Mimic (hoje o pedido sai no fechamento da janela, sem garantia); "Remover da lista" de projeto indisponível com aba suja ainda descarta o texto.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-185 — Configurações do Mimic: aba especial por projeto, painel sem projeto e "Sobre"
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, R-07.1, R-08.5)
+Decisão: (1) Ctrl+vírgula e o botão do pé da barra abrem a aba "Configurações" nas abas do editor do projeto ativo (uma por projeto, sem arquivo, com a engrenagem; a visão Terminal muda para Editor). Sem projeto ativo, o mesmo painel ocupa o lugar da tela inicial, com "Fechar". (2) O tamanho da fonte é um campo numérico de 10 a 24 que vale ao digitar um valor válido. (3) "Sobre" mostra a versão (`app.versao`), o botão "Abrir pasta de logs" (canal novo `app.abrirPastaDeLogs`: o principal abre a pasta no Explorer e a interface não recebe o caminho) e as licenças dos ícones Symbols e Material e das fontes Sora e JetBrains Mono, lidas dos arquivos de licença do repositório. (4) A falha ao gravar as configurações usa o aviso de dados do Mimic que o principal já publica.
+Pendências: a lista das licenças das dependências de npm que entram no artefato não é gerada (precisa de um passo de build); com o projeto ativo indisponível a aba abre mas a área do editor está escondida; a seção "ClickUp" é da fatia 11.
+Custo de reverter: baixo.
+Status: vigente, com as pendências a confirmar pelo Eduardo
+
+## D-186 — Textos da fatia 07 que a spec não fixa
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07); provisórios, a confirmar pelo Eduardo
+Decisão: (1) botão que confirma o recriar: "Recriar"; (2) marca falada da aba apagada: "apagado no disco"; (3) aviso de "Fechar projeto" recusado: "<projeto> tem N arquivos não salvos. Salve ou feche as abas antes de fechar o projeto"; (4) avisos das ações em massa: "Todos os tipos passaram a usar os ícones Symbols" e "... Material", com "Desfazer"; (5) "Nenhum tipo encontrado" no filtro; "<família> não tem ícone para este tipo" na opção desabilitada; (6) "Versão <n>", "Licenças de terceiros", "Não foi possível abrir a pasta de logs: <motivo>" e os nomes das quatro licenças; (7) nomes das linhas de ícones: "React (.jsx)", "React (.tsx)", "TypeScript", "JavaScript", "JSON", "HTML", "CSS", "Markdown", "SQL", "YAML", "Python", "Shell", "PowerShell", "npm (package.json)", "Vite", "tsconfig", "Git", "Ambiente (.env)", "Docker", "Leia-me (README)", "Imagem", "Genérico", "Pasta fechada" e "Pasta aberta"; (8) a dica do botão do pé mostra "Ctrl+,".
+Custo de reverter: baixo.
+Status: vigente
+
+## D-187 — Ícones por tipo: o mapa gravado, a família em uso e as ações em massa
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C8 (fatia 07, F-09, D-062)
+Decisão: `configuracoes.json` guarda em `icones` só os tipos em Material (o que difere do padrão); chave ou valor desconhecido é ignorado na leitura e some na gravação seguinte. `configuracoes.guardar` troca o mapa inteiro e recusa chave ou valor fora das listas. A família em uso de um tipo é a escolhida se ela tem o ícone, senão a outra (`leia-me` só existe em Material e `tsconfig` só em Symbols): a opção sem ícone fica desabilitada e as ações em massa não gravam nada para esses tipos. As ações em massa valem para todos os tipos, não só os filtrados; "Desfazer" devolve o mapa de antes da ação e o aviso sai ao ser usado ou no prazo comum dos avisos. Cada ícone da árvore e das abas assina as configurações, então a troca vale na hora em todos os projetos. A opção de família usa os estados do botão de alternar de `tokens.md` (sem linha nova na tabela de estados).
+Custo de reverter: baixo.
+Status: vigente

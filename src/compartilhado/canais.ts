@@ -4,7 +4,7 @@
 // e `docs/produto/canais.md` é gerado do que o principal registra de verdade.
 import { z } from 'zod';
 import { CANAIS_DA_ARVORE, EVENTOS_DA_ARVORE } from './canais-arvore';
-import { CANAIS_DO_EDITOR } from './canais-editor';
+import { CANAIS_DO_EDITOR, EVENTOS_DO_EDITOR } from './canais-editor';
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
 import { CANAIS_DO_SISTEMA } from './canais-sistema';
@@ -25,6 +25,16 @@ export const appVersao = definirCanal('app.versao', SemEntrada, z.strictObject({
   },
 });
 
+/** "Abrir pasta de logs" de "Sobre", nas configurações do Mimic (R-08.5): o principal abre a pasta no Explorer; a interface não recebe o caminho. */
+export const appAbrirPastaDeLogs = definirCanal('app.abrirPastaDeLogs', SemEntrada, z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+  naoSeAplica: {
+    'projeto-inexistente': 'não recebe projeto',
+    'fora-do-projeto': 'não toca arquivos de projeto',
+    'recurso-inexistente': 'não recebe identificador de recurso',
+  },
+});
+
 /**
  * Canais do uso normal. Os de projetos, árvore mínima, avisos e `app.estado` vêm de `canais-projetos.ts`; os da árvore
  * completa (fatia 03), de `canais-arvore.ts`; o da branch (fatia 04), de `canais-git.ts`; os do terminal (fatia 05), de
@@ -32,9 +42,9 @@ export const appVersao = definirCanal('app.versao', SemEntrada, z.strictObject({
  * (fatia 06), de `canais-editor.ts`; os de teste (grupo `teste`) vêm
  * de `canais-teste.ts` e só existem no artefato de teste.
  */
-export const CANAIS = [appVersao, ...CANAIS_DE_TERMINAIS, ...CANAIS_DO_SISTEMA, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE, ...CANAIS_DO_GIT, ...CANAIS_DO_EDITOR] as const;
+export const CANAIS = [appVersao, appAbrirPastaDeLogs, ...CANAIS_DE_TERMINAIS, ...CANAIS_DO_SISTEMA, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE, ...CANAIS_DO_GIT, ...CANAIS_DO_EDITOR] as const;
 
-export const EVENTOS = [...EVENTOS_DE_TERMINAIS, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT] as const;
+export const EVENTOS = [...EVENTOS_DE_TERMINAIS, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT, ...EVENTOS_DO_EDITOR] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */
 export function canaisDoArtefato(): readonly QualquerCanal[] {

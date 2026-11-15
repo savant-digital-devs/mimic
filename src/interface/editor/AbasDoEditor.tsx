@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
-import { ABA_COM_FALHA, ABA_EM_CONFLITO, abaNaoSalva, ABAS_DO_EDITOR, ATALHO_FECHAR_ABA } from '../../compartilhado/textos';
+import { ABA_APAGADA, ABA_COM_FALHA, ABA_EM_CONFLITO, abaNaoSalva, ABAS_DO_EDITOR, ATALHO_FECHAR_ABA } from '../../compartilhado/textos';
 import { NomeDoItem } from '../arvore/NomeDoItem';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { IconeDoArquivo } from '../icones/IconeDoArquivo';
@@ -94,7 +94,7 @@ export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu }:
           />
         ))}
       </div>
-      {dica && <DicaDaAba key={dica.aba.id} relativo={dica.aba.relativo} alvo={dica.alvo} aoFechar={() => setDica(null)} />}
+      {dica && dica.aba.tipo !== 'configuracoes' && <DicaDaAba key={dica.aba.id} relativo={dica.aba.relativo} alvo={dica.alvo} aoFechar={() => setDica(null)} />}
     </div>
   );
 }
@@ -114,7 +114,8 @@ function Aba({ aba, sufixo, ativa, aoAtivar, aoFechar, aoPedirMenu, aoApontar }:
   const botao = useRef<HTMLButtonElement>(null);
   // R-06.10: o indicador de gravação só aparece depois de 200 ms.
   const salvando = useDepoisDe(aba.salvando, 200);
-  const alerta = aba.conflito ? ABA_EM_CONFLITO : aba.falha !== null ? ABA_COM_FALHA : null;
+  // R-03.7 e R-03.9: apagada no disco, em conflito ou com falha mostra a exclamação mesmo inativa; a apagada também risca o nome.
+  const alerta = aba.apagada ? ABA_APAGADA : aba.conflito ? ABA_EM_CONFLITO : aba.falha !== null ? ABA_COM_FALHA : null;
   // O que está dentro de uma aba é apresentação para o leitor de tela: marcas e sufixo entram no nome falado (R-03.7, R-06.2).
   const nomeFalado = sufixo === null ? aba.nome : `${aba.nome} (${sufixo})`;
   const falado = [aba.suja ? abaNaoSalva(nomeFalado) : nomeFalado, alerta].filter(Boolean).join(', ');
@@ -132,6 +133,7 @@ function Aba({ aba, sufixo, ativa, aoAtivar, aoFechar, aoPedirMenu, aoApontar }:
       role="presentation"
       data-suja={aba.suja || undefined}
       data-alerta={alerta !== null || undefined}
+      data-apagada={aba.apagada || undefined}
       onMouseDown={aoBotaoDoMeio}
       onAuxClick={aoBotaoDoMeio}
       onMouseEnter={(evento) => aoApontar(evento.currentTarget)}
@@ -159,7 +161,16 @@ function Aba({ aba, sufixo, ativa, aoAtivar, aoFechar, aoPedirMenu, aoApontar }:
         onFocus={(evento) => aoApontar(evento.currentTarget.parentElement)}
         onBlur={() => aoApontar(null)}
       >
-        {salvando ? <span className="indicador" aria-hidden="true" /> : <IconeDoArquivo nome={aba.nome} tipo="arquivo" />}
+        {salvando ? (
+          <span className="indicador" aria-hidden="true" />
+        ) : aba.tipo === 'configuracoes' ? (
+          // A aba das configurações do Mimic não é um arquivo: leva a engrenagem do botão do pé da barra (mockup).
+          <span className="aba-do-editor__engrenagem" aria-hidden="true">
+            ⚙
+          </span>
+        ) : (
+          <IconeDoArquivo nome={aba.nome} tipo="arquivo" />
+        )}
         <NomeDoItem nome={aba.nome} />
         {sufixo !== null && (
           <span className="aba-do-editor__sufixo">

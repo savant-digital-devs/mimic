@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { selectAll } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import {
+  ARQUIVO_APAGADO_NO_DISCO,
   ARQUIVO_BINARIO,
+  ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_MUDOU_NO_DISCO,
   arquivoSalvo,
   CANCELAR,
@@ -10,6 +12,7 @@ import {
   COPIAR,
   COPIAR_CAMINHO,
   COPIAR_CAMINHO_RELATIVO,
+  DESFEZ_ALTERACAO_EXTERNA,
   DICAS_DO_EDITOR,
   faixaDeSomenteLeitura,
   falhaAoColarNoEditor,
@@ -18,16 +21,25 @@ import {
   falhaAoMostrarNoExplorer,
   falhaAoSalvarArquivo,
   FECHAR,
+  FECHAR_ABA,
   FECHAR_OUTRAS,
   FECHAR_TODAS,
+  MANTER_MINHA_VERSAO,
+  MANTEVE_A_SUA_VERSAO,
   MENU_DA_ABA,
   MENU_DO_EDITOR,
   MOSTRAR_NO_EXPLORER,
   NAO_SALVAR,
+  RECARREGAR_DO_DISCO,
   RECORTAR,
+  RECRIAR,
+  RECRIAR_ARQUIVO_APAGADO,
   SALVAR,
+  SALVAR_PARA_RECRIAR,
   salvarAntesDeFechar,
   SELECIONAR_TUDO,
+  SOBRESCREVER,
+  SOBRESCREVER_COM_A_SUA_VERSAO,
   TENTAR_DE_NOVO,
   VISAO_EDITOR,
 } from '../../compartilhado/textos';
@@ -44,8 +56,9 @@ import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { AbasDoEditor, focoDaAba, idDaAbaDoEditor } from './AbasDoEditor';
 import { BarraDeLocalizar, BarraIrParaLinha } from './BarraDeLocalizar';
 import { EditorDeCodigo } from './EditorDeCodigo';
-import type { AbaDoEditor } from './estado-do-editor';
-import { estadoDoEditor } from './fonte-do-editor';
+import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
+import { podeGravarSozinha, type AbaDoEditor } from './estado-do-editor';
+import { estadoDoEditor, salvamentoDoEditor } from './fonte-do-editor';
 import { abrirLocalizar, diferenciarMaiusculas, estadoDeLocalizar, fecharLocalizar, irParaOcorrencia, mudarConsulta } from './localizar';
 import { revelarNaArvore } from './revelar-na-arvore';
 import './editor.css';
@@ -63,6 +76,10 @@ const FOCO_DO_CODIGO = 'codigo';
 type Fechamento = { abaId: string; nome: string; restantes: string[]; origem: HTMLElement | null; volta: VoltaDoFoco };
 /** Para onde o foco vai depois de fechar: fica onde está, volta à barra de abas ou ao editor (sem aba, à árvore: R-06.9). */
 type VoltaDoFoco = 'nenhuma' | 'abas' | 'editor';
+/** A pergunta de Ctrl+S na aba em conflito (R-03.8) ou de arquivo apagado (R-03.9). */
+type Confirmacao = { abaId: string; tipo: 'sobrescrever' | 'recriar'; origem: HTMLElement | null };
+/** Uma faixa da aba: o texto e as ações dela. `tipo` vai em `data-faixa`. */
+type Faixa = { tipo: string; texto: string; acoes: ReadonlyArray<{ id: string; rotulo: string; fazer(): void }> };
 
 const ITENS_DO_MENU_DA_ABA: readonly ItemDeMenu[] = [
   { id: 'fechar', rotulo: FECHAR },
@@ -77,6 +94,8 @@ const RECORTAR_E_COLAR: readonly ItemDeMenu[] = [
   { id: 'colar', rotulo: COLAR },
   { id: 'selecionar-tudo', rotulo: SELECIONAR_TUDO },
 ];
+/** A aba das configurações não tem arquivo: o menu dela só fecha. */
+const ITENS_DO_MENU_SEM_ARQUIVO: readonly ItemDeMenu[] = ITENS_DO_MENU_DA_ABA.filter((item) => item.id.startsWith('fechar'));
 const SO_COPIAR: readonly ItemDeMenu[] = RECORTAR_E_COLAR.filter((item) => item.id === 'copiar' || item.id === 'selecionar-tudo');
 
 /** O foco está no lado do terminal: aí Ctrl+S, Ctrl+W e os demais atalhos do editor não são dele (R-05.14). */
@@ -112,6 +131,9 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   /** Sobe a cada tentativa de editar uma aba somente leitura: a faixa do motivo é destacada de novo (R-03.5). */
   const [tentativas, setTentativas] = useState(0);
   const botaoSalvar = useRef<HTMLButtonElement>(null);
+  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const botaoConfirmar = useRef<HTMLButtonElement>(null);
+  const automatico = salvamentoDoEditor();
 
   // O que é da aba que estava na tela não passa para a seguinte.
   useEffect(() => {
@@ -126,7 +148,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   useEffect(() => {
     const antes = anterior.current;
     anterior.current = { projetoId: projeto.id, abaId: ativaId };
-    if (ativa !== null && antes.projetoId === projeto.id && antes.abaId !== ativaId) revelarNaArvore(projeto.id, ativa.relativo);
+    if (ativa !== null && ativa.tipo !== 'configuracoes' && antes.projetoId === projeto.id && antes.abaId !== ativaId) revelarNaArvore(projeto.id, ativa.relativo);
   }, [projeto.id, ativaId, ativa]);
 
   // Ctrl+F: o campo recebe o foco e fica selecionado depois de a barra aparecer.
@@ -162,12 +184,19 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
 
   /** Fecha as abas da fila, na ordem; na primeira suja, para e pergunta (R-14.6). A resposta do diálogo continua a fila. */
   const fecharEmFila = useCallback(
-    (ids: readonly string[], origem: HTMLElement | null, volta: VoltaDoFoco) => {
+    async (ids: readonly string[], origem: HTMLElement | null, volta: VoltaDoFoco) => {
       const fila = [...ids];
       while (fila.length > 0) {
         const id = fila.shift()!;
-        const aba = armazem.aba(id);
+        let aba = armazem.aba(id);
         if (!aba) continue;
+        // D-058 e CA-08.2: com o salvamento automático ligado, fechar grava antes, em silêncio; a pergunta só aparece se a
+        // gravação falhar ou se a aba não pode ser gravada sozinha (conflito, apagada no disco, alteração externa desfeita).
+        if (aba.suja && automatico.ligado() && podeGravarSozinha(aba)) {
+          await armazem.salvar(id);
+          aba = armazem.aba(id);
+          if (!aba) continue;
+        }
         if (aba.suja) {
           armazem.ativar(aba.projetoId, id);
           setFechamento({ abaId: id, nome: aba.nome, restantes: fila, origem, volta });
@@ -178,7 +207,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       setFechamento(null);
       devolverFoco(volta);
     },
-    [armazem, devolverFoco],
+    [armazem, automatico, devolverFoco],
   );
 
   const pedirFechar = useCallback(
@@ -187,7 +216,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       const regiao = regiaoDoElemento(foco);
       // O clique no "×" deixa o foco no próprio botão, que some com a aba: conta como foco no editor.
       const volta: VoltaDoFoco = regiao === 'abas-do-editor' && foco?.getAttribute('role') === 'tab' ? 'abas' : ladoDaRegiao(regiao) === 'editor' ? 'editor' : 'nenhuma';
-      fecharEmFila(ids, foco, volta);
+      void fecharEmFila(ids, foco, volta);
     },
     [fecharEmFila],
   );
@@ -205,7 +234,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       return;
     }
     armazem.fechar(abaId);
-    fecharEmFila(restantes, origem, volta);
+    void fecharEmFila(restantes, origem, volta);
   };
 
   /** R-06.6: "salvo" é anunciado a leitor de tela (o sinal visível é o ponto de não salvo que some). */
@@ -216,15 +245,56 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
     return () => clearTimeout(prazo);
   }, [anuncio]);
 
+  /** Grava e anuncia. `modo`: o que a pessoa confirmou (sobrescrever o disco, recriar o arquivo apagado). */
+  const gravar = useCallback(
+    (aba: AbaDoEditor, modo?: 'sobrescrever' | 'recriar') =>
+      void armazem.salvar(aba.id, modo).then((limpa) => {
+        if (limpa) setAnuncio(arquivoSalvo(aba.nome));
+      }),
+    [armazem],
+  );
+
+  /**
+   * Ctrl+S e "Tentar de novo". Aba cujo arquivo foi apagado pergunta antes de recriar (R-03.9); aba em conflito pergunta antes
+   * de sobrescrever o disco (R-03.8, CA-03.6). Nas demais grava direto, o que também encerra o "desfez alteração externa".
+   */
   const salvar = useCallback(
     (aba: AbaDoEditor | undefined) => {
       if (!aba || aba.tipo !== 'texto' || aba.somenteLeitura !== null) return;
-      void armazem.salvar(aba.id).then((limpa) => {
-        if (limpa) setAnuncio(arquivoSalvo(aba.nome));
-      });
+      const origem = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (aba.apagada) setConfirmacao({ abaId: aba.id, tipo: 'recriar', origem });
+      else if (aba.conflito) setConfirmacao({ abaId: aba.id, tipo: 'sobrescrever', origem });
+      else gravar(aba);
     },
-    [armazem],
+    [gravar],
   );
+
+  const confirmar = () => {
+    if (!confirmacao) return;
+    const aba = armazem.aba(confirmacao.abaId);
+    setConfirmacao(null);
+    if (aba) gravar(aba, confirmacao.tipo);
+  };
+
+  // R-08.1: a janela perdeu o foco: todas as abas sujas são gravadas na hora. Ao fechar a janela vai o mesmo pedido, sem
+  // garantia de terminar (a espera pelo fim da gravação ao fechar o Mimic é da fatia 08, F-14).
+  useEffect(() => {
+    const gravarTudo = () => void automatico.gravarTodas();
+    window.addEventListener('blur', gravarTudo);
+    window.addEventListener('beforeunload', gravarTudo);
+    return () => {
+      window.removeEventListener('blur', gravarTudo);
+      window.removeEventListener('beforeunload', gravarTudo);
+    };
+  }, [automatico]);
+
+  // R-08.1: o editor perdeu o foco para outra região (a árvore, o terminal, a barra de projetos): grava a aba na hora. O foco
+  // que vai para a barra de localizar ou para outro ponto do próprio corpo do editor não conta.
+  const aoPerderFoco = (evento: FocusEvent<HTMLDivElement>) => {
+    const destino = evento.relatedTarget;
+    if (destino === null || (destino instanceof Node && evento.currentTarget.contains(destino))) return;
+    if (ativaId !== null) void automatico.gravarAgora(ativaId);
+  };
 
   const fecharBarraDeLocalizar = useCallback(() => {
     const view = vista.current;
@@ -385,10 +455,30 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       .mostrarNoExplorer({ projetoId: aba.projetoId, pastaId: aba.pastaId, relativo: aba.relativo })
       .catch(() => loja.avisarErro(falhaAoMostrarNoExplorer(motivoDe('INESPERADO'))));
 
-  let faixa: { texto: string; acao?: () => void } | null = null;
-  if (ativa?.conflito) faixa = { texto: ARQUIVO_MUDOU_NO_DISCO };
-  else if (ativa && ativa.falha !== null) faixa = { texto: falhaAoSalvarArquivo(ativa.nome, motivoDe(ativa.falha)), acao: () => salvar(ativa) };
-  else if (ativa && ativa.somenteLeitura !== null) faixa = { texto: faixaDeSomenteLeitura(ativa.somenteLeitura) };
+  // A faixa da aba, uma por vez, da mais grave para a menos: arquivo apagado (R-03.9), conflito e quem manteve a versão
+  // (R-03.8), alteração externa desfeita (R-03.8), falha ao salvar (R-03.10) e somente leitura (R-03.5).
+  let faixa: Faixa | null = null;
+  if (ativa && ativa.tipo !== 'configuracoes') {
+    const recarregar = { id: 'recarregar', rotulo: RECARREGAR_DO_DISCO, fazer: () => void armazem.recarregar(ativa.id) };
+    if (ativa.apagada)
+      faixa = {
+        tipo: 'apagado',
+        texto: ARQUIVO_APAGADO_NO_DISCO,
+        acoes: [
+          // O botão já diz o que faz: recria sem a pergunta de Ctrl+S. Aba sem editor (binária) não tem texto para recriar.
+          ...(ativa.tipo === 'texto' && ativa.somenteLeitura === null ? [{ id: 'recriar', rotulo: SALVAR_PARA_RECRIAR, fazer: () => gravar(ativa, 'recriar') }] : []),
+          // Pelo mesmo caminho do "×": aba com texto não salvo ainda pergunta antes de fechar.
+          { id: 'fechar-aba', rotulo: FECHAR_ABA, fazer: () => pedirFechar([ativa.id]) },
+        ],
+      };
+    else if (ativa.conflito && ativa.manteve) faixa = { tipo: 'manteve', texto: MANTEVE_A_SUA_VERSAO, acoes: [recarregar] };
+    else if (ativa.conflito)
+      faixa = { tipo: 'conflito', texto: ARQUIVO_MUDOU_NO_DISCO, acoes: [recarregar, { id: 'manter', rotulo: MANTER_MINHA_VERSAO, fazer: () => armazem.manterMinhaVersao(ativa.id) }] };
+    else if (ativa.desfezExterna) faixa = { tipo: 'desfez', texto: DESFEZ_ALTERACAO_EXTERNA, acoes: [] };
+    else if (ativa.falha !== null)
+      faixa = { tipo: 'falha', texto: falhaAoSalvarArquivo(ativa.nome, motivoDe(ativa.falha)), acoes: [{ id: 'tentar-de-novo', rotulo: TENTAR_DE_NOVO, fazer: () => salvar(ativa) }] };
+    else if (ativa.somenteLeitura !== null) faixa = { tipo: 'somente-leitura', texto: faixaDeSomenteLeitura(ativa.somenteLeitura), acoes: [] };
+  }
 
   return (
     <div className="editor">
@@ -399,15 +489,19 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       <div role="status" className="editor__faixas">
         {faixa && (
           // A chave refaz a faixa a cada tentativa de editar a aba somente leitura: o destaque dela toca de novo (R-03.5).
-          <div key={tentativas} className={tentativas > 0 ? 'faixa-do-editor faixa-do-editor--destacada' : 'faixa-do-editor'} data-faixa={ativa?.conflito ? 'conflito' : ativa?.falha ? 'falha' : 'somente-leitura'}>
+          <div key={tentativas} className={tentativas > 0 && faixa.tipo === 'somente-leitura' ? 'faixa-do-editor faixa-do-editor--destacada' : 'faixa-do-editor'} data-faixa={faixa.tipo}>
             <span className="faixa-do-editor__marca" aria-hidden="true">
               !
             </span>
             <span className="faixa-do-editor__texto">{faixa.texto}</span>
-            {faixa.acao && (
-              <button type="button" className="botao" data-acao="tentar-de-novo" onClick={faixa.acao}>
-                {TENTAR_DE_NOVO}
-              </button>
+            {faixa.acoes.length > 0 && (
+              <span className="faixa-do-editor__acoes">
+                {faixa.acoes.map((acao) => (
+                  <button key={acao.id} type="button" className="botao" data-acao={acao.id} onClick={acao.fazer}>
+                    {acao.rotulo}
+                  </button>
+                ))}
+              </span>
             )}
           </div>
         )}
@@ -425,11 +519,14 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
           </ul>
         </div>
       ) : (
-        <div className="editor__corpo" role="tabpanel" aria-labelledby={idDaAbaDoEditor(ativa.id)} onContextMenu={aoPedirMenuDoEditor} onKeyDown={aoTeclarNoCorpo}>
-          {texto === null ? (
-            // Arquivo binário (R-03.5): a aba existe, sem editor, com a ação de mostrar o arquivo.
+        <div className="editor__corpo" role="tabpanel" aria-labelledby={idDaAbaDoEditor(ativa.id)} onContextMenu={aoPedirMenuDoEditor} onKeyDown={aoTeclarNoCorpo} onBlur={aoPerderFoco}>
+          {ativa.tipo === 'configuracoes' ? (
+            // A aba especial das configurações do Mimic (R-08.5): sem arquivo e sem editor.
+            <PainelDeConfiguracoes />
+          ) : texto === null ? (
+            // Arquivo binário, ou que passou do limite numa recarga (R-03.5): a aba existe, sem editor, com a ação de mostrar o arquivo.
             <div className="editor-vazio">
-              <p className="editor-vazio__mensagem">{ARQUIVO_BINARIO}</p>
+              <p className="editor-vazio__mensagem">{ativa.naoExibivel === 'grande-demais' ? ARQUIVO_GRANDE_DEMAIS : ARQUIVO_BINARIO}</p>
               <button type="button" className="botao" data-foco="mostrar-no-explorer" data-foco-inicial onClick={() => mostrarNoExplorer(ativa)}>
                 {MOSTRAR_NO_EXPLORER}
               </button>
@@ -469,7 +566,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
         {anuncio}
       </span>
       {menuDaAba && (
-        <Menu rotulo={MENU_DA_ABA} itens={ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
+        <Menu rotulo={MENU_DA_ABA} itens={menuDaAba.aba.tipo === 'configuracoes' ? ITENS_DO_MENU_SEM_ARQUIVO : ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
       )}
       {menuDoEditor && vista.current && (
         <Menu
@@ -480,6 +577,24 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
           aoEscolher={(id) => void escolherNoMenuDoEditor(id)}
           aoFechar={() => setMenuDoEditor(null)}
         />
+      )}
+      {confirmacao && (
+        <Dialogo
+          titulo={confirmacao.tipo === 'recriar' ? RECRIAR_ARQUIVO_APAGADO : SOBRESCREVER_COM_A_SUA_VERSAO}
+          focoInicial={botaoConfirmar}
+          devolverFocoA={() => confirmacao.origem}
+          aoFechar={() => setConfirmacao(null)}
+        >
+          <div className="dialogo__acoes">
+            {/* O foco começa em "Cancelar": Enter por engano não sobrescreve nem recria nada. */}
+            <button ref={botaoConfirmar} type="button" className="botao" data-acao="cancelar" onClick={() => setConfirmacao(null)}>
+              {CANCELAR}
+            </button>
+            <button type="button" className="botao botao--primario" data-acao={confirmacao.tipo} onClick={confirmar}>
+              {confirmacao.tipo === 'recriar' ? RECRIAR : SOBRESCREVER}
+            </button>
+          </div>
+        </Dialogo>
       )}
       {fechamento && (
         <Dialogo titulo={salvarAntesDeFechar(fechamento.nome)} focoInicial={botaoSalvar} devolverFocoA={() => fechamento.origem} aoFechar={() => void responderFechamento('cancelar')}>

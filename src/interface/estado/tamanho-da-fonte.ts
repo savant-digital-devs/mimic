@@ -18,6 +18,8 @@ export interface TamanhoDaFonte {
   iniciar(): void;
   /** Ctrl+= (1) e Ctrl+- (-1): um ponto por vez, dentro da faixa. */
   mudar(passo: 1 | -1): void;
+  /** O campo das configurações do Mimic (R-08.5): o valor escolhido, trazido para a faixa de 10 a 24. */
+  definir(tamanho: number): void;
   /** Ctrl+0: volta ao padrão. */
   restaurar(): void;
 }
@@ -59,6 +61,10 @@ export function criarTamanhoDaFonte(porta: PortaDasConfiguracoes, aplicar: (px: 
     mudar(passo) {
       mexido = true;
       definir(valor + passo, true);
+    },
+    definir(tamanho) {
+      mexido = true;
+      definir(tamanho, true);
     },
     restaurar() {
       mexido = true;

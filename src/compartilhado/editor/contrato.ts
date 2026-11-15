@@ -5,6 +5,8 @@
 // volta de `editor.abrir` é o do arquivo REAL (links e junções já seguidos, com a caixa gravada em disco) e é o que a aba usa
 // dali em diante, inclusive para salvar e fechar.
 
+import type { TipoDeIcone } from '../icones/tipos-de-arquivo';
+
 const MIB = 1_048_576;
 
 /** R-03.5: acima disto o arquivo não abre ("Arquivo grande demais para abrir"). */
@@ -92,9 +94,51 @@ export interface ArquivoSalvo extends AtributosDoTexto {
   versao: VersaoDoDisco;
 }
 
-/** Configurações do Mimic que a interface lê e grava (por ora só a fonte; a fatia 07 acrescenta as demais de R-08.5). */
+/**
+ * Como `editor.salvar` trata o disco (fatia 07): `conferir` (o padrão) só grava se o disco ainda é a base da aba;
+ * `sobrescrever` grava por cima do que estiver lá (a pessoa confirmou no diálogo do conflito, R-03.8); `recriar` cria o
+ * arquivo que foi apagado, com as pastas-mãe que faltarem (a pessoa confirmou, R-03.9). Se o arquivo voltou, `recriar` confere.
+ */
+export type ModoDeSalvar = 'conferir' | 'sobrescrever' | 'recriar';
+
+/** O que o arquivo recriado leva da aba (o disco não tem mais de onde tirar): a marca de UTF-8 e a quebra de linha. */
+export interface AtributosParaRecriar {
+  bom: boolean;
+  fimDeLinha: FimDeLinha;
+}
+
+/**
+ * O que o principal viu no disco de um arquivo aberto em aba (R-03.8, R-03.9): `alterado` (o conteúdo não é mais o que o
+ * Mimic leu ou gravou), `apagado` (sumiu, renomeado ou movido, depois dos 300 ms) e `presente` (voltou com o conteúdo conhecido).
+ */
+export type EstadoNoDisco = 'alterado' | 'apagado' | 'presente';
+
+export interface MudancaNoDisco {
+  projetoId: string;
+  pastaId: string;
+  /** A identidade do arquivo no projeto, a mesma da aba. */
+  chave: string;
+  estado: EstadoNoDisco;
+}
+
+/** As duas famílias de ícones por tipo de arquivo (D-062). */
+export type FamiliaDeIcones = 'symbols' | 'material';
+/** R-09.1: a família de todo tipo que a pessoa não trocou. */
+export const FAMILIA_PADRAO: FamiliaDeIcones = 'symbols';
+/** Só o que difere do padrão (R-09.4): tipo → família escolhida. */
+export type IconesEscolhidos = Partial<Record<TipoDeIcone, FamiliaDeIcones>>;
+
+/** R-08.1: a aba suja é gravada entre 1 e 2 segundos depois da última tecla. */
+export const ATRASO_DO_SALVAMENTO_AUTOMATICO_MS = 1_500;
+/** R-03.9: a exclusão só é declarada depois deste tempo (outros programas gravam apagando e recriando). */
+export const ATRASO_DA_EXCLUSAO_MS = 300;
+
+/** Configurações do Mimic que a interface lê e grava (R-08.5). */
 export interface ConfiguracoesDoMimic {
   tamanhoDaFonte: number;
+  /** D-020: ligado por padrão. */
+  salvamentoAutomatico: boolean;
+  icones: IconesEscolhidos;
 }
 
 /** O tamanho de fonte válido mais próximo (inteiro entre `FONTE_MINIMA` e `FONTE_MAXIMA`); o que não é número vira o padrão. */

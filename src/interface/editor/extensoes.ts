@@ -7,7 +7,7 @@
 // (`adoptedStyleSheets`, CSSOM) e, onde isso não existe, por um `<style>` com o nonce de `EditorView.cspNonce`. Nada aqui usa
 // atributo `style` nem relaxa a política.
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, isolateHistory } from '@codemirror/commands';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
@@ -19,7 +19,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
-import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import { EditorSelection, EditorState, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type Command, type KeyBinding } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { caractereInvisivel, editorDe } from '../../compartilhado/textos';
@@ -157,6 +157,28 @@ function inserirIndentacao(indentacao: Indentacao): Command {
  */
 const TECLAS_FORA = new Set(['Shift-Mod-k', 'Mod-Alt-\\']);
 const teclasPadrao: readonly KeyBinding[] = defaultKeymap.filter((tecla) => tecla.key === undefined || !TECLAS_FORA.has(tecla.key));
+
+/**
+ * A transação que troca o texto da aba pelo que está no disco (R-03.8, D-056): o texto inteiro, como um passo próprio do
+ * histórico de desfazer (Ctrl+Z devolve o texto anterior de uma vez, sem se juntar à digitação vizinha), com o cursor na
+ * mesma linha e coluna se ainda existirem, senão no fim do arquivo. Vale também em aba somente leitura (não é edição da pessoa).
+ */
+export function montarRecarga(estado: EditorState, texto: string): TransactionSpec {
+  const novo = estado.toText(texto);
+  const cabeca = estado.selection.main.head;
+  const linhaAntiga = estado.doc.lineAt(cabeca);
+  const coluna = cabeca - linhaAntiga.from;
+  let cursor = novo.length;
+  if (linhaAntiga.number <= novo.lines) {
+    const linha = novo.line(linhaAntiga.number);
+    if (coluna <= linha.length) cursor = linha.from + coluna;
+  }
+  return {
+    changes: { from: 0, to: estado.doc.length, insert: novo },
+    selection: EditorSelection.cursor(cursor),
+    annotations: [isolateHistory.of('full'), Transaction.addToHistory.of(true), Transaction.userEvent.of('mimic.recarga')],
+  };
+}
 
 export interface OpcoesDoEstado {
   texto: string;
