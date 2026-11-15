@@ -11,7 +11,7 @@
 //    na tela) ou à área do indisponível, nunca fica no corpo da página.
 import type { EstadoDoProjeto } from '../estado/contrato';
 import type { FocoDoProjeto } from '../estado/loja';
-import type { Regiao } from '../estado/regiao';
+import { ladoDaRegiao, type Regiao } from '../estado/regiao';
 import type { Lado } from '../visoes/layout';
 import type { PedidoDeFoco } from './foco-pendente';
 
@@ -32,9 +32,14 @@ export interface TrocaDeProjeto {
 export function focoAoTrocarDeProjeto(troca: TrocaDeProjeto): PedidoDeFoco | null {
   const { lembrado, ladosNaTela, lembrados } = troca;
   if (troca.focoPostoPelaBarra || !lembrado) return null;
-  const lado = lembrado.regiao === 'editor' || lembrado.regiao === 'terminal' ? lembrado.regiao : null;
+  const lado = ladoDaRegiao(lembrado.regiao);
   const escondido = (lado !== null && !ladosNaTela.includes(lado)) || (lembrado.regiao === 'arvore' && !troca.arvoreNaTela);
-  if (!escondido) return { regiao: lembrado.regiao, elemento: lembrado.elemento };
+  // As abas do terminal podem ter sumido (o último terminal fechou em segundo plano): aí o foco vai ao lado do terminal.
+  if (!escondido) {
+    return lembrado.regiao === 'abas-do-terminal'
+      ? { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: 'terminal', elemento: lembrados.terminal ?? null }] }
+      : { regiao: lembrado.regiao, elemento: lembrado.elemento };
+  }
   const destino = ladosNaTela[0] ?? 'editor';
   return { regiao: destino, elemento: lembrados[destino] ?? null };
 }

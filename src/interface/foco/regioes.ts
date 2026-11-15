@@ -1,7 +1,7 @@
 // Modelo das regiões e do foco (R-06.15, R-06.8, R-06.9, R-06.13), em regras puras. Quem lê o DOM e move o foco é
 // `focar.ts`; quem decide para onde é daqui.
 import type { Visao } from '../estado/contrato';
-import { REGIOES, type Regiao } from '../estado/regiao';
+import { ladoDaRegiao as ladoDe, REGIOES, type Regiao } from '../estado/regiao';
 import type { Lado } from '../visoes/layout';
 
 /**
@@ -18,9 +18,9 @@ export function proximaRegiao(atual: Regiao | null, visiveis: readonly Regiao[],
   return [...ordenadas].reverse().find((r) => REGIOES.indexOf(r) < posicao) ?? ordenadas[ordenadas.length - 1]!;
 }
 
-/** O lado da área principal da região, ou `null` fora dela. */
+/** O lado da área principal da região (as abas do terminal são do lado do terminal), ou `null` fora dela. */
 export function ladoDaRegiao(regiao: Regiao | null): Lado | null {
-  return regiao === 'editor' || regiao === 'terminal' ? regiao : null;
+  return ladoDe(regiao);
 }
 
 /**
@@ -44,7 +44,7 @@ export function aoAlternarDividir(atual: Visao, ladoComFoco: Lado | null, ladoLe
 
 /**
  * Ctrl+' (R-06.8): alterna entre editor e terminal, trocando a visão; em Dividir, troca o lado do foco. Sem terminal, a
- * visão Terminal mostra "Novo terminal (Ctrl+Shift+')": criar o terminal é da fatia 05 (D-104).
+ * visão Terminal mostra "Novo terminal (Ctrl+Shift+')", e quem trata o atalho cria um (R-06.8; `AreaPrincipal`).
  */
 export function aoAlternarEditorETerminal(atual: Visao, ladoComFoco: Lado | null): { visao: Visao; lado: Lado } {
   if (atual === 'editor') return { visao: 'terminal', lado: 'terminal' };
