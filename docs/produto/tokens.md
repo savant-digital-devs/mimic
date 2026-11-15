@@ -166,7 +166,7 @@ Os arquivos estão no repositório, não no `package.json`: a OFL não está na 
 | `--altura-status` | 26px |
 | `--icone-projeto` | 36px |
 | `--largura-barra-projetos` | 54px |
-| `--largura-arvore` | 214px (mínimo 160 px, R-06.5) |
+| `--largura-arvore` | 214px sem ajuste; a pessoa ajusta de 160 a 480 px pela divisória da árvore (R-02.13), e a janela estreita a encolhe até 160 px (R-06.5) |
 | `--largura-painel` | 318px (mínimo 280 px, R-06.5) |
 
 ## Estados por componente

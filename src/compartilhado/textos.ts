@@ -41,6 +41,8 @@ export const SELETOR_DE_VISAO = 'Visão';
 export const NOVO_TERMINAL_SEM_TERMINAL = "Novo terminal (Ctrl+Shift+')";
 /** Nome da divisória de Dividir para o leitor de tela (texto provisório, decidido por Claude, D-130). */
 export const DIVISORIA_DE_DIVIDIR = 'Divisória entre editor e terminal';
+/** Nome da divisória da largura da árvore (R-02.13) para o leitor de tela (provisório, D-201). */
+export const DIVISORIA_DA_ARVORE = 'Divisória entre a árvore e a área principal';
 /**
  * R-03.12 e D-104: orientação do editor sem aba, só texto até a fatia 06. A spec dá os atalhos, não as frases: os nomes
  * das ações são os do mockup e da spec ("Abrir arquivo pelo nome", "Abrir projeto", "Novo terminal"), pendentes do Eduardo.

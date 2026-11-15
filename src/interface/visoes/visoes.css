@@ -99,3 +99,19 @@
 .divisoria--arrastando .divisoria__alca {
   background: var(--foco);
 }
+
+/*
+ * Divisória da largura da árvore (R-02.13): a linha é a borda direita da árvore, então a divisória não tem largura própria;
+ * a área de arrasto fica por cima das duas (menos sobre a árvore, para não tomar a barra de rolagem dela) e a alça, centrada
+ * na borda. Estados iguais aos da divisória de Dividir.
+ */
+.divisoria--da-arvore {
+  width: 0;
+  background: none;
+}
+.divisoria--da-arvore::before {
+  inset: 0 -5px 0 -3px;
+}
+.divisoria--da-arvore .divisoria__alca {
+  left: -2px;
+}
