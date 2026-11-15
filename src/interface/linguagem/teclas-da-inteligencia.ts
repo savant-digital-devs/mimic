@@ -39,7 +39,8 @@ const campoDoAviso = StateField.define<Tooltip | null>({
   provide: (campo) => showTooltip.from(campo),
 });
 
-const avisar = (view: EditorView, texto: string): void => view.dispatch({ effects: mostrarAviso.of({ pos: view.state.selection.main.head, texto }) });
+/** O aviso curto junto do cursor; também o das ações da fatia 14 ("Nenhuma referência encontrada", "Renomeando…"). */
+export const avisar = (view: EditorView, texto: string | null): void => view.dispatch({ effects: mostrarAviso.of(texto === null ? null : { pos: view.state.selection.main.head, texto }) });
 
 /**
  * Vigia do pedido manual de sugestões (R-15.17): depois de Ctrl+Espaço, quando nenhum pedido está em andamento e a lista não

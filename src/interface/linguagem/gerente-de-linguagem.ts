@@ -17,6 +17,7 @@ import { EditorView, keymap, ViewPlugin } from '@codemirror/view';
 import type { ApiMimic } from '../../compartilhado/canais';
 import { enderecoDoDocumento, linguagemDoProtocolo, piorEstado } from '../../compartilhado/linguagem/contrato';
 import type { EstadoDoEditor } from '../editor/estado-do-editor';
+import { criarAcoesDaInteligencia, type AcoesDaInteligencia, type PonteDaInterface } from './acoes-da-inteligencia';
 import { aparenciaDaInteligencia } from './aparencia';
 import { criarClienteDoProjeto, mudancasDesde, type ClienteDoProjeto, type FonteDasAbas } from './cliente-do-projeto';
 import { criarLojaDaLinguagem, servidoresDaLinguagem, type LojaDaLinguagem, type ProblemaListado } from './estado-da-linguagem';
@@ -67,6 +68,10 @@ export interface GerenteDeLinguagem {
   conhecer(projetoId: string): void;
   /** Clique num item da lista "Problemas" (R-15.2): ativa a aba e põe o cursor na linha e coluna (a partir de 1). */
   irPara(projetoId: string, abaId: string, linha: number, coluna: number): void;
+  /** As ações da fatia 14 (navegação, referências, renomear, correções, formatar), para o menu de contexto e as listas. */
+  readonly acoes: AcoesDaInteligencia;
+  /** A casca liga (e desliga, com `null`) o que só ela faz: avisos, abrir arquivo, diálogo e menu (`acoes-da-inteligencia.ts`). */
+  ligarInterface(ponte: PonteDaInterface | null): void;
 }
 
 const GRAVIDADE_LISTADA = { error: 'erro', warning: 'aviso', info: 'informacao' } as const;
@@ -153,6 +158,20 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
     return piorEstado(servidoresDaLinguagem(loja.obter(), aba.projetoId, aba.linguagem).map((s) => s.estado));
   };
 
+  let ponte: PonteDaInterface | null = null;
+  const acoes = criarAcoesDaInteligencia({
+    armazem: () => armazem,
+    abaNaTela: () => {
+      const abaId = armazem?.abaNaTela();
+      const aba = abaId === null || abaId === undefined ? undefined : abertas.get(abaId);
+      return aba && abaId ? { abaId, uri: aba.uri, projetoId: aba.projetoId, linguagem: aba.linguagem } : null;
+    },
+    cliente: (projetoId) => clientes.get(projetoId),
+    estado: (projetoId, linguagem) => piorEstado(servidoresDaLinguagem(loja.obter(), projetoId, linguagem).map((s) => s.estado)),
+    loja,
+    ponte: () => ponte,
+  });
+
   /** A configuração do cliente, igual para todos os projetos. */
   const extensoesDoCliente: readonly (Extension | LSPClientExtension)[] = [
     // Extensões de editor vão numa lista: é como o cliente as separa das capacidades e dos tratadores de aviso.
@@ -168,6 +187,8 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
       Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
       hoverTooltips({ hoverTime: ESPERA_DA_INFORMACAO_MS }),
       lintGutter(),
+      // Fatia 14: F12, Ctrl+clique, Shift+F12, F2, Ctrl+ponto, Shift+Alt+F, a lâmpada e Alt+seta (R-15.19 a R-15.21).
+      acoes.extensao,
       aparenciaDaInteligencia,
       marcarVista,
     ],
@@ -235,6 +256,11 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
 
   return {
     loja,
+    acoes,
+
+    ligarInterface(nova) {
+      ponte = nova;
+    },
 
     extensao({ arquivo, nome, somenteLeitura }) {
       const linguagem = linguagemDaAba(nome, somenteLeitura);

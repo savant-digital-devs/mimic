@@ -14,6 +14,7 @@ import {
   COPIAR,
   COPIAR_CAMINHO,
   COPIAR_CAMINHO_RELATIVO,
+  CORRECOES_RAPIDAS,
   DESFEZ_ALTERACAO_EXTERNA,
   DICAS_DO_EDITOR,
   faixaDeSomenteLeitura,
@@ -26,16 +27,23 @@ import {
   FECHAR_ABA,
   FECHAR_OUTRAS,
   FECHAR_TODAS,
+  FORMATAR_DOCUMENTO,
+  IR_PARA_A_IMPLEMENTACAO,
+  IR_PARA_DEFINICAO,
+  IR_PARA_O_TIPO,
+  LOCALIZAR_REFERENCIAS,
   MANTER_MINHA_VERSAO,
   MANTEVE_A_SUA_VERSAO,
   MENU_DA_ABA,
   MENU_DO_EDITOR,
   MOSTRAR_NO_EXPLORER,
   NAO_SALVAR,
+  ORGANIZAR_IMPORTACOES,
   RECARREGAR_DO_DISCO,
   RECORTAR,
   RECRIAR,
   RECRIAR_ARQUIVO_APAGADO,
+  RENOMEAR_SIMBOLO,
   SALVAR,
   SALVAR_PARA_RECRIAR,
   salvarAntesDeFechar,
@@ -64,9 +72,12 @@ import { AbasDoEditor, focoDaAba, idDaAbaDoEditor } from './AbasDoEditor';
 import { BarraDeLocalizar, BarraIrParaLinha } from './BarraDeLocalizar';
 import { EditorDeCodigo } from './EditorDeCodigo';
 import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
+import { gerenteDeLinguagem } from '../linguagem/fonte-da-linguagem';
 import { ListaDeProblemas } from '../linguagem/ListaDeProblemas';
+import { ListaDeReferencias } from '../linguagem/ListaDeReferencias';
+import { PonteDaInteligencia } from '../linguagem/PonteDaInteligencia';
 import { Previa } from '../previa/Previa';
-import { abaSemArquivo, podeGravarSozinha, podeVisualizar, type AbaDoEditor } from './estado-do-editor';
+import { abaDeBiblioteca, abaSemArquivo, podeGravarSozinha, podeVisualizar, type AbaDoEditor } from './estado-do-editor';
 import { estadoDoEditor, salvamentoDoEditor } from './fonte-do-editor';
 import { abrirLocalizar, diferenciarMaiusculas, estadoDeLocalizar, fecharLocalizar, irParaOcorrencia, mudarConsulta } from './localizar';
 import { revelarNaArvore } from './revelar-na-arvore';
@@ -106,6 +117,32 @@ const RECORTAR_E_COLAR: readonly ItemDeMenu[] = [
 /** A aba das configurações não tem arquivo: o menu dela só fecha. */
 const ITENS_DO_MENU_SEM_ARQUIVO: readonly ItemDeMenu[] = ITENS_DO_MENU_DA_ABA.filter((item) => item.id.startsWith('fechar'));
 const SO_COPIAR: readonly ItemDeMenu[] = RECORTAR_E_COLAR.filter((item) => item.id === 'copiar' || item.id === 'selecionar-tudo');
+
+/**
+ * Os itens da inteligência no menu de contexto do editor (R-15.21), com o atalho ao lado e desabilitados com o motivo quando a
+ * aba não tem inteligência pronta (os que mudam o texto, também em aba somente leitura).
+ */
+function itensDaInteligencia(abaId: string): ItemDeMenu[] {
+  const acoes = gerenteDeLinguagem().acoes;
+  const leitura = acoes.motivoDeIndisponivel(abaId, false);
+  const edicao = acoes.motivoDeIndisponivel(abaId, true);
+  const item = (id: string, rotulo: string, atalho: string | null, motivo: string | null): ItemDeMenu => ({
+    id,
+    rotulo,
+    ...(atalho === null ? {} : { atalho }),
+    ...(motivo === null ? {} : { desabilitado: motivo }),
+  });
+  return [
+    item('ir-definicao', IR_PARA_DEFINICAO, 'F12', leitura),
+    item('ir-tipo', IR_PARA_O_TIPO, null, leitura),
+    item('ir-implementacao', IR_PARA_A_IMPLEMENTACAO, 'Ctrl+F12', leitura),
+    item('referencias', LOCALIZAR_REFERENCIAS, 'Shift+F12', leitura),
+    item('renomear', RENOMEAR_SIMBOLO, 'F2', edicao),
+    item('corrigir', CORRECOES_RAPIDAS, 'Ctrl+.', edicao),
+    item('organizar', ORGANIZAR_IMPORTACOES, 'Shift+Alt+O', edicao),
+    item('formatar', FORMATAR_DOCUMENTO, 'Shift+Alt+F', edicao),
+  ];
+}
 
 /** O foco está no lado do terminal: aí Ctrl+S, Ctrl+W e os demais atalhos do editor não são dele (R-05.14). */
 const focoNoTerminal = (): boolean => ladoDaRegiao(regiaoDoElemento(document.activeElement)) === 'terminal';
@@ -452,6 +489,23 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
     setMenuDoEditor(null);
     const view = vista.current;
     if (!view) return;
+    // Os itens da inteligência (R-15.21): o mesmo caminho das teclas.
+    const acoes = gerenteDeLinguagem().acoes;
+    const daInteligencia: Record<string, () => boolean> = {
+      'ir-definicao': () => acoes.navegar(view, 'textDocument/definition'),
+      'ir-tipo': () => acoes.navegar(view, 'textDocument/typeDefinition'),
+      'ir-implementacao': () => acoes.navegar(view, 'textDocument/implementation'),
+      referencias: () => acoes.referencias(view),
+      renomear: () => acoes.renomear(view),
+      corrigir: () => acoes.corrigir(view, 'quickfix'),
+      organizar: () => acoes.corrigir(view, 'source.organizeImports'),
+      formatar: () => acoes.formatar(view),
+    };
+    const daInteligenciaAcao = daInteligencia[id];
+    if (daInteligenciaAcao) {
+      daInteligenciaAcao();
+      return;
+    }
     const selecionado = view.state.selection.ranges
       .filter((faixa) => !faixa.empty)
       .map((faixa) => view.state.sliceDoc(faixa.from, faixa.to))
@@ -493,7 +547,9 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   // A faixa da aba, uma por vez, da mais grave para a menos: arquivo apagado (R-03.9), conflito e quem manteve a versão
   // (R-03.8), alteração externa desfeita (R-03.8), falha ao salvar (R-03.10) e somente leitura (R-03.5).
   let faixa: Faixa | null = null;
-  if (ativa && !abaSemArquivo(ativa)) {
+  // R-15.14: a aba de uma biblioteca do Mimic tem só a faixa dela (não tem arquivo do projeto para recarregar nem gravar).
+  if (ativa && abaDeBiblioteca(ativa)) faixa = { tipo: 'somente-leitura', texto: faixaDeSomenteLeitura('biblioteca'), acoes: [] };
+  else if (ativa && !abaSemArquivo(ativa)) {
     const recarregar = { id: 'recarregar', rotulo: RECARREGAR_DO_DISCO, fazer: () => void armazem.recarregar(ativa.id) };
     if (ativa.apagada)
       faixa = {
@@ -578,6 +634,9 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
           ) : ativa.tipo === 'problemas' ? (
             // A lista "Problemas" do projeto (R-15.2, R-15.16): sem arquivo e sem editor.
             <ListaDeProblemas projetoId={projeto.id} />
+          ) : ativa.tipo === 'referencias' ? (
+            // A lista "Referências de <símbolo>" do projeto (R-15.19): sem arquivo e sem editor.
+            <ListaDeReferencias projetoId={projeto.id} />
           ) : texto === null ? (
             // Arquivo binário, ou que passou do limite numa recarga (R-03.5): a aba existe, sem editor, com a ação de mostrar o arquivo.
             <div className="editor-vazio">
@@ -623,13 +682,14 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       <span className="editor__anuncio" aria-live="polite" data-parte="anuncio-do-editor">
         {anuncio}
       </span>
+      <PonteDaInteligencia />
       {menuDaAba && (
         <Menu rotulo={MENU_DA_ABA} itens={abaSemArquivo(menuDaAba.aba) ? ITENS_DO_MENU_SEM_ARQUIVO : ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
       )}
       {menuDoEditor && vista.current && (
         <Menu
           rotulo={MENU_DO_EDITOR}
-          itens={texto !== null && texto.somenteLeitura !== null ? SO_COPIAR : RECORTAR_E_COLAR}
+          itens={[...(texto !== null && texto.somenteLeitura !== null ? SO_COPIAR : RECORTAR_E_COLAR), ...(texto !== null ? itensDaInteligencia(texto.id) : [])]}
           ancora={vista.current.contentDOM}
           ponto={menuDoEditor}
           aoEscolher={(id) => void escolherNoMenuDoEditor(id)}

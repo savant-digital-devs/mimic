@@ -63,4 +63,20 @@ export const aparenciaDaInteligencia = EditorView.theme({
   '.cm-diagnostic-error': { borderLeftColor: 'var(--erro)' },
   '.cm-diagnostic-warning': { borderLeftColor: 'var(--aviso)' },
   '.cm-diagnosticSource': { color: 'var(--esmaecido)', opacity: '1' },
+  // Fatia 14 (R-15.19): o campo de renomear junto ao símbolo e a lâmpada das correções na margem (uma gota desenhada por CSS,
+  // na cor de aviso, sem imagem).
+  '.cm-campo-de-renomear': { padding: 'var(--espaco-1)' },
+  '.cm-campo-de-renomear__entrada': {
+    minWidth: '200px',
+    padding: 'var(--espaco-1) var(--espaco-2)',
+    color: 'var(--texto)',
+    backgroundColor: 'var(--elevado)',
+    border: '1px solid var(--pc)',
+    borderRadius: 'var(--raio-pequeno)',
+    fontFamily: 'var(--fonte-codigo)',
+    fontSize: 'var(--tamanho-pequeno)',
+  },
+  '.cm-margem-das-correcoes': { width: 'var(--espaco-6)' },
+  '.cm-margem-das-correcoes .cm-gutterElement': { padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  '.cm-lampada': { display: 'block', width: '8px', height: '10px', backgroundColor: 'var(--aviso)', borderRadius: '50% 50% 30% 30%', cursor: 'pointer' },
 });

@@ -10,7 +10,7 @@ import { LSPClient, LSPPlugin, Workspace, type LSPClientExtension, type Transpor
 import { ChangeSet, type EditorState, type Extension, type Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { Resultado } from '../../compartilhado/erros';
-import { PRAZO_DO_PEDIDO_MS } from '../../compartilhado/linguagem/contrato';
+import { PRAZO_DO_PEDIDO_LONGO_MS } from '../../compartilhado/linguagem/contrato';
 
 /** O que o cliente usa do armazém do editor: o estado de cada aba e o editor da aba que está na tela. */
 export interface FonteDasAbas {
@@ -90,7 +90,8 @@ class EspacoDoProjeto extends Workspace {
     }
   }
 
-  // Edição pedida pelo servidor e abrir outro arquivo são das fatias seguintes (aplicador único, R-15.12; navegação, F-15).
+  // Edição pedida pelo servidor e abrir outro arquivo nunca passam pelo pacote: renomear, correções, formatar e ir para
+  // definição são do Mimic (`acoes-da-inteligencia.ts`), com o aplicador único (R-15.12) e a navegação própria (R-15.14).
   override updateFile(): void {}
   override displayFile(): Promise<EditorView | null> {
     return Promise.resolve(null);
@@ -145,8 +146,11 @@ export interface ClienteDoProjeto {
   encerrar(): void;
 }
 
-/** Sem resposta do intermediário neste tempo, o pedido é dado como falho no cliente (o intermediário já responde vazio antes). */
-const PRAZO_DO_CLIENTE_MS = PRAZO_DO_PEDIDO_MS + 2_000;
+/**
+ * Sem resposta do intermediário neste tempo, o pedido é dado como falho no cliente. O intermediário responde antes (5 s, e
+ * 30 s para renomear e referências): o prazo do cliente é o do pedido longo com folga (D-231), porque o pacote tem um só.
+ */
+const PRAZO_DO_CLIENTE_MS = PRAZO_DO_PEDIDO_LONGO_MS + 2_000;
 /** Reconexão no máximo uma vez neste intervalo: o intermediário perdeu a sessão (taxa, divergência), não um laço. */
 const INTERVALO_DE_RECONEXAO_MS = 5_000;
 

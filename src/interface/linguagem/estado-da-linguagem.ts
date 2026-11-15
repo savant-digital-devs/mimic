@@ -28,10 +28,30 @@ export interface ProblemasDaAba {
   itens: readonly ProblemaListado[];
 }
 
+/** Uma referência (ou definição entre várias) na aba "Referências de <símbolo>" (R-15.19): linha e coluna a partir de 1. */
+export interface ReferenciaListada {
+  /** `mimic-doc://` do arquivo, ou `mimic-lib://` de uma biblioteca do Mimic. */
+  uri: string;
+  /** O relativo como a lista mostra (o da pasta virtual, nas bibliotecas). */
+  arquivo: string;
+  linha: number;
+  coluna: number;
+  /** A linha do local, texto do arquivo (R-15.10: mostrado como texto). */
+  trecho: string;
+}
+
+export interface ReferenciasDoProjeto {
+  simbolo: string;
+  /** `null` enquanto a busca está em andamento. */
+  itens: readonly ReferenciaListada[] | null;
+}
+
 export interface RetratoDaLinguagem {
   porProjeto: ReadonlyMap<string, EstadoDaLinguagem>;
   /** Por aba com inteligência: o id de linguagem do protocolo e os problemas publicados. */
   porAba: ReadonlyMap<string, ProblemasDaAba>;
+  /** A última busca de referências de cada projeto (a aba "Referências de <símbolo>" mostra esta). */
+  referencias: ReadonlyMap<string, ReferenciasDoProjeto>;
 }
 
 export interface LojaDaLinguagem {
@@ -42,12 +62,13 @@ export interface LojaDaLinguagem {
   /** A aba passou a ter inteligência (sem problemas ainda) ou recebeu problemas novos. */
   definirAba(abaId: string, projetoId: string, linguagem: string, problemas: ContagemDeProblemas, itens?: readonly ProblemaListado[]): void;
   esquecerAba(abaId: string): void;
+  definirReferencias(projetoId: string, referencias: ReferenciasDoProjeto): void;
 }
 
 const SEM_ITENS: readonly ProblemaListado[] = [];
 
 export function criarLojaDaLinguagem(): LojaDaLinguagem {
-  let retrato: RetratoDaLinguagem = { porProjeto: new Map(), porAba: new Map() };
+  let retrato: RetratoDaLinguagem = { porProjeto: new Map(), porAba: new Map(), referencias: new Map() };
   const ouvintes = new Set<() => void>();
   const trocar = (novo: RetratoDaLinguagem): void => {
     retrato = novo;
@@ -75,6 +96,9 @@ export function criarLojaDaLinguagem(): LojaDaLinguagem {
       const porAba = new Map(retrato.porAba);
       porAba.delete(abaId);
       trocar({ ...retrato, porAba });
+    },
+    definirReferencias(projetoId, referencias) {
+      trocar({ ...retrato, referencias: new Map(retrato.referencias).set(projetoId, referencias) });
     },
   };
 }
