@@ -1,15 +1,26 @@
 // Uma instância de xterm ligada a um terminal do principal. Uma por terminal; o xterm de um terminal escondido continua
-// recebendo a saída (o buffer fica atual), mas sem renderização por GPU e sem redimensionar o pseudoterminal.
+// recebendo a saída (o buffer fica atual), mas sem renderização por GPU e sem redimensionar o pseudoterminal. Tudo o que a
+// sessão faz fora dela (porta, área de transferência, links, confirmação de colagem, título) entra por `ServicosDaSessao`,
+// para a regra ser testada sem Electron. Todo texto vindo do programa é texto puro (D-051).
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
-import { Terminal, type ITheme } from '@xterm/xterm';
-import { NEUTRO, TOKENS } from '../estilo/tokens';
-import { abrirPorta, type PortaDoTerminal } from './porta-terminais';
-import { teclaDoMimic } from './teclas-do-mimic';
+import { Terminal, type IDisposable, type ILink, type ITheme } from '@xterm/xterm';
+import type { EstadoDaAba } from '../../compartilhado/terminais/aba';
+import { NEUTRO, TIPOGRAFIA, TOKENS } from '../estilo/tokens';
+import { planejarColagem } from './colagem';
+import { linksDaLinha } from './links-na-saida';
+import type { PortaDoTerminal } from './porta-terminais';
+import { acaoDaTecla } from './teclas-do-mimic';
 
 /** Tamanho com que o principal cria os shells; o xterm começa igual até a primeira medição. */
 const COLUNAS_INICIAIS = 120;
 const LINHAS_INICIAIS = 30;
+/** R-05.13: linhas de rolagem por terminal. */
+export const LINHAS_DE_ROLAGEM = 10_000;
+/** Shift+Enter (R-05.14): a quebra de linha que vai ao programa, no lugar do Enter que executa (D-165). */
+export const NOVA_LINHA = '\n';
+/** Quanto a abertura do xterm espera a fonte embutida antes de seguir com a de reserva. */
+const PRAZO_DA_FONTE_MS = 3000;
 
 function token(nome: string): string {
   const valor = TOKENS[nome];
@@ -17,10 +28,16 @@ function token(nome: string): string {
   return valor;
 }
 
+function tipografia(nome: string): string {
+  const valor = TIPOGRAFIA[nome];
+  if (valor === undefined) throw new Error(`token ${nome} não existe em TIPOGRAFIA`);
+  return valor;
+}
+
 /**
  * Tema do xterm pelos tokens (M-1, tokens.md, "Terminal"): fundo `--fundo`, texto `--texto`, seleção `--selecao-texto` e as
- * 16 cores `--terminal-ansi-*`. O terminal não é tingido pelo projeto (D-063), só o cursor, que é `--pc`; a área de
- * terminais provisória ainda não pertence a um projeto, então o cursor fica no neutro até a fatia 05.
+ * 16 cores `--terminal-ansi-*` (R-05.13). O terminal não é tingido pelo projeto (D-063), só o cursor, que é `--pc`: a cor
+ * do projeto dono do terminal (sem ela, o neutro).
  */
 export function temaDoTerminal(cursor: string = NEUTRO): ITheme {
   return {
@@ -48,19 +65,70 @@ export function temaDoTerminal(cursor: string = NEUTRO): ITheme {
   };
 }
 
+let fontePronta: Promise<void> | undefined;
+
+/**
+ * A fonte do terminal (JetBrains Mono embutida, R-06.6) carregada: o xterm mede a célula ao abrir, e medir antes de a fonte
+ * chegar deixaria a grade com a largura da fonte de reserva. Resolve também se a fonte não vier (o terminal abre igual).
+ */
+export function fonteDoTerminalPronta(): Promise<void> {
+  if (fontePronta) return fontePronta;
+  if (typeof document === 'undefined' || !document.fonts) return (fontePronta = Promise.resolve());
+  const familia = tipografia('--fonte-codigo');
+  const tamanho = tipografia('--tamanho-codigo');
+  // Normal, negrito e itálico, com uma letra de cada subconjunto embutido (latino e latino estendido).
+  const cargas = ['', 'bold ', 'italic '].map((estilo) => document.fonts.load(`${estilo}${tamanho} ${familia}`, 'aĀ'));
+  const prazo = new Promise<void>((resolver) => setTimeout(resolver, PRAZO_DA_FONTE_MS));
+  fontePronta = Promise.race([Promise.allSettled(cargas).then(() => undefined), prazo]);
+  return fontePronta;
+}
+
+/** O link sob o mouse: o destino real e onde o ponteiro está (R-05.7). */
+export interface LinkApontado {
+  url: string;
+  x: number;
+  y: number;
+}
+
+/** O que a sessão usa de fora dela. */
+export interface ServicosDaSessao {
+  /** Pede ao principal a porta direta com o processo de terminais. */
+  abrirPorta(terminalId: string): Promise<PortaDoTerminal>;
+  /** O texto da área de transferência, ou `null` se não deu para ler (quem implementa já avisou). */
+  lerAreaDeTransferencia(): Promise<string | null>;
+  copiar(texto: string): void;
+  /** Mostra o texto e pergunta (várias linhas num programa sem colagem delimitada, R-05.6). */
+  confirmarColagem(texto: string): Promise<boolean>;
+  /** Ctrl+clique num link: quem decide se abre é o principal (só `http` e `https`). */
+  abrirLink(url: string): void;
+  /** O programa definiu o título (R-05.8): texto bruto; quem recebe limpa e corta. */
+  aoTitulo(terminalId: string, titulo: string): void;
+  aoApontarLink(link: LinkApontado | null): void;
+  /** A campainha não é descartada (D-055): ponto de extensão da entrega de agentes; hoje ninguém ouve. */
+  aoCampainha?(terminalId: string): void;
+  /** Padrão: `fonteDoTerminalPronta`. */
+  fontePronta?(): Promise<void>;
+}
+
 export class SessaoDeTerminal {
   readonly terminal: Terminal;
   /** Quantas mensagens `redimensionar` já foram enviadas ao processo de terminais. */
   redimensionamentos = 0;
-  /** Chamado com cada pedaço de saída recebido (usado só pela ponte de teste). */
+  /** Chamado com cada pedaço de saída recebido, antes do xterm: é a saída bruta, com todas as sequências (D-055). */
   aoReceberDados: ((dados: string) => void) | undefined;
 
   private readonly fit = new FitAddon();
   private readonly observador: ResizeObserver;
+  private readonly descartaveis: IDisposable[] = [];
   private webgl: WebglAddon | undefined;
   private porta: PortaDoTerminal | undefined;
+  private conectando = false;
   private aberto = false;
+  private abrindo = false;
   private visivel = false;
+  /** Só o terminal vivo recebe digitação, colagem e redimensionamento (R-05.11: digitar no encerrado não faz nada). */
+  private vivo = false;
+  private focoPendente = false;
   private ultimoEnviado: { colunas: number; linhas: number } | undefined;
   private quadroPendente = 0;
   private descartada = false;
@@ -68,21 +136,57 @@ export class SessaoDeTerminal {
   constructor(
     readonly terminalId: string,
     private readonly elemento: HTMLElement,
+    private readonly servicos: ServicosDaSessao,
+    cursor: string = NEUTRO,
   ) {
     this.terminal = new Terminal({
       cols: COLUNAS_INICIAIS,
       rows: LINHAS_INICIAIS,
-      scrollback: 2000,
-      fontFamily: '"Cascadia Mono", Consolas, monospace',
-      fontSize: 14,
+      scrollback: LINHAS_DE_ROLAGEM,
+      fontFamily: tipografia('--fonte-codigo'),
+      fontSize: Number.parseFloat(tipografia('--tamanho-codigo')),
       cursorBlink: false,
+      // R-06.3: cursor vazado quando o terminal não tem o foco.
+      cursorInactiveStyle: 'outline',
       allowProposedApi: false,
-      theme: temaDoTerminal(),
+      theme: temaDoTerminal(cursor),
+      // Link embutido por sequência de escape (D-051): só abre com Ctrl+clique e pelo ponto único do principal, que bloqueia
+      // o que não for `http` nem `https` com o aviso (por isso os outros esquemas chegam até aqui, em vez de sumirem).
+      linkHandler: {
+        allowNonHttpProtocols: true,
+        activate: (evento, url) => this.ativarLink(evento, url),
+        hover: (evento, url) => this.servicos.aoApontarLink({ url, x: evento.clientX, y: evento.clientY }),
+        leave: () => this.servicos.aoApontarLink(null),
+      },
     });
     this.terminal.loadAddon(this.fit);
-    this.terminal.onData((dados) => this.porta?.escrever(dados));
-    // R-05.14: as teclas do Mimic não vão ao programa; chegam ao registro de atalhos da janela (F6, Ctrl+Shift+J...).
-    this.terminal.attachCustomKeyEventHandler((evento) => !teclaDoMimic(evento));
+    this.descartaveis.push(
+      this.terminal.onData((dados) => {
+        if (this.vivo) this.porta?.escrever(dados);
+      }),
+      // R-05.8: o título vai para a aba como texto puro; a campainha fica disponível para quem quiser ouvi-la.
+      this.terminal.onTitleChange((titulo) => this.servicos.aoTitulo(this.terminalId, titulo)),
+      this.terminal.onBell(() => this.servicos.aoCampainha?.(this.terminalId)),
+      // R-05.7: endereços `http` e `https` escritos na saída.
+      this.terminal.registerLinkProvider({
+        provideLinks: (linha, entregar) => {
+          const links = linksDaLinha(this.terminal.buffer.active, linha).map(
+            ({ url, inicio, fim }): ILink => ({
+              text: url,
+              range: { start: inicio, end: fim },
+              activate: (evento, texto) => this.ativarLink(evento, texto),
+              hover: (evento, texto) => this.servicos.aoApontarLink({ url: texto, x: evento.clientX, y: evento.clientY }),
+              leave: () => this.servicos.aoApontarLink(null),
+            }),
+          );
+          entregar(links.length > 0 ? links : undefined);
+        },
+      }),
+    );
+    this.terminal.attachCustomKeyEventHandler((evento) => this.aoTeclar(evento));
+    // Colagem nativa (Shift+Insert, menu do sistema): passa pelas mesmas regras, em vez de ir direto do xterm ao programa.
+    elemento.addEventListener('paste', this.aoColarNativo, true);
+    elemento.addEventListener('contextmenu', this.aoBotaoDireito);
     this.observador = new ResizeObserver(() => {
       if (!this.visivel || this.quadroPendente) return;
       this.quadroPendente = requestAnimationFrame(() => {
@@ -93,22 +197,42 @@ export class SessaoDeTerminal {
     this.observador.observe(elemento);
   }
 
+  /**
+   * O estado do terminal no principal mudou. Vivo: abre a porta e anexa (uma vez). Encerrado ou sem iniciar: a tela fica
+   * com a saída que tem, sem cursor, e não aceita mais digitação (R-05.11).
+   */
+  definirEstado(estado: EstadoDaAba): void {
+    if (this.descartada) return;
+    this.vivo = estado === 'vivo';
+    if (estado === 'vivo' || estado === 'encerrando') {
+      if (!this.porta && !this.conectando) this.iniciar().catch((erro: unknown) => console.error('Falha ao abrir o terminal:', erro instanceof Error ? erro.message : erro));
+    }
+    if (estado === 'encerrado' || estado === 'falha-ao-iniciar') {
+      this.terminal.options.disableStdin = true;
+      // Esconde o cursor (só nesta tela): não há mais programa para recebê-lo.
+      this.terminal.write('\x1b[?25l');
+    }
+  }
+
   /** Abre a porta, anexa (recebe o buffer guardado) e, se estiver visível, ajusta o tamanho. */
   async iniciar(): Promise<void> {
-    const porta = await abrirPorta(this.terminalId);
+    this.conectando = true;
+    let porta: PortaDoTerminal;
+    try {
+      porta = await this.servicos.abrirPorta(this.terminalId);
+    } finally {
+      this.conectando = false;
+    }
     if (this.descartada) {
       porta.fechar();
       return;
     }
     this.porta = porta;
     porta.aoReceber((resposta) => {
-      if (resposta.tipo === 'dados') {
-        this.aoReceberDados?.(resposta.dados);
-        // A confirmação sai quando o xterm termina de processar: é ela que deixa o pseudoterminal correr de novo.
-        this.terminal.write(resposta.dados, () => porta.consumido(resposta.dados.length));
-      } else if (resposta.tipo === 'saiu') {
-        this.terminal.write(`\r\n\x1b[2mO terminal terminou (código ${resposta.codigo}).\x1b[0m\r\n`);
-      }
+      if (resposta.tipo !== 'dados') return;
+      this.aoReceberDados?.(resposta.dados);
+      // A confirmação sai quando o xterm termina de processar: é ela que deixa o pseudoterminal correr de novo.
+      this.terminal.write(resposta.dados, () => porta.consumido(resposta.dados.length));
     });
     // Depois do anexo o programa precisa saber o tamanho: o primeiro ajuste visível reenvia sempre.
     this.ultimoEnviado = undefined;
@@ -119,21 +243,119 @@ export class SessaoDeTerminal {
   definirVisivel(visivel: boolean): void {
     if (visivel === this.visivel) return;
     this.visivel = visivel;
-    if (visivel) {
-      if (!this.aberto) {
-        this.terminal.open(this.elemento);
-        this.aberto = true;
-      }
-      this.ajustar(false);
-      this.ligarGpu();
-      this.terminal.refresh(0, this.terminal.rows - 1);
-    } else {
+    if (!visivel) {
       this.desligarGpu();
+      return;
     }
+    if (this.aberto) {
+      this.mostrar();
+      return;
+    }
+    if (this.abrindo) return;
+    this.abrindo = true;
+    // O xterm só abre com a fonte carregada (mede a célula ao abrir) e depois de visível (R-06.13).
+    void (this.servicos.fontePronta ?? fonteDoTerminalPronta)().then(() => {
+      this.abrindo = false;
+      if (this.descartada || this.aberto) return;
+      this.terminal.open(this.elemento);
+      this.aberto = true;
+      if (this.visivel) this.mostrar();
+      if (this.focoPendente) this.focar();
+    });
+  }
+
+  private mostrar(): void {
+    this.ajustar(false);
+    this.ligarGpu();
+    this.terminal.refresh(0, this.terminal.rows - 1);
   }
 
   get estaVisivel(): boolean {
     return this.visivel;
+  }
+
+  /** Põe o foco no terminal; se ele ainda não abriu, assim que abrir (R-06.9: terminal novo recebe o foco). */
+  focar(): void {
+    if (!this.aberto) {
+      this.focoPendente = true;
+      return;
+    }
+    this.focoPendente = false;
+    this.terminal.focus();
+  }
+
+  /** A cor do cursor é a do projeto dono do terminal (`--pc`); muda quando a cor do projeto muda. */
+  definirCursor(cor: string): void {
+    this.terminal.options.theme = temaDoTerminal(cor);
+  }
+
+  /**
+   * R-05.14: as teclas do Mimic não vão ao programa. Copiar e colar são feitos aqui (a sessão conhece a seleção); Shift+Enter
+   * manda a nova linha; os atalhos sobem para o registro da janela (o xterm recebe `false` e não impede o padrão).
+   */
+  private aoTeclar(evento: KeyboardEvent): boolean {
+    const acao = acaoDaTecla(evento, this.terminal.hasSelection());
+    if (acao === null) return true;
+    if (acao === 'atalho') return false;
+    // Daqui em diante a tecla é tratada aqui: nem o programa, nem os atalhos da janela, nem a colagem nativa a recebem.
+    evento.preventDefault();
+    if (evento.type !== 'keydown') return false;
+    if (acao === 'copiar') this.copiarSelecao();
+    else if (acao === 'colar') void this.colar();
+    else if (this.vivo) this.porta?.escrever(NOVA_LINHA);
+    return false;
+  }
+
+  /** Copia a seleção e a limpa (R-05.6); sem seleção, não faz nada. */
+  copiarSelecao(): void {
+    const texto = this.terminal.getSelection();
+    if (texto === '') return;
+    this.servicos.copiar(texto);
+    this.terminal.clearSelection();
+  }
+
+  /** Cola o texto da área de transferência (Ctrl+V, Ctrl+Shift+V, botão direito). */
+  async colar(): Promise<void> {
+    const texto = await this.servicos.lerAreaDeTransferencia();
+    if (texto !== null) await this.colarTexto(texto);
+  }
+
+  /**
+   * R-05.6: o texto perde os caracteres de controle; com várias linhas num programa sem colagem delimitada, só entra depois
+   * da confirmação. O xterm envolve o texto nos marcadores quando o programa ligou a colagem delimitada.
+   */
+  async colarTexto(bruto: string): Promise<void> {
+    if (!this.vivo || this.descartada) return;
+    const plano = planejarColagem(bruto, this.terminal.modes.bracketedPasteMode);
+    if (plano.texto === '') return;
+    if (plano.confirmar && !(await this.servicos.confirmarColagem(plano.texto))) return;
+    // O terminal pode ter encerrado enquanto a confirmação estava aberta.
+    if (!this.vivo || this.descartada) return;
+    this.terminal.paste(plano.texto);
+  }
+
+  private readonly aoColarNativo = (evento: ClipboardEvent): void => {
+    evento.preventDefault();
+    evento.stopPropagation();
+    const texto = evento.clipboardData?.getData('text/plain') ?? '';
+    if (texto !== '') void this.colarTexto(texto);
+  };
+
+  /**
+   * Botão direito cola, ou copia se houver seleção (R-05.6). Com o programa capturando o mouse, o clique é dele; com Shift,
+   * volta a ser do Mimic (como a seleção por Shift+arrastar).
+   */
+  private readonly aoBotaoDireito = (evento: MouseEvent): void => {
+    evento.preventDefault();
+    if (this.terminal.modes.mouseTrackingMode !== 'none' && !evento.shiftKey) return;
+    if (this.terminal.hasSelection()) this.copiarSelecao();
+    else void this.colar();
+  };
+
+  /** R-05.7: o link só abre com Ctrl+clique (sem Alt, que com Ctrl é AltGr). */
+  private ativarLink(evento: MouseEvent, url: string): void {
+    if (!evento.ctrlKey || evento.altKey) return;
+    this.servicos.abrirLink(url);
   }
 
   /** Mede o espaço, ajusta o xterm e, se o tamanho mudou (ou `forcar`), avisa o pseudoterminal. */
@@ -144,7 +366,8 @@ export class SessaoDeTerminal {
     if (proposta.cols !== this.terminal.cols || proposta.rows !== this.terminal.rows) this.terminal.resize(proposta.cols, proposta.rows);
     const { cols: colunas, rows: linhas } = this.terminal;
     const mudou = this.ultimoEnviado?.colunas !== colunas || this.ultimoEnviado.linhas !== linhas;
-    if (this.porta && (forcar || mudou)) {
+    // O terminal encerrado mantém a saída no tamanho em que parou de ser avisado: não há quem redesenhe.
+    if (this.porta && this.vivo && (forcar || mudou)) {
       this.porta.redimensionar(colunas, linhas);
       this.ultimoEnviado = { colunas, linhas };
       this.redimensionamentos++;
@@ -177,6 +400,7 @@ export class SessaoDeTerminal {
     return linhas.join('\n');
   }
 
+  /** Escreve direto no terminal (ponte de teste). */
   escrever(dados: string): void {
     this.porta?.escrever(dados);
   }
@@ -185,6 +409,10 @@ export class SessaoDeTerminal {
     this.descartada = true;
     if (this.quadroPendente) cancelAnimationFrame(this.quadroPendente);
     this.observador.disconnect();
+    this.elemento.removeEventListener('paste', this.aoColarNativo, true);
+    this.elemento.removeEventListener('contextmenu', this.aoBotaoDireito);
+    this.servicos.aoApontarLink(null);
+    for (const descartavel of this.descartaveis.splice(0)) descartavel.dispose();
     this.desligarGpu();
     this.porta?.fechar();
     this.terminal.dispose();

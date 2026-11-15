@@ -32,6 +32,11 @@
   left: 50%;
   transform: translateX(-50%);
 }
+/* Abaixo da âncora e alinhada à direita dela (âncora no fim de uma barra): cresce para a esquerda, sem vazar da área. */
+.tooltip--abaixo-fim {
+  top: calc(100% + var(--espaco-3));
+  right: 0;
+}
 /* Acima da âncora e alinhada à esquerda dela (barra de status): o nome longo quebra em vez de vazar da janela. */
 .tooltip--acima {
   bottom: calc(100% + var(--espaco-3));

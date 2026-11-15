@@ -4,7 +4,8 @@ import type { VisaoParaTeste } from '../../preload/ponte-teste';
 import { comportaDaArvore } from '../arvore/fonte-da-arvore';
 import type { Aviso } from '../estado/contrato';
 import type { FonteDaLoja } from '../estado/fonte';
-import { SessaoDeTerminal } from './sessao-terminal';
+import { abrirPorta } from './porta-terminais';
+import { SessaoDeTerminal, type ServicosDaSessao } from './sessao-terminal';
 
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>]/g;
@@ -36,6 +37,18 @@ export class VerificadorDeLinhas {
     }
   }
 }
+
+/** Serviços de uma sessão que não está na tela (a remontagem de teste): só a porta é de verdade. */
+const SERVICOS_SEM_TELA: ServicosDaSessao = {
+  abrirPorta,
+  lerAreaDeTransferencia: () => Promise.resolve(null),
+  copiar: () => undefined,
+  confirmarColagem: () => Promise.resolve(false),
+  abrirLink: () => undefined,
+  aoTitulo: () => undefined,
+  aoApontarLink: () => undefined,
+  fontePronta: () => Promise.resolve(),
+};
 
 const sessoes = new Map<string, SessaoDeTerminal>();
 const verificadores = new Map<string, VerificadorDeLinhas>();
@@ -122,10 +135,10 @@ export const ganchoTeste = {
    * de qualquer porta chegar. Devolve o trecho da saída (a partir de "linha ") que a segunda sessão recebeu, ou 'sem saída'.
    */
   remontarSessao(terminalId: string): Promise<string> {
-    const primeira = new SessaoDeTerminal(terminalId, document.createElement('div'));
+    const primeira = new SessaoDeTerminal(terminalId, document.createElement('div'), SERVICOS_SEM_TELA);
     primeira.iniciar().catch(() => undefined);
     primeira.dispose();
-    const segunda = new SessaoDeTerminal(terminalId, document.createElement('div'));
+    const segunda = new SessaoDeTerminal(terminalId, document.createElement('div'), SERVICOS_SEM_TELA);
     return new Promise<string>((resolver) => {
       const limite = setTimeout(() => resolver('sem saída'), 8000);
       let recebido = '';

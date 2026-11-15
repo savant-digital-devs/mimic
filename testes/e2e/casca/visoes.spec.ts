@@ -31,9 +31,9 @@ test('CA-06.9: o seletor troca as três visões; em Editor e em Terminal só uma
 
     await escolher(janela, 'Terminal');
     expect([await ladoNaTela(janela, 'editor'), await ladoNaTela(janela, 'terminal')]).toEqual([false, true]);
-    // Sem terminal, o texto de R-05.1 (D-104), sem botão.
+    // Sem terminal, o botão com o texto de R-05.1 (D-065): nenhum terminal é criado sozinho.
     await expect(lado(janela, 'terminal')).toContainText(NOVO_TERMINAL_SEM_TERMINAL);
-    await expect(lado(janela, 'terminal').getByRole('button')).toHaveCount(0);
+    await expect(lado(janela, 'terminal').getByRole('button', { name: NOVO_TERMINAL_SEM_TERMINAL })).toHaveCount(1);
     // A visão escondida é inert (R-06.13): nada nela recebe o foco.
     expect(await lado(janela, 'editor').evaluate((e) => e.hasAttribute('inert'))).toBe(true);
 

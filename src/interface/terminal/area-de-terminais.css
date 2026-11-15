@@ -1,54 +1,167 @@
 /*
- * Área de terminais provisória da fundação, na visão Terminal (plano 03, tarefa 12; D-122): abas no padrão da barra de abas
- * do mockup (.tabs, .tab) e, sem terminal, o texto de R-05.1 no centro. Substituída pela fatia 05.
+ * Área de terminais (F-05; fatia 05; D-122): a barra de abas no padrão do mockup (.tabs, .tab, .tri, .x), o terminal, o
+ * estado vazio (.center), a linha do terminal encerrado, a falha ao iniciar, a dica do link e o texto do diálogo de colagem.
+ * Estados de tokens.md, "aba" e "botão". Só tokens; medidas sem token (triângulo, exclamação, "+") seguem o mockup em px.
  */
-.terminais-provisorios {
+.terminais {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.terminais-provisorios__abas {
+
+/* Barra de abas: --painel, 34 px, linha embaixo. A lista rola na horizontal quando as abas não cabem; o "+" fica fixo. */
+.abas-de-terminal {
   flex: none;
   box-sizing: border-box;
   height: var(--altura-abas);
   display: flex;
   align-items: stretch;
-  overflow-x: auto;
   background: var(--painel);
   border-bottom: 1px solid var(--linha);
 }
-.aba-provisoria {
+.abas-de-terminal__lista {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  margin-bottom: -1px;
-  padding: 0 var(--espaco-6);
-  font: inherit;
-  white-space: nowrap;
-  color: var(--esmaecido);
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
+  align-items: stretch;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.aba-provisoria:hover {
+
+/* Aba em repouso: texto --esmaecido sobre --painel. Sobre: --sobre. Ativa: --aba-ativa-fundo, peso 500 e sublinhado --pc. */
+.aba-de-terminal {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  margin-bottom: -1px;
+  color: var(--esmaecido);
+  border-bottom: 2px solid transparent;
+}
+.aba-de-terminal:hover {
   color: var(--texto);
   background: var(--sobre);
 }
-.aba-provisoria.ativo {
+.aba-de-terminal:active {
+  background: var(--elevado);
+}
+.aba-de-terminal--ativa,
+.aba-de-terminal--ativa:hover,
+.aba-de-terminal--ativa:active {
   font-weight: var(--peso-medio);
   color: var(--texto);
   background: var(--aba-ativa-fundo);
   border-bottom-color: var(--pc);
 }
-.area-de-terminais {
+.aba-de-terminal__nome {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: 0 var(--espaco-2) 0 var(--espaco-6);
+  font: inherit;
+  white-space: nowrap;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+/* Anel duplo por dentro da aba (tokens.md, "aba", foco). */
+.aba-de-terminal__nome:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+.aba-de-terminal__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Fechar: --fraco em repouso, --texto com o mouse na aba. */
+.aba-de-terminal__fechar {
+  padding: 0 var(--espaco-5) 0 var(--espaco-2);
+  font: inherit;
+  font-size: 13px;
+  color: var(--fraco);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.aba-de-terminal:hover .aba-de-terminal__fechar,
+.aba-de-terminal__fechar:hover {
+  color: var(--texto);
+}
+/* Em execução: o triângulo --ok (R-06.2: forma própria). */
+.aba-de-terminal__execucao {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 7px solid var(--ok);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+/* Encerrado ou falha ao iniciar: a exclamação --aviso (R-06.2), como a do ícone de projeto indisponível. */
+.aba-de-terminal__alerta {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--marca-texto);
+  background: var(--aviso);
+}
+
+/* "+": novo terminal, logo depois da última aba. */
+.abas-de-terminal__novo {
+  width: 32px;
+  height: 100%;
+  font: inherit;
+  font-size: 15px;
+  color: var(--esmaecido);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.abas-de-terminal__novo:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.abas-de-terminal__novo:active {
+  background: var(--elevado);
+}
+.abas-de-terminal__novo:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+
+.terminais__corpo {
   position: relative;
   flex: 1;
   min-height: 0;
 }
-.visao-terminal {
+/* Sem terminal: o botão de R-05.1 no centro da área, como o estado vazio do mockup (.center). */
+.terminais__vazio {
   position: absolute;
   inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Um painel por terminal, empilhados; só o da aba ativa do projeto ativo aparece. */
+.painel-do-terminal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.painel-do-terminal--escondido {
+  display: none;
+}
+.visao-terminal {
+  flex: 1;
+  min-height: 0;
   padding: 4px 6px;
   box-sizing: border-box;
   overflow: hidden;
@@ -56,14 +169,97 @@
 .visao-terminal.escondida {
   display: none;
 }
-/* Sem terminal: o texto de R-05.1 (D-104), no centro da área, como o estado vazio do mockup (.center). */
-.terminais-provisorios--vazio {
+/* A caixa só repassa o foco ao xterm: quem mostra o foco do terminal é o cursor (R-06.3). */
+.visao-terminal:focus,
+.visao-terminal:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Terminal encerrado (R-05.11) ou derrubado pela queda do processo de terminais: a linha no pé, sob a saída preservada. */
+.terminal-encerrado {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-6);
+  padding: var(--espaco-3) var(--espaco-6);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  background: var(--painel);
+  border-top: 1px solid var(--linha);
+}
+.terminal-encerrado__linha {
+  color: var(--texto);
+}
+.terminal-encerrado__codigo {
+  margin-right: auto;
+  font-family: var(--fonte-codigo);
+}
+
+/* Shell que não iniciou: a mensagem e "Tentar de novo" no centro, como a área do projeto indisponível. */
+.terminal-falha {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--espaco-6);
+  padding: var(--espaco-8);
+  text-align: center;
 }
-.terminais-provisorios__vazio {
+.terminal-falha__mensagem {
   margin: 0;
-  padding: var(--espaco-3) var(--espaco-5);
-  border-radius: var(--raio);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--texto);
+  font-size: var(--tamanho-destaque);
+  font-weight: var(--peso-forte);
+}
+
+/* Dica do link sob o mouse (R-05.7): o destino real e como abrir. --dica-x e --dica-y vêm do ponteiro, pelo CSSOM. */
+.dica-do-link {
+  position: fixed;
+  left: var(--dica-x, 0px);
+  top: var(--dica-y, 0px);
+  z-index: 30;
+  box-sizing: border-box;
+  max-width: min(480px, calc(100vw - 2 * var(--espaco-4)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: var(--espaco-2) var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto);
+  background: var(--dialogo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio-medio);
+  pointer-events: none;
+}
+.dica-do-link__destino {
+  font-family: var(--fonte-codigo);
+  overflow-wrap: anywhere;
+}
+.dica-do-link__como {
   color: var(--esmaecido);
+}
+
+/* Confirmação da colagem de várias linhas (R-05.6): o texto a colar, como texto, numa caixa que rola. */
+.colagem__explicacao {
+  margin: 0;
+  color: var(--esmaecido);
+}
+.colagem__texto {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: var(--espaco-3) var(--espaco-4);
+  font: var(--tamanho-codigo) / var(--altura-linha-codigo) var(--fonte-codigo);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
 }

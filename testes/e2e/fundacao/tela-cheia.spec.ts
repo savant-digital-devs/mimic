@@ -28,7 +28,7 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
     // As abas de terminais ficam na visão Terminal; o projeto abre em Editor.
     await opcaoDaVisao(janela, 'Terminal').click();
     const id = await criarTerminal(janela, argumentosParaPrograma(PASTA_DOS_PROGRAMAS, 'tela-cheia.mjs'));
-    await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count()).toBe(1);
+    await expect.poll(() => janela.getByRole('tablist', { name: 'Terminais' }).getByRole('tab').count()).toBe(1);
 
     /** Espera a moldura do tamanho que o xterm tem agora, inteira, nas últimas linhas do buffer. */
     const esperarMoldura = async (despejos: number) => {
@@ -82,7 +82,7 @@ test('tela cheia: esconder, mostrar e redimensionar mantêm a moldura do tamanho
     await janela.reload();
     await janela.waitForLoadState('load');
     await esperarPonte(janela);
-    await expect.poll(() => janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button').count()).toBe(1);
+    await expect.poll(() => janela.getByRole('tablist', { name: 'Terminais' }).getByRole('tab').count()).toBe(1);
     await mostrar(janela, id);
     await esperarMoldura(1);
 
