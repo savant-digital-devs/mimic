@@ -467,7 +467,8 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
         acoes: [
           // O botão já diz o que faz: recria sem a pergunta de Ctrl+S. Aba sem editor (binária) não tem texto para recriar.
           ...(ativa.tipo === 'texto' && ativa.somenteLeitura === null ? [{ id: 'recriar', rotulo: SALVAR_PARA_RECRIAR, fazer: () => gravar(ativa, 'recriar') }] : []),
-          { id: 'fechar-aba', rotulo: FECHAR_ABA, fazer: () => armazem.fechar(ativa.id) },
+          // Pelo mesmo caminho do "×": aba com texto não salvo ainda pergunta antes de fechar.
+          { id: 'fechar-aba', rotulo: FECHAR_ABA, fazer: () => pedirFechar([ativa.id]) },
         ],
       };
     else if (ativa.conflito && ativa.manteve) faixa = { tipo: 'manteve', texto: MANTEVE_A_SUA_VERSAO, acoes: [recarregar] };
