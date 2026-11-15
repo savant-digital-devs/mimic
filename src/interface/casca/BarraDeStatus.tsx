@@ -11,7 +11,8 @@ import {
   REGIAO_BARRA_DE_STATUS,
   SOMENTE_LEITURA,
 } from '../../compartilhado/textos';
-import { nomeDaAba } from '../../compartilhado/terminais/aba';
+import { nomeCompletoDaAba, nomeDaAba } from '../../compartilhado/terminais/aba';
+import { Tooltip } from '../comum/Tooltip';
 import { podeVisualizar } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { nomeDaLinguagem } from '../editor/linguagens';
@@ -62,6 +63,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const aba = item.aba?.tipo === 'texto' ? item.aba : null;
   const terminal = item.terminal;
   const estadoDoTerminal = terminal ? estadoDoTerminalEmTexto(terminal) : '';
+  const nomeCortado = terminal !== null && nomeDaAba(terminal, terminal.titulo) !== nomeCompletoDaAba(terminal, terminal.titulo);
   // R-11.2: com a aba na visualização de Markdown (somente leitura, sem cursor), a direita mostra só a linguagem.
   const emPrevia = podeVisualizar(aba) && aba.previa;
 
@@ -111,9 +113,13 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
       {terminal && (
         <div className="barra-de-status__direita">
           {!some('linguagem') && (
-            <span className="barra-de-status__item" data-item="terminal">
-              {nomeDaAba(terminal, terminal.titulo)}
-            </span>
+            // O nome é cortado em 32 caracteres, como na aba: cortado, mostra o inteiro na dica, com o mouse e com o foco
+            // (CA-06.6), e só então entra na tabulação.
+            <Tooltip texto={nomeCompletoDaAba(terminal, terminal.titulo)} lado="acima-fim" ativa={nomeCortado}>
+              <span className="barra-de-status__item" data-item="terminal" tabIndex={nomeCortado ? 0 : undefined}>
+                {nomeDaAba(terminal, terminal.titulo)}
+              </span>
+            </Tooltip>
           )}
           {!some('posicao') && (
             <span className="barra-de-status__item" data-item="estado-do-terminal">
