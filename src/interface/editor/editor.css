@@ -155,16 +155,6 @@
   color: var(--texto);
 }
 
-/* A dica com o caminho da aba, fixa na janela logo abaixo dela; --dica-x e --dica-y vêm da aba, pelo CSSOM. */
-.dica-da-aba {
-  position: fixed;
-  left: var(--dica-x, 0px);
-  top: var(--dica-y, 0px);
-  max-width: min(480px, calc(100vw - 2 * var(--espaco-4)));
-  font-family: var(--fonte-codigo);
-  pointer-events: none;
-}
-
 /* Faixas da aba (.band do mockup): somente leitura, falha ao salvar e arquivo que mudou no disco. */
 .editor__faixas {
   flex: none;

@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type WheelEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type WheelEvent } from 'react';
 import { ABA_APAGADA, ABA_COM_FALHA, ABA_EM_CONFLITO, abaNaoSalva, ABAS_DO_EDITOR, ATALHO_FECHAR_ABA } from '../../compartilhado/textos';
 import { NomeDoItem } from '../arvore/NomeDoItem';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { IconeDoArquivo } from '../icones/IconeDoArquivo';
 import type { AbaDoEditor } from './estado-do-editor';
 import { sufixosDasAbas } from './nomes-das-abas';
-import '../comum/tooltip.css';
+import { DicaDeAba } from '../comum/DicaDeAba';
 
 interface Propriedades {
   abas: readonly AbaDoEditor[];
@@ -24,9 +24,6 @@ interface Propriedades {
 export const idDaAbaDoEditor = (abaId: string): string => `aba-do-editor-${abaId}`;
 /** O `data-foco` da aba, para o foco voltar a ela (R-06.9). */
 export const focoDaAba = (abaId: string): string => `aba-do-editor:${abaId}`;
-
-/** Folga entre a dica do caminho e a aba, e entre ela e as bordas da janela (px). */
-const MARGEM_DA_DICA = 8;
 
 /**
  * A barra de abas do editor do projeto (R-03.11; `.tabs` e `.tab` do mockup; estados de tokens.md, "aba"), no mesmo desenho
@@ -98,7 +95,15 @@ export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu, a
       </div>
       {/* Fora da lista de abas (que só tem abas) e dentro da região: alcançado por Tab a partir da aba ativa. */}
       {acoes ? <div className="abas-do-editor__acoes">{acoes}</div> : null}
-      {dica && dica.aba.tipo !== 'configuracoes' && <DicaDaAba key={dica.aba.id} relativo={dica.aba.relativo} alvo={dica.alvo} aoFechar={() => setDica(null)} />}
+      {/*
+        A dica da aba (R-03.11: o caminho ao passar o mouse; aqui também com o foco, R-06.12), com o atalho de fechar. O
+        caminho é o relativo ao projeto (a interface não tem o absoluto, D-050), sempre como texto.
+      */}
+      {dica && dica.aba.tipo !== 'configuracoes' && (
+        <DicaDeAba key={dica.aba.id} alvo={dica.alvo} atalho={ATALHO_FECHAR_ABA} codigo aoFechar={() => setDica(null)}>
+          <NomeDoItem nome={dica.aba.relativo} />
+        </DicaDeAba>
+      )}
     </div>
   );
 }
@@ -197,41 +202,5 @@ function Aba({ aba, sufixo, ativa, aoAtivar, aoFechar, aoPedirMenu, aoApontar }:
         ×
       </button>
     </div>
-  );
-}
-
-/**
- * A dica da aba (R-03.11: o caminho ao passar o mouse; aqui também com o foco, R-06.12), com o atalho de fechar (R-06.6). Uma
- * só para a barra inteira e de posição fixa na janela, porque a lista rola na horizontal e cortaria uma dica presa à aba; a
- * posição vai pelo CSSOM (a política de conteúdo não aceita estilo em linha). O caminho é o relativo ao projeto (a interface
- * não tem o absoluto, D-050), sempre como texto. Só visual: o leitor de tela já tem o nome da aba.
- */
-function DicaDaAba({ relativo, alvo, aoFechar }: { relativo: string; alvo: HTMLElement; aoFechar(): void }) {
-  const elemento = useRef<HTMLSpanElement>(null);
-  const fechar = useRef(aoFechar);
-  fechar.current = aoFechar;
-
-  useEffect(() => {
-    const aoTeclar = (evento: globalThis.KeyboardEvent) => {
-      if (evento.key === 'Escape') fechar.current();
-    };
-    document.addEventListener('keydown', aoTeclar);
-    return () => document.removeEventListener('keydown', aoTeclar);
-  }, []);
-
-  useLayoutEffect(() => {
-    const caixa = elemento.current;
-    if (!caixa) return;
-    const ret = alvo.getBoundingClientRect();
-    const x = Math.max(MARGEM_DA_DICA, Math.min(ret.left, window.innerWidth - caixa.offsetWidth - MARGEM_DA_DICA));
-    caixa.style.setProperty('--dica-x', `${x}px`);
-    caixa.style.setProperty('--dica-y', `${ret.bottom + MARGEM_DA_DICA / 2}px`);
-  }, [alvo]);
-
-  return (
-    <span ref={elemento} className="tooltip dica-da-aba" aria-hidden="true">
-      <NomeDoItem nome={relativo} />
-      <kbd className="atalho">{ATALHO_FECHAR_ABA}</kbd>
-    </span>
   );
 }
