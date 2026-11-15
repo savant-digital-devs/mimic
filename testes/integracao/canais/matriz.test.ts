@@ -709,7 +709,7 @@ describe('contrato entre processos, no artefato de teste', () => {
 
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
-    // `gh` de verdade não roda (D-210). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,
+    // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,
     // branch nem argumento do `gh`.
     describe('contexto', () => {
       it('contexto.estado: sucesso', async () => {
@@ -817,7 +817,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
 
       it('clickup.guardarToken: sucesso', async () => {
-        // Formato errado: recusado antes de qualquer pedido. Formato certo: no artefato de teste não há rede (D-210), então a
+        // Formato errado: recusado antes de qualquer pedido. Formato certo: no artefato de teste não há rede (D-207), então a
         // validação responde "sem conexão" e nada é guardado. Em nenhum dos dois o token volta.
         const errado = await chamar('clickup', 'guardarToken', { token: `${CANARIO}!` });
         expect(errado).toEqual({ ok: true, valor: { resultado: 'formato', conta: null, esperaS: null } });

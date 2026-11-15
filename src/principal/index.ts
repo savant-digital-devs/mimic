@@ -174,7 +174,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     cifrar: (texto) => safeStorage.encryptString(texto),
     decifrar: (bytes) => safeStorage.decryptString(bytes),
   });
-  // No artefato de teste nenhum pedido sai para o ClickUp de verdade e o `gh` de verdade não roda (D-210): a borda de rede
+  // No artefato de teste nenhum pedido sai para o ClickUp de verdade e o `gh` de verdade não roda (D-207): a borda de rede
   // recusa tudo ("sem conexão") e o `gh` conta como não instalado, até os substitutos da bateria de testes entrarem por aqui.
   // Na cópia de uso diário este desvio não existe (a constante é resolvida no build).
   const clickup = criarClienteDoClickUp({ versao: app.getVersion(), ...(__MIMIC_TESTE__ ? { transporte: () => Promise.reject(new Error('sem rede no artefato de teste')) } : {}) });

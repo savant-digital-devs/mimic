@@ -351,7 +351,8 @@ export function criarGerenteDeContexto(deps: DependenciasDoGerenteDeContexto): G
     void deps.remoto.branches(raiz, pastasDeProjeto()).then(
       (branches) => {
         if (branches === null || encerrado) return;
-        deps.servico.limparVinculos(a.projetoId, new Set(branches));
+        // A branch atual conta mesmo sem commit (ainda não aparece entre as referências).
+        deps.servico.limparVinculos(a.projetoId, new Set(a.branch === null ? branches : [...branches, a.branch]));
       },
       (erro: unknown) => registrarErro('contexto', 'contexto.vinculos', erro),
     );

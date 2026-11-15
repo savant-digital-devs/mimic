@@ -187,7 +187,7 @@ export function taskDaResposta(corpo: unknown, agora: number): Omit<TaskDoPainel
         const nome = linha(c?.name);
         const valor = c ? valorDoCampo(c) : null;
         if (nome === '' || valor === null) return [];
-        return [typeof valor === 'string' ? { nome, valor, data: null } : { nome, valor: '', data: valor.data }];
+        return [typeof valor === 'string' ? { nome, valor: valor.slice(0, LIMITE_DE_TITULO), data: null } : { nome, valor: '', data: valor.data }];
       }),
     anexos: lista(t.attachments)
       .map(objeto)

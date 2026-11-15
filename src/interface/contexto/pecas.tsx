@@ -96,7 +96,7 @@ export function Lotes<T>({ projetoId, lista, itens, desenhar }: PropriedadesDosL
   );
 }
 
-/** Uma data com o tempo relativo à mostra e a data completa no `title`-livre: aqui, os dois no texto ("ontem · 13/11/2026 15:30"). */
+/** Uma data: o tempo relativo e a data completa, os dois no texto ("ontem · 13/11/2026 15:30"), sem depender de dica. */
 export function Quando({ quando, agora }: { quando: number | null; agora: number }) {
   if (quando === null) return null;
   const relativo = tempoRelativo(quando, agora);
