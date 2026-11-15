@@ -13,11 +13,21 @@ interface Propriedades {
   aoTentarEditar(): void;
 }
 
+/** O número da primeira linha visível do editor (a do topo da área rolada). */
+const linhaNoTopo = (view: EditorView): number => view.state.doc.lineAt(view.lineBlockAtHeight(view.scrollDOM.scrollTop).from).number;
+
+/** Leva a linha ao topo da área visível (a última, se o texto encolheu). */
+const levarAoTopo = (view: EditorView, linha: number): void => {
+  const destino = view.state.doc.line(Math.min(Math.max(1, linha), view.state.doc.lines));
+  view.dispatch({ effects: EditorView.scrollIntoView(destino.from, { y: 'start', yMargin: 0 }) });
+};
+
 /**
  * O editor de texto (CodeMirror 6): um só para a área inteira. Cada aba tem o próprio `EditorState`, guardado no armazém
  * (`estado-do-editor.ts`) com o texto, o cursor e o histórico de desfazer; ao trocar de aba ou de projeto este componente
  * guarda a rolagem da que sai e põe o estado e a rolagem da que entra (R-03.3, CA-03.17). Toda transação passa por aqui e
- * vai ao armazém, que decide se a aba está suja. O texto do arquivo entra como texto no documento, nunca como HTML.
+ * vai ao armazém, que decide se a aba está suja. A recarga do disco da aba que está na tela (R-03.8) também passa por aqui,
+ * para manter a primeira linha visível. O texto do arquivo entra como texto no documento, nunca como HTML.
  */
 export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
   const armazem = estadoDoEditor();
@@ -29,8 +39,28 @@ export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
 
   const voltarRolagem = (view: EditorView, id: string) => {
     const rolagem = armazem.rolagemDe(id);
-    if (rolagem !== undefined) view.dispatch({ effects: rolagem as StateEffect<unknown> });
+    if (rolagem !== undefined) {
+      view.dispatch({ effects: rolagem as StateEffect<unknown> });
+      return;
+    }
+    // Sem a rolagem guardada (o texto foi recarregado com a aba fora da tela): volta pela primeira linha visível.
+    const linha = armazem.linhaNoTopoDe(id);
+    if (linha !== undefined) levarAoTopo(view, linha);
   };
+
+  const guardarRolagem = (view: EditorView, id: string) => armazem.guardarRolagem(id, view.scrollSnapshot(), linhaNoTopo(view));
+
+  /** Diz ao armazém qual aba está na tela e como mexer nela. */
+  const ligar = (view: EditorView, id: string) =>
+    armazem.ligarVista({
+      abaId: id,
+      recarregar: (transacao) => {
+        const topo = linhaNoTopo(view);
+        view.dispatch(transacao);
+        levarAoTopo(view, topo);
+      },
+      trocarEstado: (estado) => view.setState(estado),
+    });
 
   useLayoutEffect(() => {
     const pai = caixa.current;
@@ -44,6 +74,7 @@ export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
       },
     });
     vista.current = view;
+    ligar(view, naTela.current);
     voltarRolagem(view, naTela.current);
     // Somente leitura: o CodeMirror já não altera o texto; a tentativa de digitar, colar ou apagar destaca a faixa.
     const aoEntrada = () => {
@@ -54,7 +85,8 @@ export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
     const pararFonte = tamanhoDaFonte().assinar(() => view.requestMeasure());
     return () => {
       pararFonte();
-      armazem.guardarRolagem(naTela.current, view.scrollSnapshot());
+      guardarRolagem(view, naTela.current);
+      armazem.ligarVista(null);
       view.destroy();
       vista.current = null;
     };
@@ -64,11 +96,12 @@ export function EditorDeCodigo({ abaId, vista, aoTentarEditar }: Propriedades) {
   useLayoutEffect(() => {
     const view = vista.current;
     if (!view || naTela.current === abaId) return;
-    armazem.guardarRolagem(naTela.current, view.scrollSnapshot());
+    guardarRolagem(view, naTela.current);
     naTela.current = abaId;
     const estado = armazem.estadoDe(abaId);
     if (!estado) return;
     view.setState(estado);
+    ligar(view, abaId);
     voltarRolagem(view, abaId);
   });
 

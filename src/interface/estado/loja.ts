@@ -66,6 +66,11 @@ export interface Loja {
    * Com `acao`, o aviso ganha um botão que a executa.
    */
   avisarErro(texto: string, acao?: AcaoDoAviso): void;
+  /**
+   * Aviso de nível "aviso" criado aqui: sai sozinho no prazo e não vai ao principal. Com `acao` (o "Desfazer" das ações em
+   * massa dos ícones, R-09.3), o botão a executa uma vez e tira o aviso.
+   */
+  avisar(texto: string, acao?: AcaoDoAviso): void;
   guardarFoco(projetoId: string, foco: FocoDoProjeto): void;
 }
 
@@ -299,6 +304,21 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
       const id = `interface:erro-${avisosLocais}`;
       locais.add(id);
       acrescentarAviso(acao ? { id, nivel: 'erro', texto, acao } : { id, nivel: 'erro', texto });
+    },
+
+    avisar(texto, acao) {
+      avisosLocais += 1;
+      const id = `interface:aviso-${avisosLocais}`;
+      locais.add(id);
+      // A ação vale uma vez: executada, o aviso sai (senão "Desfazer" ficaria na tela oferecendo desfazer de novo).
+      const umaVez = acao && {
+        rotulo: acao.rotulo,
+        executar: () => {
+          tirarAviso(id);
+          acao.executar();
+        },
+      };
+      acrescentarAviso(umaVez ? { id, nivel: 'aviso', texto, acao: umaVez } : { id, nivel: 'aviso', texto });
     },
 
     guardarFoco(projetoId, foco) {

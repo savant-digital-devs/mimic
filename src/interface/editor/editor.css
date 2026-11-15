@@ -84,6 +84,18 @@
   font-weight: var(--peso-normal);
   color: var(--esmaecido);
 }
+/* Arquivo apagado no disco (R-03.9; tokens.md, "aba", desabilitado): o nome riscado em --esmaecido, além da exclamação. */
+.aba-do-editor[data-apagada] .aba-do-editor__nome > .nome-do-item {
+  color: var(--esmaecido);
+  text-decoration: line-through;
+}
+/* A engrenagem da aba das configurações do Mimic, no lugar do ícone de arquivo. */
+.aba-do-editor__engrenagem {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  line-height: 1;
+}
 /* Falha ao salvar ou conflito: a exclamação --aviso (R-06.2), como a do terminal encerrado. */
 .aba-do-editor__alerta {
   flex: none;
@@ -174,6 +186,13 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* As ações da faixa (.band .g do mockup): à direita do texto; descem para a linha de baixo quando não cabem. */
+.faixa-do-editor__acoes {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
 }
 /* Tentou editar a aba somente leitura (R-03.5): a faixa ganha o contorno --aviso, que pisca uma vez ao aparecer. */
 .faixa-do-editor--destacada {
