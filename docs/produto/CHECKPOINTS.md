@@ -8,10 +8,25 @@ Atualizado em 2026-11-13. Duas situações possíveis para o que já foi feito: 
 
 - **Fundação (fatia 01, versão 0.1.0-alpha.1):** Desenvolvida e validada. Verificação completa passou, com a exceção conhecida do Smart App Control. Restam as pendências do C12.
 - **C1 — Correções da bateria de testes:** Desenvolvido e validado por grupo. Cada teste que falhava passa quando rodado no seu grupo; a bateria completa com tudo junto não foi executada de novo.
-- **C2 — Fechamento da casca da janela:** Desenvolvido, falta testar (D-142). As duas correções entraram (indicador de comando em execução e limite de tempo ao sair) e a auditoria de entrega foi feita por leitura, por segurança e por interface: as duas aprovaram com ressalvas, sem achado bloqueante. O achado importante (pasta e arquivo iguais na árvore) foi corrigido. Nada disso foi executado: só lint, tipos e testes unitários do commit. Os achados menores estão no fim da dívida de testes.
+- **C2 — Fechamento da casca da janela:** Desenvolvido e testado, falta o rastreador de telas. Em 2026-11-14 a dívida de testes foi paga e a bateria completa passou (ver "Resultado da bateria de 2026-11-14"). O rastreador de telas da fatia 02 e a comparação com o mockup estão escritos e não rodaram; ficam para o fim (D-158). Não foi para o repositório da Savant.
 - **C3 — Cópia de segurança:** Feito em parte. O código está em `savant-digital-devs/mimic`; a área de processo ainda não foi enviada.
-- **C4 — Árvore de arquivos completa e ícones (fatia 03):** Desenvolvido, falta testar (D-143). As 11 tarefas do plano `planos/04-arvore-e-icones.md` estão juntas na branch, cada onda revisada por leitura e corrigida, e a parte de tela teve auditoria de entrega por leitura (aprovada com ressalvas, sem achado bloqueante nem importante). Nada foi executado: só lint, tipos e os testes unitários que já existiam. Não foi para o repositório da Savant (D-143: só sobe checkpoint validado).
-- **C5 a C15:** Não iniciados.
+- **C4 — Árvore de arquivos completa e ícones (fatia 03):** Desenvolvido e testado, falta o rastreador de telas. Em 2026-11-14 os testes em dívida foram escritos e a bateria completa passou; ela achou e corrigiu quatro defeitos de produto. O rastreador de telas da fatia 03 foi interrompido no primeiro estado ("arvore-pasta-aberta" falhou, causa não investigada); fica para o fim (D-158). Não foi para o repositório da Savant.
+- **C5 — Branch na barra de status (fatia 04):** Em desenvolvimento, sem testes novos (D-158).
+- **C6 a C15:** Não iniciados. Pela D-158, serão desenvolvidos sem testes novos; os testes mínimos e o rastreador de telas rodam uma vez, no fim.
+
+## Resultado da bateria de 2026-11-14
+
+Rodada completa sobre a branch com o C2 e o C4, depois de escritos os testes em dívida:
+
+- Lint e tipos: limpos. Unitários: 1.110 de 1.110. Meta: 257 de 257 (também com `MIMIC_FATIA_FECHANDO=2`).
+- Integração: passou. Ponta a ponta: 182 de 182. Desempenho: 5 de 5.
+- Artefato de uso diário: 57 de 58; a falha é a do Smart App Control desligado nesta máquina (CA-G.11), esperada.
+- Defeitos de produto que os testes acharam, corrigidos: a árvore não virtualizava (pasta de 50.000 itens levava 7,8 s; agora 0,38 s) e não rolava; a observação do disco ficava em `falhou` em todo projeto (o `@parcel/watcher` tentava o Watchman pelo shell); o menu de contexto da árvore perdia o foco para a linha; a seleção se perdia na troca só de caixa do nome. O nome da variável do observador de teste também saía num comentário do pacote de uso diário.
+- Lacunas declaradas em `testes/criterios.json` (roteiros manuais escritos e não executados): menu de encaixe do Windows (CA-06.8) e fala do leitor de tela na árvore (CA-02.2).
+- Não feito: rastreador de telas das fatias 02 e 03 e comparação com o mockup. O código está sem commit em `.claude/worktrees/agent-a1c7a55c23301b79f` (montagens da árvore, `rastreio-da-fatia.ts`, os dois specs, `mockup.spec.ts`, exceções no rastreador). Com `MIMIC_FATIA_FECHANDO=3` o meta acusa as dez montagens que faltam na branch.
+- Não feito: `npm run verificar:entrega` numa rodada só (a entrada real pede a máquina parada) e a asserção do teto de memória (depende do Eduardo).
+
+As seções de dívida abaixo ficam como registro do que foi pago nesta rodada.
 
 ## Dívida de testes
 
