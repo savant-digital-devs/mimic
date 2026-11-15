@@ -90,19 +90,56 @@ describe('contrato entre processos, no artefato de teste', () => {
     });
   });
 
-  describe('terminais.listar', () => {
-    it('terminais.listar: sucesso', async () => {
-      await comTerminal(async (id) => {
-        const resposta = await chamar('terminais', 'listar', {});
-        expect(resposta.ok).toBe(true);
-        expect((resposta as { valor: { id: string }[] }).valor.map((t) => t.id)).toContain(id);
-      });
+  // Fatia 05 (R-05.6, R-05.7): área de transferência e links pelo ponto único do principal. Só os casos da matriz (D-158: os
+  // critérios CA-05.9, CA-05.13 e CA-05.14 ficam para a bateria do fim). No artefato de teste a área de transferência é a
+  // memória do Sistema de teste, e o que ele recebeu aparece em `teste.sistemaChamadas`: a do Windows não é tocada.
+  describe('área de transferência e links', () => {
+    const chamadasDoSistema = async () => ((await chamar('teste', 'sistemaChamadas', {})) as { valor: { chamadas: Array<{ acao: string; valor: string }> } }).valor.chamadas;
+
+    it('areaDeTransferencia.escrever: sucesso', async () => {
+      expect(await chamar('areaDeTransferencia', 'escrever', { texto: 'ação copiada\nsegunda linha' })).toEqual({ ok: true, valor: null });
+      expect(await chamadasDoSistema()).toContainEqual({ acao: 'copiarTexto', valor: 'ação copiada\nsegunda linha' });
     });
-    it('terminais.listar: entrada-invalida', async () => {
-      falhou(await chamar('terminais', 'listar', 42), 'ENTRADA_INVALIDA');
+    it('areaDeTransferencia.escrever: entrada-invalida', async () => {
+      falhou(await chamar('areaDeTransferencia', 'escrever', { texto: 42 }), 'ENTRADA_INVALIDA');
+      falhou(await chamar('areaDeTransferencia', 'escrever', { texto: '' }), 'ENTRADA_INVALIDA');
     });
-    it('terminais.listar: campo-desconhecido', async () => {
-      falhou(await chamar('terminais', 'listar', { projetoId: SENTINELA }), 'ENTRADA_INVALIDA');
+    it('areaDeTransferencia.escrever: campo-desconhecido', async () => {
+      const resposta = await chamar('areaDeTransferencia', 'escrever', { texto: 'a', formato: SENTINELA });
+      falhou(resposta, 'ENTRADA_INVALIDA');
+      semVazamento(resposta);
+    });
+
+    it('areaDeTransferencia.ler: sucesso', async () => {
+      expect(await chamar('areaDeTransferencia', 'escrever', { texto: 'texto para colar' })).toEqual({ ok: true, valor: null });
+      expect(await chamar('areaDeTransferencia', 'ler', {})).toEqual({ ok: true, valor: { texto: 'texto para colar' } });
+    });
+    it('areaDeTransferencia.ler: entrada-invalida', async () => {
+      falhou(await chamar('areaDeTransferencia', 'ler', 42), 'ENTRADA_INVALIDA');
+    });
+    it('areaDeTransferencia.ler: campo-desconhecido', async () => {
+      falhou(await chamar('areaDeTransferencia', 'ler', { formato: SENTINELA }), 'ENTRADA_INVALIDA');
+    });
+
+    it('links.abrir: sucesso', async () => {
+      // `https` vai ao ponto único (aqui, o substituto, que só anota); outro esquema não chega a ele e responde `aberto: false`.
+      expect(await chamar('links', 'abrir', { url: 'https://exemplo.invalid/caminho?a=1' })).toEqual({ ok: true, valor: { aberto: true } });
+      expect(await chamadasDoSistema()).toContainEqual({ acao: 'abrirLink', valor: 'https://exemplo.invalid/caminho?a=1' });
+      const antes = (await chamadasDoSistema()).filter((c) => c.acao === 'abrirLink').length;
+      const bloqueado = await chamar('links', 'abrir', { url: 'file:///C:/Windows/System32/calc.exe' });
+      expect(bloqueado).toEqual({ ok: true, valor: { aberto: false } });
+      expect((await chamadasDoSistema()).filter((c) => c.acao === 'abrirLink')).toHaveLength(antes);
+      const avisos = ((await chamar('avisos', 'listar', {})) as { valor: Array<{ texto: string }> }).valor.map((a) => a.texto);
+      expect(avisos).toContain('Link bloqueado: file');
+    });
+    it('links.abrir: entrada-invalida', async () => {
+      falhou(await chamar('links', 'abrir', { url: 42 }), 'ENTRADA_INVALIDA');
+      falhou(await chamar('links', 'abrir', {}), 'ENTRADA_INVALIDA');
+    });
+    it('links.abrir: campo-desconhecido', async () => {
+      const resposta = await chamar('links', 'abrir', { url: 'https://exemplo.invalid/', navegador: SENTINELA });
+      falhou(resposta, 'ENTRADA_INVALIDA');
+      semVazamento(resposta);
     });
   });
 
@@ -653,6 +690,122 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // Fatia 05 (F-05): as abas de terminal do projeto. Só os casos da matriz (D-158: os critérios CA-05.x ficam para a
+    // bateria do fim). A interface manda só o id do projeto ou do terminal (R-05.15): shell, argumentos, pasta e ambiente
+    // nunca vêm dela, e campo a mais reprova a mensagem.
+    describe('terminais', () => {
+      type Aba = { id: string; numero: number; estado: string; emExecucao: boolean; codigoSaida: number | null; porQueda: boolean; motivo: string | null };
+      const abas = async (): Promise<Aba[]> => ((await chamar('terminais', 'listar', { projetoId })) as { valor: Aba[] }).valor;
+      const abaDe = async (terminalId: string): Promise<Aba | undefined> => (await abas()).find((a) => a.id === terminalId);
+      const criar = async (): Promise<string> => {
+        const criado = await chamar('terminais', 'criar', { projetoId });
+        expect(criado).toMatchObject({ ok: true, valor: { terminalId: expect.any(String) } });
+        return (criado as { valor: { terminalId: string } }).valor.terminalId;
+      };
+      const fechar = (terminalId: string) => chamar('terminais', 'fechar', { terminalId });
+
+      it('terminais.criar: sucesso', async () => {
+        const id = await criar();
+        try {
+          // A aba existe já na resposta (em `iniciando`), e o shell sobe sem a interface ter mandado nada além do projeto.
+          expect((await abas()).map((a) => a.id)).toContain(id);
+          await expect.poll(async () => (await abaDe(id))?.estado, { timeout: 30_000 }).toBe('vivo');
+          semVazamento(await chamar('terminais', 'listar', { projetoId }));
+        } finally {
+          await fechar(id);
+        }
+      });
+      it('terminais.criar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'criar', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('terminais', 'criar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.criar: campo-desconhecido', async () => {
+        const antes = (await abas()).length;
+        const resposta = await chamar('terminais', 'criar', { projetoId, shell: 'cmd.exe', args: ['/c', SENTINELA], pasta: join(base, 'fora'), env: { [SENTINELA]: SENTINELA } });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+        expect(await abas()).toHaveLength(antes);
+      });
+      it('terminais.criar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('terminais', 'criar', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('terminais.listar: sucesso', async () => {
+        const id = await criar();
+        try {
+          const aba = await abaDe(id);
+          expect(aba).toMatchObject({ id, numero: expect.any(Number), emExecucao: false, codigoSaida: null, porQueda: false, motivo: null });
+          expect(['iniciando', 'vivo']).toContain(aba?.estado);
+        } finally {
+          await fechar(id);
+        }
+      });
+      it('terminais.listar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'listar', 42), 'ENTRADA_INVALIDA');
+        falhou(await chamar('terminais', 'listar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.listar: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'listar', { projetoId, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.listar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('terminais', 'listar', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+
+      it('terminais.fechar: sucesso', async () => {
+        const id = await criar();
+        expect(await fechar(id)).toEqual({ ok: true, valor: null });
+        // A aba sai da lista na hora; o shell encerra em segundo plano.
+        expect((await abas()).map((a) => a.id)).not.toContain(id);
+      });
+      it('terminais.fechar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'fechar', { terminalId: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.fechar: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'fechar', { terminalId: 'a', forcar: true }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.fechar: recurso-inexistente', async () => {
+        const resposta = await fechar(SENTINELA);
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+
+      it('terminais.reiniciar: sucesso', async () => {
+        const id = await criar();
+        let novo = '';
+        try {
+          await expect.poll(async () => (await abaDe(id))?.estado, { timeout: 30_000 }).toBe('vivo');
+          const numero = (await abaDe(id))?.numero;
+          // O terminal vivo não é reiniciado: só o encerrado ou o que falhou.
+          falhou(await chamar('terminais', 'reiniciar', { terminalId: id }), 'ENTRADA_INVALIDA');
+          // Encerrado pelo canal de teste (a aba fica, em `encerrado`), o reinício abre um shell novo no mesmo lugar e número.
+          expect(await chamar('teste', 'encerrarTerminal', { terminalId: id })).toEqual({ ok: true, valor: null });
+          await expect.poll(async () => (await abaDe(id))?.estado, { timeout: 30_000 }).toBe('encerrado');
+          const posicao = (await abas()).findIndex((a) => a.id === id);
+          const reiniciado = await chamar('terminais', 'reiniciar', { terminalId: id });
+          expect(reiniciado).toMatchObject({ ok: true, valor: { terminalId: expect.any(String) } });
+          novo = (reiniciado as { valor: { terminalId: string } }).valor.terminalId;
+          expect(novo).not.toBe(id);
+          const depois = await abas();
+          expect(depois.map((a) => a.id)).not.toContain(id);
+          expect(depois.findIndex((a) => a.id === novo)).toBe(posicao);
+          expect(depois.find((a) => a.id === novo)?.numero).toBe(numero);
+        } finally {
+          await fechar(novo || id);
+        }
+      });
+      it('terminais.reiniciar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'reiniciar', { terminalId: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.reiniciar: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'reiniciar', { terminalId: 'a', args: [SENTINELA] }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.reiniciar: recurso-inexistente', async () => {
+        const resposta = await chamar('terminais', 'reiniciar', { terminalId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+    });
+
     // Plano 04, tarefa 5 (fatia 03): os canais da árvore, sobre o mesmo `PROJETO` (ok.txt, a junção `atalho` para fora e `grande`,
     // com 2.001 arquivos). A interface manda só ids e relativo (D-050); copiar e Explorer respondem `null`, e o que o Sistema de
     // teste registra (`sistemaChamadas`) é o que o principal entregou ao Explorer e à área de transferência (D-152).
@@ -913,7 +1066,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       const canais = canaisDoArtefato();
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
-      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.arvore.mudou', 'aoEvento.avisos.novo', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
+      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.arvore.mudou', 'aoEvento.avisos.novo', 'aoEvento.git.mudou', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
       expect(real.ipc).toBe('undefined');
       expect(real.eletron).toBe('undefined');
     });
@@ -923,11 +1076,12 @@ describe('contrato entre processos, no artefato de teste', () => {
       expect(resposta).toMatchObject({ ok: true, valor: { versao: expect.any(String) } });
     });
 
-    it('aoEvento.terminais.mudou entrega o estado do terminal e devolve a função que desliga', async () => {
+    it('aoEvento.terminais.mudou entrega as abas do projeto do terminal e devolve a função que desliga', async () => {
       await mimic.janela.evaluate(() => {
         const w = window as unknown as { __mudancas: { id: string; estado: string }[]; __desligar: () => void };
         w.__mudancas = [];
-        w.__desligar = window.mimic.aoEvento.terminais.mudou((terminal) => w.__mudancas.push(terminal));
+        // Cada evento traz a lista inteira das abas do projeto (fatia 05): entram todas, com o estado da hora.
+        w.__desligar = window.mimic.aoEvento.terminais.mudou((mudanca) => w.__mudancas.push(...mudanca.terminais.map(({ id, estado }) => ({ id, estado }))));
       });
       await comTerminal(async (id) => {
         await expect

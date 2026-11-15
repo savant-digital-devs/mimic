@@ -2,8 +2,8 @@ import { Casca } from './casca/Casca';
 import { ganchoTeste } from './terminal/gancho-teste';
 
 /**
- * A janela: a casca (casca/Casca.tsx). A área de terminais da fundação mora agora na visão Terminal do projeto ativo
- * (terminal/AreaDeTerminaisProvisoria.tsx, plano 03, tarefa 12). No artefato de teste há também uma caixa de texto, usada
+ * A janela: a casca (casca/Casca.tsx). A área de terminais mora na visão Terminal do projeto ativo
+ * (terminal/AreaDeTerminais.tsx, F-05). No artefato de teste há também uma caixa de texto, usada
  * para medir o atraso das teclas enquanto os terminais trabalham.
  */
 export function App() {

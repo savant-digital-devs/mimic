@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
+import { falhaAoCriarTerminal, REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
 import { MenuDaArvore } from '../arvore/MenuDaArvore';
@@ -12,8 +12,10 @@ import { focoAoTrocarDeProjeto, focoQuandoSomeOElemento, reservaDaBarra } from '
 import { aoAlternarDividir, aoAlternarEditorETerminal, ladoAoEntrarEm, ladoDaRegiao, proximaRegiao } from '../foco/regioes';
 import { useAcoesDoProjeto } from '../projetos/acoes-do-projeto';
 import { ProjetoIndisponivel } from '../projetos/ProjetoIndisponivel';
-import { AreaDeTerminaisProvisoria } from '../terminal/AreaDeTerminaisProvisoria';
+import { AreaDeTerminais } from '../terminal/AreaDeTerminais';
+import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { ganchoTeste } from '../terminal/gancho-teste';
+import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { Divisoria } from './Divisoria';
 import { EditorProvisorio } from './EditorProvisorio';
 import { distribuir, larguraDoEditor, type Lado } from './layout';
@@ -160,6 +162,19 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   const trocarVisao = useTrocarVisao(ativo);
 
+  /**
+   * Novo terminal no projeto ativo (R-05.1: Ctrl+Shift+', o "+" e o botão do estado vazio; Ctrl+' sem terminal também conta
+   * como pedido). Estando na visão Editor, muda para Terminal; em Dividir nada muda (R-06.5). O terminal novo recebe o foco
+   * (R-06.9): o armazém pede, e o painel dele entrega quando aparece. Recusa do principal vira aviso, com o motivo.
+   */
+  const novoTerminal = useCallback(async () => {
+    const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
+    if (!projeto || projeto.estado !== 'disponivel') return;
+    if (projeto.interface.visao === 'editor') trocarVisao('terminal', false);
+    const criado = await estadoDosTerminais().criar(ativo.id);
+    if (!criado.ok) loja.avisarErro(falhaAoCriarTerminal(motivoDoCodigo(criado.codigo)));
+  }, [loja, ativo.id, trocarVisao]);
+
   // Atalhos de região e de visão (R-06.8, D-121), registrados enquanto há projeto ativo.
   useEffect(() => {
     const projetoAtual = () => loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
@@ -241,12 +256,19 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           if (nova !== projeto.interface.visao) void loja.mudarInterface(ativo.id, { visao: nova });
           // Em Dividir com um lado só na tela, o lado lembrado decide qual aparece: trocar o lado antes de focar.
           else loja.guardarFoco(ativo.id, { regiao: lado, elemento: lembradoEm(lado) });
+          // Indo ao terminal sem terminal nenhum, o atalho cria um (R-06.8; conta como pedido do usuário, R-05.1).
+          if (lado === 'terminal' && estadoDosTerminais().doProjeto(ativo.id).abas.length === 0) {
+            void novoTerminal();
+            return;
+          }
           pedirFoco({ regiao: lado, elemento: lembradoEm(lado) });
         },
       }),
+      // Ctrl+Shift+' cria um terminal no projeto ativo, de qualquer região.
+      registrarAtalho({ codigo: 'Quote', ctrl: true, shift: true, contexto: 'global', acao: () => void novoTerminal() }),
     ];
     return () => desfazer.forEach((d) => d());
-  }, [loja, ativo.id]);
+  }, [loja, ativo.id, novoTerminal]);
 
   // Marca `pronto` (CA-G.4) pela regra de pronto.ts. A leitura vale para o projeto que a fez: trocar de projeto zera.
   const [arvoreLidaDe, setArvoreLidaDe] = useState<string | null>(null);
@@ -295,7 +317,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           />
         )}
         <section className="area-principal__lado area-principal__lado--terminal" aria-label={VISAO_TERMINAL} data-regiao="terminal" hidden={!terminalVisivel} inert={!terminalVisivel}>
-          <AreaDeTerminaisProvisoria visivel={terminalVisivel} aoPedirTerminal={aoPedirTerminal} />
+          <AreaDeTerminais projeto={ativo} visivel={terminalVisivel} aoNovoTerminal={() => void novoTerminal()} aoPedirTerminal={aoPedirTerminal} />
         </section>
       </main>
     </>

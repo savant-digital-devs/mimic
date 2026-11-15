@@ -1,19 +1,24 @@
 // Tudo o que o principal registra no contrato, num lugar só. O inventário (docs/produto/canais.md) chama esta mesma função
 // com dependências de mentira e lê o que ficou registrado: o documento descreve o código, não uma lista paralela.
 import type { Supervisor } from '../terminais/supervisor';
-import { instalarIpcDeTerminais } from '../terminais/ipc';
+import { instalarIpcDeTerminais, type DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
 import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvore';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
+import { instalarIpcDoSistema, type DependenciasDosCanaisDoSistema } from './sistema';
 import type { ControleDoSistemaDeTeste } from '../sistema/sistema-de-teste';
 import { instalarIpcDeTeste } from './teste';
 
 export interface DependenciasDoPrincipal {
   versao(): string;
   supervisor: Supervisor;
+  /** Abas de terminal por projeto: listar, criar, fechar, reiniciar e a porta (F-05; fatia 05). */
+  terminais: DependenciasDosCanaisDeTerminais;
+  /** Área de transferência e links, pelo ponto único do principal (fatia 05). */
+  sistema: DependenciasDosCanaisDoSistema;
   /** Projetos, árvore mínima, avisos e `app.estado` (plano 03, tarefa 8). */
   projetos: DependenciasDosCanaisDeProjetos;
   /** Árvore completa: listagem, observação, copiar caminho e Explorer por item (plano 04, tarefa 5). */
@@ -24,15 +29,24 @@ export interface DependenciasDoPrincipal {
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
   controleDoSistema?: ControleDoSistemaDeTeste | undefined;
+  /** Projeto em que `teste.criarTerminal` abre o terminal: o ativo, se está disponível; senão `null` (pasta de dados). */
+  projetoParaTerminalDeTeste?: (() => string | null) | undefined;
 }
 
 export function instalarCanais(registro: Registro, dependencias: DependenciasDoPrincipal): void {
   instalarIpcDoApp(registro, dependencias.versao);
-  instalarIpcDeTerminais(registro, dependencias.supervisor);
+  instalarIpcDeTerminais(registro, dependencias.terminais);
+  instalarIpcDoSistema(registro, dependencias.sistema);
   instalarIpcDeProjetos(registro, dependencias.projetos);
   instalarIpcDaArvore(registro, dependencias.arvore);
   instalarIpcDoGit(registro, dependencias.git);
   if (__MIMIC_TESTE__) {
-    instalarIpcDeTeste(registro, { supervisor: dependencias.supervisor, contagemDeBarradas: dependencias.contagemDeBarradas, projetos: dependencias.projetosDeTeste, controleDoSistema: dependencias.controleDoSistema });
+    instalarIpcDeTeste(registro, {
+      supervisor: dependencias.supervisor,
+      contagemDeBarradas: dependencias.contagemDeBarradas,
+      projetos: dependencias.projetosDeTeste,
+      controleDoSistema: dependencias.controleDoSistema,
+      projetoParaTerminal: dependencias.projetoParaTerminalDeTeste,
+    });
   }
 }

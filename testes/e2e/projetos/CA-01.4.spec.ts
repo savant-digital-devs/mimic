@@ -48,7 +48,8 @@ test.beforeAll(async () => {
     const marca = `mimic-ca014-${process.pid}-${Date.now()}`;
     const terminalId = await criarTerminal(janela, ['-NoLogo', '-NoProfile', '-NoExit', '-Command', `$marca = '${marca}'`]);
     await expect.poll(async () => {
-      const lista = await janela.evaluate(() => window.mimic.terminais.listar({}));
+      // O terminal da ponte de teste é do projeto ativo (o segundo): as abas são listadas por projeto (fatia 05).
+      const lista = await janela.evaluate((projetoId) => window.mimic.terminais.listar({ projetoId }), idDoSegundo);
       return lista.ok ? lista.valor.map((t) => t.id) : [];
     }).toContain(terminalId);
     let achado: ProcessoConferido | undefined;
@@ -95,12 +96,12 @@ test('CA-01.4: fechar e reabrir o Mimic devolve os três projetos na mesma ordem
 });
 
 test('CA-01.4: ao reabrir não há terminal e o shell do terminal anterior não existe mais', async () => {
-  const { reaberto, shell } = cenario!;
+  const { reaberto, shell, idDoSegundo } = cenario!;
   const { janela } = reaberto;
   // Abas e terminais não voltam (D-007): a lista do principal está vazia e a área de terminais não tem aba.
-  const lista = await janela.evaluate(() => window.mimic.terminais.listar({}));
+  const lista = await janela.evaluate((projetoId) => window.mimic.terminais.listar({ projetoId }), idDoSegundo);
   expect(lista).toEqual({ ok: true, valor: [] });
-  await expect(janela.getByRole('navigation', { name: 'Terminais' }).getByRole('button')).toHaveCount(0);
+  await expect(janela.getByRole('tablist', { name: 'Terminais' }).getByRole('tab')).toHaveCount(0);
   // O shell do Mimic anterior (PID com a data de criação, o Windows reaproveita PIDs) não existe mais.
   await expect.poll(() => aindaExistem([shell]), { timeout: 10_000 }).toEqual([]);
 });

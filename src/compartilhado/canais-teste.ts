@@ -27,15 +27,15 @@ function definir() {
     criarTerminal: definirCanal('teste.criarTerminal', z.strictObject({ args: z.array(z.string().max(4096)).max(64) }), z.strictObject({ id: identificador }), {
       casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
       naoSeAplica: {
-        'projeto-inexistente': 'enquanto não há cadastro de projetos, todos os terminais são do projeto provisório',
-        'fora-do-projeto': 'não recebe caminho: o terminal abre na pasta de dados do Mimic',
+        'projeto-inexistente': 'não recebe projeto: o terminal é do projeto ativo ou, sem ele, do provisório',
+        'fora-do-projeto': 'não recebe caminho: o terminal abre na pasta do projeto ativo ou, sem ele, na pasta de dados do Mimic',
         'recurso-inexistente': 'cria um terminal, não busca um existente',
       },
     }),
     encerrarTerminal: definirCanal('teste.encerrarTerminal', z.strictObject({ terminalId: identificador }), z.null(), {
       casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
       naoSeAplica: {
-        'projeto-inexistente': 'enquanto não há cadastro de projetos, todos os terminais são do projeto provisório',
+        'projeto-inexistente': 'recebe só o terminal; o projeto é o dele',
         'fora-do-projeto': 'não toca arquivos',
       },
     }),

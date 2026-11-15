@@ -11,6 +11,8 @@ import { instalarCanais } from './instalar';
 import type { DependenciasDosCanaisDaArvore } from './arvore';
 import type { DependenciasDosCanaisDoGit } from './git';
 import type { DependenciasDosCanaisDeProjetos } from './projetos';
+import type { DependenciasDosCanaisDoSistema } from './sistema';
+import type { DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
 import { criarRegistro } from './registrar';
 
 export interface MensagemDePorta {
@@ -113,7 +115,16 @@ function mensagensDe(uniao: { options: readonly z.ZodType[] }): MensagemDePorta[
 }
 
 /** Um supervisor de mentira: o registro só guarda os tratadores, nenhum deles roda. */
-const SUPERVISOR_DE_MENTIRA = { listar: () => [], aoMudar: () => undefined } as unknown as Supervisor;
+const SUPERVISOR_DE_MENTIRA = { listar: () => [], abas: () => [], aoMudar: () => undefined } as unknown as Supervisor;
+
+/** Terminais de mentira: a instalação só lê os projetos abertos (nenhum) e assina os dois eventos. */
+const TERMINAIS_DE_MENTIRA = {
+  supervisor: SUPERVISOR_DE_MENTIRA,
+  servico: { visao: () => ({ projetos: [], ativoId: null }), aoMudar: () => () => undefined },
+} as unknown as DependenciasDosCanaisDeTerminais;
+
+/** Sistema de mentira: os canais da área de transferência e dos links não usam nada na instalação. */
+const SISTEMA_DE_MENTIRA = { sistema: {}, avisos: {} } as unknown as DependenciasDosCanaisDoSistema;
 
 /** Projetos, sistema e avisos de mentira: só a assinatura dos eventos é usada na instalação. */
 const PROJETOS_DE_MENTIRA = {
@@ -137,7 +148,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

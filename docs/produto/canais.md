@@ -33,6 +33,30 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
 
+### `areaDeTransferencia.escrever`
+
+- API: `window.mimic.areaDeTransferencia.escrever(entrada)`
+- Entrada: `{ texto: texto (1 a 1000000 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 4194304 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `areaDeTransferencia.ler`
+
+- API: `window.mimic.areaDeTransferencia.ler(entrada)`
+- Entrada: `{}`
+- Saída: `{ texto: texto (até 1000000 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 4194304 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
 ### `arvore.atualizar`
 
 - API: `window.mimic.arvore.atualizar(entrada)`
@@ -112,6 +136,18 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Casos que não se aplicam:
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `links.abrir`
+
+- API: `window.mimic.links.abrir(entrada)`
+- Entrada: `{ url: texto (1 a 8192 caracteres) }`
+- Saída: `{ aberto: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
 
 ### `projetos.abrir`
 
@@ -236,16 +272,37 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `terminais.criar`
+
+- API: `window.mimic.terminais.criar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `{ terminalId: texto (1 a 128 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
+  - recurso-inexistente: cria um terminal, não busca um existente
+
+### `terminais.fechar`
+
+- API: `window.mimic.terminais.fechar(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
+  - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
+
 ### `terminais.listar`
 
 - API: `window.mimic.terminais.listar(entrada)`
-- Entrada: `{}`
-- Saída: `lista de { id: texto (1 a 128 caracteres), estado: texto (1 a 32 caracteres) }` (dentro de `Resultado`)
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo } (até 64 itens)` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
-- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:
-  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
-  - fora-do-projeto: não toca arquivos
+  - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
   - recurso-inexistente: lista, não busca um terminal pelo identificador
 
 ### `terminais.pedirPorta`
@@ -256,8 +313,19 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
 - Casos que não se aplicam:
-  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
   - fora-do-projeto: não toca arquivos
+
+### `terminais.reiniciar`
+
+- API: `window.mimic.terminais.reiniciar(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
+- Saída: `{ terminalId: texto (1 a 128 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
+  - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
 
 ## Eventos (principal → interface)
 
@@ -283,7 +351,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `terminais.mudou`
 
-- Dados: `{ id: texto (1 a 128 caracteres), estado: texto (1 a 32 caracteres) }`
+- Dados: `{ projetoId: texto (1 a 128 caracteres), terminais: lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo } (até 64 itens) }`
 - Entrega: `window.mimic.aoEvento.terminais.mudou(ouvinte)`
 
 ### `terminais.portaConcedida`
@@ -351,8 +419,8 @@ Estes canais não existem no artefato de uso diário: são eliminados em tempo d
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
-  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
-  - fora-do-projeto: não recebe caminho: o terminal abre na pasta de dados do Mimic
+  - projeto-inexistente: não recebe projeto: o terminal é do projeto ativo ou, sem ele, do provisório
+  - fora-do-projeto: não recebe caminho: o terminal abre na pasta do projeto ativo ou, sem ele, na pasta de dados do Mimic
   - recurso-inexistente: cria um terminal, não busca um existente
 
 ### `teste.encerrarTerminal`
@@ -363,7 +431,7 @@ Estes canais não existem no artefato de uso diário: são eliminados em tempo d
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
 - Casos que não se aplicam:
-  - projeto-inexistente: enquanto não há cadastro de projetos, todos os terminais são do projeto provisório
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
   - fora-do-projeto: não toca arquivos
 
 ### `teste.lerRelativo`

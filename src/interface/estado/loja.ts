@@ -7,7 +7,7 @@ import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
 import type { Aviso, InterfaceDoProjeto, ParcialDaInterface, VisaoDosProjetos } from './contrato';
 import { DURACAO_DO_AVISO_MS } from './contrato';
 import type { FonteDaLoja } from './fonte';
-import type { Regiao } from './regiao';
+import { ladoDaRegiao, type Regiao } from './regiao';
 
 export type FocoDoProjeto = { regiao: Regiao; elemento: string | null };
 
@@ -291,7 +291,7 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
 
     guardarFoco(projetoId, foco) {
       const memoria = estado.memoriaDeFoco.get(projetoId) ?? { porRegiao: {}, lado: null };
-      const lado = foco.regiao === 'editor' || foco.regiao === 'terminal' ? foco.regiao : memoria.lado;
+      const lado = ladoDaRegiao(foco.regiao) ?? memoria.lado;
       const mudouMemoria = !(foco.regiao in memoria.porRegiao) || memoria.porRegiao[foco.regiao] !== foco.elemento || lado !== memoria.lado;
       // R-06.9: a barra de projetos não é lugar do projeto; clicar noutro projeto não apaga a região em que este estava.
       const anterior = estado.focoPorProjeto.get(projetoId);

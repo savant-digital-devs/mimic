@@ -9,6 +9,7 @@ import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 import { acompanharModalidade } from '../foco/modalidade';
 import { estadoDoGit } from '../git/fonte-do-git';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
+import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
 import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
 import { BarraDeStatus } from './BarraDeStatus';
@@ -81,8 +82,14 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       if (agora.has(id)) continue;
       estadoDaArvore().esquecer(id);
       estadoDoGit().esquecer(id);
+      estadoDosTerminais().esquecer(id);
     }
-    for (const id of agora) estadoDoGit().pedir(id);
+    for (const id of agora) {
+      estadoDoGit().pedir(id);
+      // As abas de terminal de todo projeto aberto (F-05): os terminais seguem montados em segundo plano e o ícone do
+      // projeto mostra "em execução" (R-01.9); a página pode ter carregado depois de eles existirem.
+      estadoDosTerminais().pedir(id);
+    }
     naBarra.current = agora;
   }, [estado.projetos]);
 

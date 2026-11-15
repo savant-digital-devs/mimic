@@ -20,8 +20,8 @@ interface Propriedades {
  * Um projeto na barra (o .pj do mockup; estados de tokens.md): as iniciais sobre a cor do projeto, marcada pelo `data-cor`
  * do próprio botão. Nome acessível "<nome> (<caminho>)"; a dica visível traz nome, caminho, o estado em texto quando não
  * está disponível e o atalho; a descrição para o leitor de tela só o estado e o atalho (sem repetir o nome). Ativo: `aria-current`. Verificando: `aria-busy` e o anel tracejado só depois de 200 ms
- * (R-06.10). Indisponível: traço diagonal e exclamação, e pode ser ativado (R-01.11). O indicador de terminal em execução
- * (R-01.9, triângulo no canto) entra na fatia 05. Botão direito, tecla de menu e Shift+F10 pedem o menu do projeto
+ * (R-06.10). Indisponível: traço diagonal e exclamação, e pode ser ativado (R-01.11). Projeto que não é o ativo e tem terminal em execução
+ * mostra o triângulo no canto (R-01.9; o .run do mockup), com o texto na dica e na descrição. Botão direito, tecla de menu e Shift+F10 pedem o menu do projeto
  * (R-07.2, tarefa 13); com ele aberto, a dica não abre (ficaria por baixo do menu).
  */
 export const IconeDeProjeto = forwardRef<HTMLButtonElement, Propriedades>(function IconeDeProjeto({ icone, tabulavel, aoAtivar, aoFocar, menuAberto, aoPedirMenu }, ref) {
@@ -64,6 +64,8 @@ export const IconeDeProjeto = forwardRef<HTMLButtonElement, Propriedades>(functi
             !
           </span>
         )}
+        {/* O texto alternativo ("terminal em execução") está na dica e na descrição do botão. */}
+        {icone.emExecucao && <span className="icone-projeto__execucao" aria-hidden="true" data-marca="em-execucao" />}
       </button>
     </Tooltip>
   );

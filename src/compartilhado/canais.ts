@@ -6,18 +6,14 @@ import { z } from 'zod';
 import { CANAIS_DA_ARVORE, EVENTOS_DA_ARVORE } from './canais-arvore';
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
+import { CANAIS_DO_SISTEMA } from './canais-sistema';
+import { CANAIS_DE_TERMINAIS, EVENTOS_DE_TERMINAIS } from './canais-terminais';
 import { definirCanaisDeTeste } from './canais-teste';
-import { definirCanal, definirEvento, type Canal, type Evento, type QualquerCanal } from './definir';
+import { definirCanal, type Canal, type Evento, type QualquerCanal } from './definir';
 import type { Resultado } from './erros';
 
 /** Uma entrada vazia: o canal não recebe nada. */
 const SemEntrada = z.strictObject({});
-
-const identificador = z.string().min(1).max(128);
-
-/** Resumo de um terminal para a interface: nunca leva caminho, comando nem ambiente. */
-const ResumoDeTerminal = z.strictObject({ id: identificador, estado: z.string().min(1).max(32) });
-export type TerminalResumido = z.infer<typeof ResumoDeTerminal>;
 
 export const appVersao = definirCanal('app.versao', SemEntrada, z.strictObject({ versao: z.string() }), {
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
@@ -28,37 +24,15 @@ export const appVersao = definirCanal('app.versao', SemEntrada, z.strictObject({
   },
 });
 
-export const terminaisListar = definirCanal('terminais.listar', SemEntrada, z.array(ResumoDeTerminal), {
-  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
-  naoSeAplica: {
-    'projeto-inexistente': 'enquanto não há cadastro de projetos, todos os terminais são do projeto provisório',
-    'fora-do-projeto': 'não toca arquivos',
-    'recurso-inexistente': 'lista, não busca um terminal pelo identificador',
-  },
-});
-
-export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strictObject({ terminalId: identificador, pedidoId: identificador }), z.null(), {
-  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
-  naoSeAplica: {
-    'projeto-inexistente': 'enquanto não há cadastro de projetos, todos os terminais são do projeto provisório',
-    'fora-do-projeto': 'não toca arquivos',
-  },
-});
-
 /**
  * Canais do uso normal. Os de projetos, árvore mínima, avisos e `app.estado` vêm de `canais-projetos.ts`; os da árvore
- * completa (fatia 03), de `canais-arvore.ts`; o da branch (fatia 04), de `canais-git.ts`; os de teste (grupo `teste`) vêm de `canais-teste.ts` e só existem no
- * artefato de teste.
+ * completa (fatia 03), de `canais-arvore.ts`; o da branch (fatia 04), de `canais-git.ts`; os do terminal (fatia 05), de
+ * `canais-terminais.ts`, e os da área de transferência e dos links, de `canais-sistema.ts`; os de teste (grupo `teste`) vêm
+ * de `canais-teste.ts` e só existem no artefato de teste.
  */
-export const CANAIS = [appVersao, terminaisListar, terminaisPedirPorta, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE, ...CANAIS_DO_GIT] as const;
+export const CANAIS = [appVersao, ...CANAIS_DE_TERMINAIS, ...CANAIS_DO_SISTEMA, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE, ...CANAIS_DO_GIT] as const;
 
-/** O estado de um terminal mudou. */
-export const terminaisMudou = definirEvento('terminais.mudou', ResumoDeTerminal);
-
-/** O principal concedeu a porta de um terminal; o MessagePort chega junto, e o preload o entrega à página. */
-export const terminaisPortaConcedida = definirEvento('terminais.portaConcedida', z.strictObject({ terminalId: identificador, pedidoId: identificador }), { comPorta: true });
-
-export const EVENTOS = [terminaisMudou, terminaisPortaConcedida, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT] as const;
+export const EVENTOS = [...EVENTOS_DE_TERMINAIS, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */
 export function canaisDoArtefato(): readonly QualquerCanal[] {

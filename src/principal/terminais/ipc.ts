@@ -1,28 +1,101 @@
-// Ligação do supervisor de terminais com a interface, pelo contrato (src/compartilhado/canais.ts): lista os terminais,
-// concede a porta de comunicação direta com o processo de terminais e avisa as janelas quando o estado de um terminal
-// muda. A interface nunca cria nem encerra.
-import { terminaisListar, terminaisMudou, terminaisPedirPorta, terminaisPortaConcedida } from '../../compartilhado/canais';
+// Ligação do supervisor de terminais com a interface, pelo contrato (src/compartilhado/canais-terminais.ts): as abas de
+// terminal de cada projeto, criar (só com o projeto, R-05.15), fechar, reiniciar e a porta de comunicação direta com o
+// processo de terminais. Shell, argumentos, pasta e ambiente nunca vêm da interface: saem do supervisor e do cadastro de
+// projetos. Cada mudança de um terminal publica a lista inteira das abas do projeto dele (`terminais.mudou`).
+import { terminaisCriar, terminaisFechar, terminaisListar, terminaisMudou, terminaisPedirPorta, terminaisPortaConcedida, terminaisReiniciar } from '../../compartilhado/canais-terminais';
 import { falha, ok } from '../../compartilhado/erros';
+import { LIMITE_DE_TERMINAIS_POR_PROJETO, type AbaDeTerminal } from '../../compartilhado/terminais/aba';
 import type { Registro } from '../canais/registrar';
+import type { ServicoDeProjetos } from '../projetos/servico';
+import { abaDoTerminal } from './aba';
 import type { Supervisor } from './supervisor';
 
-/** Enquanto não há cadastro de projetos (outra fatia), todos os terminais pertencem a este projeto. */
+/** Dono dos terminais que o artefato de teste cria sem projeto ativo (abrem na pasta de dados do Mimic). */
 export const PROJETO_PROVISORIO = 'provisorio';
 
-export function instalarIpcDeTerminais(registro: Registro, supervisor: Supervisor): void {
-  const existe = (terminalId: string): boolean => supervisor.listar(PROJETO_PROVISORIO).some((terminal) => terminal.id === terminalId);
+export interface DependenciasDosCanaisDeTerminais {
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'fechar' | 'conceder' | 'observar' | 'aoMudar'>;
+  servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
+}
+
+export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico }: DependenciasDosCanaisDeTerminais): void {
   const entregarPorta = registro.emissor(terminaisPortaConcedida);
   const avisarMudanca = registro.emissor(terminaisMudou);
 
-  registro.registrarCanal(terminaisListar, () => ok(supervisor.listar(PROJETO_PROVISORIO).map(({ id, estado }) => ({ id, estado }))));
+  const projetoAberto = (projetoId: string) => servico.visao().projetos.find((p) => p.id === projetoId);
+  const abasDe = (projetoId: string): AbaDeTerminal[] => supervisor.abas(projetoId).slice(0, LIMITE_DE_TERMINAIS_POR_PROJETO).map(abaDoTerminal);
+
+  /** A última lista publicada de cada projeto: mudança do terminal que não muda a aba (PID, aba já fechada) não vira evento. */
+  const publicadas = new Map<string, string>();
+  const publicar = (projetoId: string): void => {
+    const terminais = abasDe(projetoId);
+    const retrato = JSON.stringify(terminais);
+    if (publicadas.get(projetoId) === retrato) return;
+    publicadas.set(projetoId, retrato);
+    avisarMudanca.paraTodos({ projetoId, terminais });
+  };
+  supervisor.aoMudar((terminal) => publicar(terminal.projetoId));
+
+  /** Sobe o shell em segundo plano e, vivo, pede a observação de "em execução" (D-047): a aba já existe em `iniciando`. */
+  const acompanhar = (aberto: ReturnType<Supervisor['abrir']>): string => {
+    const { id } = aberto.terminal;
+    void aberto.iniciado.then(
+      () => supervisor.observar(id),
+      () => undefined,
+    );
+    return id;
+  };
+
+  // R-01.8: projeto que sai da barra (fechado ou removido da lista) perde as abas; o serviço de projetos já encerra os shells.
+  let abertos = new Set(servico.visao().projetos.map((p) => p.id));
+  servico.aoMudar((visao) => {
+    const agora = new Set(visao.projetos.map((p) => p.id));
+    for (const projetoId of abertos) {
+      if (agora.has(projetoId)) continue;
+      for (const terminal of supervisor.abas(projetoId)) void supervisor.fechar(terminal.id);
+      publicadas.delete(projetoId);
+    }
+    abertos = agora;
+  });
+
+  registro.registrarCanal(terminaisListar, ({ projetoId }) => {
+    // Só projeto aberto: o fechado e o id desconhecido não dizem nem se existem.
+    if (!projetoAberto(projetoId)) return falha('NAO_ENCONTRADO');
+    return ok(abasDe(projetoId));
+  });
+
+  registro.registrarCanal(terminaisCriar, ({ projetoId }) => {
+    const projeto = projetoAberto(projetoId);
+    if (!projeto) return falha('NAO_ENCONTRADO');
+    // O terminal abre na pasta do projeto (R-05.1): sem pasta disponível, não há onde abrir.
+    if (servico.raizDe(projetoId, projeto.pastaId) === null) return falha('UNIDADE_INDISPONIVEL');
+    if (supervisor.abas(projetoId).length >= LIMITE_DE_TERMINAIS_POR_PROJETO) return falha('INESPERADO', 'O projeto já tem terminais demais abertos.');
+    return ok({ terminalId: acompanhar(supervisor.abrir(projetoId)) });
+  });
+
+  registro.registrarCanal(terminaisFechar, ({ terminalId }) => {
+    if (!supervisor.obter(terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    // A aba sai da lista na hora; o encerramento do shell e da árvore dele (até 3 s, R-05.10) segue em segundo plano.
+    void supervisor.fechar(terminalId);
+    return ok(null);
+  });
+
+  registro.registrarCanal(terminaisReiniciar, ({ terminalId }) => {
+    const terminal = supervisor.obter(terminalId);
+    if (!terminal) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    const projeto = projetoAberto(terminal.projetoId);
+    if (!projeto) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    const novo = supervisor.reiniciar(terminalId);
+    // Só terminal encerrado ou que falhou é reiniciado; o vivo continua como está.
+    if (!novo) return falha('ENTRADA_INVALIDA', 'O terminal ainda não terminou.');
+    return ok({ terminalId: acompanhar(novo) });
+  });
 
   registro.registrarCanal(terminaisPedirPorta, async ({ terminalId, pedidoId }, { remetente }) => {
-    if (!existe(terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    if (!supervisor.obter(terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
     const porta = await supervisor.conceder(terminalId);
     // O identificador do pedido volta junto: é ele que casa a porta com quem a pediu (dois pedidos do mesmo terminal são comuns).
     entregarPorta.para(remetente, { terminalId, pedidoId }, [porta]);
     return ok(null);
   });
-
-  supervisor.aoMudar((terminal) => avisarMudanca.paraTodos({ id: terminal.id, estado: terminal.estado }));
 }

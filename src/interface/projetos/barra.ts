@@ -3,7 +3,7 @@
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import { iniciais } from '../../compartilhado/projetos/regras';
 import type { EstadoDoProjeto, ProjetoNaBarra } from '../../compartilhado/projetos/visao';
-import { PASTA_INDISPONIVEL_NA_BARRA, rotuloDoProjeto, VERIFICANDO } from '../../compartilhado/textos';
+import { PASTA_INDISPONIVEL_NA_BARRA, rotuloDoProjeto, TERMINAL_EM_EXECUCAO, VERIFICANDO } from '../../compartilhado/textos';
 
 /** R-06.8: Ctrl+1 a Ctrl+9; do décimo projeto em diante não há atalho. */
 export const MAXIMO_DE_ATALHOS = 9;
@@ -33,6 +33,8 @@ export interface IconeDescrito {
    */
   descricao: string;
   atalho: AtalhoDoProjeto | null;
+  /** R-01.9: o projeto não é o ativo e tem terminal em execução (o triângulo no canto; o texto vai na dica e na descrição). */
+  emExecucao: boolean;
 }
 
 /** O atalho da posição (0 = primeiro), ou `null` fora de 0 a 8. */
@@ -48,19 +50,24 @@ const TEXTO_DO_ESTADO: Record<EstadoDoProjeto, string | null> = {
   verificando: VERIFICANDO,
 };
 
-export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId: string | null): IconeDescrito {
+/** `comTerminalEmExecucao`: algum terminal do projeto está em execução (D-047); só aparece no projeto que não é o ativo. */
+export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId: string | null, comTerminalEmExecucao = false): IconeDescrito {
   const estado = TEXTO_DO_ESTADO[projeto.estado];
   const atalho = atalhoDaPosicao(posicao);
+  const ativo = projeto.id === ativoId;
+  const emExecucao = comTerminalEmExecucao && !ativo;
+  const estados = [estado, emExecucao ? TERMINAL_EM_EXECUCAO : null].filter((parte): parte is string => Boolean(parte));
   return {
     id: projeto.id,
     iniciais: iniciais(projeto.nome),
     cor: projeto.cor,
     estado: projeto.estado,
-    ativo: projeto.id === ativoId,
+    ativo,
     rotulo: rotuloDoProjeto(projeto.nome, projeto.caminho),
-    dica: estado === null ? [projeto.nome, projeto.caminho] : [projeto.nome, projeto.caminho, estado],
-    descricao: [estado, atalho?.texto].filter((parte): parte is string => Boolean(parte)).join(', '),
+    dica: [projeto.nome, projeto.caminho, ...estados],
+    descricao: [...estados, atalho?.texto].filter((parte): parte is string => Boolean(parte)).join(', '),
     atalho,
+    emExecucao,
   };
 }
 
