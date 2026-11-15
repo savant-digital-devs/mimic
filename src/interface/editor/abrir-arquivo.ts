@@ -1,0 +1,35 @@
+// Abrir um arquivo do projeto no editor (R-02.3, R-03.5): o caminho único de quem abre (hoje a árvore; depois "abrir pelo
+// nome", "Problemas", definição). Abre a aba ou ativa a que já existe, muda a visão Terminal para Editor (R-06.5; em Dividir
+// nada muda) e leva o foco ao editor. Falha vira aviso, sem aba vazia.
+import { motivoDe } from '../../compartilhado/erros';
+import { ARQUIVO_GRANDE_DEMAIS, falhaAoAbrirArquivo, falhaAoMostrarNoExplorer, MOSTRAR_NO_EXPLORER } from '../../compartilhado/textos';
+import type { ProjetoNaBarra } from '../estado/contrato';
+import type { Loja } from '../estado/loja';
+import { pedirFoco } from '../foco/foco-pendente';
+import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
+import { nomeDoRelativo } from './estado-do-editor';
+import { estadoDoEditor } from './fonte-do-editor';
+
+export async function abrirArquivo(loja: Loja, projeto: Pick<ProjetoNaBarra, 'id' | 'pastaId'>, relativo: string): Promise<void> {
+  const resultado = await estadoDoEditor().abrir(projeto, relativo);
+  if (resultado.tipo === 'falha') {
+    loja.avisarErro(falhaAoAbrirArquivo(nomeDoRelativo(relativo), motivoDoCodigo(resultado.codigo)));
+    return;
+  }
+  if (resultado.tipo === 'grande-demais') {
+    // R-03.5: acima de 50 MiB não abre aba; o aviso leva a ação "Mostrar no Explorer".
+    const arquivo = { projetoId: projeto.id, pastaId: projeto.pastaId, relativo: resultado.relativo };
+    loja.avisarErro(ARQUIVO_GRANDE_DEMAIS, {
+      rotulo: MOSTRAR_NO_EXPLORER,
+      executar: () => void window.mimic.arvore.mostrarNoExplorer(arquivo).catch(() => loja.avisarErro(falhaAoMostrarNoExplorer(motivoDe('INESPERADO')))),
+    });
+    return;
+  }
+  // A resposta pode chegar depois de a pessoa trocar de projeto: a aba fica aberta lá, e a tela de agora não muda.
+  const { projetos, ativoId } = loja.obter().projetos;
+  const atual = projetos.find((p) => p.id === projeto.id);
+  if (!atual || ativoId !== projeto.id) return;
+  if (atual.interface.visao === 'terminal') void loja.mudarInterface(projeto.id, { visao: 'editor' });
+  // O texto do editor; na aba sem editor (binário), o alvo padrão da região (o botão dela).
+  pedirFoco({ regiao: 'editor', elemento: 'codigo' });
+}
