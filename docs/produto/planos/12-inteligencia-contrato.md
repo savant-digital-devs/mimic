@@ -18,6 +18,8 @@ Base da F-15 para as fatias 12 a 16: o runtime dos servidores, o intermediário 
 
 Interface → principal: `linguagem.enviar { projetoId, mensagem }` (JSON-RPC em texto, sem cabeçalho), `linguagem.estado { projetoId }`, `linguagem.reiniciar { projetoId, servidor }`. Principal → interface: `linguagem.mensagem { projetoId, mensagem }` (respostas e `publishDiagnostics`) e `linguagem.estadoMudou` (estado dos servidores do projeto). Detalhes e casos da matriz em `canais.md`.
 
+Mudou na parte B (D-223): o motivo `modo-restrito` entrou em `MOTIVOS_DE_INDISPONIVEL`, e `restrito` do estado vem do supervisor (`restrito(projetoId)`), não mais fixo. A interface pede `linguagem.estado` ao ativar o projeto, sem esperar aba com inteligência (o pedido não inicia servidor). Nenhum canal novo.
+
 Regras que não mudam com as fatias:
 - A interface só nomeia documento por `mimic-doc://<projeto>/<pasta>/<relativo>`; nunca caminho absoluto, PID ou linha de comando.
 - Métodos da interface por lista fechada (`METODOS_DA_INTERFACE`, `PEDIDOS_DE_DOCUMENTO`); pedidos dos servidores respondidos no principal por lista fechada (`aoPedido` do intermediário); só `publishDiagnostics` dos avisos de servidor chega à interface.
@@ -31,7 +33,7 @@ Regras que não mudam com as fatias:
 2. Definição em `inventario.ts`: `id`, `nome` (aparece na lista de servidores), `origem` (dos problemas sem `source`), `linguagens` (ids do protocolo), `escopo` (`compartilhado` se não depende do projeto; `projeto` recebe `raizDoProjeto`), `exigeConfianca` (fatia 16: não inicia em projeto restrito), `gatilhosDeSugestao`, `tetoDeMemoriaBytes` (pico medido × 1,5, registrado em decisão), `limitePorLinguagem` se o servidor não aguenta documento grande, `comando` (só caminhos de `linguagem/`; argumentos fixos), `opcoesDeInicio` e `configuracao(secao)` (lista fechada; `null` no resto).
 3. Linguagem do arquivo: a extensão entra em `linguagemDoProtocolo` (`contrato.ts`); o id deve bater com o de `linguagens`.
 4. Recurso novo do cliente (definição, referências, renomear, formatar, correções): o método entra em `PEDIDOS_DE_DOCUMENTO` com a capacidade, o prazo (5 s; 30 s para renomear e referências) e a fusão; a capacidade entra em `capacidadesDaFachada` e em `CAPACIDADES_DO_CLIENTE`; a extensão do `@codemirror/lsp-client` entra em `extensoesDoCliente` do gerente. Edição em vários arquivos nunca vai direto ao editor: passa pelo aplicador único (R-15.12, fatia 14), que ainda não existe; até lá `updateFile` e `displayFile` do espaço de trabalho não fazem nada.
-5. Motivo novo de "indisponível" (PowerShell 7 não encontrado, modo restrito): entra em `MOTIVOS_DE_INDISPONIVEL` e o texto em `NOMES_DOS_MOTIVOS_DE_INDISPONIVEL`.
+5. Motivo novo de "indisponível" (PowerShell 7 não encontrado): entra em `MOTIVOS_DE_INDISPONIVEL` e o texto em `NOMES_DOS_MOTIVOS_DE_INDISPONIVEL`. O modo restrito já está (`modo-restrito`): servidor com `exigeConfianca: true` não inicia em projeto sem confiança, sem nada a fazer na definição.
 6. Matriz de canários (CA-15.7): todo servidor do inventário precisa de linha na matriz (fatia 16).
 
 ## O que o cliente já faz
@@ -41,10 +43,15 @@ Regras que não mudam com as fatias:
 - Problemas em toda aba aberta, com sublinhado e marca de margem por gravidade, e a contagem "N erros, M avisos" (ou "—") do projeto ativo na barra.
 - Sugestões (Enter e Tab aceitam com a lista aberta; até 10 à vista), informação ao passar o mouse em 400 ms, HTML do Markdown filtrado.
 - Estado do pior servidor do arquivo ao lado da linguagem, com a lista e "Reiniciar"; anúncio de erro; aviso de reinício por memória.
+- Parte B: contagem clicável que abre a aba "Problemas" (`ListaDeProblemas.tsx`, tipo de aba `problemas` no armazém; itens na loja da linguagem, ao vivo; clique leva ao ponto, D-224); "Modo restrito" na barra (D-223); `teclas-da-inteligencia.ts` (D-225): Ctrl+Espaço com "Carregando sugestões…" e "Nenhuma sugestão", Esc em ordem, informação fechando ao rolar, Ctrl+K Ctrl+I, F8 e Shift+F8, Ctrl+Shift+Espaço e Alt+seta na ajuda de parâmetros.
+
+## O ponto de extensão da confiança (fatia 16)
+
+`criarSupervisorDeServidores({ confiavel })` responde se a pasta é confiável; sem a função, todo projeto é restrito. `supervisor.confiancaMudou(projetoId)` depois de "Confiar nesta pasta" ou de revogar: revogada, os servidores com `exigeConfianca` encerram à força e ficam "indisponível: modo restrito"; concedida, voltam a "parado" e iniciam se há documento. Falta emitir `linguagem.estadoMudou` depois da mudança (o `restrito` do estado muda) e a barra trocar o item "Modo restrito" por um botão com "Confiar nesta pasta".
 
 ## O que falta da F-15, por fatia
 
-- 13 (resto): TypeScript e JavaScript (`typescript-language-server` com o TypeScript 6 embutido; TypeScript 7 nativo), servidor de projeto (escopo `projeto`, ociosidade e inatividade de verdade), lista "Problemas" numa aba e clique na contagem (R-15.2, R-15.16), modo restrito como estado do projeto e os canários do TypeScript, "Carregando sugestões…" e "Nenhuma sugestão" (R-15.17), Esc e rolagem fechando a informação, ajuda de parâmetros com Alt+seta (R-15.18), Ctrl+K Ctrl+I e F8 (CA-15.21), servidor de teste substituto (lento, mudo, que cai, hostil) para a bateria.
+- 13 (resto): TypeScript e JavaScript, parados pela falta do `typescript-language-server` (D-222; decisão do Eduardo): o servidor de projeto (escopo `projeto`, ociosidade e inatividade de verdade, que o supervisor já tem e nenhum servidor usa), as extensões em `linguagemDoProtocolo`, a definição no inventário com o TypeScript embutido e sem plugins do `tsconfig` (canários CA-15.7 do TypeScript), a importação automática nas sugestões e a ajuda de parâmetros exercitada de verdade; o TypeScript 7 nativo; servidor de teste substituto (lento, mudo, que cai, hostil) para a bateria.
 - 14: definição, tipo, implementação, referências (aba "Referências de <símbolo>"), renomear com o aplicador único e o diálogo, correções rápidas (lâmpada, Ctrl+ponto), formatar com a regra do Prettier, pasta virtual das bibliotecas do Mimic, voltar e avançar, menu de contexto (R-15.12, R-15.14, R-15.19 a R-15.21), arquivos sem aba vistos pelo servidor e configuração conhecida que muda (R-15.13).
 - 15: YAML (`yaml-language-server`, compartilhado com o "web"), Python (`basedpyright` sem interpretador do projeto) e PowerShell (PowerShellEditorServices pelo `pwsh` da máquina; "indisponível: PowerShell 7 não encontrado").
 - 16: confiança na pasta (faixa, diálogo, guarda, revogar), ESLint (servidor próprio mínimo), Tailwind, TypeScript do projeto, matriz de canários completa, Smart App Control com todos os binários (CA-15.23).
@@ -56,3 +63,4 @@ Regras que não mudam com as fatias:
 - O espaço de trabalho próprio depende de detalhes do `@codemirror/lsp-client` 6.3.0 (o plugin é recriado a cada `setState`; `syncedDoc` e `unsyncedChanges`); atualizar o pacote exige reconferir `cliente-do-projeto.ts`.
 - CSS acima de 1 MiB fica sem inteligência (D-218), o que a spec não diz.
 - O servidor "web" é um processo para todos os projetos: uma queda leva CSS, HTML e JSON de todos juntos.
+- Parte B: o Esc da ajuda de parâmetros depende da classe `cm-lsp-signature-tooltip` e de reconfigurar um compartimento; Ctrl+K Ctrl+I abre duas caixas no mesmo ponto (servidor e problema), que podem se sobrepor; a lista "Problemas" guarda linha e coluna da publicação (uma edição sem nova publicação deixa o ponto um pouco fora até o servidor publicar de novo).
