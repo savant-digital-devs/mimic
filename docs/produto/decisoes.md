@@ -2101,4 +2101,71 @@ Decidido por: sessão, no C14 parte C (R-15.9, D-083, D-085 item 5, plano 02)
 Contexto: a R-15.9 manda embutir as versões 6 e 7 e usar a do mesmo número maior do projeto; o critério do TypeScript 7 (CA-15.26) fecha na fatia 14 pelo índice, e nenhum critério da fatia 13 o exige. O TypeScript 7 publicado é o próprio pacote `typescript` na 7.0.2 (2026-07-08, a `latest`, Apache-2.0), com o compilador nativo num pacote por plataforma (`@typescript/typescript-win32-x64`, cerca de 28 MB): embutir os dois exige um apelido no npm, um executável compilado que precisa da prova do Smart App Control (D-044, CA-15.23), o comando do servidor nativo descoberto e registrado (plano 02, tarefa 1) e a escolha da versão pelo projeto, que também é da fatia 14.
 Decisão: nada do TypeScript 7 foi instalado; todo projeto usa o 6 embutido. Fica para a fatia 14, junto de CA-15.26.
 Custo de reverter: baixo.
+Status: vigente; na fatia 14 continua pendente (D-238)
+
+## D-230 — Pasta virtual das bibliotecas e destino fora do projeto
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (fatia 14; R-15.14, R-15.15, D-216)
+Decisão: (1) Destino de navegação dentro da pasta `linguagem/` do Mimic, numa declaração (`.d.ts`, `.d.mts`, `.d.cts`), vira `mimic-lib://<relativo>`; o texto vem pelo método `mimic/biblioteca` do canal (lido em `arquivos/apoio-da-linguagem.ts`, confinado à pasta, até 5 MiB) e abre numa aba de texto somente leitura (motivo `biblioteca`, pasta `:biblioteca`) com a faixa "Arquivo de biblioteca: somente leitura", sem inteligência, sem gravar nem recarregar. (2) Outro arquivo local fora do projeto vira `mimic-fora:` seguido do caminho, só nas respostas de navegação, para a mensagem "A definição fica fora do projeto: <caminho>"; a interface nunca o usa como endereço. Nos demais pedidos continua `mimic-fora:` sem nada.
+Custo de reverter: baixo.
+Status: vigente; mostrar o caminho de fora na interface a confirmar pelo Eduardo
+
+## D-231 — Navegação e referências
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.2, R-15.19, CA-15.3, CA-15.16, CA-D.12, CA-D.13)
+Decisão: (1) `definition`, `typeDefinition`, `implementation` (5 s) e `references` (30 s) entram na lista do intermediário; as respostas de vários servidores somam-se e chegam como locais limpos (`{ uri, range }`). (2) F12 e Ctrl+clique vão à definição, Ctrl+F12 à implementação; "Ir para o tipo" fica só no menu (a spec não dá tecla). Um destino abre o arquivo na linha pelo caminho normal de abrir; vários abrem a aba "Referências de <símbolo>" (uma por projeto, a busca nova a substitui), agrupada por arquivo com linha e trecho. (3) O trecho de cada referência vem do documento aberto no intermediário ou, sem aba, do disco (até 200 arquivos por busca). (4) Alt+Esquerda e Alt+Direita andam num histórico de até 50 pontos, só quando há histórico. (5) O prazo do cliente passa a 32 s, porque o `@codemirror/lsp-client` tem um só; o intermediário continua respondendo em 5 s os pedidos curtos.
+Custo de reverter: baixo.
 Status: vigente
+
+## D-232 — Aplicador único em duas metades
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.12, D-085 item 3, CA-15.4, CA-15.12, CA-15.13, CA-15.25)
+Decisão: (1) Principal (`linguagem/aplicador.ts`): toda edição vinda de servidor como resposta (renomear, correções, organizar) é conferida antes de chegar à interface: só edição de texto em documento do projeto do pedido, faixas válidas, ordenadas e sem sobreposição, até 1.000 arquivos e 12 MiB de texto novo; criar, renomear e apagar arquivo e destino fora do projeto viram recusa, com o que mostrar. (2) Interface (`linguagem/aplicador-de-edicoes.ts`): com recusa, nada é aplicado e a mensagem lista as recusas; acima de 100 arquivos, a contagem; com mais de um arquivo, o diálogo (os de `node_modules` marcados, quantos sem aba, marcação acima de 20); depois abre os destinos sem aba em abas novas sem trocar a ativa, pelo caminho normal de abrir (confinado pelo caminho real), confere cada aba (editável, sem conflito, não apagada, sem falha) e, no renomear, que cada faixa ainda tem o nome antigo; qualquer falha fecha as abas abertas para isto e nada muda. Passou, cada aba recebe a parte dela numa transação (um passo de desfazer por aba, `editar` do armazém). (3) Com o salvamento automático ligado, cada aba é gravada na hora pelo caminho normal e a mensagem lista gravados e não gravados se algum falhar; desligado, ficam sujas. O fim de linha é o da gravação normal (por linha, D-171).
+Limites: arquivo preso por outro programa ou com o atributo somente leitura só aparece na gravação (R-15.12 quer antes); a marca dos ignorados pelo git no diálogo não foi feita.
+Custo de reverter: médio.
+Status: vigente
+
+## D-233 — Correções rápidas, organizar importações e formatar
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.2, R-15.19, R-15.20, CA-15.5, CA-D.9, CA-D.14)
+Decisão: (1) `codeAction` só com `only` da lista fechada (`quickfix`, `source.organizeImports`); os problemas do contexto são os que o próprio servidor publicou, guardados no intermediário (o código numérico fica número); só correções que trazem a edição chegam (refatoração por comando precisaria de `applyEdit`, que é recusado). Ctrl+ponto abre o menu das correções no cursor (a preferida primeiro; vazio, "Nenhuma correção disponível aqui"); a lâmpada aparece na margem da linha do cursor quando a linha tem problema. Organizar importações aplica a primeira correção desse tipo; tecla Shift+Alt+O (a spec não fixa). (2) Formatar (`formatting`, 5 s): projeto com Prettier (arquivo de configuração na raiz ou `prettier` no `package.json` da raiz) responde o erro -32901 e a mensagem da spec; sem formatador, "Não há formatador para <linguagem>"; a resposta descartada se o texto mudou; aplicada numa transação só (um Ctrl+Z).
+Custo de reverter: baixo.
+Status: vigente; a tecla de organizar e a regra do Prettier a confirmar pelo Eduardo
+
+## D-234 — Servidor "web" na fatia 14
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.2, D-085 item 5)
+Decisão: o servidor próprio passa a formatar CSS, SCSS, LESS, HTML e JSON e a responder definição, referências, renomear e correções no CSS, SCSS e LESS, dentro do próprio documento (as bibliotecas do VS Code não conhecem outros arquivos). Sem preparo de renomear: a interface usa a palavra do cursor.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-235 — Renomear no TypeScript troca o nome em todos os arquivos
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.2, R-15.12, CA-15.4)
+Contexto: com o padrão do servidor, renomear um símbolo importado criava apelido só no arquivo (`soma as somar`).
+Decisão: `preferences` do servidor com `providePrefixAndSuffixTextForRename: false` (o nome muda em todos os arquivos, inclusive em propriedade abreviada) e `allowRenameOfImportPath: false` (seria renomear arquivo).
+Custo de reverter: baixo.
+Status: vigente, a confirmar pelo Eduardo
+
+## D-236 — Textos da fatia 14 que a spec não fixa
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D; provisórios, a confirmar pelo Eduardo
+Decisão: os da seção "C14 parte D" de `textos.ts`: motivos de item desabilitado ("Sem inteligência para este arquivo", "Aba somente leitura"), "Buscando referências…", "Renomeando…", "Nenhuma importação a organizar", "A inteligência não respondeu a tempo", "Não foi possível abrir o arquivo de biblioteca", "Aplicar "<correção>" em N arquivos?", "N arquivos sem aba serão abertos e alterados.", a mensagem acima de 100 arquivos, "Nada foi alterado. <arquivo>: <motivo>" e "Gravados: …. Não gravados: …".
+Custo de reverter: baixo.
+Status: vigente, a confirmar pelo Eduardo
+
+## D-237 — Prova sem janela da fatia 14
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (D-158, D-218, D-228)
+Contexto: dois roteiros descartáveis em Node, apagados depois, sem Electron e sem janela: o supervisor, o intermediário e os servidores reais da pasta `linguagem/` do build; o segundo também com o armazém do editor e o aplicador da interface sobre estados do CodeMirror sem `EditorView`, e uma porta de editor que lê e grava com as funções de bytes e fins de linha do principal.
+Medido: definição de símbolo importado em `b.ts` (2 a 14 ms); `Array` e `console` em `mimic-lib://ts/typescript/lib/…` (8 locais para `Array`), `lib.es5.d.ts` lida pelo `mimic/biblioteca` (218.972 caracteres), `..` e `.cjs` recusados; tipo e implementação; referências de `soma` em 3 arquivos com trecho, um sem aba lido do disco (5 a 14 ms); preparo de renomear (2 a 4 ms); renomear em 3 arquivos (3 a 5 ms); formatar (21 ms); "Add import from "./c"" como correção preferida (4 a 19 ms); organizar importações (7 ms); CSS formatar, renomear, definição e referências de variável (0 a 4 ms); Prettier no `package.json` recusa formatar; edições hostis (fora, rede, apagar, criar, sobreposição) recusadas com o motivo. Pelo aplicador: renomear em a.ts (aba), b.ts (CRLF, sem aba) e m.ts (misto, sem aba) sem trocar a aba ativa, desfazer numa aba só desfaz a dela, 3 gravações, CRLF e misto mantidos byte a byte; 6 arquivos com falha injetada no f3: os outros 5 gravados, f3 com o texto novo e "falha ao salvar"; aba em conflito recusa tudo sem mudar nenhum texto; arquivo sem aba alterado por fora entre o pedido e a aplicação recusa tudo e fecha as abas abertas para isso; formatar e organizar num CRLF dão só os bytes esperados, numa gravação. CA-15.15: o erro aparece em A 2,7 s depois de mudar B no disco e some em 0,1 a 2,8 s; CA-D.10: `tsconfig` sem DOM faz o erro de `console` aparecer em 2,7 s (o tsserver vigia os arquivos sozinho).
+Lacunas: nada passou pelo IPC nem pela interface desenhando (D-158): campo de renomear, diálogo, menu de correções, lâmpada, Ctrl+clique e as abas novas não foram vistos; arquivo preso e somente leitura não exercitados; o servidor de teste hostil (CA-15.12, CA-D.17) ainda não existe.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-238 — TypeScript 7 continua pendente na fatia 14
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte D (R-15.9, CA-15.26, D-229)
+Decisão: não feito. Exige pacote novo (o `typescript` 7 por apelido no npm, ao lado do 6, e o binário nativo `@typescript/typescript-win32-x64`, com a prova do Smart App Control), e a regra desta tarefa é não instalar. CA-15.26 e a escolha da versão pelo projeto voltam ao Eduardo.
+Custo de reverter: baixo.
+Status: pendente, decisão do Eduardo
