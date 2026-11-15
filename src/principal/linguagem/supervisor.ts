@@ -200,12 +200,15 @@ class Instancia implements InstanciaDeServidor {
     const verificacao = await this.dono.verificar();
     if (geracao !== this.geracao) return;
     if (!verificacao.ok) return this.mudar('indisponivel', verificacao.motivo);
+    const { terceiro } = this.definicao;
+    if (terceiro !== undefined && verificacao.arquivos.terceiros[terceiro] === undefined) return this.mudar('indisponivel', 'ausente');
     // A confiança pode ter sido revogada durante a conferência dos arquivos.
     if (this.dono.bloqueado(this.definicao, this.projetoId)) return this.mudar('indisponivel', 'modo-restrito');
     const raiz = this.projetoId === null ? null : this.dono.opcoes.raizDoProjeto(this.projetoId);
     // Servidor de projeto sem a pasta disponível (o projeto fechou ou a unidade caiu no meio): fica parado até precisar de novo.
     if (this.definicao.escopo === 'projeto' && raiz === null) return this.mudar('parado');
-    const { executavel, args, ambiente } = this.definicao.comando({ arquivos: verificacao.arquivos, raizDoProjeto: raiz });
+    const contexto = { arquivos: verificacao.arquivos, raizDoProjeto: raiz };
+    const { executavel, args, ambiente } = this.definicao.comando(contexto);
     const processo = iniciarProcesso(
       { executavel, args, pasta: verificacao.arquivos.pasta, ambiente: ambienteDoServidor((this.dono.opcoes.ambienteBase ?? (() => process.env))(), ambiente) },
       {
@@ -228,7 +231,7 @@ class Instancia implements InstanciaDeServidor {
           rootUri: raiz === null ? null : caminhoParaEndereco(raiz),
           workspaceFolders: null,
           capabilities: CAPACIDADES_DO_CLIENTE,
-          initializationOptions: this.definicao.opcoesDeInicio,
+          initializationOptions: this.definicao.opcoesDeInicio?.(contexto),
         },
         { prazoMs: PRAZO_DE_INICIO_MS },
       )) as { capabilities?: unknown } | null;

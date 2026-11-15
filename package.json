@@ -58,6 +58,8 @@
     "node-win-x64": "24.22.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "typescript-language-server": "6.0.3",
     "vscode-css-languageservice": "6.3.10",
     "vscode-html-languageservice": "5.6.2",
     "vscode-json-languageservice": "5.7.2",
@@ -82,7 +84,6 @@
     "eslint": "10.13.0",
     "eslint-plugin-playwright": "2.12.1",
     "globals": "17.13.0",
-    "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.5",
     "vitest": "5.1.0"

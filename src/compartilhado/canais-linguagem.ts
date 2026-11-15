@@ -47,7 +47,7 @@ const LIMITE_EM_BYTES = LIMITE_DA_MENSAGEM * 3 + 65_536;
 export const linguagemEnviar = definirCanal('linguagem.enviar', z.strictObject({ projetoId: identificador, mensagem }), z.null(), {
   limiteBytes: LIMITE_EM_BYTES,
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'projeto-inexistente', 'fora-do-projeto'],
-  naoSeAplica: { 'recurso-inexistente': 'documento que não está aberto no intermediário responde nulo ao pedido, pelo evento' },
+  naoSeAplica: { 'recurso-inexistente': 'documento que não está aberto no intermediário, ou sugestão cuja ficha não existe mais (completionItem/resolve, D-227), responde nulo ao pedido, pelo evento' },
 });
 
 /** Os servidores de linguagem que atendem o projeto e o estado de cada um (R-15.6). */

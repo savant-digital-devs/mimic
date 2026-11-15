@@ -10,7 +10,7 @@
 // Para uma fatia nova acrescentar recurso do cliente (definição, renomear, formatar, correções): a extensão entra em
 // `extensoesDoCliente` e o pedido na lista do intermediário (`PEDIDOS_DE_DOCUMENTO`). Ver planos/12-inteligencia-contrato.md.
 import { acceptCompletion, autocompletion } from '@codemirror/autocomplete';
-import { hoverTooltips, serverCompletion, type LSPClient, type LSPClientExtension } from '@codemirror/lsp-client';
+import { hoverTooltips, type LSPClient, type LSPClientExtension } from '@codemirror/lsp-client';
 import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { Prec, type Extension, type Text } from '@codemirror/state';
 import { EditorView, keymap, ViewPlugin } from '@codemirror/view';
@@ -21,6 +21,7 @@ import { aparenciaDaInteligencia } from './aparencia';
 import { criarClienteDoProjeto, mudancasDesde, type ClienteDoProjeto, type FonteDasAbas } from './cliente-do-projeto';
 import { criarLojaDaLinguagem, servidoresDaLinguagem, type LojaDaLinguagem, type ProblemaListado } from './estado-da-linguagem';
 import { htmlSeguro } from './html-seguro';
+import { sugestoesComImportacao } from './importacao-automatica';
 import { teclasDaInteligencia } from './teclas-da-inteligencia';
 
 /** R-15.18: a informação ao passar o mouse abre depois de 400 ms. */
@@ -159,7 +160,8 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
       // Primeiro: Ctrl+Espaço desta camada vence o do pacote de sugestões, na mesma precedência (R-15.17). Traz também o Esc
       // em ordem, Ctrl+K Ctrl+I, F8 e a ajuda de parâmetros com as teclas de R-06.8 e R-15.18.
       teclasDaInteligencia({ estadoDoServidor: estadoDaAbaNaTela }),
-      serverCompletion(),
+      // A fonte de sugestões do pacote, com a importação automática ao aceitar (D-227).
+      sugestoesComImportacao(),
       // R-15.17: no máximo 10 itens visíveis (o resto rola, `aparencia.ts`); Enter aceita, Esc fecha só a lista.
       autocompletion({ icons: true, maxRenderedOptions: 200 }),
       // R-15.17: Tab também aceita, só com a lista aberta; sem lista, Tab indenta (`extensoes.ts`).

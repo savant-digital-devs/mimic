@@ -97,6 +97,35 @@ class EspacoDoProjeto extends Workspace {
   }
 }
 
+/** A última lista de sugestões que o intermediário respondeu, como veio (os itens com a ficha de importação, D-227). */
+export interface ListaDeSugestoes {
+  uri: string;
+  itens: readonly unknown[];
+}
+
+/**
+ * O cliente do pacote guardando a última lista de sugestões. A fonte de sugestões do pacote transforma os itens em opções do
+ * CodeMirror e perde o resto; a importação automática (`importacao-automatica.ts`) precisa da ficha de cada item para pedir
+ * a edição da importação ao aceitar.
+ */
+class ClienteComSugestoes extends LSPClient {
+  ultimaLista: ListaDeSugestoes | null = null;
+
+  override request<Params, Result>(method: string, params: Params): Promise<Result> {
+    const resposta = super.request<Params, Result>(method, params);
+    if (method !== 'textDocument/completion') return resposta;
+    const uri = (params as { textDocument?: { uri?: unknown } }).textDocument?.uri;
+    return resposta.then((resultado) => {
+      const itens = Array.isArray(resultado) ? resultado : ((resultado as { items?: unknown } | null)?.items ?? []);
+      this.ultimaLista = typeof uri === 'string' && Array.isArray(itens) ? { uri, itens } : null;
+      return resultado;
+    });
+  }
+}
+
+/** A última lista de sugestões do cliente, se ele é um cliente do Mimic. */
+export const ultimaListaDeSugestoes = (cliente: LSPClient): ListaDeSugestoes | null => (cliente instanceof ClienteComSugestoes ? cliente.ultimaLista : null);
+
 export interface PortaDaLinguagem {
   enviar(entrada: { projetoId: string; mensagem: string }): Promise<Resultado<null>>;
 }
@@ -135,7 +164,7 @@ export function criarClienteDoProjeto(opcoes: {
   let ultimaReconexao = 0;
   let espaco: EspacoDoProjeto | undefined;
 
-  const cliente = new LSPClient({
+  const cliente = new ClienteComSugestoes({
     timeout: PRAZO_DO_CLIENTE_MS,
     sanitizeHTML: opcoes.sanitizar,
     extensions: opcoes.extensoes,
