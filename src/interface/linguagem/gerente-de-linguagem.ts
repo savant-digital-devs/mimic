@@ -10,17 +10,18 @@
 // Para uma fatia nova acrescentar recurso do cliente (definição, renomear, formatar, correções): a extensão entra em
 // `extensoesDoCliente` e o pedido na lista do intermediário (`PEDIDOS_DE_DOCUMENTO`). Ver planos/12-inteligencia-contrato.md.
 import { acceptCompletion, autocompletion } from '@codemirror/autocomplete';
-import { hoverTooltips, serverCompletion, signatureHelp, type LSPClient, type LSPClientExtension } from '@codemirror/lsp-client';
+import { hoverTooltips, serverCompletion, type LSPClient, type LSPClientExtension } from '@codemirror/lsp-client';
 import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { Prec, type Extension, type Text } from '@codemirror/state';
-import { keymap, ViewPlugin, type EditorView } from '@codemirror/view';
+import { EditorView, keymap, ViewPlugin } from '@codemirror/view';
 import type { ApiMimic } from '../../compartilhado/canais';
-import { enderecoDoDocumento, linguagemDoProtocolo } from '../../compartilhado/linguagem/contrato';
+import { enderecoDoDocumento, linguagemDoProtocolo, piorEstado } from '../../compartilhado/linguagem/contrato';
 import type { EstadoDoEditor } from '../editor/estado-do-editor';
 import { aparenciaDaInteligencia } from './aparencia';
 import { criarClienteDoProjeto, mudancasDesde, type ClienteDoProjeto, type FonteDasAbas } from './cliente-do-projeto';
-import { criarLojaDaLinguagem, type LojaDaLinguagem } from './estado-da-linguagem';
+import { criarLojaDaLinguagem, servidoresDaLinguagem, type LojaDaLinguagem, type ProblemaListado } from './estado-da-linguagem';
 import { htmlSeguro } from './html-seguro';
+import { teclasDaInteligencia } from './teclas-da-inteligencia';
 
 /** R-15.18: a informação ao passar o mouse abre depois de 400 ms. */
 const ESPERA_DA_INFORMACAO_MS = 400;
@@ -58,7 +59,16 @@ export interface GerenteDeLinguagem {
   ligar(armazem: EstadoDoEditor): void;
   /** "Reiniciar" da lista de servidores (R-15.5). */
   reiniciar(projetoId: string, servidorId: string): void;
+  /**
+   * Pede o estado da inteligência do projeto se ele ainda não chegou: a barra mostra "Modo restrito" (R-15.6) mesmo antes da
+   * primeira aba com inteligência, e o pedido não inicia nenhum servidor.
+   */
+  conhecer(projetoId: string): void;
+  /** Clique num item da lista "Problemas" (R-15.2): ativa a aba e põe o cursor na linha e coluna (a partir de 1). */
+  irPara(projetoId: string, abaId: string, linha: number, coluna: number): void;
 }
+
+const GRAVIDADE_LISTADA = { error: 'erro', warning: 'aviso', info: 'informacao' } as const;
 
 export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
   const loja = criarLojaDaLinguagem();
@@ -69,6 +79,8 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
   let relogio: ReturnType<typeof setTimeout> | undefined;
   /** O editor único da área (D-175), enquanto ele mostra uma aba com inteligência; quem anota é `marcarVista`. */
   let vistaAtual: EditorView | null = null;
+  /** Projetos com `linguagem.estado` pedido por `conhecer` e ainda sem resposta. */
+  const pedidos = new Set<string>();
 
   const fonte: FonteDasAbas = {
     estadoDe: (abaId) => armazem?.estadoDe(abaId),
@@ -120,22 +132,39 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
     }
     const aba = abertas.get(documento.abaId);
     armazem.transacionar(documento.abaId, (estado) => setDiagnostics(estado, problemas));
-    if (aba) loja.definirAba(documento.abaId, aba.projetoId, aba.linguagem, { erros, avisos });
+    // Os itens da lista "Problemas" (R-15.16), com linha e coluna no texto atual da aba; dicas (gravidade 4) não entram.
+    const texto = armazem.estadoDe(documento.abaId)?.doc ?? documento.doc;
+    const itens: ProblemaListado[] = [];
+    for (const problema of problemas) {
+      if (problema.severity === 'hint') continue;
+      const linha = texto.lineAt(Math.min(problema.from, texto.length));
+      itens.push({ linha: linha.number, coluna: Math.min(problema.from, texto.length) - linha.from + 1, gravidade: GRAVIDADE_LISTADA[problema.severity], mensagem: problema.message, origem: problema.source ?? null });
+    }
+    if (aba) loja.definirAba(documento.abaId, aba.projetoId, aba.linguagem, { erros, avisos }, itens);
     return true;
+  };
+
+  /** O pior estado dos servidores da aba que o editor mostra agora: é o que decide "Carregando sugestões…" (R-15.17). */
+  const estadoDaAbaNaTela = () => {
+    const abaId = armazem?.abaNaTela();
+    const aba = abaId === null || abaId === undefined ? undefined : abertas.get(abaId);
+    if (!aba) return null;
+    return piorEstado(servidoresDaLinguagem(loja.obter(), aba.projetoId, aba.linguagem).map((s) => s.estado));
   };
 
   /** A configuração do cliente, igual para todos os projetos. */
   const extensoesDoCliente: readonly (Extension | LSPClientExtension)[] = [
     // Extensões de editor vão numa lista: é como o cliente as separa das capacidades e dos tratadores de aviso.
     [
+      // Primeiro: Ctrl+Espaço desta camada vence o do pacote de sugestões, na mesma precedência (R-15.17). Traz também o Esc
+      // em ordem, Ctrl+K Ctrl+I, F8 e a ajuda de parâmetros com as teclas de R-06.8 e R-15.18.
+      teclasDaInteligencia({ estadoDoServidor: estadoDaAbaNaTela }),
       serverCompletion(),
       // R-15.17: no máximo 10 itens visíveis (o resto rola, `aparencia.ts`); Enter aceita, Esc fecha só a lista.
       autocompletion({ icons: true, maxRenderedOptions: 200 }),
       // R-15.17: Tab também aceita, só com a lista aberta; sem lista, Tab indenta (`extensoes.ts`).
       Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
       hoverTooltips({ hoverTime: ESPERA_DA_INFORMACAO_MS }),
-      // Ajuda de parâmetros: nenhum servidor desta fatia a oferece; as teclas de R-15.18 chegam com o TypeScript.
-      signatureHelp({ keymap: false }),
       lintGutter(),
       aparenciaDaInteligencia,
       marcarVista,
@@ -221,6 +250,32 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
 
     reiniciar(projetoId, servidorId) {
       void api.linguagem.reiniciar({ projetoId, servidor: servidorId });
+    },
+
+    conhecer(projetoId) {
+      if (loja.obter().porProjeto.has(projetoId) || pedidos.has(projetoId)) return;
+      pedidos.add(projetoId);
+      void api.linguagem
+        .estado({ projetoId })
+        .then((resposta) => {
+          if (resposta.ok && !loja.obter().porProjeto.has(projetoId)) loja.definirEstado(resposta.valor);
+        })
+        .catch(() => undefined)
+        .finally(() => pedidos.delete(projetoId));
+    },
+
+    irPara(projetoId, abaId, linha, coluna) {
+      if (!armazem) return;
+      const alvo = armazem;
+      alvo.ativar(projetoId, abaId);
+      // Depois de a aba entrar no editor (o efeito de troca roda antes do próximo quadro): cursor no ponto, linha no meio.
+      requestAnimationFrame(() => {
+        const estado = alvo.estadoDe(abaId);
+        if (!estado) return;
+        const linhaDoTexto = estado.doc.line(Math.min(Math.max(1, linha), estado.doc.lines));
+        const posicao = Math.min(linhaDoTexto.from + Math.max(0, coluna - 1), linhaDoTexto.to);
+        alvo.transacionar(abaId, () => ({ selection: { anchor: posicao }, effects: EditorView.scrollIntoView(posicao, { y: 'center' }) }));
+      });
     },
   };
 }

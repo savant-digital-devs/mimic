@@ -64,8 +64,9 @@ import { AbasDoEditor, focoDaAba, idDaAbaDoEditor } from './AbasDoEditor';
 import { BarraDeLocalizar, BarraIrParaLinha } from './BarraDeLocalizar';
 import { EditorDeCodigo } from './EditorDeCodigo';
 import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
+import { ListaDeProblemas } from '../linguagem/ListaDeProblemas';
 import { Previa } from '../previa/Previa';
-import { podeGravarSozinha, podeVisualizar, type AbaDoEditor } from './estado-do-editor';
+import { abaSemArquivo, podeGravarSozinha, podeVisualizar, type AbaDoEditor } from './estado-do-editor';
 import { estadoDoEditor, salvamentoDoEditor } from './fonte-do-editor';
 import { abrirLocalizar, diferenciarMaiusculas, estadoDeLocalizar, fecharLocalizar, irParaOcorrencia, mudarConsulta } from './localizar';
 import { revelarNaArvore } from './revelar-na-arvore';
@@ -156,7 +157,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   useEffect(() => {
     const antes = anterior.current;
     anterior.current = { projetoId: projeto.id, abaId: ativaId };
-    if (ativa !== null && ativa.tipo !== 'configuracoes' && antes.projetoId === projeto.id && antes.abaId !== ativaId) revelarNaArvore(projeto.id, ativa.relativo);
+    if (ativa !== null && !abaSemArquivo(ativa) && antes.projetoId === projeto.id && antes.abaId !== ativaId) revelarNaArvore(projeto.id, ativa.relativo);
   }, [projeto.id, ativaId, ativa]);
 
   // Ctrl+F: o campo recebe o foco e fica selecionado depois de a barra aparecer.
@@ -492,7 +493,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   // A faixa da aba, uma por vez, da mais grave para a menos: arquivo apagado (R-03.9), conflito e quem manteve a versão
   // (R-03.8), alteração externa desfeita (R-03.8), falha ao salvar (R-03.10) e somente leitura (R-03.5).
   let faixa: Faixa | null = null;
-  if (ativa && ativa.tipo !== 'configuracoes') {
+  if (ativa && !abaSemArquivo(ativa)) {
     const recarregar = { id: 'recarregar', rotulo: RECARREGAR_DO_DISCO, fazer: () => void armazem.recarregar(ativa.id) };
     if (ativa.apagada)
       faixa = {
@@ -574,6 +575,9 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
           {ativa.tipo === 'configuracoes' ? (
             // A aba especial das configurações do Mimic (R-08.5): sem arquivo e sem editor.
             <PainelDeConfiguracoes />
+          ) : ativa.tipo === 'problemas' ? (
+            // A lista "Problemas" do projeto (R-15.2, R-15.16): sem arquivo e sem editor.
+            <ListaDeProblemas projetoId={projeto.id} />
           ) : texto === null ? (
             // Arquivo binário, ou que passou do limite numa recarga (R-03.5): a aba existe, sem editor, com a ação de mostrar o arquivo.
             <div className="editor-vazio">
@@ -620,7 +624,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
         {anuncio}
       </span>
       {menuDaAba && (
-        <Menu rotulo={MENU_DA_ABA} itens={menuDaAba.aba.tipo === 'configuracoes' ? ITENS_DO_MENU_SEM_ARQUIVO : ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
+        <Menu rotulo={MENU_DA_ABA} itens={abaSemArquivo(menuDaAba.aba) ? ITENS_DO_MENU_SEM_ARQUIVO : ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
       )}
       {menuDoEditor && vista.current && (
         <Menu

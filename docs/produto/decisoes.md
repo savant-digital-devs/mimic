@@ -2036,3 +2036,34 @@ As licenças dos pacotes que vão dentro de `web.cjs` são copiadas para `lingua
 Pendência: faltam o texto da licença do Node.js (o pacote `node-win-x64` não traz o `LICENSE`) e o de `@vscode/l10n` (o pacote só declara MIT, sem arquivo); e a tela "Sobre" ainda não mostra nenhum deles (D-185).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-222 — TypeScript e JavaScript parados: falta o `typescript-language-server`
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C14 parte B (fatia 13; D-083, D-085 item 5, plano 02)
+Contexto: a D-083, a D-085 e o plano 02 fixam o TypeScript 6 pelo `typescript-language-server` 6.0.3 e o TypeScript 7 pelo servidor nativo. Em `node_modules` há só o `typescript` 6.0.3, como dependência de desenvolvimento (D-095); nem o `typescript-language-server` nem o TypeScript 7 estão lá. A regra da sessão é não instalar pacote.
+Decisão: TypeScript, TSX, JavaScript e JSX ficam sem servidor nesta parte; nada foi instalado. `linguagemDoProtocolo` não ganhou as extensões, para nenhuma aba de TypeScript mostrar "iniciando" de um servidor que não existe. O resto da fatia 13 que não depende do servidor foi feito (D-223 a D-225).
+Alternativas para o Eduardo: (a) instalar `typescript-language-server` 6.0.3 e passar `typescript` a dependência de produção, como as decisões pedem (o servidor cria o `tsserver` por `fork`, que no `node.exe` embutido roda o próprio `node.exe`; falta conferir no código dele como desligar os plugins do `tsconfig` e prender o `tsserver` ao embutido); (b) um servidor próprio do Mimic sobre a API de serviço de linguagem do `typescript` (sem `tsserver`, sem plugins: a API não os carrega), no molde do servidor "web", sem pacote novo, ao custo de escrever e manter a ponte do protocolo (sugestões com importação automática, informação, ajuda de parâmetros e problemas nesta fatia; definição, referências, renomear e correções na 14). A (b) muda a D-083 e volta a ele.
+Custo de reverter: baixo (nada foi feito no caminho do servidor).
+Status: pendente do Eduardo
+
+## D-223 — Modo restrito como estado do projeto, com o ponto de extensão da confiança
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C14 parte B (R-15.6, R-15.8, R-03.13, D-085 item 4, D-214 item 6)
+Decisão: (1) O supervisor recebe `confiavel(projetoId)` (fatia 16: faixa, diálogo e lista de pastas); sem ela todo projeto é restrito, e quem a passar responde sempre não para o Mimic iniciado como administrador. (2) Servidor com `exigeConfianca` em projeto restrito não chega a montar a linha de comando: fica "indisponível: modo restrito" (motivo novo `modo-restrito`), conferido antes e de novo depois da verificação dos arquivos. Servidor compartilhado que exigisse confiança nunca inicia. É a primeira barreira dos canários do TypeScript, do ESLint e do Tailwind; a segunda é a definição de cada um, que nunca aponta para nada da pasta. (3) `confiancaMudou(projetoId)`: revogada, os servidores que exigem confiança encerram à força na hora (CA-15.7, 2 s); concedida, voltam a "parado" e iniciam se há documento. (4) `linguagem.estado` e `linguagem.estadoMudou` levam `restrito` do supervisor. A barra de status mostra "Modo restrito" à esquerda, depois da contagem, sempre que o projeto ativo é restrito, sem ação até a fatia 16; o estado é pedido ao ativar o projeto, sem esperar aba com inteligência, e o pedido não inicia servidor.
+Custo de reverter: baixo.
+Status: vigente; o texto e a posição na barra a confirmar pelo Eduardo
+
+## D-224 — Lista "Problemas" numa aba especial
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C14 parte B (R-15.2, R-15.16, CA-15.2)
+Decisão: (1) A lista é uma aba especial do editor (`tipo: 'problemas'`, sem arquivo, como a das configurações), uma por projeto, aberta pelo clique na contagem da barra (que vira botão); na visão Terminal a visão passa a Editor, como ao abrir arquivo. (2) Os itens vêm da loja da linguagem, a cada publicação do servidor: linha e coluna no texto da aba quando o problema chegou, gravidade, mensagem e origem; dicas (gravidade 4) não entram. Ordem: erros, avisos e informação, depois arquivo (o relativo, ordem natural) e linha. Fechar a aba de um arquivo tira os itens dele. (3) Clique ou Enter ativa a aba do arquivo, põe o cursor no ponto com a linha no meio e o foco no texto; setas, Home e End andam na lista. (4) Textos da spec: "Problemas", "Problemas dos arquivos abertos", "Nenhum problema nos arquivos abertos"; o nome falado dos itens e da contagem é provisório.
+Custo de reverter: baixo.
+Status: vigente; textos provisórios a confirmar pelo Eduardo
+
+## D-225 — Teclas e avisos da inteligência que o `@codemirror/lsp-client` não traz
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C14 parte B (R-06.8, R-15.17, R-15.18, CA-15.21, CA-D.11; fecha os limites da D-219)
+Decisão: `interface/linguagem/teclas-da-inteligencia.ts`, no estado de toda aba com inteligência. (1) Ctrl+Espaço é desta camada: com o pior servidor da aba parado, iniciando, reiniciando ou sem estado ainda, mostra "Carregando sugestões…" junto do cursor; senão pede as sugestões e, se o pedido termina sem item, mostra "Nenhuma sugestão". O aviso some na próxima tecla ou movimento. (2) Esc em ordem: lista de sugestões, ajuda de parâmetros, informação (a do mouse, a de Ctrl+K Ctrl+I e o aviso); sem nada aberto, segue para a barra de localizar. O pacote não exporta como fechar a ajuda de parâmetros: ela fica num compartimento, que o Esc esvazia e reconstrói. (3) A informação fecha ao rolar (já fechava ao digitar). (4) Ctrl+K Ctrl+I abre a informação no cursor pelo `activateHover` do CodeMirror: a caixa do servidor e a do problema, as mesmas do mouse, até a próxima edição, movimento ou Esc. (5) F8 e Shift+F8: próximo e anterior problema do arquivo, dando a volta (`nextDiagnostic` do `@codemirror/lint`). (6) Ctrl+Shift+Espaço abre a ajuda de parâmetros; Alt+seta para cima e para baixo troca a assinatura só com ela aberta (sem ela, Alt+seta continua movendo a linha). Parâmetro atual em negrito e sublinhado.
+Riscos: dependem de detalhes do pacote 6.3.0 (a classe `cm-lsp-signature-tooltip` é o sinal de ajuda aberta); com a caixa do servidor e a do problema no mesmo ponto, as duas podem se sobrepor (nada foi visto com a janela, D-158); nenhum servidor de hoje oferece ajuda de parâmetros, então ela não foi exercitada.
+Custo de reverter: baixo.
+Status: vigente

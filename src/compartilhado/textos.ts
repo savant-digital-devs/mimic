@@ -631,6 +631,7 @@ export const NOMES_DOS_ESTADOS_DO_SERVIDOR = {
 export const NOMES_DOS_MOTIVOS_DE_INDISPONIVEL = {
   ausente: 'arquivos do servidor não encontrados',
   integridade: 'arquivos do servidor alterados',
+  'modo-restrito': 'modo restrito',
 } as const;
 export const estadoComMotivo = (estado: string, motivo: string | null): string => (motivo === null ? estado : `${estado}: ${motivo}`);
 /** R-15.5. */
@@ -641,3 +642,21 @@ export const reiniciarServidor = (servidor: string, estado: string): string => `
 /** Nome falado do estado na barra de status e o anúncio da mudança para erro (R-15.6; a confirmar pelo Eduardo). */
 export const estadoDaInteligencia = (linguagem: string, estado: string): string => `Inteligência de ${linguagem}: ${estado}`;
 export const servidorEmErro = (servidor: string): string => `O servidor de ${servidor} parou com erro`;
+
+// C14 parte B (fatia 13). Da spec: a aba "Problemas", o título, o vazio (R-15.2, R-15.16), "Carregando sugestões..." e "Nenhuma
+// sugestão" (R-15.17), "modo restrito" (R-15.6, CA-15.7). O resto é provisório (D-224), a confirmar pelo Eduardo.
+export const PROBLEMAS = 'Problemas';
+export const PROBLEMAS_DOS_ARQUIVOS_ABERTOS = 'Problemas dos arquivos abertos';
+export const NENHUM_PROBLEMA_NOS_ARQUIVOS_ABERTOS = 'Nenhum problema nos arquivos abertos';
+/** Nome falado de um item da lista (a confirmar pelo Eduardo). */
+export const problemaFalado = (gravidade: string, arquivo: string, linha: number, mensagem: string, origem: string | null): string =>
+  `${gravidade} em ${arquivo}, linha ${NUMERO_PT_BR.format(linha)}: ${mensagem}${origem === null ? '' : ` (${origem})`}`;
+/** As gravidades na lista (a confirmar pelo Eduardo). */
+export const NOMES_DAS_GRAVIDADES = { erro: 'Erro', aviso: 'Aviso', informacao: 'Informação' } as const;
+/** Nome falado da contagem clicável: abre a lista (a confirmar pelo Eduardo). */
+export const abrirListaDeProblemas = (contagem: string): string => `${contagem}. Abrir a lista Problemas`;
+/** R-15.17: o servidor da linguagem ainda inicia (a spec escreve com três pontos; aqui com reticências, como os demais). */
+export const CARREGANDO_SUGESTOES = 'Carregando sugestões…';
+export const NENHUMA_SUGESTAO = 'Nenhuma sugestão';
+/** R-15.6 e CA-15.7: o estado do projeto, à parte, que nunca some (R-03.13). */
+export const MODO_RESTRITO = 'Modo restrito';

@@ -96,6 +96,11 @@ export interface OpcoesDoSupervisor {
   /** Pasta real do projeto aberto e disponível; `null` se não há. */
   raizDoProjeto(projetoId: string): string | null;
   versao: string;
+  /**
+   * A pasta do projeto é confiável (R-15.8). Ponto de extensão da fatia 16 (faixa, diálogo e lista de pastas confiáveis):
+   * até lá não é passada e todo projeto é restrito. Iniciado como administrador, quem liga deve responder sempre `false`.
+   */
+  confiavel?: (projetoId: string) => boolean;
   tempos?: Partial<TemposDoSupervisor>;
   bordas?: BordasDoProcesso;
   medirMemoria?: MedidorDeMemoria;
@@ -119,6 +124,13 @@ export interface SupervisorDeServidores {
   projetoAtivo(projetoId: string | null): void;
   /** O projeto saiu da barra: os servidores dele encerram. */
   projetoFechou(projetoId: string): void;
+  /** O projeto está em modo restrito (R-15.8): nenhum servidor que executa código da pasta inicia nele. */
+  restrito(projetoId: string): boolean;
+  /**
+   * A confiança no projeto mudou (fatia 16: "Confiar nesta pasta" e revogar). Revogada, os servidores que exigem confiança
+   * encerram na hora e ficam "indisponível: modo restrito"; concedida, voltam a "parado" e iniciam se há documento deles.
+   */
+  confiancaMudou(projetoId: string): void;
   /** Encerra tudo (saída do Mimic). Resolve quando nenhum servidor está de pé. */
   encerrar(): Promise<void>;
 }
@@ -148,6 +160,8 @@ class Instancia implements InstanciaDeServidor {
       tempos: TemposDoSupervisor;
       ouvintes(): OuvintesDoSupervisor | undefined;
       verificar(): Promise<VerificacaoDaLinguagem>;
+      /** O servidor executa código da pasta e o projeto não é confiável: não pode iniciar (R-15.8). */
+      bloqueado(definicao: DefinicaoDeServidor, projetoId: string | null): boolean;
     },
   ) {
     this.chave = projetoId === null ? definicao.id : `${definicao.id}|${projetoId}`;
@@ -179,10 +193,15 @@ class Instancia implements InstanciaDeServidor {
     const ouvintes = this.dono.ouvintes();
     if (!ouvintes) return;
     const geracao = ++this.geracao;
+    // R-15.8: em modo restrito o servidor que executa código da pasta nem chega a ter linha de comando montada. É a primeira
+    // barreira dos canários (CA-15.7); a segunda é a própria definição, que nunca aponta para nada da pasta sem confiança.
+    if (this.dono.bloqueado(this.definicao, this.projetoId)) return this.mudar('indisponivel', 'modo-restrito');
     this.mudar(como);
     const verificacao = await this.dono.verificar();
     if (geracao !== this.geracao) return;
     if (!verificacao.ok) return this.mudar('indisponivel', verificacao.motivo);
+    // A confiança pode ter sido revogada durante a conferência dos arquivos.
+    if (this.dono.bloqueado(this.definicao, this.projetoId)) return this.mudar('indisponivel', 'modo-restrito');
     const raiz = this.projetoId === null ? null : this.dono.opcoes.raizDoProjeto(this.projetoId);
     // Servidor de projeto sem a pasta disponível (o projeto fechou ou a unidade caiu no meio): fica parado até precisar de novo.
     if (this.definicao.escopo === 'projeto' && raiz === null) return this.mudar('parado');
@@ -246,14 +265,14 @@ class Instancia implements InstanciaDeServidor {
   }
 
   /** Tira o processo de cena sem contar como queda e deixa o servidor no estado pedido. */
-  async parar(estado: EstadoDoServidor = 'parado', aForca = false): Promise<void> {
+  async parar(estado: EstadoDoServidor = 'parado', aForca = false, motivo: MotivoDeIndisponivel | null = null): Promise<void> {
     this.geracao++;
     clearTimeout(this.reinicio);
     this.reinicio = undefined;
     const processo = this.processo;
     this.processo = undefined;
     this.declaradas = null;
-    this.mudar(estado);
+    this.mudar(estado, motivo);
     if (!processo) return;
     if (aForca) processo.matar();
     else await processo.encerrar();
@@ -288,6 +307,16 @@ class Instancia implements InstanciaDeServidor {
   avisar(metodo: string, params: unknown): void {
     if (this.atual === 'pronto') this.processo?.avisar(metodo, params);
   }
+
+  /** Parado por modo restrito: só a confiança concedida (`confiancaMudou`) o devolve a "parado". */
+  restrito(): boolean {
+    return this.atual === 'indisponivel' && this.motivo === 'modo-restrito';
+  }
+
+  /** A confiança voltou: sai de "indisponível: modo restrito" para "parado", de onde `garantir` o inicia. */
+  liberar(): void {
+    if (this.restrito()) this.mudar('parado');
+  }
 }
 
 export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): SupervisorDeServidores {
@@ -308,7 +337,12 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
     return promessa;
   };
 
-  const dono = { opcoes, tempos, ouvintes: () => (encerrado ? undefined : ouvintes), verificar };
+  /** Sem a função da fatia 16, nenhum projeto é confiável (R-15.8: valor ausente vale "não confiável"). */
+  const restrito = (projetoId: string): boolean => !(opcoes.confiavel?.(projetoId) ?? false);
+  // Servidor compartilhado que executasse código de pasta não teria de qual projeto pedir confiança: nunca inicia.
+  const bloqueado = (definicao: DefinicaoDeServidor, projetoId: string | null): boolean => definicao.exigeConfianca && (projetoId === null || restrito(projetoId));
+
+  const dono = { opcoes, tempos, ouvintes: () => (encerrado ? undefined : ouvintes), verificar, bloqueado };
 
   const instanciaDe = (definicao: DefinicaoDeServidor, projetoId: string): Instancia => {
     const doProjeto = definicao.escopo === 'projeto' ? projetoId : null;
@@ -387,7 +421,9 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
         const chave = definicao.escopo === 'projeto' ? `${definicao.id}|${projetoId}` : definicao.id;
         const instancia = instancias.get(chave);
         if (instancia) return instancia.paraAInterface();
-        return { id: definicao.id, nome: definicao.nome, linguagens: [...definicao.linguagens], estado: 'parado' as const, motivo: null, reiniciadoPorMemoria: false };
+        // Ainda não foi preciso: em modo restrito, o que exige confiança já aparece como não podendo iniciar (R-15.6).
+        const preso = bloqueado(definicao, definicao.escopo === 'projeto' ? projetoId : null);
+        return { id: definicao.id, nome: definicao.nome, linguagens: [...definicao.linguagens], estado: preso ? ('indisponivel' as const) : ('parado' as const), motivo: preso ? ('modo-restrito' as const) : null, reiniciadoPorMemoria: false };
       });
     },
 
@@ -423,6 +459,21 @@ export function criarSupervisorDeServidores(opcoes: OpcoesDoSupervisor): Supervi
         clearTimeout(instancia.inativo);
         instancias.delete(chave);
         void instancia.parar('parado');
+      }
+    },
+
+    restrito,
+
+    confiancaMudou(projetoId) {
+      for (const instancia of instancias.values()) {
+        if (instancia.projetoId !== projetoId || !instancia.definicao.exigeConfianca) continue;
+        if (bloqueado(instancia.definicao, projetoId)) {
+          // Revogada (R-15.8): encerra na hora, à força, sem esperar `shutdown` de quem executa código da pasta.
+          if (!instancia.restrito()) void instancia.parar('indisponivel', true, 'modo-restrito');
+        } else {
+          instancia.liberar();
+          if ((ouvintes?.documentosDe(instancia) ?? 0) > 0) instancia.garantir();
+        }
       }
     },
 

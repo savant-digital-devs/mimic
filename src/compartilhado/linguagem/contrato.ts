@@ -11,10 +11,11 @@ export type EstadoDoServidor = (typeof ESTADOS_DO_SERVIDOR)[number];
 
 /**
  * Por que um servidor está `indisponivel` (lista fechada, R-15.6): os arquivos dele ou o `node.exe` embutido não estão no
- * lugar (`ausente`) ou não têm o hash do inventário (`integridade`). As próximas fatias acrescentam os seus (PowerShell 7
- * não encontrado, modo restrito).
+ * lugar (`ausente`) ou não têm o hash do inventário (`integridade`); ou o servidor executa código da pasta e o projeto está
+ * em modo restrito (`modo-restrito`, R-15.8: ESLint, Tailwind e o TypeScript do projeto, a partir da fatia 16). As próximas
+ * fatias acrescentam os seus (PowerShell 7 não encontrado).
  */
-export const MOTIVOS_DE_INDISPONIVEL = ['ausente', 'integridade'] as const;
+export const MOTIVOS_DE_INDISPONIVEL = ['ausente', 'integridade', 'modo-restrito'] as const;
 export type MotivoDeIndisponivel = (typeof MOTIVOS_DE_INDISPONIVEL)[number];
 
 /** Um servidor de linguagem como a interface o vê: nunca caminho, PID nem linha de comando. */
@@ -35,7 +36,10 @@ export interface ServidorDeLinguagem {
 export interface EstadoDaLinguagem {
   projetoId: string;
   servidores: ServidorDeLinguagem[];
-  /** Nesta fatia todo projeto é restrito: a confiança na pasta chega na fatia 16. */
+  /**
+   * A pasta está em modo restrito: nada dela é executado (R-15.8). Até a fatia 16 todo projeto é restrito; a barra de status
+   * mostra o estado à parte e ele nunca some (R-03.13).
+   */
   restrito: boolean;
 }
 

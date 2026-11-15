@@ -1,0 +1,92 @@
+/*
+ * A aba "Problemas" (R-15.2, R-15.16; tokens.md, "Lista Problemas"). Uma linha por problema: a marca da gravidade com a mesma
+ * forma da margem do editor (erro círculo, aviso triângulo, informação quadrado), a mensagem, a origem e "arquivo:linha".
+ * O item focado ou sob o mouse leva o fundo e a marca de 2 px `--pc` dos itens escolhidos. Só tokens de tokens.css.
+ */
+.lista-de-problemas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  padding: var(--espaco-6) var(--espaco-7);
+}
+.lista-de-problemas__titulo {
+  margin: 0;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-forte);
+}
+.lista-de-problemas__vazio {
+  margin: 0;
+  color: var(--esmaecido);
+}
+.lista-de-problemas__itens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lista-de-problemas__botao {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-4);
+  width: 100%;
+  padding: var(--espaco-2) var(--espaco-4);
+  border: none;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lista-de-problemas__botao:hover,
+.lista-de-problemas__botao:focus-visible {
+  background: var(--item-escolhido-fundo);
+  box-shadow: inset 2px 0 0 var(--pc);
+}
+.lista-de-problemas__marca {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  background: var(--esmaecido);
+}
+.lista-de-problemas__botao[data-gravidade='erro'] .lista-de-problemas__marca {
+  border-radius: 50%;
+  background: var(--erro);
+}
+.lista-de-problemas__botao[data-gravidade='aviso'] .lista-de-problemas__marca {
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.lista-de-problemas__mensagem {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.lista-de-problemas__origem,
+.lista-de-problemas__lugar {
+  flex: none;
+  color: var(--esmaecido);
+  font-size: var(--tamanho-pequeno);
+}
+.lista-de-problemas__lugar {
+  margin-inline-start: auto;
+  font-family: var(--fonte-codigo);
+}
+
+/* O ícone da aba "Problemas" na barra de abas, no lugar do ícone de arquivo (a mesma caixa da engrenagem das configurações). */
+.aba-do-editor__marca-de-problemas {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+}
+.aba-do-editor__marca-de-problemas::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--aviso);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}

@@ -3,7 +3,7 @@ import { ABA_APAGADA, ABA_COM_FALHA, ABA_EM_CONFLITO, abaNaoSalva, ABAS_DO_EDITO
 import { NomeDoItem } from '../arvore/NomeDoItem';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { IconeDoArquivo } from '../icones/IconeDoArquivo';
-import type { AbaDoEditor } from './estado-do-editor';
+import { abaSemArquivo, type AbaDoEditor } from './estado-do-editor';
 import { sufixosDasAbas } from './nomes-das-abas';
 import { DicaDeAba } from '../comum/DicaDeAba';
 
@@ -99,7 +99,7 @@ export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu, a
         A dica da aba (R-03.11: o caminho ao passar o mouse; aqui também com o foco, R-06.12), com o atalho de fechar. O
         caminho é o relativo ao projeto (a interface não tem o absoluto, D-050), sempre como texto.
       */}
-      {dica && dica.aba.tipo !== 'configuracoes' && (
+      {dica && !abaSemArquivo(dica.aba) && (
         <DicaDeAba key={dica.aba.id} alvo={dica.alvo} atalho={ATALHO_FECHAR_ABA} codigo aoFechar={() => setDica(null)}>
           <NomeDoItem nome={dica.aba.relativo} />
         </DicaDeAba>
@@ -177,6 +177,9 @@ function Aba({ aba, sufixo, ativa, aoAtivar, aoFechar, aoPedirMenu, aoApontar }:
           <span className="aba-do-editor__engrenagem" aria-hidden="true">
             ⚙
           </span>
+        ) : aba.tipo === 'problemas' ? (
+          // A aba "Problemas" (R-15.2) também não é arquivo: a marca triangular dos avisos (`problemas.css`).
+          <span className="aba-do-editor__marca-de-problemas" aria-hidden="true" />
         ) : (
           <IconeDoArquivo nome={aba.nome} tipo="arquivo" />
         )}

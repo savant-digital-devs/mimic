@@ -383,7 +383,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.linguagem.estado(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
-- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }` (dentro de `Resultado`)
+- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:
@@ -684,7 +684,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `linguagem.estadoMudou`
 
-- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }`
+- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }`
 - Entrega: `window.mimic.aoEvento.linguagem.estadoMudou(ouvinte)`
 
 ### `linguagem.mensagem`
