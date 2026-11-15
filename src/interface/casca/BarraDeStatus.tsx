@@ -11,12 +11,14 @@ import {
   REGIAO_BARRA_DE_STATUS,
   SOMENTE_LEITURA,
 } from '../../compartilhado/textos';
+import { nomeDaAba } from '../../compartilhado/terminais/aba';
 import { podeVisualizar } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { nomeDaLinguagem } from '../editor/linguagens';
 import type { ProjetoNaBarra } from '../estado/contrato';
-import { useEstadoDaLoja } from '../estado/usar-loja';
 import { BranchNaBarra } from '../git/BranchNaBarra';
+import { estadoDoTerminalEmTexto } from '../visoes/marcas';
+import { useItemAtivo } from './item-ativo';
 
 /**
  * R-03.13: em janela estreita os itens da direita somem nesta ordem, um nível por item: codificação, fim de linha,
@@ -46,19 +48,20 @@ export function posicaoDoCursor(estado: EditorState): { linha: number; coluna: n
 /**
  * A barra de status (.st do mockup, 26 px; R-03.13). À esquerda, o estado git do projeto ativo (F-10) e "N arquivos não
  * salvos" (oculto em zero). À direita, com uma aba de texto ativa e o editor na tela: "Lin X, Col Y", indentação, fim de
- * linha, codificação, linguagem e "Somente leitura". Nenhum item tem ação, então nenhum parece clicável. Só existe com
- * projeto ativo: na tela inicial a casca não a monta. O lado do terminal (terminal ativo e o estado dele) ainda não está aqui.
+ * linha, codificação, linguagem e "Somente leitura". Na visão Terminal, e em Dividir com o foco no lado do terminal, a
+ * direita mostra o terminal ativo e o estado dele; em janela estreita o estado sai antes do nome, depois de tudo o que é do
+ * editor. Nenhum item tem ação, então nenhum parece clicável. Só existe com projeto ativo: na tela inicial a casca não a monta.
  */
 export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const armazem = estadoDoEditor();
   const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
-  const { abas, ativaId } = retrato.porProjeto.get(ativo.id) ?? armazem.doProjeto(ativo.id);
+  const { abas } = retrato.porProjeto.get(ativo.id) ?? armazem.doProjeto(ativo.id);
   const naoSalvos = abas.filter((a) => a.suja).length;
-  // Na visão Terminal a direita não é do editor; em Dividir, segue o lado com foco (o último lembrado).
-  const lado = useEstadoDaLoja().memoriaDeFoco.get(ativo.id)?.lado ?? 'editor';
-  const { visao } = ativo.interface;
-  const doEditor = ativo.estado !== 'indisponivel' && (visao === 'editor' || (visao === 'dividir' && lado === 'editor'));
-  const aba = doEditor ? (abas.find((a) => a.id === ativaId && a.tipo === 'texto') ?? null) : null;
+  // Na visão Terminal a direita é do terminal ativo; em Dividir, segue o lado com foco (o último lembrado).
+  const item = useItemAtivo(ativo);
+  const aba = item.aba?.tipo === 'texto' ? item.aba : null;
+  const terminal = item.terminal;
+  const estadoDoTerminal = terminal ? estadoDoTerminalEmTexto(terminal) : '';
   // R-11.2: com a aba na visualização de Markdown (somente leitura, sem cursor), a direita mostra só a linguagem.
   const emPrevia = podeVisualizar(aba) && aba.previa;
 
@@ -74,7 +77,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}`;
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const elemento = barra.current;
@@ -104,6 +107,20 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
         <span className="barra-de-status__item" data-item="nao-salvos">
           {arquivosNaoSalvos(naoSalvos)}
         </span>
+      )}
+      {terminal && (
+        <div className="barra-de-status__direita">
+          {!some('linguagem') && (
+            <span className="barra-de-status__item" data-item="terminal">
+              {nomeDaAba(terminal, terminal.titulo)}
+            </span>
+          )}
+          {!some('posicao') && (
+            <span className="barra-de-status__item" data-item="estado-do-terminal">
+              {estadoDoTerminal}
+            </span>
+          )}
+        </div>
       )}
       {aba && (
         <div className="barra-de-status__direita">
