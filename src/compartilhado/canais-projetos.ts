@@ -36,6 +36,8 @@ const EsquemaProjetoNaBarra = z.strictObject({
   estado: z.enum(['verificando', 'disponivel', 'indisponivel']),
   motivo: z.string().max(200).nullable(),
   interface: EsquemaInterface,
+  confiavelDesde: z.string().max(40).nullable().optional(),
+  manterRestrito: z.boolean().optional(),
 }) satisfies z.ZodType<ProjetoNaBarra>;
 
 export const EsquemaVisaoDosProjetos = z.strictObject({
@@ -81,6 +83,15 @@ export const projetosAtivar = acaoSobreProjeto('projetos.ativar');
 export const projetosFechar = acaoSobreProjeto('projetos.fechar');
 export const projetosRemoverDaLista = acaoSobreProjeto('projetos.removerDaLista');
 export const projetosTentarDeNovo = acaoSobreProjeto('projetos.tentarDeNovo');
+/**
+ * R-15.8 (D-243): "Confiar" do diálogo de confirmar, depois do gesto da pessoa. Guarda a pasta real de agora; projeto
+ * indisponível é recusado (`NAO_ENCONTRADO`). Iniciado como administrador, guarda, mas o projeto continua restrito.
+ */
+export const projetosConfiar = acaoSobreProjeto('projetos.confiar');
+/** Revogar a confiança (barra de status e configurações do projeto): os servidores do projeto encerram na hora. */
+export const projetosRevogarConfianca = acaoSobreProjeto('projetos.revogarConfianca');
+/** "Manter restrito" da faixa (CA-D.5): lembrado no projeto; a faixa não volta. */
+export const projetosManterRestrito = acaoSobreProjeto('projetos.manterRestrito');
 /** Abre o seletor para a nova pasta do projeto; cancelar não muda nada. */
 export const projetosLocalizarPasta = acaoSobreProjeto('projetos.localizarPasta');
 /** R-07.4: só pasta local; pasta de rede ou projeto indisponível dão o aviso de pasta indisponível. */
@@ -142,6 +153,9 @@ export const CANAIS_DE_PROJETOS = [
   projetosRenomear,
   projetosMudarCor,
   projetosGuardarInterface,
+  projetosConfiar,
+  projetosRevogarConfianca,
+  projetosManterRestrito,
   avisosListar,
   avisosDispensar,
 ] as const;

@@ -37,11 +37,20 @@ export interface EstadoDaLinguagem {
   projetoId: string;
   servidores: ServidorDeLinguagem[];
   /**
-   * A pasta está em modo restrito: nada dela é executado (R-15.8). Até a fatia 16 todo projeto é restrito; a barra de status
-   * mostra o estado à parte e ele nunca some (R-03.13).
+   * A pasta está em modo restrito: nada dela é executado (R-15.8). Sem confiança concedida (ou com o Mimic iniciado como
+   * administrador), todo projeto é restrito; a barra de status mostra o estado à parte e ele nunca some (R-03.13).
    */
   restrito: boolean;
+  /**
+   * O que a pasta tem e só roda com confiança (R-15.8, CA-D.5; D-243): é o que a faixa do modo restrito nomeia. Vazio ou
+   * ausente, a faixa não aparece. Detectado só lendo arquivos da pasta; nada é executado para saber.
+   */
+  pedemConfianca?: ItemDeConfianca[];
 }
+
+/** O que só roda em pasta confiável (R-15.8): ESLint, Tailwind, o TypeScript do próprio projeto e o ambiente do Python. */
+export const ITENS_DE_CONFIANCA = ['eslint', 'tailwind', 'typescript', 'python'] as const;
+export type ItemDeConfianca = (typeof ITENS_DE_CONFIANCA)[number];
 
 /** Uma mensagem do protocolo (JSON-RPC, sem cabeçalho) do principal para o cliente do projeto. */
 export interface MensagemDeLinguagem {

@@ -18,6 +18,14 @@ export interface ProjetoNaBarra {
   /** `<motivo>` de `motivoDe` quando indisponível; senão `null`. */
   motivo: string | null;
   interface: InterfaceDoProjeto;
+  /**
+   * R-15.8: desde quando a pasta é confiável (data e hora ISO), ou `null` se não é. Vale só se a pasta real é a mesma da
+   * concessão (D-243). Iniciado como administrador, o projeto continua restrito mesmo com a data (a interface sabe por
+   * `app.estado`). Ausente nos dados de antes da fatia 16: não confiável.
+   */
+  confiavelDesde?: string | null;
+  /** "Manter restrito" da faixa do modo restrito (CA-D.5): a faixa não aparece mais neste projeto. */
+  manterRestrito?: boolean;
 }
 
 export interface VisaoDosProjetos {

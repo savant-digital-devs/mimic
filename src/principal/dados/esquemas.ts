@@ -86,7 +86,21 @@ export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
   })
   .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
 
-const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave });
+/**
+ * R-15.8 (D-243): a confiança concedida à pasta, guardada só aqui, nos dados do Mimic: a chave canônica (caminho real) da pasta
+ * no momento da concessão e a data. Vale só enquanto a pasta verificada tiver a mesma chave (nunca herdada de pasta-mãe nem
+ * levada a outra pasta por "Localizar"). Ausente ou inválida: não confiável. Sem campo novo obrigatório, o formato continua 4.
+ */
+const Confianca = z.strictObject({
+  chave: z
+    .string()
+    .min(1)
+    .max(32767)
+    .refine((chave) => !chave.includes('\0')),
+  desde: z.iso.datetime(),
+});
+
+const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave, confianca: Confianca.optional().catch(undefined) });
 
 /** Teto de vínculos guardados por projeto: além disso os mais antigos (os primeiros do mapa) saem. */
 export const LIMITE_DE_VINCULOS = 500;
@@ -126,6 +140,8 @@ const Projeto = z.looseObject({
   task: EsquemaTaskDoProjeto,
   pastas: listaTolerante(Pasta),
   config: z.record(z.string(), z.unknown()).catch({}),
+  // "Manter restrito" da faixa do modo restrito (CA-D.5); ausente vale `false`.
+  manterRestrito: z.boolean().optional().catch(undefined),
 });
 
 export const EsquemaProjetos = z.looseObject({
