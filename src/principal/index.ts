@@ -30,6 +30,7 @@ import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-ap
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
+import { criarPastasDosTerminais } from './terminais/pastas';
 import { Supervisor } from './terminais/supervisor';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
@@ -90,11 +91,19 @@ if (instanciaDona) void app.whenReady().then(async () => {
   descarregarAoSair(app, () => Promise.allSettled([dados.descarregar(), encerrarObservacao()]).then(() => undefined), { temPendente: () => dados.temPendente() });
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
+  // O terminal abre na pasta do projeto, e o shell nunca é procurado dentro de pasta de projeto (R-05.1, R-05.2): as duas
+  // coisas saem do serviço de projetos, que nasce logo abaixo (ele precisa do supervisor para encerrar os terminais).
+  const dosTerminais: { servico?: ServicoDeProjetos } = {};
+  const pastasDosTerminais = criarPastasDosTerminais({
+    projetos: () => dosTerminais.servico?.visao().projetos ?? [],
+    raizDe: (projetoId, pastaId) => dosTerminais.servico?.raizDe(projetoId, pastaId) ?? null,
+    // Só o artefato de teste cria terminal sem projeto (`teste.criarTerminal` sem projeto ativo): abre na pasta de dados.
+    pastaProvisoria: __MIMIC_TESTE__ ? app.getPath('userData') : null,
+  });
   const supervisor = new Supervisor({
     pastaDados: app.getPath('userData'),
-    // Sem cadastro de projetos ainda (outra fatia): o shell abre na pasta de dados do Mimic.
-    pastaDoProjeto: () => app.getPath('userData'),
-    pastasDeProjeto: () => [],
+    pastaDoProjeto: pastasDosTerminais.pastaDoProjeto,
+    pastasDeProjeto: pastasDosTerminais.pastasDeProjeto,
   });
   supervisor.instalarEncerramento(app);
   // Ponto único de pasta, Explorer e link. No artefato de teste é o substituto (sem diálogo, Explorer nem navegador),
@@ -121,6 +130,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     avisar: (aviso) => avisos.acrescentar(aviso),
     novoId: () => randomUUID(),
   });
+  dosTerminais.servico = servico;
 
   // Observação de disco da árvore (D-144, D-145, D-153): uma assinatura por projeto disponível e local, sem `.git` nem o
   // temporário de gravação (D-154). Só começa depois da partida dos projetos e da primeira carga da interface (RG-3).
@@ -134,6 +144,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
     supervisor,
+    terminais: { supervisor, servico },
+    sistema: { sistema, avisos },
     projetos: {
       servico,
       sistema,
@@ -156,6 +168,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
     // A tabela de projetos de teste só é lida no artefato de teste.
     projetosDeTeste: __MIMIC_TESTE__ ? lerProjetosDeTeste(process.env) : new Map(),
     controleDoSistema: sistemaDeTeste?.controle,
+    projetoParaTerminalDeTeste: () => {
+      const { projetos, ativoId } = servico.visao();
+      const ativo = projetos.find((p) => p.id === ativoId);
+      return ativo && servico.raizDe(ativo.id, ativo.pastaId) !== null ? ativo.id : null;
+    },
   });
   // A partida verifica os abertos em segundo plano (cada um até 2 s): a janela abre com eles em "verificando". No log, só
   // as contagens, nunca nome nem caminho.

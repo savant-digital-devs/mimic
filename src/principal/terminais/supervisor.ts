@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { MessageChannelMain, utilityProcess, type App, type MessagePortMain, type UtilityProcess } from 'electron';
+import type { CodigoComMotivo } from '../../compartilhado/erros';
+import { menorNumeroLivre } from '../../compartilhado/terminais/aba';
 import { transicao } from '../../terminais/maquina-estados';
 import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
 import { registrar, registrarErro, type DadosDeLog } from '../log/log';
@@ -27,7 +29,7 @@ export interface Mecanismos {
 export interface OpcoesSupervisor {
   /** Pasta de dados do Mimic (onde fica o log). */
   pastaDados: string;
-  /** Pasta de trabalho do projeto; vem do cadastro de projetos, nunca da interface. */
+  /** Pasta de trabalho do projeto; vem do cadastro de projetos, nunca da interface. Lança se o projeto não tem pasta disponível. */
   pastaDoProjeto(projetoId: string): string;
   /** Todas as pastas de projeto abertas: o resolvedor de shell não executa nada que esteja dentro delas. */
   pastasDeProjeto(): string[];
@@ -51,6 +53,27 @@ interface Registro {
   concluir: () => void;
   /** Instante em que o terminal falhou pela queda do processo de terminais (reenviado ao vigia religado, D-116). */
   caiuComUtilidadeEm?: number;
+  /** Posição da aba entre as do projeto: cresce a cada terminal novo; o reinício herda a do terminal que substitui. */
+  ordem: number;
+  /** A aba foi fechada (R-05.10): o terminal sai da lista de abas na hora e o registro some quando o shell terminar. */
+  fechada: boolean;
+}
+
+/** Erro de `criar` com o código do motivo que a aba mostra ("Não foi possível iniciar o PowerShell: <motivo>"). */
+export class FalhaDeInicio extends Error {
+  constructor(
+    mensagem: string,
+    readonly codigo: CodigoComMotivo,
+  ) {
+    super(mensagem);
+  }
+}
+
+/** O que `abrir` devolve: o terminal já registrado (em `iniciando`) e a promessa do início do shell. */
+export interface TerminalAberto {
+  terminal: Terminal;
+  /** Resolve quando o shell está vivo; rejeita se não subir (o terminal fica em `falha`, com o motivo). */
+  iniciado: Promise<Terminal>;
 }
 
 interface Pendente {
@@ -69,7 +92,13 @@ const SISTEMA = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 const TASKKILL = join(SISTEMA, 'taskkill.exe');
 
 function copia(terminal: Terminal): Terminal {
-  return { ...terminal, comando: { ...terminal.comando, args: [...terminal.comando.args] }, envAdicional: { ...terminal.envAdicional }, metadados: { ...terminal.metadados } };
+  return {
+    ...terminal,
+    comando: { ...terminal.comando, args: [...terminal.comando.args] },
+    envAdicional: { ...terminal.envAdicional },
+    metadados: { ...terminal.metadados },
+    ...(terminal.falha ? { falha: { ...terminal.falha } } : {}),
+  };
 }
 
 function valorDe(env: NodeJS.ProcessEnv, nome: string): string {
@@ -91,6 +120,7 @@ export class Supervisor {
   private encerrado = false;
   private religacoes: number[] = [];
   private utilidadeDesde = 0;
+  private proximaOrdem = 1;
   /** PID e limite inferior de criação de cada processo de terminais (o UtilityProcess perde o PID ao sair, e
    * `utilidadeDesde` já pode ser do processo seguinte quando o `exit` do anterior chega). */
   private readonly dadosDaUtilidade = new WeakMap<UtilityProcess, { pid: number; desde: number }>();
@@ -105,6 +135,15 @@ export class Supervisor {
         return registro && { pid: registro.pid, estado: registro.terminal.estado };
       },
       log: (codigo) => this.log('erro', codigo),
+    });
+    // "Em execução" (D-047) fica no próprio terminal, para a aba e o ícone do projeto: quem ouve `aoMudar` recebe a mudança.
+    this.observacao.aoEmExecucao((id, valor) => {
+      const registro = this.registros.get(id);
+      if (!registro || registro.fechada) return;
+      const emExecucao = valor && registro.terminal.estado === 'vivo';
+      if (registro.terminal.emExecucao === emExecucao) return;
+      registro.terminal.emExecucao = emExecucao;
+      this.notificar(registro.terminal);
     });
   }
 
@@ -140,53 +179,119 @@ export class Supervisor {
     this.observacao.observar(id);
   }
 
+  /** Todos os terminais registrados do projeto, inclusive os de aba já fechada que ainda estão encerrando. */
   listar(projetoId: string): Terminal[] {
     return [...this.registros.values()].filter((r) => r.terminal.projetoId === projetoId).map((r) => copia(r.terminal));
   }
 
+  /** As abas de terminal do projeto, na ordem da barra (R-05.1): sem as fechadas. */
+  abas(projetoId: string): Terminal[] {
+    return [...this.registros.values()]
+      .filter((r) => r.terminal.projetoId === projetoId && !r.fechada)
+      .sort((a, b) => a.ordem - b.ordem)
+      .map((r) => copia(r.terminal));
+  }
+
+  /** O terminal com este id, se tem aba (a fechada não conta). */
+  obter(id: string): Terminal | undefined {
+    const registro = this.registros.get(id);
+    return registro && !registro.fechada ? copia(registro.terminal) : undefined;
+  }
+
   /** Cria um terminal de shell na pasta do projeto. Resolve quando o shell está vivo; rejeita se não subir. */
-  async criar(projetoId: string, opcoes: { args?: string[] } = {}): Promise<Terminal> {
-    const base = this.opcoes.ambienteBase ?? process.env;
-    const shell = await resolverShell(valorDe(base, 'PATH'), this.opcoes.pastasDeProjeto());
-    const pasta = this.opcoes.pastaDoProjeto(projetoId);
-    const args = opcoes.args ?? ['-NoLogo'];
+  criar(projetoId: string, opcoes: { args?: string[] } = {}): Promise<Terminal> {
+    return this.abrir(projetoId, opcoes).iniciado;
+  }
+
+  /**
+   * Registra o terminal na hora (a aba aparece em `iniciando`, com o menor número livre do projeto, R-05.9) e sobe o shell
+   * em segundo plano. Recebe só o projeto (R-05.15): shell, pasta e ambiente saem daqui; `args` é só dos testes.
+   */
+  abrir(projetoId: string, opcoes: { args?: string[] } = {}): TerminalAberto {
+    const numero = menorNumeroLivre(this.abas(projetoId).map((t) => t.numero));
+    return this.registrar(projetoId, numero, this.proximaOrdem++, opcoes.args);
+  }
+
+  /**
+   * "Reiniciar" e "Tentar de novo" (R-05.11): um shell novo no lugar do terminal encerrado ou que falhou, na mesma posição e
+   * com o mesmo número. O terminal antigo sai da lista; `undefined` se ele não existe ou ainda não terminou.
+   */
+  reiniciar(id: string): TerminalAberto | undefined {
+    const antigo = this.registros.get(id);
+    if (!antigo || antigo.fechada || (antigo.terminal.estado !== 'encerrado' && antigo.terminal.estado !== 'falha')) return undefined;
+    this.registros.delete(id);
+    return this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem);
+  }
+
+  private registrar(projetoId: string, numero: number, ordem: number, args: string[] = ['-NoLogo']): TerminalAberto {
     const id = randomUUID();
-    const envAdicional = { TERM_PROGRAM: 'Mimic', COLORTERM: 'truecolor' };
     const terminal: Terminal = {
       id,
       projetoId,
       tipo: 'shell',
-      comando: { caminho: shell.caminho, args },
-      envAdicional,
-      metadados: { shell: shell.nome },
+      // O caminho do shell só é conhecido depois de resolvido no PATH (em `iniciar`).
+      comando: { caminho: '', args },
+      envAdicional: { TERM_PROGRAM: 'Mimic', COLORTERM: 'truecolor' },
+      metadados: {},
       estado: 'iniciando',
+      numero,
+      emExecucao: false,
     };
     let concluir: () => void = () => undefined;
     const fim = new Promise<void>((resolver) => (concluir = resolver));
-    const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS };
+    const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS, ordem, fechada: false };
     this.registros.set(id, registro);
+    this.notificar(terminal);
+    const iniciado = this.iniciar(registro);
+    // Quem só quer a aba (os canais) não espera o início: a rejeição já virou estado `falha`, com o motivo.
+    iniciado.catch(() => undefined);
+    return { terminal: copia(terminal), iniciado };
+  }
+
+  private async iniciar(registro: Registro): Promise<Terminal> {
+    const { terminal } = registro;
+    const id = terminal.id;
+    const base = this.opcoes.ambienteBase ?? process.env;
+    let shell: Awaited<ReturnType<typeof resolverShell>>;
+    try {
+      shell = await resolverShell(valorDe(base, 'PATH'), this.opcoes.pastasDeProjeto());
+    } catch (erro) {
+      this.falhar(registro, 'NAO_ENCONTRADO');
+      throw erro;
+    }
+    let pasta: string;
+    try {
+      pasta = this.opcoes.pastaDoProjeto(terminal.projetoId);
+    } catch (erro) {
+      this.falhar(registro, 'UNIDADE_INDISPONIVEL');
+      throw erro;
+    }
+    terminal.comando.caminho = shell.caminho;
+    terminal.metadados.shell = shell.nome;
 
     let utilidade: UtilityProcess;
     try {
       utilidade = await this.garantirUtilidade();
     } catch (erro) {
-      this.falhar(registro);
+      this.falhar(registro, 'INESPERADO');
       throw erro;
     }
-    // Um encerrar pode ter chegado enquanto o processo de terminais subia: nesse caso nem se pede o shell.
+    // Um encerrar pode ter chegado enquanto o shell era resolvido ou o processo de terminais subia: nesse caso nem se pede o shell.
     if (terminal.estado !== 'iniciando') {
-      terminal.estado = transicao(terminal.estado, 'saiu');
-      this.notificar(terminal);
-      registro.concluir();
+      if (terminal.estado === 'encerrando') {
+        terminal.estado = transicao(terminal.estado, 'saiu');
+        this.notificar(terminal);
+        registro.concluir();
+      }
       throw new Error('o terminal foi encerrado antes de iniciar');
     }
     const iniciado = new Promise<Terminal>((resolver, rejeitar) => {
       const limite = setTimeout(() => {
         this.pendentes.delete(id);
         // O shell pode nascer depois do prazo: o pedido de encerrar já vai, e o início tardio é encerrado ao chegar.
-        this.falhar(registro);
+        this.falhar(registro, 'TEMPO_ESGOTADO');
         if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
-        rejeitar(new Error('o terminal não iniciou a tempo'));
+        rejeitar(new FalhaDeInicio('o terminal não iniciou a tempo', 'TEMPO_ESGOTADO'));
       }, this.opcoes.prazoDeInicioMs ?? PRAZO_DE_INICIO_MS);
       this.pendentes.set(id, { resolver, rejeitar, limite });
     });
@@ -194,20 +299,22 @@ export class Supervisor {
       tipo: 'criar',
       terminalId: id,
       caminho: shell.caminho,
-      args,
+      args: terminal.comando.args,
       pasta,
-      env: montarAmbiente(base, envAdicional),
+      env: montarAmbiente(base, terminal.envAdicional),
       colunas: 120,
       linhas: 30,
     });
     return iniciado;
   }
 
-  /** O terminal não vai existir: estado `falha`, aviso aos ouvintes e fim resolvido. */
-  private falhar(registro: Registro): void {
+  /** O terminal não vai existir: estado `falha` com o motivo, aviso aos ouvintes e fim resolvido. */
+  private falhar(registro: Registro, codigo: CodigoComMotivo): void {
     const { terminal } = registro;
     if (terminal.estado === 'falha' || terminal.estado === 'encerrado') return;
     terminal.estado = transicao(terminal.estado, 'falhou');
+    terminal.falha = { causa: 'inicio', codigo };
+    terminal.emExecucao = false;
     this.notificar(terminal);
     registro.concluir();
   }
@@ -240,6 +347,7 @@ export class Supervisor {
       return;
     }
     terminal.estado = transicao(terminal.estado, 'pediu-encerrar');
+    terminal.emExecucao = false;
     this.notificar(terminal);
     const pid = registro.pid;
     // Fechar o pseudoterminal fecha o console; se o vigia estiver anexado a ele nesse instante, o Windows o encerra junto.
@@ -248,6 +356,23 @@ export class Supervisor {
     if (this.utilidade) this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: id });
     if (this.mecanismos.vigia && pid !== undefined) this.avisarVigia({ t: 'varrer', pid });
     await Promise.race([registro.fim, new Promise<void>((resolver) => setTimeout(resolver, PRAZO_DE_ENCERRAMENTO_MS).unref())]);
+  }
+
+  /**
+   * Fecha a aba (R-05.10): o terminal sai da lista de abas na hora, o shell e a árvore dele são encerrados e o registro
+   * some quando o shell termina. Resolve quando ele terminou (ou no prazo de `encerrar`). Id desconhecido não faz nada.
+   */
+  async fechar(id: string): Promise<void> {
+    const registro = this.registros.get(id);
+    if (!registro || registro.fechada) return;
+    registro.fechada = true;
+    registro.terminal.emExecucao = false;
+    this.notificar(registro.terminal);
+    // O registro fica até o shell terminar de verdade: a saída atrasada ainda precisa dele (aviso ao vigia).
+    void registro.fim.then(() => this.registros.delete(id));
+    const { estado } = registro.terminal;
+    if (estado === 'iniciando' || estado === 'vivo') await this.encerrar(id);
+    else await Promise.race([registro.fim, new Promise<void>((resolver) => setTimeout(resolver, PRAZO_DE_ENCERRAMENTO_MS).unref())]);
   }
 
   /** Encerra todos os terminais, o processo de terminais e o vigia. É o que o fechamento do Mimic chama. */
@@ -421,7 +546,14 @@ export class Supervisor {
     }
     if (resposta.tipo === 'pronto') return;
     const registro = this.registros.get(resposta.terminalId);
-    if (!registro) return;
+    if (!registro) {
+      // Terminal que já saiu da lista (reiniciado depois de estourar o prazo): se o shell nasceu tarde, é encerrado agora.
+      if (resposta.tipo === 'iniciou' && this.utilidade) {
+        this.enviar(this.utilidade, { tipo: 'encerrar', terminalId: resposta.terminalId });
+        this.log('erro', 'terminal.iniciou-tarde', { pid: resposta.pid });
+      }
+      return;
+    }
     const { terminal } = registro;
     if (terminal.estado === 'falha' || terminal.estado === 'encerrado') {
       // Resposta atrasada de um terminal que já foi dado como perdido: se o shell nasceu, é encerrado agora.
@@ -450,13 +582,17 @@ export class Supervisor {
       this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));
     } else if (resposta.tipo === 'falhou') {
       terminal.estado = transicao(terminal.estado, 'falhou');
+      // O texto do pseudoterminal vai só ao log; a aba mostra o motivo fixo da spec.
+      terminal.falha = { causa: 'inicio', codigo: 'INESPERADO' };
+      terminal.emExecucao = false;
       this.log('erro', 'terminal.falhou', { estado: resposta.motivo });
       this.notificar(terminal);
-      this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error(resposta.motivo)));
+      this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new FalhaDeInicio(resposta.motivo, 'INESPERADO')));
       registro.concluir();
     } else {
       terminal.estado = transicao(terminal.estado, 'saiu');
       terminal.codigoSaida = resposta.codigo;
+      terminal.emExecucao = false;
       if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
       this.observacao.aoTerminalSair(terminal.id);
       this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
@@ -491,6 +627,9 @@ export class Supervisor {
       if (terminal.estado === 'encerrado' || terminal.estado === 'falha') continue;
       // Se o vigia morrer na mesma queda e for religado, este shell é reenviado a ele com a data original.
       if (registro.pid !== undefined) registro.caiuComUtilidadeEm = agora;
+      // Quem ainda nem tinha iniciado falhou ao iniciar; os demais foram encerrados pela queda (F-05, "Erros").
+      terminal.falha = { causa: terminal.estado === 'iniciando' ? 'inicio' : 'queda', codigo: 'INESPERADO' };
+      terminal.emExecucao = false;
       terminal.estado = transicao(terminal.estado, 'falhou');
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error('o processo de terminais caiu')));

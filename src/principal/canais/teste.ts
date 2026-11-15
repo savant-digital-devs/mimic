@@ -16,9 +16,11 @@ export interface DependenciasDeTeste {
   projetos: ProjetosDeTeste;
   /** O controle do Sistema de teste (seletor de pasta, chamadas); ausente fora do artefato de teste. */
   controleDoSistema?: ControleDoSistemaDeTeste | undefined;
+  /** O projeto ativo e disponível, onde o terminal de teste ganha aba; `null` (ou ausente): o provisório, na pasta de dados. */
+  projetoParaTerminal?: (() => string | null) | undefined;
 }
 
-export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeBarradas, projetos, controleDoSistema }: DependenciasDeTeste): void {
+export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeBarradas, projetos, controleDoSistema, projetoParaTerminal }: DependenciasDeTeste): void {
   const canais = definirCanaisDeTeste();
 
   registro.registrarCanal(canais.lerRelativo, async ({ projetoId, pastaId, relativo }) => {
@@ -33,12 +35,15 @@ export function instalarIpcDeTeste(registro: Registro, { supervisor, contagemDeB
   });
 
   registro.registrarCanal(canais.criarTerminal, async ({ args }) => {
-    const terminal = await supervisor.criar(PROJETO_PROVISORIO, { args });
+    // Com projeto ativo, o terminal é dele (ganha aba na visão Terminal e abre na pasta do projeto); sem, é do provisório.
+    // Só os argumentos do shell são do teste; o resto segue o caminho do produto, inclusive a observação de "em execução".
+    const terminal = await supervisor.criar(projetoParaTerminal?.() ?? PROJETO_PROVISORIO, { args });
+    supervisor.observar(terminal.id);
     return ok({ id: terminal.id });
   });
 
   registro.registrarCanal(canais.encerrarTerminal, async ({ terminalId }) => {
-    if (!supervisor.listar(PROJETO_PROVISORIO).some((terminal) => terminal.id === terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    if (!supervisor.obter(terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
     await supervisor.encerrar(terminalId);
     return ok(null);
   });
