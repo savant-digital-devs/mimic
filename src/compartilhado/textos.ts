@@ -124,3 +124,33 @@ export const caractereInvisivel = (codigo: string): string => `caractere ${codig
 export const falhaAoCopiarCaminho = (motivo: string): string => `Não foi possível copiar o caminho: ${motivo}`;
 export const falhaAoAtualizarArvore = (motivo: string): string => `Não foi possível atualizar a árvore: ${motivo}`;
 export const falhaAoMostrarNoExplorer = (motivo: string): string => `Não foi possível mostrar no Explorer: ${motivo}`;
+
+// Branch na barra de status (F-10; fatia 04). Os formatos curtos são os de R-10.2; a explicação da dica (R-10.4) segue o
+// modelo da spec ("2 a enviar, 1 a puxar, segundo o último fetch") e, fora dele, é provisória, decidida por Claude (D-161).
+export const GIT_SO_LOCAL = 'só local';
+export const GIT_REMOTO_APAGADO = 'remoto apagado';
+export const GIT_HEAD_DESTACADO = 'HEAD destacado';
+export const GIT_SEM_COMMITS = 'sem commits';
+export const GIT_REBASE_EM_ANDAMENTO = 'rebase em andamento';
+export const GIT_MERGE_EM_ANDAMENTO = 'merge em andamento';
+export const SEM_GIT = 'sem git';
+export const GIT_NAO_ENCONTRADO = 'git não encontrado';
+export const GIT_INDISPONIVEL = 'git indisponível';
+/** R-10.2: `↑2 ↓1` ao lado do nome da branch. */
+export const gitSetas = (aEnviar: number, aPuxar: number): string => `↑${aEnviar} ↓${aPuxar}`;
+/** R-10.4: a explicação da dica quando há o que enviar ou puxar. */
+export const gitAEnviarEAPuxar = (aEnviar: number, aPuxar: number): string => `${aEnviar} a enviar, ${aPuxar} a puxar, segundo o último fetch`;
+export const GIT_EM_DIA = 'em dia com o remoto, segundo o último fetch';
+export const GIT_SO_LOCAL_EXPLICACAO = 'sem upstream configurado ou sem remoto';
+export const GIT_REMOTO_APAGADO_EXPLICACAO = 'a branch do remoto não existe mais, segundo o último fetch';
+export const GIT_HEAD_DESTACADO_EXPLICACAO = 'nenhuma branch selecionada';
+export const GIT_SEM_COMMITS_EXPLICACAO = 'a branch ainda não tem commits';
+export const SEM_GIT_EXPLICACAO = 'a pasta do projeto não é um repositório git';
+export const GIT_NAO_ENCONTRADO_EXPLICACAO = 'o git não foi encontrado no PATH do sistema';
+/** R-10.2: o motivo de "git indisponível" na dica. Lista fechada: nenhum texto do git nem caminho chega à interface. */
+export const GIT_MOTIVO_TEMPO_ESGOTADO = 'o git não respondeu em 3 segundos';
+export const GIT_MOTIVO_DONO_DUVIDOSO = 'a pasta do repositório pertence a outro usuário (safe.directory)';
+export const GIT_MOTIVO_CORROMPIDO = 'o repositório não pôde ser lido';
+export const GIT_MOTIVO_INESPERADO = 'erro inesperado (detalhe no log)';
+/** O que o leitor de tela ouve do item e do anúncio de mudança (R-10.3): o texto falado, sem as setas. */
+export const rotuloDoGit = (texto: string): string => `Git: ${texto}`;
