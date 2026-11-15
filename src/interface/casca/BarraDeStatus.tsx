@@ -1,17 +1,151 @@
-import { REGIAO_BARRA_DE_STATUS } from '../../compartilhado/textos';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { EditorState } from '@codemirror/state';
+import {
+  arquivosNaoSalvos,
+  CODIFICACAO_UTF8,
+  CODIFICACAO_UTF8_COM_BOM,
+  FIM_DE_LINHA_MISTO,
+  INDENTACAO_TABULACAO,
+  indentacaoEmEspacos,
+  linhaEColuna,
+  REGIAO_BARRA_DE_STATUS,
+  SOMENTE_LEITURA,
+} from '../../compartilhado/textos';
+import { estadoDoEditor } from '../editor/fonte-do-editor';
+import { nomeDaLinguagem } from '../editor/linguagens';
 import type { ProjetoNaBarra } from '../estado/contrato';
+import { useEstadoDaLoja } from '../estado/usar-loja';
 import { BranchNaBarra } from '../git/BranchNaBarra';
 
 /**
- * A barra de status (.st do mockup, 26 px): à esquerda, o estado git do projeto ativo (F-10) e, por enquanto, o caminho da
- * pasta (da fatia 02, até o editor ocupar a barra); o lado direito (linha e coluna, linguagem…) e "N arquivos não salvos"
- * são das fatias do editor (R-03.13). Só existe com projeto ativo: na tela inicial a casca não a monta.
+ * R-03.13: em janela estreita os itens da direita somem nesta ordem, um nível por item: codificação, fim de linha,
+ * indentação, linha e coluna, linguagem. No último nível a branch passa a poder encolher (até 12 caracteres). "N arquivos
+ * não salvos" e "Somente leitura" nunca somem.
+ */
+const ORDEM_DE_SAIDA = ['codificacao', 'fim-de-linha', 'indentacao', 'posicao', 'linguagem'] as const;
+type Item = (typeof ORDEM_DE_SAIDA)[number];
+const NIVEL_MAXIMO = ORDEM_DE_SAIDA.length;
+
+/** Acima disto a coluna é contada em unidades do texto, sem separar os caracteres visíveis (linha de até 1 MiB). */
+const LIMITE_DA_COLUNA_EXATA = 20_000;
+const separador = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Linha e coluna do cursor, a partir de 1. A coluna conta caracteres visíveis: tabulação e emoji contam 1 (R-03.13). */
+export function posicaoDoCursor(estado: EditorState): { linha: number; coluna: number } {
+  const cabeca = estado.selection.main.head;
+  const linha = estado.doc.lineAt(cabeca);
+  const antes = cabeca - linha.from;
+  if (antes > LIMITE_DA_COLUNA_EXATA) return { linha: linha.number, coluna: antes + 1 };
+  let coluna = 1;
+  const caracteres = separador.segment(linha.text.slice(0, antes))[Symbol.iterator]();
+  while (!caracteres.next().done) coluna++;
+  return { linha: linha.number, coluna };
+}
+
+/**
+ * A barra de status (.st do mockup, 26 px; R-03.13). À esquerda, o estado git do projeto ativo (F-10) e "N arquivos não
+ * salvos" (oculto em zero). À direita, com uma aba de texto ativa e o editor na tela: "Lin X, Col Y", indentação, fim de
+ * linha, codificação, linguagem e "Somente leitura". Nenhum item tem ação, então nenhum parece clicável. Só existe com
+ * projeto ativo: na tela inicial a casca não a monta. O lado do terminal (terminal ativo e o estado dele) ainda não está aqui.
  */
 export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
+  const armazem = estadoDoEditor();
+  const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
+  const { abas, ativaId } = retrato.porProjeto.get(ativo.id) ?? armazem.doProjeto(ativo.id);
+  const naoSalvos = abas.filter((a) => a.suja).length;
+  // Na visão Terminal a direita não é do editor; em Dividir, segue o lado com foco (o último lembrado).
+  const lado = useEstadoDaLoja().memoriaDeFoco.get(ativo.id)?.lado ?? 'editor';
+  const { visao } = ativo.interface;
+  const doEditor = ativo.estado !== 'indisponivel' && (visao === 'editor' || (visao === 'dividir' && lado === 'editor'));
+  const aba = doEditor ? (abas.find((a) => a.id === ativaId && a.tipo === 'texto') ?? null) : null;
+
+  const barra = useRef<HTMLElement>(null);
+  const [nivel, setNivel] = useState(0);
+  const [largura, setLargura] = useState(0);
+
+  // A largura da barra e o que ela mostra decidem quantos itens cabem: a cada mudança, a conta recomeça com todos.
+  useLayoutEffect(() => {
+    const elemento = barra.current;
+    if (!elemento) return;
+    const observador = new ResizeObserver(() => setLargura(elemento.clientWidth));
+    observador.observe(elemento);
+    return () => observador.disconnect();
+  }, []);
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}`;
+  const medido = useRef(conteudo);
+  useLayoutEffect(() => {
+    const elemento = barra.current;
+    if (!elemento) return;
+    if (medido.current !== conteudo) {
+      medido.current = conteudo;
+      if (nivel !== 0) {
+        setNivel(0);
+        return;
+      }
+    }
+    if (nivel >= NIVEL_MAXIMO) return;
+    // Mede os itens, e não a rolagem da barra: a dica da branch abre para fora dela e não pode contar como falta de espaço.
+    const limite = elemento.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(elemento).paddingRight);
+    const itens = elemento.querySelectorAll(':scope > .tooltip-ancora, :scope > .barra-de-status__item, :scope > .barra-de-status__direita');
+    const fim = Math.max(0, ...[...itens].map((item) => item.getBoundingClientRect().right));
+    // Não coube: sai mais um item (ou, no fim, a branch encolhe) e a medição se repete antes de a tela ser pintada.
+    if (fim > limite + 0.5) setNivel(nivel + 1);
+  });
+
+  const some = (item: Item): boolean => ORDEM_DE_SAIDA.indexOf(item) < nivel;
+
   return (
-    <footer className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status">
+    <footer ref={barra} className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status" data-nivel={nivel}>
       <BranchNaBarra projetoId={ativo.id} />
-      <span className="barra-de-status__item">{ativo.caminho}</span>
+      {naoSalvos > 0 && (
+        <span className="barra-de-status__item" data-item="nao-salvos">
+          {arquivosNaoSalvos(naoSalvos)}
+        </span>
+      )}
+      {aba && (
+        <div className="barra-de-status__direita">
+          {!some('posicao') && <PosicaoDoCursor abaId={aba.id} />}
+          {!some('indentacao') && (
+            <span className="barra-de-status__item" data-item="indentacao">
+              {aba.indentacao.tipo === 'tabulacao' ? INDENTACAO_TABULACAO : indentacaoEmEspacos(aba.indentacao.n)}
+            </span>
+          )}
+          {!some('fim-de-linha') && (
+            <span className="barra-de-status__item" data-item="fim-de-linha">
+              {aba.misto ? FIM_DE_LINHA_MISTO : aba.fimDeLinha}
+            </span>
+          )}
+          {/* A spec só dá texto para UTF-8; a aba de codificação não suportada já diz o motivo na faixa (D-178). */}
+          {!some('codificacao') && aba.codificacao === 'utf-8' && (
+            <span className="barra-de-status__item" data-item="codificacao">
+              {aba.bom ? CODIFICACAO_UTF8_COM_BOM : CODIFICACAO_UTF8}
+            </span>
+          )}
+          {!some('linguagem') && (
+            <span className="barra-de-status__item" data-item="linguagem">
+              {nomeDaLinguagem(aba.linguagem)}
+            </span>
+          )}
+          {aba.somenteLeitura !== null && (
+            <span className="barra-de-status__item barra-de-status__item--fixo" data-item="somente-leitura">
+              {SOMENTE_LEITURA}
+            </span>
+          )}
+        </div>
+      )}
     </footer>
+  );
+}
+
+/** "Lin X, Col Y" da aba: assina o texto do editor, que muda a cada tecla, sem redesenhar o resto da barra. */
+function PosicaoDoCursor({ abaId }: { abaId: string }) {
+  const armazem = estadoDoEditor();
+  const estado = useSyncExternalStore(armazem.assinarTexto, () => armazem.estadoDe(abaId));
+  if (!estado) return null;
+  const { linha, coluna } = posicaoDoCursor(estado);
+  return (
+    <span className="barra-de-status__item" data-item="posicao">
+      {linhaEColuna(linha, coluna)}
+    </span>
   );
 }

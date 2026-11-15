@@ -59,8 +59,9 @@ export const IconeDeProjeto = forwardRef<HTMLButtonElement, Propriedades>(functi
         }}
       >
         <span aria-hidden="true">{icone.iniciais}</span>
-        {icone.estado === 'indisponivel' && (
-          <span className="icone-projeto__alerta" aria-hidden="true">
+        {/* A exclamação: pasta indisponível ou aba do editor com falha ou em conflito (R-03.7); o texto está na dica. */}
+        {(icone.estado === 'indisponivel' || icone.alerta) && (
+          <span className="icone-projeto__alerta" aria-hidden="true" data-marca={icone.alerta ? 'aba-em-alerta' : undefined}>
             !
           </span>
         )}

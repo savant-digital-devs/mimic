@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { REGIAO_PROJETOS } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { BotaoAbrirProjeto } from '../casca/BotaoAbrirProjeto';
+import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { reservaDaBarra } from '../foco/precedencia';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
@@ -27,6 +28,9 @@ export function BarraDeProjetos() {
   // R-01.9: o ícone de quem não é o ativo mostra se algum terminal dele está em execução (o armazém ouve todos os projetos).
   const terminais = useSyncExternalStore(estadoDosTerminais().assinar, estadoDosTerminais().obter);
   const comTerminalEmExecucao = (projetoId: string): boolean => terminais.porProjeto.get(projetoId)?.abas.some((aba) => aba.emExecucao) ?? false;
+  // R-03.7: o ícone do projeto ganha o selo de alerta quando uma aba dele está com falha ao salvar ou em conflito.
+  const editor = useSyncExternalStore(estadoDoEditor().assinar, estadoDoEditor().obter);
+  const comAbaEmAlerta = (projetoId: string): boolean => editor.porProjeto.get(projetoId)?.abas.some((aba) => aba.conflito || aba.falha !== null) ?? false;
   const [focadoId, setFocadoId] = useState<string | null>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>());
   const navegacao = useRef<HTMLElement>(null);
@@ -118,7 +122,7 @@ export function BarraDeProjetos() {
                 if (botao) botoes.current.set(projeto.id, botao);
                 else botoes.current.delete(projeto.id);
               }}
-              icone={descreverIcone(projeto, posicao, ativoId, comTerminalEmExecucao(projeto.id))}
+              icone={descreverIcone(projeto, posicao, ativoId, comTerminalEmExecucao(projeto.id), comAbaEmAlerta(projeto.id))}
               tabulavel={posicao === tabulavel}
               aoAtivar={() => void loja.ativar(projeto.id)}
               aoFocar={() => {
