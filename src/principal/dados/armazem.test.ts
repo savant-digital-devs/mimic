@@ -477,14 +477,14 @@ describe('campos descartados', () => {
   const projetosArmazem = () => new Armazem<Projetos>(arquivo, EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, MIGRACOES_PROJETOS, { esperar: sempreImediato });
 
   it('dado limpo devolve descartados vazio', async () => {
-    gravar({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2)] });
+    gravar({ versaoEsquema: VERSAO_PROJETOS, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2)] });
     const r = await projetosArmazem().ler();
     expect(r.aviso).toBeUndefined();
     expect(r.descartados).toEqual([]);
   });
 
   it('cor inválida no segundo projeto devolve ["projetos[1].cor"]', async () => {
-    gravar({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2, 'red;background:url(x)')] });
+    gravar({ versaoEsquema: VERSAO_PROJETOS, projetoAtivoId: 'p1', projetos: [projetoDe(1), projetoDe(2, 'red;background:url(x)')] });
     const r = await projetosArmazem().ler();
     expect(r.descartados).toEqual(['projetos[1].cor']);
     expect(r.valor.projetos[1]).toMatchObject({ id: 'p2', cor: null });
@@ -494,7 +494,7 @@ describe('campos descartados', () => {
     const antigo: Record<string, unknown> = { ...projetoDe(1), pastas: [{ id: 'f1', caminho: 'C:\\codigo\\p1' }] };
     delete antigo.aberto;
     delete antigo.interface;
-    gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [antigo] });
+    gravar({ versaoEsquema: VERSAO_PROJETOS, projetoAtivoId: null, projetos: [antigo] });
     const r = await projetosArmazem().ler();
     expect(r.descartados).toEqual([]);
     expect(r.valor.projetos[0]).toMatchObject({ aberto: true, interface: INTERFACE_PADRAO, pastas: [pastaDe(1)] });
@@ -502,7 +502,7 @@ describe('campos descartados', () => {
 
   it('elemento de lista tirado aparece pelo índice lido, e os seguintes não são acusados', async () => {
     gravar({
-      versaoEsquema: 2,
+      versaoEsquema: VERSAO_PROJETOS,
       projetoAtivoId: null,
       projetos: [projetoDe(1), { ...projetoDe(2), id: '../fora' }, projetoDe(3), { ...projetoDe(4), pastas: [{ id: 'f9', caminho: 'C:\\' }, pastaDe(4)] }],
     });
@@ -512,13 +512,13 @@ describe('campos descartados', () => {
   });
 
   it('elemento tirado com o mesmo id do seguinte: acusa o tirado, não o que ficou', async () => {
-    gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [{ ...projetoDe(1), pastas: [{ id: 'f1', caminho: 'relativo' }, pastaDe(1)] }] });
+    gravar({ versaoEsquema: VERSAO_PROJETOS, projetoAtivoId: null, projetos: [{ ...projetoDe(1), pastas: [{ id: 'f1', caminho: 'relativo' }, pastaDe(1)] }] });
     expect((await projetosArmazem().ler()).descartados).toEqual(['projetos[0].pastas[0]']);
   });
 
   it('campos aninhados e de primeiro nível: cada caminho uma vez, sem o valor', async () => {
     gravar({
-      versaoEsquema: 2,
+      versaoEsquema: VERSAO_PROJETOS,
       projetoAtivoId: '../x',
       projetos: [{ ...projetoDe(1), interface: { visao: 'x', arvore: { editor: true, terminal: 'sim', dividir: false }, divisoria: 3 } }],
     });
@@ -532,7 +532,7 @@ describe('campos descartados', () => {
     const escrita = vi.spyOn(process.stdout, 'write');
     const erro = vi.spyOn(process.stderr, 'write');
     try {
-      gravar({ versaoEsquema: 2, projetoAtivoId: null, projetos: [projetoDe(1), projetoDe(2, marca)] });
+      gravar({ versaoEsquema: VERSAO_PROJETOS, projetoAtivoId: null, projetos: [projetoDe(1), projetoDe(2, marca)] });
       const r = await projetosArmazem().ler();
       expect(JSON.stringify(r.descartados)).not.toContain(marca);
       expect(JSON.stringify(r.valor)).not.toContain(marca);

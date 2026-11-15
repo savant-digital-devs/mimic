@@ -23,7 +23,7 @@ const visao: VisaoDosProjetos = {
       caminho: raiz,
       estado: 'disponivel',
       motivo: null,
-      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null },
+      interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
     },
   ],
 };

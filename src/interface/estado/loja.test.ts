@@ -7,7 +7,7 @@ import type { Aviso, InterfaceDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from
 import type { FonteDaLoja } from './fonte';
 import { criarLoja } from './loja';
 
-const INTERFACE_PADRAO: InterfaceDoProjeto = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null };
+const INTERFACE_PADRAO: InterfaceDoProjeto = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null };
 
 function projeto(id: string, extra: Partial<ProjetoNaBarra> = {}): ProjetoNaBarra {
   return { id, pastaId: 'p0', nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE_PADRAO, ...extra };

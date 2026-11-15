@@ -23,7 +23,7 @@ function projeto(id: string, opcoes: { cor?: Projeto['cor']; aberto?: boolean; n
     config: {},
   };
 }
-const lista = (projetos: Projeto[], projetoAtivoId: string | null = null): Projetos => ({ versaoEsquema: 2, projetoAtivoId, projetos });
+const lista = (projetos: Projeto[], projetoAtivoId: string | null = null): Projetos => ({ versaoEsquema: 3, projetoAtivoId, projetos });
 
 describe('sanearProjetos: dado limpo', () => {
   it('não muda nada, não acrescenta descartados e devolve os do armazém', () => {

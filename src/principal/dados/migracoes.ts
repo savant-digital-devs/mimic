@@ -5,7 +5,7 @@ import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-proj
 // armazém guarda a cópia `<base>.v<N>.json` antes de gravar o resultado.
 export type Migracoes = Record<number, (antigo: unknown) => unknown>;
 
-export const VERSAO_PROJETOS = 2;
+export const VERSAO_PROJETOS = 3;
 export const VERSAO_CONFIGURACOES = 2;
 export const VERSAO_JANELA = 1;
 
@@ -32,7 +32,19 @@ function projetosDe1Para2(antigo: unknown): unknown {
   };
 }
 
-export const MIGRACOES_PROJETOS: Migracoes = { 1: projetosDe1Para2 };
+/**
+ * Projetos 2 → 3 (fatia 10): a interface de cada projeto ganha `larguraDaArvore: null` (R-02.13), isto é, a árvore ainda não
+ * ajustada, nos 214 px de antes. Interface que não é objeto passa como veio: o esquema a troca pela padrão.
+ */
+function projetosDe2Para3(antigo: unknown): unknown {
+  if (!eObjeto(antigo)) return antigo;
+  return {
+    ...antigo,
+    projetos: cadaObjeto(antigo.projetos, (projeto) => (eObjeto(projeto.interface) ? { ...projeto, interface: { larguraDaArvore: null, ...projeto.interface } } : projeto)),
+  };
+}
+
+export const MIGRACOES_PROJETOS: Migracoes = { 1: projetosDe1Para2, 2: projetosDe2Para3 };
 /**
  * Configurações 1 → 2 (fatia 07): no formato 1 ninguém escolhia o salvamento automático nem os ícones (não havia tela), e o
  * padrão gravado do primeiro era `false`. O formato 2 começa com o padrão da D-020 (ligado) e sem ícone trocado.

@@ -84,14 +84,15 @@ describe('migrações', () => {
   const armazemDeProjetos = (opcoes: { disco?: DiscoDoArmazem } = {}, migracoes = MIGRACOES_PROJETOS) =>
     new Armazem<Projetos>(join(pasta, 'projetos.json'), EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, migracoes, { esperar: imediato, ...opcoes });
 
-  it('a versão atual de projetos é a 2 e a migração 1 → 2 existe', () => {
-    expect(VERSAO_PROJETOS).toBe(2);
+  it('a versão atual de projetos é a 3 e as migrações 1 → 2 e 2 → 3 existem', () => {
+    expect(VERSAO_PROJETOS).toBe(3);
     expect(typeof MIGRACOES_PROJETOS[1]).toBe('function');
+    expect(typeof MIGRACOES_PROJETOS[2]).toBe('function');
   });
 
   // Junta as duas provas que o título do manifesto nomeia: o conteúdo migrado (ids, nomes, cores, ordem, campos novos, o
   // desconhecido preservado) e a cópia projetos.v1.json guardada antes da gravação, igual byte a byte ao original.
-  it('CA-G.9: migra a versão 1 para a 2 com os mesmos ids, nomes, cores e ordem, depois de guardar projetos.v1.json igual ao original', async () => {
+  it('CA-G.9: migra a versão 1 para a atual com os mesmos ids, nomes, cores e ordem, depois de guardar projetos.v1.json igual ao original', async () => {
     writeFileSync(join(pasta, 'projetos.json'), original);
     const ordem: string[] = [];
     const disco: DiscoDoArmazem = {
@@ -110,7 +111,7 @@ describe('migrações', () => {
     const gravado = JSON.parse(readFileSync(join(pasta, 'projetos.json'), 'utf8')) as Record<string, unknown>;
     for (const lido of [r.valor as unknown as Record<string, unknown>, gravado]) {
       expect(lido).toEqual({
-        versaoEsquema: 2,
+        versaoEsquema: 3,
         projetoAtivoId: 'b2',
         recursoDesconhecido: { manter: [1, 2] },
         projetos: [
@@ -137,7 +138,7 @@ describe('migrações', () => {
     expect(r.valor.projetos.map((p) => [p.id, p.cor])).toEqual([['a1', null], ['b2', 'c2']]);
   });
 
-  it('a versão 0 fictícia passa por 0 → 1 → 2 e a cópia é a da versão 0', async () => {
+  it('a versão 0 fictícia passa por 0 → 1 → 2 → 3 e a cópia é a da versão 0', async () => {
     // Versão 0 fictícia: a lista se chamava "itens" e o nome "nome".
     const v0 = JSON.stringify({ itens: [{ id: 'z9', nome: 'Antigo', cor: 'c4', pastas: [{ id: 'z9-f', caminho: 'C:\\velho' }], config: {} }] });
     writeFileSync(join(pasta, 'projetos.json'), v0);
@@ -147,7 +148,7 @@ describe('migrações', () => {
     };
     const r = await armazemDeProjetos({}, { 0: de0para1, ...MIGRACOES_PROJETOS }).ler();
     expect(r.valor).toEqual({
-      versaoEsquema: 2,
+      versaoEsquema: 3,
       projetoAtivoId: null,
       projetos: [{ id: 'z9', nomeExibicao: 'Antigo', cor: 'c4', aberto: true, interface: INTERFACE_PADRAO, pastas: [{ id: 'z9-f', caminho: 'C:\\velho', ultimaChave: null }], config: {} }],
     });
@@ -155,7 +156,7 @@ describe('migrações', () => {
     expect(existsSync(join(pasta, 'projetos.v1.json'))).toBe(false);
   });
 
-  it('versão 2 gravada é lida sem migrar e sem cópia de versão', async () => {
+  it('versão atual gravada é lida sem migrar e sem cópia de versão', async () => {
     writeFileSync(join(pasta, 'projetos.json'), original);
     await armazemDeProjetos().ler();
     rmSync(join(pasta, 'projetos.v1.json'));
@@ -163,6 +164,29 @@ describe('migrações', () => {
     expect(r.descartados).toEqual([]);
     expect(r.valor.projetos.map((p) => p.id)).toEqual(['a1', 'b2']);
     expect(existsSync(join(pasta, 'projetos.v1.json'))).toBe(false);
+  });
+
+  it('migra a versão 2 para a 3: a interface gravada fica e ganha larguraDaArvore nula, depois de guardar projetos.v2.json', async () => {
+    const interfaceV2 = { visao: 'dividir', arvore: { editor: false, terminal: true, dividir: false }, divisoria: 0.3 };
+    const v2 = JSON.stringify({
+      versaoEsquema: 2,
+      projetoAtivoId: 'a1',
+      projetos: [{ id: 'a1', nomeExibicao: 'Loja', cor: 'c5', aberto: false, interface: interfaceV2, pastas: [{ id: 'a1-f', caminho: 'C:\\codigo\\loja', ultimaChave: null }], config: {} }],
+    });
+    writeFileSync(join(pasta, 'projetos.json'), v2);
+    const r = await armazemDeProjetos().ler();
+    expect(r.descartados).toEqual([]);
+    expect(r.valor.versaoEsquema).toBe(3);
+    expect(r.valor.projetos[0]).toMatchObject({ id: 'a1', aberto: false, interface: { ...interfaceV2, larguraDaArvore: null } });
+    expect(readFileSync(join(pasta, 'projetos.v2.json'), 'utf8')).toBe(v2);
+  });
+
+  it('migração 2 → 3 tolera interface que não é objeto (o esquema a troca pela padrão)', () => {
+    const migrar = MIGRACOES_PROJETOS[2]!;
+    expect(migrar({ versaoEsquema: 2, projetos: [7, { id: 'a', interface: 'x' }, { id: 'b', interface: { visao: 'terminal' } }] })).toEqual({
+      versaoEsquema: 2,
+      projetos: [7, { id: 'a', interface: 'x' }, { id: 'b', interface: { larguraDaArvore: null, visao: 'terminal' } }],
+    });
   });
 
   it('migração tolera formato 1 estragado: projetos que não é lista, projeto que não é objeto', () => {

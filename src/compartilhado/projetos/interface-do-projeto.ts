@@ -1,4 +1,4 @@
-// Estado de interface de cada projeto, gravado em `projetos.json` (formato 2). Puro: sem Node, sem DOM e sem zod, porque a
+// Estado de interface de cada projeto, gravado em `projetos.json` (formato 3). Puro: sem Node, sem DOM e sem zod, porque a
 // interface importa daqui (D-139: o zod sonda `new Function` e a política de conteúdo proíbe eval). O esquema que lê o
 // arquivo, com cada campo inválido voltando ao seu padrão, fica em `principal/dados/esquemas.ts`. Padrões do mockup aprovado.
 
@@ -13,13 +13,22 @@ export interface InterfaceDoProjeto {
    * Os limites de 320 px de cada lado são aplicados na tela, não na gravação (M-5).
    */
   divisoria: number | null;
+  /**
+   * Largura da árvore em px, de 160 a 480 (R-02.13); `null` = ainda não ajustada (os 214 px do mockup). É a largura pedida:
+   * numa janela estreita a árvore encolhe ou se esconde na tela (R-06.5) e o valor gravado não muda.
+   */
+  larguraDaArvore: number | null;
 }
 
 export const DIVISORIA_MINIMA = 0.05;
 export const DIVISORIA_MAXIMA = 0.95;
+/** R-02.13: a faixa da largura da árvore, em px. O mínimo é o mesmo até onde ela encolhe sozinha (R-06.5). */
+export const LARGURA_MINIMA_DA_ARVORE = 160;
+export const LARGURA_MAXIMA_DA_ARVORE = 480;
 
 export const INTERFACE_PADRAO: InterfaceDoProjeto = Object.freeze({
   visao: 'editor',
   arvore: Object.freeze({ editor: true, terminal: false, dividir: false }),
   divisoria: null,
+  larguraDaArvore: null,
 }) as InterfaceDoProjeto;
