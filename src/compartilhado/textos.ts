@@ -194,3 +194,45 @@ export const GIT_MOTIVO_CORROMPIDO = 'o repositório não pôde ser lido';
 export const GIT_MOTIVO_INESPERADO = 'erro inesperado (detalhe no log)';
 /** O que o leitor de tela ouve do item e do anúncio de mudança (R-10.3): o texto falado, sem as setas. */
 export const rotuloDoGit = (texto: string): string => `Git: ${texto}`;
+
+// Editor e abas (F-03; fatia 06). Só os textos que a spec fixa entre aspas; os provisórios da tela (nomes de regiões, dicas,
+// rótulos que a spec não dá) entram com a interface. `<motivo>` só por `motivoDe`; `<arquivo>` é o nome do arquivo.
+/** R-03.5: aviso do arquivo acima de 50 MiB (não abre aba); a ação é `MOSTRAR_NO_EXPLORER`. */
+export const ARQUIVO_GRANDE_DEMAIS = 'Arquivo grande demais para abrir';
+/** R-03.5: o que a aba não exibível mostra no lugar do texto; a ação é `MOSTRAR_NO_EXPLORER`. */
+export const ARQUIVO_BINARIO = 'Arquivo binário: não é possível exibir';
+/** R-03.5: faixas da aba somente leitura, uma por motivo (`MotivoDeSomenteLeitura`). */
+export const CODIFICACAO_NAO_SUPORTADA = 'Codificação não suportada: aberto somente para leitura';
+export const ARQUIVO_GRANDE = 'Arquivo grande: aberto somente para leitura';
+export const LINHA_MUITO_LONGA = 'Arquivo com linha muito longa: aberto somente para leitura';
+export const faixaDeSomenteLeitura = (motivo: 'codificacao' | 'grande' | 'linha-longa'): string =>
+  motivo === 'codificacao' ? CODIFICACAO_NAO_SUPORTADA : motivo === 'grande' ? ARQUIVO_GRANDE : LINHA_MUITO_LONGA;
+/** F-03, "Erros", e R-02.10: falha ao abrir vira aviso, sem aba vazia. */
+export const falhaAoAbrirArquivo = (arquivo: string, motivo: string): string => `Não foi possível abrir ${arquivo}: ${motivo}`;
+/** R-03.10: faixa da aba em "falha ao salvar"; a ação é `TENTAR_DE_NOVO`. */
+export const falhaAoSalvarArquivo = (arquivo: string, motivo: string): string => `Não foi possível salvar ${arquivo}: ${motivo}`;
+/** R-03.7: rótulo acessível da aba suja e o contador da barra de status (oculto em zero). */
+export const abaNaoSalva = (arquivo: string): string => `${arquivo}, não salvo`;
+export const arquivosNaoSalvos = (n: number): string => (n === 1 ? '1 arquivo não salvo' : `${NUMERO_PT_BR.format(n)} arquivos não salvos`);
+/** R-14.6 e CA-03.4: ações da forma curta do diálogo de fechar aba suja (a terceira é `CANCELAR`). */
+export const SALVAR = 'Salvar';
+export const NAO_SALVAR = 'Não salvar';
+/** R-03.11: menu da aba (os de copiar caminho são `COPIAR_CAMINHO` e `COPIAR_CAMINHO_RELATIVO`; "Fechar" é `FECHAR`). */
+export const FECHAR_OUTRAS = 'Fechar outras';
+export const FECHAR_TODAS = 'Fechar todas';
+/** R-03.2: linguagem do arquivo sem realce. */
+export const TEXTO_SIMPLES = 'Texto simples';
+/** R-03.13: itens da direita da barra de status. */
+export const linhaEColuna = (linha: number, coluna: number): string => `Lin ${linha}, Col ${coluna}`;
+export const FIM_DE_LINHA_MISTO = 'misto';
+export const CODIFICACAO_UTF8 = 'UTF-8';
+export const CODIFICACAO_UTF8_COM_BOM = 'UTF-8 com BOM';
+export const SOMENTE_LEITURA = 'Somente leitura';
+
+// Localizar no arquivo (F-04; fatia 06). Botões de R-04.2 ("Fechar" é `FECHAR`), contador de R-04.3 e alternância de R-04.4.
+export const LOCALIZAR_ANTERIOR = 'Anterior';
+export const LOCALIZAR_PROXIMA = 'Próxima';
+export const NENHUM_RESULTADO = 'Nenhum resultado';
+/** R-04.3: "n de total"; acima de 999 ocorrências mostra "999+". Consulta vazia não tem contador (não chame). */
+export const contadorDeOcorrencias = (atual: number, total: number): string => (total > 999 ? '999+' : `${atual} de ${total}`);
+export const DIFERENCIAR_MAIUSCULAS = 'Diferenciar maiúsculas';

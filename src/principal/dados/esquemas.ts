@@ -1,5 +1,6 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
+import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO } from '../../compartilhado/editor/contrato';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
 import {
   DIVISORIA_MAXIMA,
@@ -94,11 +95,12 @@ export const ProjetosPadrao: Projetos = { versaoEsquema: 2, projetoAtivoId: null
 export const EsquemaConfiguracoes = z.looseObject({
   versaoEsquema: z.number().int(),
   salvamentoAutomatico: z.boolean().catch(false),
-  tamanhoFonte: z.number().int().min(8).max(40).catch(14),
+  // R-03.4: de 10 a 24, padrão 13 (editor e terminal).
+  tamanhoFonte: z.number().int().min(FONTE_MINIMA).max(FONTE_MAXIMA).catch(FONTE_PADRAO),
   icones: z.boolean().catch(true),
 });
 export type Configuracoes = z.infer<typeof EsquemaConfiguracoes>;
-export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 1, salvamentoAutomatico: false, tamanhoFonte: 14, icones: true };
+export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 1, salvamentoAutomatico: false, tamanhoFonte: FONTE_PADRAO, icones: true };
 
 const coordenada = z.number().int().min(-32000).max(32000).nullable();
 
