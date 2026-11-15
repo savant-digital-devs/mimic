@@ -1488,7 +1488,7 @@ Data: 2026-11-14
 Decidido por: sessão, no plano `planos/04-arvore-e-icones.md` (fatia 03), auditado por produto-arquiteto
 Decisão: Abrir aba (R-02.3) é da fatia 06. Enter e clique numa pasta abrem e fecham; num arquivo, selecionam a linha (efeito visível, D-104).
 Alternativas descartadas: aviso "em breve" → texto sem spec; não mostrar arquivos → contra R-02.1.
-Status: vigente
+Status: substituída pela D-180 (fatia 06: o arquivo abre a aba)
 
 ## D-152 — Copiar caminho e mostrar no Explorer pelo principal
 Data: 2026-11-14
@@ -1667,5 +1667,51 @@ Data: 2026-11-14
 Decidido por: sessão, no desenvolvimento do C7 parte A (fatia 06, R-03.4, D-068)
 Decisão: o tamanho da fonte do editor e do terminal fica em `configuracoes.json` (`tamanhoFonte`), agora de 10 a 24 com padrão 13, como a spec (o esquema da fundação tinha 8 a 40 e padrão 14). Dois canais: `configuracoes.ler` e `configuracoes.guardar`, este com campos opcionais e respondendo as configurações em vigor; a fatia 07 acrescenta neles as demais configurações de R-08.5 e, se precisar, o evento de mudança. A interface aplica o tamanho (token `--tamanho-codigo` e o terminal) e grava a cada mudança; a falha de gravação usa o aviso de dados do Mimic que já existe.
 Consequência: quem já tem `configuracoes.json` com o padrão antigo (14) continua em 14 até Ctrl+0; não há migração, porque só existe cópia de desenvolvimento.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-175 — Editor: um CodeMirror para a área e um `EditorState` por aba, guardado no armazém
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06, R-03.1, R-03.3, R-03.6, R-03.7)
+Decisão: a área do editor tem um só `EditorView`; cada aba de texto tem o próprio `EditorState` (texto, cursor, histórico de desfazer e a busca da aba), guardado em `src/interface/editor/estado-do-editor.ts` junto com as abas de cada projeto, a aba ativa, a base do disco e a rolagem. Trocar de aba ou de projeto troca o estado do mesmo editor (`setState`) e devolve a rolagem guardada, então desfazer sobrevive à troca (CA-03.17). A aba está suja quando o documento é diferente do último lido ou gravado (`Text.eq`), o que faz desfazer até o texto salvo limpar a marca. Uma gravação por vez por aba: Ctrl+S durante uma gravação espera e grava de novo o texto daquele momento, com a base que a anterior deixou; o marcador só some se o documento enviado ainda é o atual (CA-03.10). `CONFLITO_DISCO` liga `conflito` na aba (faixa simples "Este arquivo mudou no disco", sem ações); as ações de R-03.8 são da fatia 07 e entram nesse campo.
+Alternativas descartadas: um `EditorView` por aba → memória e DOM por aba, sem ganho; marcar suja a cada edição e limpar só ao salvar → desfazer até o salvo continuaria marcando.
+Custo de reverter: médio.
+Status: vigente
+
+## D-176 — Estilos do CodeMirror dentro da política de conteúdo, sem afrouxá-la
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06; D-051, D-122)
+Decisão: a política continua `style-src 'self' 'nonce-…'`. O CodeMirror monta as regras dele por folha de estilo construída (`adoptedStyleSheets`, CSSOM, que a política não barra); para o caminho de reserva, cada estado leva `EditorView.cspNonce` com o nonce da carga (`lerNonce`), além do nonce que `aplicarNonceNosEstilos` já dá a todo `<style>`. O tema e o realce só usam `var(--token)`; nenhuma extensão usada põe atributo `style` (as posições que a interface calcula vão pelo CSSOM, como no resto do projeto). O teste meta que procura `eval` e `new Function` no bundle passa com o CodeMirror.
+Pendência: não foi conferido com a janela aberta (D-158); a bateria do fim precisa conferir que o console não registra violação de `style-src` ao abrir um arquivo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-177 — Localizar: barra do Mimic, estado por aba e procura literal própria
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06, F-04)
+Decisão: a barra é um componente do Mimic (`BarraDeLocalizar.tsx`); o estado da busca (aberta, consulta, diferenciar maiúsculas, ocorrência atual, total e posição) é um campo do `EditorState` de cada aba (`localizar.ts`), então a barra é por aba (R-04.1). A procura é própria, linha a linha, e não o cursor de busca de `@codemirror/search`: ele normaliza o texto antes de comparar (decompõe letra acentuada) e a spec pede busca literal em que acento diferencia (R-04.5). A contagem para em 1000 ("999+"). Digitar no campo escolhe a ocorrência seguinte ao cursor e a traz à vista sem mover a seleção (CA-04.2); Enter, F3 e os botões movem a seleção para a ocorrência; Esc fecha e deixa o cursor nela. A ocorrência atual usa `--selecao-texto` com contorno `--texto`; as demais, contorno `--borda-controle`.
+Consequência: `@codemirror/search` ficou sem uso no bundle (segue instalado); o comando de ir para linha também é uma barra própria, no mesmo desenho.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-178 — Textos e escolhas pequenas do editor que a spec não fixa
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06); provisórios, a confirmar pelo Eduardo
+Decisão: (1) nomes para leitor de tela: "Abas do editor", "Ações da aba", "Ações do editor", "Editor de <arquivo>", "Localizar", "Ir para a linha"; (2) marcas da aba no nome falado: "falha ao salvar" e "mudou no disco"; selo do ícone do projeto: "arquivo com falha ao salvar ou alterado no disco"; anúncio de salvo: "<arquivo> salvo"; (3) diálogo de fechar aba suja: "Salvar as alterações em <arquivo> antes de fechar?", com o foco inicial em "Salvar"; (4) menu do editor: "Recortar", "Copiar", "Colar", "Selecionar tudo"; (5) barra de status: "Espaços: N" e "Tabulação"; linguagens "TypeScript", "TypeScript JSX", "JavaScript", "JavaScript JSX", "JSON", "HTML", "CSS", "Markdown", "SQL", "YAML", "Python", "Shell", "PowerShell"; arquivo só com `\r` mostra "CR"; aba de codificação não suportada não mostra item de codificação (a faixa já diz); (6) aba de nome repetido: a pasta do arquivo como sufixo em tom esmaecido, o caminho inteiro da pasta se os nomes das pastas também empatam, e "." para a pasta do projeto; (7) a dica da aba mostra o caminho relativo ao projeto (a interface não tem o absoluto, D-050) e o atalho Ctrl+W; (8) tabulação desenhada com 4 colunas em arquivo indentado por tabulação; `.scss` é realçado como CSS; (9) dicas dos botões de localizar: Enter, Shift+Enter, Esc e Alt+C; a alternância mostra "Aa"; (10) Ctrl+= vale também com Shift e no teclado numérico.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-179 — Atalhos do editor no registro da janela e teclas do CodeMirror que ficam de fora
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06, R-06.7, R-06.8, R-05.14, D-121)
+Decisão: Ctrl+S, Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+F, Ctrl+G, Ctrl+=, Ctrl+- e Ctrl+0 são registrados como globais (`AreaDoEditor`), com guarda: não agem com o foco no lado do terminal, e os que mexem na tela (fechar, trocar de aba, localizar, ir para linha) só com o editor visível. No xterm essas teclas já são consumidas pelo programa antes do registro (R-05.14). F3 e Shift+F3 valem na região do editor. Do teclado padrão do CodeMirror saem Ctrl+Shift+K (é o painel de contexto, R-06.8) e Ctrl+Alt+\ (AltGr chega como Ctrl+Alt); o resto fica (Ctrl+/, Ctrl+Z, Ctrl+Y, Alt+setas). Tab sem seleção insere a indentação do arquivo no cursor e com seleção recua as linhas (CA-03.16). A seleção de texto é a nativa do navegador (sem a camada de seleção do CodeMirror), para a linha do cursor opaca (`--linha-atual`) não a esconder. Recortar, copiar e colar do menu de contexto usam a área de transferência do principal, como o terminal (D-163).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-180 — Abrir pela árvore, revelar a aba ativa, aviso com ação e barra de status por níveis
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06, R-02.3, R-02.6, R-03.5, R-03.7, R-03.13)
+Decisão: (1) substitui a D-151: clique simples e Enter num arquivo abrem a aba (ou ativam a que existe), mudam a visão Terminal para Editor e levam o foco ao editor (`editor/abrir-arquivo.ts`, o caminho único para as próximas fatias); (2) ativar uma aba revela o arquivo na árvore (abre as pastas-mãe, seleciona e rola, sem mover o foco) só na troca de aba dentro do projeto: ao trocar de projeto a árvore volta como estava (R-02.5), e com a árvore escondida o pedido se perde; (3) a loja aceita uma ação num aviso criado na interface (`avisarErro(texto, acao)`), usada por "Arquivo grande demais para abrir" com "Mostrar no Explorer"; (4) a barra de status mede os itens e tira os da direita um a um, na ordem da spec (`data-nivel` de 0 a 5); só no nível 5 a branch encolhe, até 12 caracteres; o caminho da pasta saiu da barra; (5) o ícone do projeto mostra a exclamação quando uma aba dele está com falha ao salvar ou em conflito; (6) a região "abas do editor" entra no F6 antes de "editor" e só existe com aba aberta.
+Pendências desta fatia: a direita da barra de status na visão Terminal (terminal ativo e estado), o nome do arquivo ativo na barra de título e no título da janela (R-06.4, R-06.12) e as marcas do seletor de visão (R-06.14) não foram feitos aqui.
 Custo de reverter: baixo.
 Status: vigente

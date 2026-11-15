@@ -80,6 +80,10 @@ Usos diretos de `--pc`: sublinhado da aba ativa, barra lateral da seleção da �
 | `--sintaxe-numero` | `#e3b98a` | `--n` | número |
 | `--sintaxe-tipo` | `#7fd0c4` | `--t` | tipo |
 
+### Editor
+
+Na área do editor (fatia 06; o tema do CodeMirror em `src/interface/editor/extensoes.ts` e `editor.css`): fundo `--fundo`, texto `--texto` em `--fonte-codigo`, `--tamanho-codigo` e `--altura-linha-codigo`; números de linha `--fraco`; linha do cursor `--linha-atual`; cursor `--pc` (o único ponto tingido pelo projeto, D-063); seleção `--selecao-texto`. O realce usa só os cinco tokens `--sintaxe-*` (comentário em itálico); o que não é palavra-chave, texto, comentário, número ou tipo fica em `--texto`. Marcador de caractere invisível em `--fraco`, como na árvore. Localizar: a ocorrência atual tem fundo `--selecao-texto` e contorno `--texto`; as demais, contorno `--borda-controle` (3:1). A barra de localizar e a de ir para linha são `--dialogo` com borda `--borda-dialogo`, campo e botões da tabela de estados; a alternância ligada tem borda `--pc` e a marca "✓". Faixas da aba (somente leitura, falha ao salvar, arquivo que mudou no disco): `--faixa-aviso`, texto `--texto` e o triângulo `--aviso`; a tentativa de editar uma aba somente leitura destaca a faixa com contorno `--aviso`. Aba: ponto de não salvo `--texto` (o botão de fechar toma o lugar dele com o mouse na aba), exclamação `--aviso` na aba com falha ou em conflito, sufixo da pasta em `--esmaecido`. O tamanho da fonte (R-03.4) troca o valor de `--tamanho-codigo` no `<html>`, de 10 a 24 px.
+
 ### Terminal
 
 As 16 cores do terminal não estão no mockup; foram escolhidas a partir dos tons dele (vermelho, verde, amarelo, azul e ciano repetem `--erro`, `--ok`, `--aviso`, `--sintaxe-palavra` e `--sintaxe-tipo`). Todas têm 4,5:1 sobre `--fundo` (CA-06.4), inclusive o "preto", que por isso é um cinza médio. Fundo do terminal `--fundo`, texto `--texto`, cursor `--pc`, seleção `--selecao-texto`.
