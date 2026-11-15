@@ -473,3 +473,136 @@ export const TAREFA_FEITA = 'Tarefa feita';
 export const TAREFA_PENDENTE = 'Tarefa pendente';
 /** O que o leitor de tela diz ao lado do texto alternativo da imagem que não entrou; o visível é `IMAGEM_NAO_CARREGADA`. */
 export const imagemNaoCarregada = (alternativo: string): string => (alternativo === '' ? IMAGEM_NAO_CARREGADA : `${alternativo} (${IMAGEM_NAO_CARREGADA})`);
+
+// Painel de contexto: task do ClickUp e PR do GitHub (F-16; fatia 11).
+// Da spec — chip e abas (R-16.2, R-16.12):
+export const VINCULAR_TASK = 'Vincular task';
+export const ABA_TASK = 'Task';
+export const ABA_PR = 'PR';
+export const abaDaPr = (numero: number): string => `PR #${numero}`;
+export const ATALHO_DO_PAINEL = 'Ctrl+Shift+K';
+export const ABRIR_NO_CLICKUP = 'Abrir no ClickUp';
+export const ABRIR_NO_GITHUB = 'Abrir no GitHub';
+export const TROCAR_TASK = 'Trocar task';
+export const DESVINCULAR_DESTA_BRANCH = 'Desvincular desta branch';
+export const MOSTRAR_MAIS = 'Mostrar mais';
+export const atualizadoHa = (tempo: string): string => (tempo === TEMPO_AGORA ? 'atualizado agora' : `atualizado ${tempo}`);
+// Da spec — tempos relativos e prazo (R-16.12):
+export const TEMPO_AGORA = 'agora';
+export const TEMPO_ONTEM = 'ontem';
+export const tempoHaMinutos = (n: number): string => `há ${n} min`;
+export const tempoHaHoras = (n: number): string => `há ${n} h`;
+export const PRAZO_VENCIDO = 'vencida';
+// Da spec — estados de cada aba (R-16.7, R-16.9):
+export const nenhumaTaskNaBranch = (branch: string): string => `Nenhuma task ligada à branch ${branch}`;
+export const nenhumaPrNaBranch = (branch: string): string => `Nenhuma PR para a branch ${branch}`;
+export const REPOSITORIO_FORA_DO_GITHUB = 'Este repositório não está no GitHub';
+export const PROJETO_SEM_GIT = 'Este projeto não é um repositório git';
+export const INFORME_O_TOKEN = 'Informe seu token do ClickUp para ver a task';
+export const SEM_CONEXAO_COM_O_CLICKUP = 'Sem conexão com o ClickUp';
+export const TOKEN_RECUSADO = 'O token do ClickUp foi recusado';
+export const taskNaoEncontrada = (id: string): string => `Task ${id} não encontrada ou sem acesso`;
+export const limiteDePedidos = (segundos: number): string => `Limite de pedidos atingido. Nova tentativa em ${segundos} s`;
+export const CLICKUP_DEMOROU = 'O ClickUp demorou demais para responder';
+export const RESPOSTA_INESPERADA_DO_CLICKUP = 'Resposta inesperada do ClickUp';
+export const falhaAoAtualizarPainel = (motivo: string, tempo: string): string => `Não foi possível atualizar: ${motivo}. Mostrando dados de ${tempo}`;
+export const HOST_NAO_PERMITIDO = 'Repositório em host não permitido';
+export const INSTALE_O_GH = 'Instale o GitHub CLI para ver a PR';
+/** O comando vai à parte, em fonte de código: "Autentique o GitHub CLI (`gh auth login`) para ver a PR". */
+export const AUTENTIQUE_O_GH_ANTES = 'Autentique o GitHub CLI (';
+export const COMANDO_DE_LOGIN_DO_GH = 'gh auth login';
+export const AUTENTIQUE_O_GH_DEPOIS = ') para ver a PR';
+// Da spec — imagem e resumo da PR (R-16.12):
+export const imagemNoClickUp = (nome: string): string => `Imagem: ${nome} — abrir no ClickUp`;
+export const resumoDeAlteracoes = (arquivos: number, adicoes: number, remocoes: number): string =>
+  `${NUMERO_PT_BR.format(arquivos)} ${arquivos === 1 ? 'arquivo' : 'arquivos'} · +${NUMERO_PT_BR.format(adicoes)} −${NUMERO_PT_BR.format(remocoes)}`;
+export const resolvidos = (n: number): string => (n === 1 ? '1 resolvido' : `${NUMERO_PT_BR.format(n)} resolvidos`);
+// Da spec — token (R-16.6) e do mockup (tela "Painel sem conexão e pedido do token"):
+export const TOKEN_DO_CLICKUP = 'Token do ClickUp';
+export const TOKEN_PESSOAL_DO_CLICKUP = 'Token pessoal do ClickUp';
+export const TOKEN_APOIO = 'No ClickUp: Configurações, Apps, API Token. Começa com pk_. Fica guardado cifrado neste computador.';
+export const SECAO_CLICKUP = 'ClickUp';
+export const INFORMAR_TOKEN = 'Informar token';
+export const conectadoComo = (nome: string): string => `Conectado como ${nome}`;
+export const TROCAR_TOKEN = 'Trocar token';
+export const REMOVER_TOKEN = 'Remover token';
+export const CONFIRMAR_REMOVER_TOKEN = 'Remover o token do ClickUp? A aba Task de todos os projetos deixa de carregar até você informar outro. Os vínculos por branch são mantidos';
+// Da spec — "Task na branch" nas configurações do projeto (R-07.3):
+export const TASK_NA_BRANCH = 'Task na branch';
+export const MODELO_TIPO_IDENTIFICADOR = 'tipo/identificador';
+export const MODELO_NENHUM = 'nenhum';
+export const naBranchAtual = (identificador: string): string => `Na branch atual: ${identificador}`;
+export const NENHUMA_TASK_NA_BRANCH_ATUAL = 'Nenhuma task encontrada na branch atual';
+// Provisórios, decididos na sessão (D-213), a confirmar pelo Eduardo.
+export const REGIAO_PAINEL_DE_CONTEXTO = 'Painel de contexto';
+export const FECHAR_PAINEL = 'Fechar painel';
+export const DIVISORIA_DO_PAINEL = 'Divisória entre a área principal e o painel de contexto';
+export const TASK_E_PR = 'Task e PR';
+export const chipFalado = (texto: string, problema: string | null): string => (problema === null ? `Contexto: ${texto}` : `Contexto: ${texto}, ${problema}`);
+export const CARREGANDO = 'carregando';
+export const VINCULAR = 'Vincular';
+export const CAMPO_DE_VINCULAR = 'Endereço ou identificador da task';
+export const VINCULO_INVALIDO = 'Cole o endereço da task no ClickUp (app.clickup.com) ou o identificador dela';
+export const falhaAoVincular = (motivo: string): string => `Não foi possível vincular a task: ${motivo}`;
+export const TOKEN_FORMATO_INVALIDO = 'O token não tem o formato esperado (começa com pk_)';
+export const TOKEN_SEM_PROTECAO = 'A proteção de dados do Windows não está disponível; o token não foi guardado';
+export const TOKEN_NAO_GUARDADO = 'Não foi possível guardar o token';
+export const TOKEN_RECUSADO_AGORA = 'O ClickUp recusou este token';
+export const limiteDePedidosDoToken = (segundos: number): string => `Limite de pedidos atingido. Tente de novo em ${segundos} s`;
+export const CONECTADO_SEM_NOME = 'Conectado';
+export const CLICKUP_SEM_TOKEN = 'Nenhum token informado';
+export const SEM_CONEXAO_COM_O_GITHUB = 'Sem conexão com o GitHub';
+export const GH_DEMOROU = 'O GitHub CLI demorou demais para responder';
+export const RESPOSTA_INESPERADA_DO_GH = 'Resposta inesperada do GitHub CLI';
+export const PR_AINDA_NAO_PROCURADA = 'A PR desta branch ainda não foi procurada';
+export const PR_SEM_BRANCH = 'Nenhuma branch selecionada: não há PR a procurar';
+export const ARQUIVO_NAO_EXISTE_AQUI = 'não existe na pasta do projeto';
+export const ARQUIVO_FORA_DO_PROJETO = 'fica fora da pasta do projeto';
+export const origemDoConteudo = (autor: string, origem: string): string => `${autor} · ${origem}`;
+export const ORIGEM_CLICKUP = 'ClickUp';
+export const ORIGEM_GITHUB = 'GitHub';
+export const SEM_DESCRICAO = 'Sem descrição';
+export const MAIS_COMENTARIOS_NO_CLICKUP = 'Há comentários mais antigos. Abra a task no ClickUp para ver todos';
+export const ARQUIVOS_ALEM_DO_LIMITE = 'A lista de arquivos está incompleta. Abra a PR no GitHub para ver todos';
+export const SECAO_DESCRICAO = 'Descrição';
+export const SECAO_LISTAS = 'Listas de verificação';
+export const SECAO_SUBTAREFAS = 'Subtarefas';
+export const SECAO_CAMPOS = 'Campos personalizados';
+export const SECAO_ANEXOS = 'Anexos';
+export const SECAO_COMENTARIOS = 'Comentários';
+export const SECAO_VERIFICACOES = 'Verificações';
+export const SECAO_ARQUIVOS = 'Arquivos';
+export const SECAO_CONVERSA = 'Conversa';
+export const SECAO_COMENTARIOS_DE_REVISAO = 'Comentários de revisão';
+export const secaoComContagem = (nome: string, n: number): string => `${nome} · ${NUMERO_PT_BR.format(n)}`;
+export const ROTULO_RESPONSAVEIS = 'Responsáveis';
+export const ROTULO_PRIORIDADE = 'Prioridade';
+export const ROTULO_CRIADA = 'Criada';
+export const ROTULO_ATUALIZADA = 'Atualizada';
+export const ROTULO_INICIO = 'Início';
+export const ROTULO_PRAZO = 'Prazo';
+export const ROTULO_FECHADA = 'Fechada';
+export const ROTULO_BRANCH = 'Branch';
+export const ROTULO_WORKSPACE = 'Workspace';
+export const ROTULO_LISTA = 'Lista';
+export const ROTULO_SPRINT = 'Sprint';
+export const ROTULO_AUTOR = 'Autor';
+export const ROTULO_REVISAO = 'Revisão';
+export const ROTULO_REVISORES = 'Revisores';
+export const ROTULO_ALTERACOES = 'Alterações';
+export const NINGUEM = 'ninguém';
+export const NOMES_DAS_PRIORIDADES = { urgente: 'Urgente', alta: 'Alta', normal: 'Normal', baixa: 'Baixa' } as const;
+export const NOMES_DAS_MARCAS = { aberto: 'aberto', andamento: 'em andamento', concluido: 'concluído', fechado: 'fechado' } as const;
+export const NOMES_DOS_ESTADOS_DA_PR = { aberta: 'aberta', rascunho: 'rascunho', mesclada: 'mesclada', fechada: 'fechada' } as const;
+export const NOMES_DAS_REVISOES = { aprovou: 'aprovou', 'pediu-mudancas': 'pediu mudanças', comentou: 'comentou', pendente: 'pendente', dispensada: 'dispensada' } as const;
+export const NOMES_DAS_DECISOES = { aprovada: 'aprovada', 'mudancas-pedidas': 'mudanças pedidas', 'revisao-pendente': 'revisão pendente' } as const;
+export const NOMES_DAS_VERIFICACOES = { passou: 'passou', falhou: 'falhou', andamento: 'em andamento', pendente: 'pendente', pulada: 'pulada', neutra: 'neutra' } as const;
+export const tamanhoDoAnexo = (bytes: number): string => {
+  if (bytes < 1_024) return `${NUMERO_PT_BR.format(bytes)} B`;
+  const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  if (bytes < 1_048_576) return `${decimal.format(bytes / 1_024)} KB`;
+  return `${decimal.format(bytes / 1_048_576)} MB`;
+};
+export const arquivoELinha = (arquivo: string, linha: number | null): string => (linha === null ? arquivo : `${arquivo}:${linha}`);
+export const ITEM_FEITO = 'feito';
+export const ITEM_PENDENTE = 'pendente';
