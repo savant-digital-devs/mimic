@@ -335,9 +335,6 @@ export const ABRIR_PASTA_DE_LOGS = 'Abrir pasta de logs';
 export const RECRIAR = 'Recriar';
 /** Texto alternativo da marca da aba cujo arquivo foi apagado no disco (R-03.7, R-03.9). */
 export const ABA_APAGADA = 'apagado no disco';
-/** Fechar projeto com aba que não pôde ser gravada: o projeto não fecha e nada é descartado (a pergunta completa é da fatia 08). */
-export const projetoComArquivosNaoSalvos = (projeto: string, n: number): string =>
-  `${projeto} tem ${arquivosNaoSalvos(n)}. Salve ou feche ${n === 1 ? 'a aba' : 'as abas'} antes de fechar o projeto`;
 /** R-09.3: o aviso que segue cada ação em massa (a ação dele é `DESFAZER`). */
 export const TODOS_OS_TIPOS_EM_SYMBOLS = 'Todos os tipos passaram a usar os ícones Symbols';
 export const TODOS_OS_TIPOS_EM_MATERIAL = 'Todos os tipos passaram a usar os ícones Material';
@@ -381,3 +378,46 @@ export const NOMES_DOS_TIPOS_DE_ICONE = {
   pasta: 'Pasta fechada',
   'pasta-aberta': 'Pasta aberta',
 } as const;
+
+// Fechamento (F-14; fatia 08). Da spec (R-14.2) e do mockup aprovado: o título "Fechar o Mimic?", as ações e o formato das
+// linhas ("<arquivo> — <motivo>" e "Terminal “<nome>” — programa em execução").
+export const FECHAR_O_MIMIC = 'Fechar o Mimic?';
+export const SALVAR_TUDO_E_FECHAR = 'Salvar tudo e fechar';
+export const FECHAR_SEM_SALVAR = 'Fechar sem salvar';
+export const ENCERRAR_E_FECHAR = 'Encerrar e fechar';
+export const arquivoPendente = (arquivo: string, motivo: string): string => `${arquivo} — ${motivo}`;
+export const terminalPendente = (nome: string): string => `Terminal “${nome}” — programa em execução`;
+/** O motivo de a aba estar na lista (R-14.2, R-14.6). "mudou no disco, não salvo" é o do mockup; os outros seguem o modelo dele. */
+export const PENDENCIA_NAO_SALVO = 'não salvo';
+export const PENDENCIA_MUDOU_NO_DISCO = 'mudou no disco, não salvo';
+export const PENDENCIA_APAGADO_NO_DISCO = 'apagado no disco, não salvo';
+
+// Recuperação de texto não salvo (F-13; fatia 08). Da spec (R-13.2): o título, "Recuperar", "Descartar" e a confirmação.
+export const haTextoNaoSalvo = (n: number): string => (n === 1 ? 'Há texto não salvo de 1 arquivo' : `Há texto não salvo de ${NUMERO_PT_BR.format(n)} arquivos`);
+export const RECUPERAR = 'Recuperar';
+export const DESCARTAR = 'Descartar';
+export const descartarTextoNaoSalvo = (arquivo: string): string => `Descartar o texto não salvo de ${arquivo}?`;
+
+// Erro inesperado da interface (R-06.11): o título e a primeira ação são da spec; a segunda é `ABRIR_PASTA_DE_LOGS`.
+export const ALGO_DEU_ERRADO = 'Algo deu errado';
+export const RECARREGAR_A_INTERFACE = 'Recarregar a interface';
+
+// Fatia 08: textos que a spec não fixa. Provisórios, decididos na sessão (D-193), a confirmar pelo Eduardo.
+/** Título do diálogo de fechamento de um projeto e de "Remover da lista" (a spec só fixa as ações). */
+export const fecharOProjeto = (projeto: string): string => `Fechar ${projeto}?`;
+export const removerOProjetoDaLista = (projeto: string): string => `Remover ${projeto} da lista?`;
+/** Motivos da pendência que o mockup não mostra. */
+export const PENDENCIA_DESFEZ_EXTERNA = 'alteração externa desfeita, não salvo';
+export const PENDENCIA_RECUPERADO = 'texto recuperado, não salvo';
+export const PENDENCIA_GRAVANDO = 'gravação em andamento';
+export const pendenciaComFalha = (motivo: string): string => `não foi possível salvar: ${motivo}`;
+/** R-14.3: o que o diálogo diz quando "Salvar tudo e fechar" não conseguiu gravar tudo (a lista abaixo mostra qual e por quê). */
+export const NEM_TUDO_FOI_SALVO = 'Nem tudo foi salvo, e nada foi fechado';
+/** Enquanto "Salvar tudo e fechar" grava. */
+export const SALVANDO = 'Salvando…';
+/** Faixa da aba recuperada (R-13.2: nada vai ao arquivo sem Ctrl+S), e a marca dela na lista de pendências. */
+export const TEXTO_RECUPERADO = 'Texto recuperado de antes de o Mimic fechar. Ctrl+S grava no arquivo';
+export const falhaAoRecuperar = (arquivo: string, motivo: string): string => `Não foi possível recuperar ${arquivo}: ${motivo}`;
+export const falhaAoGuardarCopia = (motivo: string): string => `Não foi possível guardar a cópia de recuperação: ${motivo}`;
+/** Apoio da tela "Algo deu errado" (R-06.11 dá só o título e as ações). */
+export const ALGO_DEU_ERRADO_APOIO = 'A interface encontrou um erro inesperado. Os terminais continuam abertos, e o texto não salvo é oferecido de volta depois de recarregar.';

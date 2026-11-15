@@ -29,3 +29,9 @@
   justify-content: center;
   gap: var(--espaco-4);
 }
+
+/* A tela "Algo deu errado" (R-06.11) ocupa a janela inteira: a casca não está mais lá. */
+.tela-inicial--inteira {
+  box-sizing: border-box;
+  height: 100vh;
+}

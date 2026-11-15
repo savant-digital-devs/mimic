@@ -11,9 +11,12 @@ import { regiaoDoElemento } from '../estado/regiao';
 import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { abrirProjetoEFocar } from '../foco/abrir-projeto';
+import { DialogoDeFechamento } from '../fechamento/DialogoDeFechamento';
+import { ligarFechamento } from '../fechamento/fonte-do-fechamento';
 import { acompanharModalidade } from '../foco/modalidade';
 import { estadoDoGit } from '../git/fonte-do-git';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
+import { DialogoDeRecuperacao } from '../recuperacao/DialogoDeRecuperacao';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { AreaPrincipal, useTrocarVisao } from '../visoes/AreaPrincipal';
 import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
@@ -74,6 +77,11 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     configuracoesDoMimic().iniciar();
     return registrarAtalho({ codigo: 'Comma', ctrl: true, contexto: 'global', acao: () => abrirConfiguracoes(loja) });
   }, [loja]);
+
+  // F-13 e F-14: as cópias de recuperação das abas sujas (a cada 5 segundos) e os dois avisos do principal, o de que a
+  // pessoa pediu para fechar a janela e o de que a sessão do Windows está terminando. Aqui, e não na área do editor, para
+  // valer também sem projeto na tela.
+  useEffect(() => ligarFechamento(loja), [loja]);
 
   // R-08.1: trocar de projeto grava na hora todas as abas sujas do projeto que sai.
   const ativoId = ativo?.id ?? null;
@@ -156,6 +164,9 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       {ativo && <BarraDeStatus ativo={ativo} />}
       {caixaDeTeste}
       <Avisos />
+      {/* O diálogo único de fechamento (R-14.2) e a oferta de recuperação (R-13.2); os dois são modais. */}
+      <DialogoDeFechamento />
+      <DialogoDeRecuperacao />
     </div>
   );
 }

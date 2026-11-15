@@ -1,0 +1,56 @@
+/*
+ * Diálogos de fechamento (F-14) e de recuperação (F-13): o .dlg do mockup (docs/produto/mockups/telas-v1.html, "Fechar o
+ * Mimic?") com o nome do projeto em destaque e a lista de pendências em tom esmaecido. Só tokens de docs/produto/tokens.md;
+ * o recuo da lista (18 px) segue o mockup em px (D-122).
+ */
+.fechamento__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+.fechamento__nome {
+  margin: 0;
+  font-size: var(--tamanho-interface);
+  font-weight: var(--peso-forte);
+  color: var(--texto);
+}
+.fechamento__itens {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}
+/* O estado ("Salvando…", "Nem tudo foi salvo…") fica sempre no DOM para o leitor de tela; vazio, não ocupa espaço. */
+.fechamento__estado {
+  margin: 0;
+  color: var(--aviso);
+}
+.fechamento__estado:empty {
+  display: none;
+}
+.fechamento__arquivo {
+  margin: 0;
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}
+
+/* Recuperação (R-13.2): uma linha por arquivo, com o nome à esquerda e as duas ações à direita. */
+.recuperacao__itens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+.recuperacao__item {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.recuperacao__arquivo {
+  flex: 1;
+  min-width: 0;
+  color: var(--esmaecido);
+  overflow-wrap: anywhere;
+}

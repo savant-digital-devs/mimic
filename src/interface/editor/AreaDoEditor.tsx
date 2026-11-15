@@ -6,6 +6,7 @@ import {
   ARQUIVO_BINARIO,
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_MUDOU_NO_DISCO,
+  arquivoPendente,
   arquivoSalvo,
   CANCELAR,
   COLAR,
@@ -41,8 +42,11 @@ import {
   SOBRESCREVER,
   SOBRESCREVER_COM_A_SUA_VERSAO,
   TENTAR_DE_NOVO,
+  TEXTO_RECUPERADO,
   VISAO_EDITOR,
 } from '../../compartilhado/textos';
+import { motivoDaAba } from '../fechamento/coordenador';
+import { textoDoMotivo } from '../fechamento/DialogoDeFechamento';
 import { motivoDe, type Resultado } from '../../compartilhado/erros';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { Dialogo } from '../comum/Dialogo';
@@ -73,7 +77,7 @@ interface Propriedades {
 /** O `data-foco` do texto do editor (posto pelo estado do CodeMirror, `extensoes.ts`). */
 const FOCO_DO_CODIGO = 'codigo';
 
-type Fechamento = { abaId: string; nome: string; restantes: string[]; origem: HTMLElement | null; volta: VoltaDoFoco };
+type Fechamento = { abaId: string; nome: string; motivo: string; restantes: string[]; origem: HTMLElement | null; volta: VoltaDoFoco };
 /** Para onde o foco vai depois de fechar: fica onde está, volta à barra de abas ou ao editor (sem aba, à árvore: R-06.9). */
 type VoltaDoFoco = 'nenhuma' | 'abas' | 'editor';
 /** A pergunta de Ctrl+S na aba em conflito (R-03.8) ou de arquivo apagado (R-03.9). */
@@ -199,7 +203,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
         }
         if (aba.suja) {
           armazem.ativar(aba.projetoId, id);
-          setFechamento({ abaId: id, nome: aba.nome, restantes: fila, origem, volta });
+          setFechamento({ abaId: id, nome: aba.nome, motivo: textoDoMotivo(motivoDaAba(aba)), restantes: fila, origem, volta });
           return;
         }
         armazem.fechar(id);
@@ -276,16 +280,12 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
     if (aba) gravar(aba, confirmacao.tipo);
   };
 
-  // R-08.1: a janela perdeu o foco: todas as abas sujas são gravadas na hora. Ao fechar a janela vai o mesmo pedido, sem
-  // garantia de terminar (a espera pelo fim da gravação ao fechar o Mimic é da fatia 08, F-14).
+  // R-08.1: a janela perdeu o foco: todas as abas sujas são gravadas na hora. Fechar a janela não passa por aqui: o
+  // principal segura o fechamento, e o coordenador (fechamento/coordenador.ts) grava e espera antes de confirmar (F-14).
   useEffect(() => {
     const gravarTudo = () => void automatico.gravarTodas();
     window.addEventListener('blur', gravarTudo);
-    window.addEventListener('beforeunload', gravarTudo);
-    return () => {
-      window.removeEventListener('blur', gravarTudo);
-      window.removeEventListener('beforeunload', gravarTudo);
-    };
+    return () => window.removeEventListener('blur', gravarTudo);
   }, [automatico]);
 
   // R-08.1: o editor perdeu o foco para outra região (a árvore, o terminal, a barra de projetos): grava a aba na hora. O foco
@@ -475,6 +475,8 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
     else if (ativa.conflito)
       faixa = { tipo: 'conflito', texto: ARQUIVO_MUDOU_NO_DISCO, acoes: [recarregar, { id: 'manter', rotulo: MANTER_MINHA_VERSAO, fazer: () => armazem.manterMinhaVersao(ativa.id) }] };
     else if (ativa.desfezExterna) faixa = { tipo: 'desfez', texto: DESFEZ_ALTERACAO_EXTERNA, acoes: [] };
+    // R-13.2: o texto veio de uma cópia de recuperação e ainda não foi ao arquivo (o salvamento automático não o grava).
+    else if (ativa.recuperada && ativa.falha === null) faixa = { tipo: 'recuperada', texto: TEXTO_RECUPERADO, acoes: [] };
     else if (ativa.falha !== null)
       faixa = { tipo: 'falha', texto: falhaAoSalvarArquivo(ativa.nome, motivoDe(ativa.falha)), acoes: [{ id: 'tentar-de-novo', rotulo: TENTAR_DE_NOVO, fazer: () => salvar(ativa) }] };
     else if (ativa.somenteLeitura !== null) faixa = { tipo: 'somente-leitura', texto: faixaDeSomenteLeitura(ativa.somenteLeitura), acoes: [] };
@@ -598,6 +600,10 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       )}
       {fechamento && (
         <Dialogo titulo={salvarAntesDeFechar(fechamento.nome)} focoInicial={botaoSalvar} devolverFocoA={() => fechamento.origem} aoFechar={() => void responderFechamento('cancelar')}>
+          {/* R-14.6: a forma curta mostra o nome do arquivo (no título) e o motivo de a aba não ter sido gravada. */}
+          <p className="dialogo__motivo" data-parte="motivo-do-fechamento">
+            {arquivoPendente(fechamento.nome, fechamento.motivo)}
+          </p>
           <div className="dialogo__acoes">
             <button type="button" className="botao" data-acao="cancelar" onClick={() => void responderFechamento('cancelar')}>
               {CANCELAR}
