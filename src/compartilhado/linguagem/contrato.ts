@@ -1,0 +1,123 @@
+// Contrato puro da inteligência de linguagem (F-15; fatia 13): só tipos, constantes e funções de texto, sem Node, sem DOM e
+// sem zod, porque a interface importa daqui (D-139). Os esquemas dos canais ficam em `compartilhado/canais-linguagem.ts`, que
+// confere estes tipos (`satisfies`). O desenho inteiro está em `docs/produto/planos/12-inteligencia-contrato.md`.
+//
+// A interface nunca manda nem recebe caminho absoluto (R-15.15, D-050): todo documento é nomeado por um endereço
+// `mimic-doc://<projeto>/<pasta>/<relativo>`, e só o principal o traduz para o `file://` que os servidores entendem.
+
+/** Os estados de um servidor de linguagem (R-15.5, R-15.6). `parado` é o servidor que ainda não foi preciso ou encerrou por ociosidade. */
+export const ESTADOS_DO_SERVIDOR = ['parado', 'iniciando', 'pronto', 'reiniciando', 'erro', 'parado-por-memoria', 'indisponivel'] as const;
+export type EstadoDoServidor = (typeof ESTADOS_DO_SERVIDOR)[number];
+
+/**
+ * Por que um servidor está `indisponivel` (lista fechada, R-15.6): os arquivos dele ou o `node.exe` embutido não estão no
+ * lugar (`ausente`) ou não têm o hash do inventário (`integridade`). As próximas fatias acrescentam os seus (PowerShell 7
+ * não encontrado, modo restrito).
+ */
+export const MOTIVOS_DE_INDISPONIVEL = ['ausente', 'integridade'] as const;
+export type MotivoDeIndisponivel = (typeof MOTIVOS_DE_INDISPONIVEL)[number];
+
+/** Um servidor de linguagem como a interface o vê: nunca caminho, PID nem linha de comando. */
+export interface ServidorDeLinguagem {
+  /** Identificador fixo do servidor no inventário do Mimic (`web`, por exemplo). */
+  id: string;
+  /** Nome mostrado na lista de servidores do arquivo. */
+  nome: string;
+  /** Os ids de linguagem do protocolo que o servidor atende (`css`, `html`, `json`…). */
+  linguagens: string[];
+  estado: EstadoDoServidor;
+  motivo: MotivoDeIndisponivel | null;
+  /** O servidor foi reiniciado uma vez por passar do teto de memória (R-15.5): a interface mostra o aviso. */
+  reiniciadoPorMemoria: boolean;
+}
+
+/** O estado da inteligência de um projeto: os servidores que o atendem e se a pasta está em modo restrito (R-15.8). */
+export interface EstadoDaLinguagem {
+  projetoId: string;
+  servidores: ServidorDeLinguagem[];
+  /** Nesta fatia todo projeto é restrito: a confiança na pasta chega na fatia 16. */
+  restrito: boolean;
+}
+
+/** Uma mensagem do protocolo (JSON-RPC, sem cabeçalho) do principal para o cliente do projeto. */
+export interface MensagemDeLinguagem {
+  projetoId: string;
+  mensagem: string;
+}
+
+/**
+ * Maior documento com inteligência, em unidades UTF-16: o tamanho até onde o arquivo abre editável (R-03.5, R-15.11). Texto
+ * maior não é enviado aos servidores.
+ */
+export const LIMITE_DO_DOCUMENTO = 5 * 1_048_576;
+/** Maior mensagem do protocolo que atravessa o canal, em caracteres: o documento inteiro com o escape do JSON, e folga. */
+export const LIMITE_DA_MENSAGEM = LIMITE_DO_DOCUMENTO * 2 + 65_536;
+
+/** Tempos de R-15.7, num lugar só para o principal e para o cliente da interface. */
+export const PRAZO_DE_INICIO_MS = 10_000;
+export const PRAZO_DO_PEDIDO_MS = 5_000;
+export const PRAZO_DO_PEDIDO_LONGO_MS = 30_000;
+export const PRAZO_DE_ENCERRAMENTO_MS = 3_000;
+
+const ESQUEMA = 'mimic-doc://';
+/** O que o principal põe no lugar de um endereço que cai fora do projeto (R-15.14): a interface nunca vê o caminho. */
+export const ENDERECO_FORA_DO_PROJETO = 'mimic-fora:';
+
+/** O endereço de um documento do projeto no canal de linguagem. O relativo usa `\`, como o de `editor.abrir`. */
+export function enderecoDoDocumento(projetoId: string, pastaId: string, relativo: string): string {
+  const partes = relativo.split(/[\\/]/).filter((parte) => parte !== '');
+  return `${ESQUEMA}${encodeURIComponent(projetoId)}/${encodeURIComponent(pastaId)}/${partes.map(encodeURIComponent).join('/')}`;
+}
+
+/** O inverso de `enderecoDoDocumento`; `null` se o texto não é um endereço de documento bem formado. */
+export function lerEnderecoDoDocumento(endereco: unknown): { projetoId: string; pastaId: string; relativo: string } | null {
+  if (typeof endereco !== 'string' || !endereco.startsWith(ESQUEMA) || endereco.length > 8_192) return null;
+  const partes = endereco.slice(ESQUEMA.length).split('/');
+  if (partes.length < 3) return null;
+  try {
+    const [projetoId, pastaId, ...resto] = partes.map((parte) => decodeURIComponent(parte)) as [string, string, ...string[]];
+    // Um trecho com barra depois de decodificado sairia da pasta por dentro do nome: recusado aqui, antes do confinamento.
+    if (projetoId === '' || pastaId === '' || resto.some((parte) => parte === '' || /[\\/]/.test(parte))) return null;
+    return { projetoId, pastaId, relativo: resto.join('\\') };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O id de linguagem do protocolo para o arquivo, pela extensão; `null` quando não há inteligência para ele nesta entrega
+ * (R-15.3). É o que decide quais servidores atendem a aba. Fatias seguintes acrescentam TypeScript, YAML, Python e PowerShell.
+ */
+const POR_EXTENSAO: Readonly<Record<string, string>> = {
+  css: 'css',
+  scss: 'scss',
+  less: 'less',
+  html: 'html',
+  htm: 'html',
+  json: 'json',
+  jsonc: 'jsonc',
+};
+
+export function linguagemDoProtocolo(nomeDoArquivo: string): string | null {
+  const ponto = nomeDoArquivo.lastIndexOf('.');
+  if (ponto < 0) return null;
+  return POR_EXTENSAO[nomeDoArquivo.slice(ponto + 1).toLowerCase()] ?? null;
+}
+
+/** Do pior para o melhor: a barra de status mostra o pior estado entre os servidores do arquivo (R-15.6). */
+const GRAVIDADE: Readonly<Record<EstadoDoServidor, number>> = {
+  erro: 6,
+  'parado-por-memoria': 5,
+  indisponivel: 4,
+  reiniciando: 3,
+  iniciando: 2,
+  parado: 1,
+  pronto: 0,
+};
+
+/** O pior estado da lista; `null` com a lista vazia (arquivo sem servidor). */
+export function piorEstado(estados: readonly EstadoDoServidor[]): EstadoDoServidor | null {
+  let pior: EstadoDoServidor | null = null;
+  for (const estado of estados) if (pior === null || GRAVIDADE[estado] > GRAVIDADE[pior]) pior = estado;
+  return pior;
+}
