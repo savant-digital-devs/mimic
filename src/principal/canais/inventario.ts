@@ -12,6 +12,7 @@ import type { DependenciasDosCanaisDaArvore } from './arvore';
 import type { DependenciasDosCanaisDoEditor } from './editor';
 import type { DependenciasDosCanaisDoFechamento } from './fechamento';
 import type { DependenciasDosCanaisDoGit } from './git';
+import type { DependenciasDosCanaisDoIndice } from './indice';
 import type { DependenciasDosCanaisDeProjetos } from './projetos';
 import type { DependenciasDosCanaisDoSistema } from './sistema';
 import type { DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
@@ -153,6 +154,9 @@ const EDITOR_DE_MENTIRA = {
 /** Fechamento de mentira: a instalação só assina a visão dos projetos. */
 const FECHAMENTO_DE_MENTIRA = { servico: { aoMudar: () => () => undefined }, copias: {}, fechamento: () => null, registrarErroDaInterface: () => undefined } as unknown as DependenciasDosCanaisDoFechamento;
 
+/** Índice de mentira: a instalação só assina o evento de mudança da lista de arquivos. */
+const INDICE_DE_MENTIRA = { indice: { aoMudar: () => () => undefined } } as unknown as DependenciasDosCanaisDoIndice;
+
 /** Registra tudo num registro que só anota, e junta as mensagens das duas portas de terminal. */
 export function montarInventario(): Inventario {
   const registro = criarRegistro({
@@ -161,7 +165,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, fechamento: FECHAMENTO_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, fechamento: FECHAMENTO_DE_MENTIRA, indice: INDICE_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

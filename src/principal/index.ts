@@ -10,6 +10,7 @@ import { criarServicoDoEditor } from './editor/servico-do-editor';
 import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
 import { criarLeitorDeGit } from './git/leitor';
+import { criarIndiceDeArquivos } from './indice/indice-de-arquivos';
 import type { AvisoDoArmazem } from './dados/armazem';
 import { AvisosDosDados } from './dados/avisos-dos-dados';
 import { ehAdministrador } from './projetos/administrador';
@@ -152,8 +153,12 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // interface quando um arquivo aberto muda por fora, some ou volta. Começa e encerra com a observação.
   const editor = criarServicoDoEditor();
   const vigia = criarVigiaDosAbertos({ editor, servico, gerente });
+  // Abrir arquivo pelo nome (F-12): a lista de arquivos de cada projeto, montada na primeira busca e mantida pelos eventos da
+  // mesma observação de disco da árvore (nenhuma assinatura nova). Encerra com ela.
+  const indice = criarIndiceDeArquivos({ servico, gerente });
   encerrarObservacao = () => {
     vigia.encerrar();
+    indice.encerrar();
     return Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
   };
 
@@ -191,6 +196,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       },
       registrarErroDaInterface: (nome) => registrar({ nivel: 'erro', origem: 'interface', codigo: 'interface.erro_inesperado', dados: { estado: nome } }),
     },
+    indice: { indice },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
