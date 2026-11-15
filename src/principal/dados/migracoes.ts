@@ -6,7 +6,7 @@ import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-proj
 export type Migracoes = Record<number, (antigo: unknown) => unknown>;
 
 export const VERSAO_PROJETOS = 2;
-export const VERSAO_CONFIGURACOES = 1;
+export const VERSAO_CONFIGURACOES = 2;
 export const VERSAO_JANELA = 1;
 
 const eObjeto = (valor: unknown): valor is Record<string, unknown> => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -33,5 +33,14 @@ function projetosDe1Para2(antigo: unknown): unknown {
 }
 
 export const MIGRACOES_PROJETOS: Migracoes = { 1: projetosDe1Para2 };
-export const MIGRACOES_CONFIGURACOES: Migracoes = {};
+/**
+ * Configurações 1 → 2 (fatia 07): no formato 1 ninguém escolhia o salvamento automático nem os ícones (não havia tela), e o
+ * padrão gravado do primeiro era `false`. O formato 2 começa com o padrão da D-020 (ligado) e sem ícone trocado.
+ */
+function configuracoesDe1Para2(antigo: unknown): unknown {
+  if (!eObjeto(antigo)) return antigo;
+  return { ...antigo, salvamentoAutomatico: true, icones: {} };
+}
+
+export const MIGRACOES_CONFIGURACOES: Migracoes = { 1: configuracoesDe1Para2 };
 export const MIGRACOES_JANELA: Migracoes = {};

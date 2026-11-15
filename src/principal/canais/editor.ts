@@ -1,11 +1,12 @@
-// Canais do editor (fatia 06; F-03) sobre o serviço do editor e o armazém de configurações. A interface só manda ids, relativo
-// e o texto (D-050): a raiz vem de `servico.raizDe`, só de projeto aberto e disponível, e todo relativo passa por
-// `validarRelativo` antes de qualquer pergunta ao disco. Nenhuma resposta leva caminho absoluto, e nada do conteúdo vai ao log.
-// Estes canais não publicam aviso: quem mostra "Não foi possível abrir <arquivo>: <motivo>" e a faixa de falha ao salvar é a
-// interface, com o código que volta aqui (`motivoDe`).
-import { configuracoesGuardar, configuracoesLer, editorAbrir, editorFechar, editorSalvar } from '../../compartilhado/canais-editor';
-import { tamanhoDeFonteValido, type ConfiguracoesDoMimic } from '../../compartilhado/editor/contrato';
+// Canais do editor (fatias 06 e 07; F-03, F-08, F-09) sobre o serviço do editor, o vigia dos arquivos abertos e o armazém de
+// configurações. A interface só manda ids, relativo e o texto (D-050): a raiz vem de `servico.raizDe`, só de projeto aberto e
+// disponível, e todo relativo passa por `validarRelativo` antes de qualquer pergunta ao disco. Nenhuma resposta leva caminho
+// absoluto, e nada do conteúdo vai ao log. Estes canais não publicam aviso: quem mostra "Não foi possível abrir <arquivo>:
+// <motivo>" e as faixas da aba é a interface, com o código que volta aqui (`motivoDe`).
+import { configuracoesGuardar, configuracoesLer, editorAbrir, editorFechar, editorMudouNoDisco, editorRecarregar, editorSalvar } from '../../compartilhado/canais-editor';
+import { tamanhoDeFonteValido, type ConfiguracoesDoMimic, type IconesEscolhidos, type MudancaNoDisco } from '../../compartilhado/editor/contrato';
 import { falha, ok } from '../../compartilhado/erros';
+import type { TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { validarRelativo } from '../arquivos/confinar';
 import { comPrazo } from '../arquivos/prazo';
 import type { Configuracoes } from '../dados/esquemas';
@@ -22,9 +23,11 @@ export const PRAZO_DE_ABERTURA_MS = 10_000;
 export interface DependenciasDosCanaisDoEditor {
   servico: Pick<ServicoDeProjetos, 'raizDe' | 'visao' | 'aoMudar'>;
   editor: ServicoDoEditor;
+  /** Quem avisa que um arquivo aberto mudou no disco por fora (R-03.8, R-03.9). */
+  vigia: { aoMudar(ouvinte: (m: MudancaNoDisco) => void): () => void };
   /** As configurações lidas na partida e a gravação delas (o armazém funde as alterações e avisa a falha, F-01). */
   configuracoes: {
-    inicial: Pick<Configuracoes, 'tamanhoFonte'>;
+    inicial: Pick<Configuracoes, 'tamanhoFonte' | 'salvamentoAutomatico' | 'icones'>;
     alterar(fn: (atual: Configuracoes) => Configuracoes): void;
   };
   prazoDeAberturaMs?: number;
@@ -32,9 +35,19 @@ export interface DependenciasDosCanaisDoEditor {
 
 const semProjeto = <T>() => falha<T>('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
 
+/** R-09.4: grava-se só o que difere do padrão (Symbols). */
+function soOsDiferentes(icones: IconesEscolhidos): IconesEscolhidos {
+  const diferentes: IconesEscolhidos = {};
+  for (const [tipo, familia] of Object.entries(icones)) if (familia === 'material') diferentes[tipo as TipoDeIcone] = 'material';
+  return diferentes;
+}
+
 export function instalarIpcDoEditor(registro: Registro, deps: DependenciasDosCanaisDoEditor): void {
   const { servico, editor, configuracoes } = deps;
   const prazoMs = deps.prazoDeAberturaMs ?? PRAZO_DE_ABERTURA_MS;
+
+  const mudouNoDisco = registro.emissor(editorMudouNoDisco);
+  deps.vigia.aoMudar((m) => mudouNoDisco.paraTodos(m));
 
   // Projeto que saiu da barra perde as abas: o principal deixa de acompanhar os arquivos dele.
   let conhecidos = new Set<string>();
@@ -53,13 +66,21 @@ export function instalarIpcDoEditor(registro: Registro, deps: DependenciasDosCan
     return comPrazo((sinal) => editor.abrir({ projetoId, raiz, relativo: valido.valor }, sinal), prazoMs);
   });
 
-  registro.registrarCanal(editorSalvar, async ({ projetoId, pastaId, relativo, texto, base }) => {
+  registro.registrarCanal(editorRecarregar, async ({ projetoId, pastaId, relativo }) => {
+    const valido = validarRelativo(relativo);
+    if (!valido.ok) return valido;
+    const raiz = servico.raizDe(projetoId, pastaId);
+    if (raiz === null) return semProjeto();
+    return comPrazo((sinal) => editor.recarregar({ projetoId, raiz, relativo: valido.valor }, sinal), prazoMs);
+  });
+
+  registro.registrarCanal(editorSalvar, async ({ projetoId, pastaId, relativo, texto, base, modo, atributos }) => {
     const valido = validarRelativo(relativo);
     if (!valido.ok) return valido;
     const raiz = servico.raizDe(projetoId, pastaId);
     if (raiz === null) return semProjeto();
     // Sem prazo: uma escrita abandonada no meio poderia terminar depois, sem a aba saber (ver `arquivos/prazo.ts`).
-    return editor.salvar({ projetoId, raiz, relativo: valido.valor }, texto, base);
+    return editor.salvar({ projetoId, raiz, relativo: valido.valor }, texto, base, { modo, atributos });
   });
 
   registro.registrarCanal(editorFechar, ({ projetoId, pastaId, relativo }) => {
@@ -72,14 +93,23 @@ export function instalarIpcDoEditor(registro: Registro, deps: DependenciasDosCan
   });
 
   // O arquivo de configurações aceita o que versões antigas gravaram; a interface só recebe o que está na faixa de R-03.4.
-  let atual: ConfiguracoesDoMimic = { tamanhoDaFonte: tamanhoDeFonteValido(configuracoes.inicial.tamanhoFonte) };
+  let atual: ConfiguracoesDoMimic = {
+    tamanhoDaFonte: tamanhoDeFonteValido(configuracoes.inicial.tamanhoFonte),
+    salvamentoAutomatico: configuracoes.inicial.salvamentoAutomatico,
+    icones: soOsDiferentes(configuracoes.inicial.icones),
+  };
 
   registro.registrarCanal(configuracoesLer, () => ok(atual));
 
-  registro.registrarCanal(configuracoesGuardar, ({ tamanhoDaFonte }) => {
-    if (tamanhoDaFonte !== undefined && tamanhoDaFonte !== atual.tamanhoDaFonte) {
-      atual = { ...atual, tamanhoDaFonte };
-      configuracoes.alterar((gravado) => ({ ...gravado, tamanhoFonte: tamanhoDaFonte }));
+  registro.registrarCanal(configuracoesGuardar, ({ tamanhoDaFonte, salvamentoAutomatico, icones }) => {
+    const novo: ConfiguracoesDoMimic = {
+      tamanhoDaFonte: tamanhoDaFonte ?? atual.tamanhoDaFonte,
+      salvamentoAutomatico: salvamentoAutomatico ?? atual.salvamentoAutomatico,
+      icones: icones === undefined ? atual.icones : soOsDiferentes(icones),
+    };
+    if (novo.tamanhoDaFonte !== atual.tamanhoDaFonte || novo.salvamentoAutomatico !== atual.salvamentoAutomatico || icones !== undefined) {
+      atual = novo;
+      configuracoes.alterar((gravado) => ({ ...gravado, tamanhoFonte: novo.tamanhoDaFonte, salvamentoAutomatico: novo.salvamentoAutomatico, icones: novo.icones }));
     }
     return ok(atual);
   });

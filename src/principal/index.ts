@@ -2,11 +2,12 @@ import './seguranca/recusar-depuracao';
 import { randomUUID } from 'node:crypto';
 import { app, BrowserWindow } from 'electron';
 import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
-import { chaveCanonica } from './arquivos/canonico';
+import { caminhoRealNativo, chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarServicoDoEditor } from './editor/servico-do-editor';
+import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
 import { criarLeitorDeGit } from './git/leitor';
 import type { AvisoDoArmazem } from './dados/armazem';
@@ -23,7 +24,7 @@ import { abrirDadosDoMimic } from './dados/dados-do-mimic';
 import { descarregarAoSair } from './dados/descarregar-ao-sair';
 import { prepararPastaDeDados } from './dados/pasta-dados';
 import { pedirInstanciaUnica } from './instancia-unica';
-import { iniciarLog, registrar, registrarErro } from './log/log';
+import { iniciarLog, pastaDeLogs, registrar, registrarErro } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { aplicarCorDaBarraDeTitulo } from './janela/barra-de-titulo';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
@@ -140,10 +141,19 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // observa a pasta do git resolvida. Começa junto com a observação da árvore e encerra com ela, dentro do mesmo limite.
   const observador = observadorDoArtefato();
   const gerenteDeGit = criarGerenteDeGit({ servico, leitor: criarLeitorDeGit(), observador, tipoDeUnidade });
-  encerrarObservacao = () => Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
+  // Editor (F-03) e o vigia dos arquivos abertos em aba (R-03.8, R-03.9): ouve os eventos da observação da árvore e avisa a
+  // interface quando um arquivo aberto muda por fora, some ou volta. Começa e encerra com a observação.
+  const editor = criarServicoDoEditor();
+  const vigia = criarVigiaDosAbertos({ editor, servico, gerente });
+  encerrarObservacao = () => {
+    vigia.encerrar();
+    return Promise.allSettled([gerente.encerrar(), gerenteDeGit.encerrar()]).then(() => undefined);
+  };
 
   instalarCanais(criarRegistroDoPrincipal(), {
     versao: () => app.getVersion(),
+    // "Abrir pasta de logs" (R-08.5): a pasta é a do log deste ambiente; o Explorer só recebe pasta local conferida.
+    abrirPastaDeLogs: async () => sistema.mostrarNoExplorer(await caminhoRealNativo(pastaDeLogs(pastaDados)).catch(() => pastaDeLogs(pastaDados))),
     supervisor,
     terminais: { supervisor, servico },
     sistema: { sistema, avisos },
@@ -163,7 +173,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
     git: { servico, gerente: gerenteDeGit },
     // Editor (F-03): abre e grava os arquivos das abas; o tamanho da fonte fica nas configurações do Mimic (R-03.4).
-    editor: { servico, editor: criarServicoDoEditor(), configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
+    editor: { servico, editor, vigia, configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -205,6 +215,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     if (carregou && !janela.isDestroyed()) {
       gerente.iniciar();
       gerenteDeGit.iniciar();
+      vigia.iniciar();
     }
   });
   // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem

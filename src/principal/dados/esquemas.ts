@@ -1,6 +1,7 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
-import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO } from '../../compartilhado/editor/contrato';
+import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO, type IconesEscolhidos } from '../../compartilhado/editor/contrato';
+import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
 import {
   DIVISORIA_MAXIMA,
@@ -92,15 +93,31 @@ export type Projetos = z.infer<typeof EsquemaProjetos>;
 export type ProjetoGravado = Projetos['projetos'][number];
 export const ProjetosPadrao: Projetos = { versaoEsquema: 2, projetoAtivoId: null, projetos: [] };
 
+const TIPOS_CONHECIDOS: ReadonlySet<string> = new Set(TIPOS_DE_ICONE);
+
+/**
+ * Ícones por tipo (F-09, D-062): só o que difere do padrão (Symbols), isto é, os tipos em Material. Chave ou valor
+ * desconhecido é ignorado sem erro (R-09.4, CA-09.3), e o que não é objeto (o booleano do formato 1) vira mapa vazio.
+ */
+const EsquemaIcones = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((mapa): IconesEscolhidos => {
+    const escolhidos: IconesEscolhidos = {};
+    for (const [tipo, familia] of Object.entries(mapa)) if (TIPOS_CONHECIDOS.has(tipo) && familia === 'material') escolhidos[tipo as TipoDeIcone] = 'material';
+    return escolhidos;
+  });
+
 export const EsquemaConfiguracoes = z.looseObject({
   versaoEsquema: z.number().int(),
-  salvamentoAutomatico: z.boolean().catch(false),
+  // D-020: ligado por padrão.
+  salvamentoAutomatico: z.boolean().catch(true),
   // R-03.4: de 10 a 24, padrão 13 (editor e terminal).
   tamanhoFonte: z.number().int().min(FONTE_MINIMA).max(FONTE_MAXIMA).catch(FONTE_PADRAO),
-  icones: z.boolean().catch(true),
+  icones: EsquemaIcones,
 });
-export type Configuracoes = z.infer<typeof EsquemaConfiguracoes>;
-export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 1, salvamentoAutomatico: false, tamanhoFonte: FONTE_PADRAO, icones: true };
+export type Configuracoes = z.output<typeof EsquemaConfiguracoes>;
+export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 2, salvamentoAutomatico: true, tamanhoFonte: FONTE_PADRAO, icones: {} };
 
 const coordenada = z.number().int().min(-32000).max(32000).nullable();
 

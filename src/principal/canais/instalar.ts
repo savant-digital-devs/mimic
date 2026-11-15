@@ -1,5 +1,6 @@
 // Tudo o que o principal registra no contrato, num lugar só. O inventário (docs/produto/canais.md) chama esta mesma função
 // com dependências de mentira e lê o que ficou registrado: o documento descreve o código, não uma lista paralela.
+import type { Resultado } from '../../compartilhado/erros';
 import type { Supervisor } from '../terminais/supervisor';
 import { instalarIpcDeTerminais, type DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
@@ -15,6 +16,8 @@ import { instalarIpcDeTeste } from './teste';
 
 export interface DependenciasDoPrincipal {
   versao(): string;
+  /** "Abrir pasta de logs" das configurações do Mimic (R-08.5). */
+  abrirPastaDeLogs(): Promise<Resultado<unknown>>;
   supervisor: Supervisor;
   /** Abas de terminal por projeto: listar, criar, fechar, reiniciar e a porta (F-05; fatia 05). */
   terminais: DependenciasDosCanaisDeTerminais;
@@ -37,7 +40,7 @@ export interface DependenciasDoPrincipal {
 }
 
 export function instalarCanais(registro: Registro, dependencias: DependenciasDoPrincipal): void {
-  instalarIpcDoApp(registro, dependencias.versao);
+  instalarIpcDoApp(registro, { versao: dependencias.versao, abrirPastaDeLogs: dependencias.abrirPastaDeLogs });
   instalarIpcDeTerminais(registro, dependencias.terminais);
   instalarIpcDoSistema(registro, dependencias.sistema);
   instalarIpcDeProjetos(registro, dependencias.projetos);

@@ -80,7 +80,9 @@ export async function criarDadosDoMimic(cenario: CenarioDeDados, pastaDados: str
   await gravar('projetos.json', montarProjetosJson(projetos, projetos[0]!.id));
 
   if (cenario === 'janela-fora') await gravar('janela.json', { versaoEsquema: 1, x: 30000, y: 30000, largura: 1280, altura: 800, maximizada: false, paineis: {} });
-  if (cenario === 'icone-invalido') await gravar('configuracoes.json', { versaoEsquema: 1, salvamentoAutomatico: false, tamanhoFonte: 14, icones: 'sim', iconesPorTipo: { typescript: 'inexistente', '': 42 } });
-  if (cenario === 'autosave-desligado') await gravar('configuracoes.json', { versaoEsquema: 1, salvamentoAutomatico: false, tamanhoFonte: 14, icones: true });
+  // Formato 2 das configurações (fatia 07): `icones` é o mapa tipo → família. Tipo e valor desconhecidos são ignorados (CA-09.3).
+  if (cenario === 'icone-invalido')
+    await gravar('configuracoes.json', { versaoEsquema: 2, salvamentoAutomatico: false, tamanhoFonte: 14, icones: { typescript: 'inexistente', 'tipo-que-nao-existe': 'material', '': 42 } });
+  if (cenario === 'autosave-desligado') await gravar('configuracoes.json', { versaoEsquema: 2, salvamentoAutomatico: false, tamanhoFonte: 14, icones: {} });
   return { pastas };
 }

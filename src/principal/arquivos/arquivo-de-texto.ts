@@ -6,7 +6,7 @@
 // conferido por quem chama (`compor`) imediatamente antes; em qualquer falha o arquivo fica como estava e o temporário é
 // apagado. Nada daqui vai ao log além do código da falha: nunca caminho, nome nem conteúdo.
 import { randomBytes } from 'node:crypto';
-import { open, rename, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, open, rename, rm, stat, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { nomeDoTemporario } from '../../compartilhado/arvore/escondidos';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
@@ -100,6 +100,75 @@ export async function lerArquivoLocalizado(local: ArquivoLocalizado, limiteBytes
   } finally {
     await identificador?.close().catch(() => undefined);
   }
+}
+
+/** Tamanho e data do arquivo localizado, sem ler o conteúdo: o atalho da conferência de alteração externa (R-03.8). */
+export async function estadoDoArquivoLocalizado(local: ArquivoLocalizado): Promise<Resultado<{ tamanho: number; modificadoEm: number }>> {
+  try {
+    const info = await stat(local.real);
+    return ok({ tamanho: info.size, modificadoEm: info.mtimeMs });
+  } catch (erro) {
+    return resultadoDeErroDeDisco(erro);
+  }
+}
+
+export interface ArquivoCriado {
+  /** O relativo do arquivo real criado, com `\` e a caixa do disco. */
+  relativo: string;
+  chave: string;
+  tamanho: number;
+  modificadoEm: number;
+}
+
+/**
+ * Cria um arquivo que não existe (recriar o que foi apagado no disco, R-03.9), com as pastas-mãe que faltarem. Sempre dentro
+ * do projeto: cada pasta-mãe que já existe é resolvida pelo sistema e conferida contra a raiz antes de qualquer criação, então
+ * uma junção para fora no caminho recusa (`FORA_DO_PROJETO`) sem criar nada. A criação é exclusiva: se o arquivo reapareceu
+ * nesse meio-tempo, nada é escrito por cima dele (`CONFLITO_DISCO`).
+ */
+export async function criarArquivoNoProjeto(raizReal: string, relativo: string, bytes: Uint8Array): Promise<Resultado<ArquivoCriado>> {
+  const valido = validarRelativo(relativo);
+  if (!valido.ok) return valido;
+  if (valido.valor === '') return falha('ENTRADA_INVALIDA', 'Caminho inválido: é a própria raiz.');
+  const raizOk = await resolverRaiz(raizReal);
+  if (!raizOk.ok) return raizOk;
+  const raiz = raizOk.valor;
+  const pastas = valido.valor.split('\\');
+  const nome = pastas.pop() ?? '';
+  let pasta = raiz;
+  let faltam: string[] = [];
+  for (let i = 0; i < pastas.length; i += 1) {
+    const resolvido = await resolverReal(join(pasta, pastas[i] ?? ''));
+    if ('erro' in resolvido) {
+      if (codigoDoErro(resolvido.erro) !== 'ENOENT') return resultadoDeErroDeDisco(resolvido.erro);
+      faltam = pastas.slice(i);
+      break;
+    }
+    const real = caminhoExato(resolvido.real);
+    if (!estaDentro(raiz, real)) return foraDoProjeto();
+    pasta = real;
+  }
+  try {
+    const destinoDaPasta = join(pasta, ...faltam);
+    if (faltam.length > 0) await mkdir(destinoDaPasta, { recursive: true });
+    const destino = join(destinoDaPasta, nome);
+    await discoDaGravacao.criarTemporario(destino, bytes);
+    const resolvido = await resolverReal(destino);
+    if ('erro' in resolvido) return await resultadoDeErroDeDisco(resolvido.erro);
+    const real = caminhoExato(resolvido.real);
+    if (!estaDentro(raiz, real)) return foraDoProjeto();
+    const info = await stat(real);
+    const relativoReal = real.slice(raiz.length).replace(/^\\+/, '');
+    return ok({ relativo: relativoReal, chave: relativoReal.toLowerCase(), tamanho: info.size, modificadoEm: info.mtimeMs });
+  } catch (erro) {
+    if (codigoDoErro(erro) === 'EEXIST') return falha('CONFLITO_DISCO');
+    return resultadoDeErroDeDisco(erro);
+  }
+}
+
+function codigoDoErro(erro: unknown): string | undefined {
+  const codigo = (erro as { code?: unknown } | null)?.code;
+  return typeof codigo === 'string' ? codigo : undefined;
 }
 
 /**

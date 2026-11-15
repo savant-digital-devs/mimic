@@ -92,8 +92,8 @@ describe('esquema de projetos (formato 2)', () => {
 
 describe('esquema de configurações', () => {
   it('campo inválido volta ao padrão e os demais ficam', () => {
-    const lido = EsquemaConfiguracoes.parse({ versaoEsquema: 1, salvamentoAutomatico: true, tamanhoFonte: 9000, icones: 'sim' });
-    expect(lido).toEqual({ ...ConfiguracoesPadrao, salvamentoAutomatico: true });
+    const lido = EsquemaConfiguracoes.parse({ versaoEsquema: 2, salvamentoAutomatico: false, tamanhoFonte: 9000, icones: 'sim' });
+    expect(lido).toEqual({ ...ConfiguracoesPadrao, salvamentoAutomatico: false });
   });
 });
 

@@ -35,7 +35,18 @@ export interface GerenteDeObservacao {
   estado(projetoId: string): EstadoDaObservacao;
   atualizar(projetoId: string): Promise<void>;
   aoMudar(ouvinte: (m: MudancaDoProjeto) => void): () => void;
+  /**
+   * Os caminhos dos eventos de disco de um projeto, sem filtro e sem agrupar (fatia 07): quem acompanha os arquivos abertos
+   * em aba ouve por aqui, na mesma assinatura da árvore (D-052). `relativos` nulo: pode ter mudado qualquer coisa (a
+   * observação acabou de ligar, houve erro ou o evento é da própria raiz).
+   */
+  aoEventosDeDisco(ouvinte: (e: EventosDeDiscoDoProjeto) => void): () => void;
   encerrar(): Promise<void>;
+}
+
+export interface EventosDeDiscoDoProjeto {
+  projetoId: string;
+  relativos: readonly string[] | null;
 }
 
 interface Acompanhado {
@@ -70,6 +81,18 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
     for (const ouvinte of [...ouvintes]) {
       try {
         ouvinte(m);
+      } catch (erro) {
+        registrarErro('arvore', 'arvore.ouvinte', erro);
+      }
+    }
+  };
+
+  const ouvintesDeDisco = new Set<(e: EventosDeDiscoDoProjeto) => void>();
+  const emitirDeDisco = (a: Acompanhado, relativos: readonly string[] | null): void => {
+    if (encerrado) return;
+    for (const ouvinte of [...ouvintesDeDisco]) {
+      try {
+        ouvinte({ projetoId: a.projetoId, relativos });
       } catch (erro) {
         registrarErro('arvore', 'arvore.ouvinte', erro);
       }
@@ -126,19 +149,26 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
   const aoEventos = (a: Acompanhado, geracao: number, raiz: string, eventos: readonly EventoDeDisco[]): void => {
     if (encerrado || a.geracao !== geracao) return;
     const pastas: string[] = [];
+    const caminhos: string[] = [];
+    let aRaiz = false;
     for (const evento of eventos) {
       // A própria raiz (apagada ou renomeada) não se descarta: vira a pasta suja `''`, e a releitura da raiz leva o projeto a
       // indisponível pelo caminho normal.
       if (ehAPropriaRaiz(raiz, evento.caminho)) {
         pastas.push('');
+        aRaiz = true;
         continue;
       }
       const relativo = relativoDoEvento(raiz, evento.caminho);
+      if (relativo === null) continue;
+      caminhos.push(relativo);
       // O filtro olha o caminho do próprio evento (emenda 5): `.git\index` some, mesmo que a pasta-mãe seja `.git`.
-      if (relativo === null || !filtro(relativo)) continue;
+      if (!filtro(relativo)) continue;
       pastas.push(pastaMaeDoRelativo(relativo));
     }
     if (pastas.length > 0) a.agrupador.acrescentar(pastas);
+    if (aRaiz) emitirDeDisco(a, null);
+    else if (caminhos.length > 0) emitirDeDisco(a, caminhos);
   };
 
   const aoErro = (a: Acompanhado, geracao: number): void => {
@@ -147,6 +177,7 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
     a.erros.add(alca);
     // Relê tudo uma vez: o erro (inclusive o estouro do buffer do Windows) pode ter engolido eventos.
     a.agrupador.todas();
+    emitirDeDisco(a, null);
     if (a.erros.size >= ERROS_ATE_FALHAR) {
       const erros = a.erros.size;
       a.geracao++;
@@ -207,6 +238,7 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
       mudarEstado(a, 'ativa');
       // Emenda 3: entre listar e assinar o disco pode ter mudado; ao ficar ativa, a interface relê as pastas abertas.
       a.agrupador.todas();
+      emitirDeDisco(a, null);
     } catch (erro) {
       registrarErro('arvore', 'arvore.ligar', erro);
       if (!encerrado && a.geracao === geracao) mudarEstado(a, 'falhou');
@@ -328,6 +360,13 @@ export function criarGerenteDeObservacao(deps: DependenciasDoGerente): GerenteDe
       ouvintes.add(ouvinte);
       return () => {
         ouvintes.delete(ouvinte);
+      };
+    },
+
+    aoEventosDeDisco(ouvinte) {
+      ouvintesDeDisco.add(ouvinte);
+      return () => {
+        ouvintesDeDisco.delete(ouvinte);
       };
     },
 

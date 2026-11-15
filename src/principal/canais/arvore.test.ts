@@ -66,6 +66,7 @@ function gerenteFalso() {
     iniciar: vi.fn(),
     estado: vi.fn(() => 'ativa' as const),
     atualizar: vi.fn(() => Promise.resolve()),
+    aoEventosDeDisco: vi.fn(() => () => undefined),
     aoMudar: vi.fn((fn: (m: MudancaDoProjeto) => void) => {
       ouvinte = fn;
       return () => undefined;
