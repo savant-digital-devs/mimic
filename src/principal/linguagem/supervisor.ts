@@ -112,6 +112,11 @@ export interface OpcoesDoSupervisor {
    * até lá não é passada e todo projeto é restrito. Iniciado como administrador, quem liga deve responder sempre `false`.
    */
   confiavel?: (projetoId: string) => boolean;
+  /**
+   * O número maior do TypeScript do projeto (R-15.9, D-241), lido a cada início do servidor que o usa; `null` se não há ou
+   * não se sabe. Só leitura de arquivo: nada da pasta é executado.
+   */
+  versaoMaiorDoTypeScript?: (raiz: string) => Promise<number | null>;
   tempos?: Partial<TemposDoSupervisor>;
   bordas?: BordasDoProcesso;
   medirMemoria?: MedidorDeMemoria;
@@ -218,7 +223,10 @@ class Instancia implements InstanciaDeServidor {
     const raiz = this.projetoId === null ? null : this.dono.opcoes.raizDoProjeto(this.projetoId);
     // Servidor de projeto sem a pasta disponível (o projeto fechou ou a unidade caiu no meio): fica parado até precisar de novo.
     if (this.definicao.escopo === 'projeto' && raiz === null) return this.mudar('parado');
-    const contexto = { arquivos: verificacao.arquivos, raizDoProjeto: raiz };
+    const lerVersao = this.definicao.usaVersaoDoTypeScript === true && raiz !== null ? this.dono.opcoes.versaoMaiorDoTypeScript : undefined;
+    const typescriptDoProjeto = lerVersao && raiz !== null ? await lerVersao(raiz).catch(() => null) : null;
+    if (geracao !== this.geracao) return;
+    const contexto = { arquivos: verificacao.arquivos, raizDoProjeto: raiz, typescriptDoProjeto };
     const { executavel, args, ambiente } = this.definicao.comando(contexto);
     const processo = iniciarProcesso(
       { executavel, args, pasta: verificacao.arquivos.pasta, ambiente: ambienteDoServidor((this.dono.opcoes.ambienteBase ?? (() => process.env))(), ambiente) },
