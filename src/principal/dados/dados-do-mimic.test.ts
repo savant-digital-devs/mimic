@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => rmSync(pastaDados, { recursive: true, force: true }));
 
 const ouvintes = { aoAvisar: () => undefined, aoFalharGravacao: () => undefined };
-const interfacePadrao = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null };
+const interfacePadrao = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null };
 
 describe('abrirDadosDoMimic', () => {
   it('projetos.json sujo em disco: devolve os dados saneados e os descartados, e o arquivo é regravado saneado', async () => {
@@ -24,7 +24,7 @@ describe('abrirDadosDoMimic', () => {
     writeFileSync(
       arquivo,
       JSON.stringify({
-        versaoEsquema: 3,
+        versaoEsquema: 4,
         projetoAtivoId: 'b',
         projetos: [
           { id: 'a', nomeExibicao: 'N'.repeat(1024 * 1024), cor: null, aberto: true, interface: interfacePadrao, pastas: [{ id: 'fa', caminho: 'C:\\codigo\\a', ultimaChave: null }], config: {} },

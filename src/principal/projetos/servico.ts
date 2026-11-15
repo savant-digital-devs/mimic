@@ -4,6 +4,7 @@
 // recebem o que o seletor do principal devolveu. Nada aqui registra caminho no log.
 import { win32 } from 'node:path';
 import { z } from 'zod';
+import { branchAceita, identificadorValido, LARGURA_MAXIMA_DO_PAINEL, LARGURA_MINIMA_DO_PAINEL, MODELO_PADRAO, MODELOS_DE_TASK, type ModeloDeTask } from '../../compartilhado/contexto/contrato';
 import { falha, motivoDe, ok, type CodigoComMotivo, type CodigoErro, type Resultado } from '../../compartilhado/erros';
 import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projetos/cores';
 import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
@@ -24,7 +25,7 @@ import { ehRaizDeDisco, normalizarParaExibicao } from '../arquivos/canonico';
 import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
 import { comparavel, relacaoEntrePastas, sanearProjetos, type ReferenciaDePasta } from '../dados/carga-de-projetos';
 import type { Armazem } from '../dados/armazem';
-import type { ProjetoGravado, Projetos } from '../dados/esquemas';
+import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProjeto } from '../dados/esquemas';
 import { registrar, registrarErro } from '../log/log';
 import type { Supervisor } from '../terminais/supervisor';
 import type { Sonda } from './sonda';
@@ -68,6 +69,8 @@ const ParcialDaInterface = z.strictObject({
   arvore: z.strictObject({ editor: z.boolean().optional(), terminal: z.boolean().optional(), dividir: z.boolean().optional() }).optional(),
   divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().optional(),
   larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().optional(),
+  painelAberto: z.boolean().optional(),
+  larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable().optional(),
 });
 export type ParcialDaInterface = z.input<typeof ParcialDaInterface>;
 
@@ -115,6 +118,8 @@ export class ServicoDeProjetos {
           arvore: { editor: p.interface.arvore.editor, terminal: p.interface.arvore.terminal, dividir: p.interface.arvore.dividir },
           divisoria: p.interface.divisoria,
           larguraDaArvore: p.interface.larguraDaArvore,
+          painelAberto: p.interface.painelAberto,
+          larguraDoPainel: p.interface.larguraDoPainel,
         },
       };
     });
@@ -255,6 +260,7 @@ export class ServicoDeProjetos {
         aberto: true,
         interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore } },
         pastas: [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
+        task: { modelo: MODELO_PADRAO, vinculos: {} },
         config: {},
       };
     }
@@ -381,6 +387,50 @@ export class ServicoDeProjetos {
       false,
     );
     return Promise.resolve(ok(undefined));
+  }
+
+  // ——— Task na branch (F-16, R-16.1) ———
+
+  /** O modelo e os vínculos manuais do projeto aberto; `null` para projeto fechado ou desconhecido. */
+  taskDe(id: string): TaskDoProjeto | null {
+    return this.aberto(id)?.task ?? null;
+  }
+
+  /** "Task na branch" das configurações do projeto (R-07.3). Avisa os ouvintes: o painel de contexto refaz a descoberta. */
+  definirModeloDaTask(id: string, modelo: ModeloDeTask): Resultado<void> {
+    if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
+    if (!(MODELOS_DE_TASK as readonly string[]).includes(modelo)) return falha('ENTRADA_INVALIDA');
+    this.alterarProjeto(id, (p) => ({ ...p, task: { ...p.task, modelo } }));
+    return ok(undefined);
+  }
+
+  /**
+   * Vínculo manual da branch (R-16.1): um identificador, ou `null` para "Desvincular desta branch" (fica gravado que a branch
+   * não tem task, para a do modelo não voltar sozinha, CA-16.20). Sem eco: quem pede é o painel de contexto, que já sabe.
+   */
+  vincularTask(id: string, branch: string, taskId: string | null): Resultado<void> {
+    if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
+    if (!branchAceita(branch) || (taskId !== null && !identificadorValido(taskId))) return falha('ENTRADA_INVALIDA');
+    this.alterarProjeto(
+      id,
+      (p) => {
+        // A branch vai para o fim do mapa: com o teto de vínculos, os que saem são os mexidos há mais tempo.
+        const outros = Object.entries(p.task.vinculos).filter(([nome]) => nome !== branch);
+        const vinculos = Object.fromEntries([...outros, [branch, taskId] as const].slice(-LIMITE_DE_VINCULOS));
+        return { ...p, task: { ...p.task, vinculos } };
+      },
+      false,
+    );
+    return ok(undefined);
+  }
+
+  /** R-16.1: vínculo de branch que não existe mais é limpo. `existentes` são as branches locais de agora. Sem eco. */
+  limparVinculos(id: string, existentes: ReadonlySet<string>): void {
+    const projeto = this.aberto(id);
+    if (!projeto) return;
+    const vivos = Object.entries(projeto.task.vinculos).filter(([branch]) => existentes.has(branch));
+    if (vivos.length === Object.keys(projeto.task.vinculos).length) return;
+    this.alterarProjeto(id, (p) => ({ ...p, task: { ...p.task, vinculos: Object.fromEntries(vivos) } }), false);
   }
 
   /** "Tentar de novo": nova verificação pela sonda; a de geração anterior, se chegar depois, é descartada. */

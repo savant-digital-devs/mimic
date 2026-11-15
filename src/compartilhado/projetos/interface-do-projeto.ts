@@ -18,6 +18,13 @@ export interface InterfaceDoProjeto {
    * numa janela estreita a árvore encolhe ou se esconde na tela (R-06.5) e o valor gravado não muda.
    */
   larguraDaArvore: number | null;
+  /** O painel de contexto está aberto neste projeto (R-16.2: lembrado por projeto). */
+  painelAberto: boolean;
+  /**
+   * Largura do painel de contexto em px, de 280 a 520 (R-16.2); `null` = ainda não ajustada (os 318 px do mockup). Como a da
+   * árvore, é a largura pedida: a janela estreita o encolhe ou o sobrepõe na tela sem mudar o valor gravado.
+   */
+  larguraDoPainel: number | null;
 }
 
 export const DIVISORIA_MINIMA = 0.05;
@@ -31,4 +38,6 @@ export const INTERFACE_PADRAO: InterfaceDoProjeto = Object.freeze({
   arvore: Object.freeze({ editor: true, terminal: false, dividir: false }),
   divisoria: null,
   larguraDaArvore: null,
+  painelAberto: false,
+  larguraDoPainel: null,
 }) as InterfaceDoProjeto;

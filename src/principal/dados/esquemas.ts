@@ -1,5 +1,14 @@
 import { win32 } from 'node:path';
 import { z } from 'zod';
+import {
+  branchAceita,
+  identificadorValido,
+  LARGURA_MAXIMA_DO_PAINEL,
+  LARGURA_MINIMA_DO_PAINEL,
+  MODELO_PADRAO,
+  MODELOS_DE_TASK,
+  type ModeloDeTask,
+} from '../../compartilhado/contexto/contrato';
 import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO, type IconesEscolhidos } from '../../compartilhado/editor/contrato';
 import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
@@ -71,12 +80,42 @@ export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
     divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().catch(null),
     // R-02.13 e CA-D.3: fora de 160 a 480, quebrado ou de outro tipo, volta ao padrão (`null`, os 214 px).
     larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().catch(null),
+    // R-16.2 e CA-D.3: painel aberto ou fechado e a largura dele, de 280 a 520; valor hostil volta ao padrão.
+    painelAberto: z.boolean().catch(false),
+    larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable().catch(null),
   })
   .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
 
 const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave });
 
-// Formato 3 (o 3 acrescentou `interface.larguraDaArvore`). `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
+/** Teto de vínculos guardados por projeto: além disso os mais antigos (os primeiros do mapa) saem. */
+export const LIMITE_DE_VINCULOS = 500;
+
+export interface TaskDoProjeto {
+  modelo: ModeloDeTask;
+  /** Por branch: o identificador vinculado à mão, ou `null` quando a pessoa desvinculou a branch (a task do modelo não volta). */
+  vinculos: Record<string, string | null>;
+}
+
+/**
+ * "Task na branch" (R-16.1, R-07.3): o modelo escolhido e os vínculos manuais por branch. Chave que não é nome de branch
+ * aceito e valor que não é identificador válido (lista fechada de caracteres e tamanho) são descartados sem erro.
+ */
+const EsquemaTaskDoProjeto: z.ZodType<TaskDoProjeto> = z
+  .looseObject({
+    modelo: z.enum(MODELOS_DE_TASK).catch(MODELO_PADRAO),
+    vinculos: z
+      .record(z.string(), z.unknown())
+      .catch({})
+      .transform((mapa) => {
+        const validos: Record<string, string | null> = {};
+        for (const [branch, id] of Object.entries(mapa).slice(-LIMITE_DE_VINCULOS)) if (branchAceita(branch) && (id === null || identificadorValido(id))) validos[branch] = id;
+        return validos;
+      }),
+  })
+  .catch(() => ({ modelo: MODELO_PADRAO, vinculos: {} }));
+
+// Formato 4 (o 3 acrescentou `interface.larguraDaArvore`; o 4, o painel de contexto em `interface` e `task`). `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
 // `cor` nula = sem cor; a carga aplica a regra única da cor aos abertos. Fechado e removido ficam `aberto: false` (D-064).
 const Projeto = z.looseObject({
   id: identificador,
@@ -84,6 +123,7 @@ const Projeto = z.looseObject({
   cor: z.enum(CORES_DE_PROJETO).nullable().catch(null),
   aberto: z.boolean().catch(true),
   interface: EsquemaInterfaceDoProjeto,
+  task: EsquemaTaskDoProjeto,
   pastas: listaTolerante(Pasta),
   config: z.record(z.string(), z.unknown()).catch({}),
 });
@@ -95,7 +135,7 @@ export const EsquemaProjetos = z.looseObject({
 });
 export type Projetos = z.infer<typeof EsquemaProjetos>;
 export type ProjetoGravado = Projetos['projetos'][number];
-export const ProjetosPadrao: Projetos = { versaoEsquema: 3, projetoAtivoId: null, projetos: [] };
+export const ProjetosPadrao: Projetos = { versaoEsquema: 4, projetoAtivoId: null, projetos: [] };
 
 const TIPOS_CONHECIDOS: ReadonlySet<string> = new Set(TIPOS_DE_ICONE);
 

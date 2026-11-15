@@ -6,7 +6,7 @@ import { atalhoDaPosicao, descreverIcone, indiceDaTecla, indiceTabulavel } from 
 // Plano 03, tarefa 11: o que cada ícone da barra de projetos mostra e diz (R-01.5, R-01.11, R-06.8), e o foco que anda
 // pelas setas dentro da barra (um só ícone na tabulação).
 
-const INTERFACE = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null } as const;
+const INTERFACE = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null } as const;
 
 function projeto(id: string, extra: Partial<ProjetoNaBarra> = {}): ProjetoNaBarra {
   return { id, pastaId: `${id}-pasta`, nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE, ...extra };

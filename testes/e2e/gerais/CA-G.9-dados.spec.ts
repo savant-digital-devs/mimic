@@ -29,7 +29,8 @@ const projetoValido = {
   nomeExibicao: 'Meu projeto',
   cor: 'c3',
   aberto: true,
-  interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null },
+  interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+  task: { modelo: 'tipo-identificador', vinculos: {} },
   pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: null }],
   config: {},
 };
@@ -38,7 +39,7 @@ const projetoV1 = { id: 'p1', nomeExibicao: 'Meu projeto', cor: 'c3', pastas: [{
 
 test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 3, projetoAtivoId: 'p1', projetos: [projetoValido] };
+  const copia = { versaoEsquema: 4, projetoAtivoId: 'p1', projetos: [projetoValido] };
   writeFileSync(join(dados, 'projetos.json'), '');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -53,7 +54,7 @@ test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async (
 
 test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 3, projetoAtivoId: null, projetos: [projetoValido] };
+  const copia = { versaoEsquema: 4, projetoAtivoId: null, projetos: [projetoValido] };
   writeFileSync(join(dados, 'projetos.json'), '{"versaoEsquema":1,"projetoAtivoId":null,"proj');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -75,7 +76,7 @@ test('CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os out
     pastas: [{ id: `f${i}`, caminho: `C:\\Users\\x\\codigo-${i}`, ultimaChave: null }],
   });
   const lidos = [projeto('p1', 'Um', 'c1', 1), projeto('p2', 'Dois', 'roxo;color:red', 2), projeto('p3', 'Tres', 'c2', 3)];
-  writeFileSync(join(dados, 'projetos.json'), JSON.stringify({ versaoEsquema: 3, projetoAtivoId: 'p1', projetos: lidos }));
+  writeFileSync(join(dados, 'projetos.json'), JSON.stringify({ versaoEsquema: 4, projetoAtivoId: 'p1', projetos: lidos }));
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     await expect(erroComTexto(mimic.janela, DADOS_DESCARTADOS)).toHaveCount(1);
@@ -226,7 +227,7 @@ test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo r
     expect(bruto.length).toBeLessThan(10_000);
     const projetos = JSON.parse(bruto) as { versaoEsquema: number; projetos: { id: string; nomeExibicao: string; cor: string; pastas: { caminho: string }[] }[] };
     // Formato 1 migrado para o 2; nome cortado em 40 (D-109); cor inválida vira nula e recebe a menor livre entre os abertos (c2 em uso).
-    expect(projetos.versaoEsquema).toBe(3);
+    expect(projetos.versaoEsquema).toBe(4);
     expect(projetos.projetos[0]).toMatchObject({ id: 'p1', nomeExibicao: 'N'.repeat(40), cor: 'c1', aberto: true });
     expect(projetos.projetos[1]?.pastas).toEqual([{ id: 'f10', caminho: 'C:\\Users\\x\\ok', ultimaChave: null }]);
 
