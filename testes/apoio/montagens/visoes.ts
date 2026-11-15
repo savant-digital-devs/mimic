@@ -47,7 +47,7 @@ registrarEstado(2, 'visao-terminal', async (janela) => {
 registrarEstado(2, 'visao-dividir', async (janela) => {
   await abrirProjetoBasico(janela);
   await escolherVisao(janela, 'Dividir');
-  await janela.getByRole('separator').waitFor();
+  await janela.getByRole('separator', { name: 'Divisória entre editor e terminal' }).waitFor();
 });
 
 /** Ctrl+Shift+B esconde a árvore da visão Editor. */
