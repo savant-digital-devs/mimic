@@ -227,8 +227,10 @@ export const ARQUIVO_BINARIO = 'Arquivo binário: não é possível exibir';
 export const CODIFICACAO_NAO_SUPORTADA = 'Codificação não suportada: aberto somente para leitura';
 export const ARQUIVO_GRANDE = 'Arquivo grande: aberto somente para leitura';
 export const LINHA_MUITO_LONGA = 'Arquivo com linha muito longa: aberto somente para leitura';
-export const faixaDeSomenteLeitura = (motivo: 'codificacao' | 'grande' | 'linha-longa'): string =>
-  motivo === 'codificacao' ? CODIFICACAO_NAO_SUPORTADA : motivo === 'grande' ? ARQUIVO_GRANDE : LINHA_MUITO_LONGA;
+/** R-15.14: a aba de uma biblioteca do Mimic. */
+export const ARQUIVO_DE_BIBLIOTECA = 'Arquivo de biblioteca: somente leitura';
+export const faixaDeSomenteLeitura = (motivo: 'codificacao' | 'grande' | 'linha-longa' | 'biblioteca'): string =>
+  motivo === 'codificacao' ? CODIFICACAO_NAO_SUPORTADA : motivo === 'grande' ? ARQUIVO_GRANDE : motivo === 'biblioteca' ? ARQUIVO_DE_BIBLIOTECA : LINHA_MUITO_LONGA;
 /** F-03, "Erros", e R-02.10: falha ao abrir vira aviso, sem aba vazia. */
 export const falhaAoAbrirArquivo = (arquivo: string, motivo: string): string => `Não foi possível abrir ${arquivo}: ${motivo}`;
 /** R-03.10: faixa da aba em "falha ao salvar"; a ação é `TENTAR_DE_NOVO`. */
@@ -660,3 +662,61 @@ export const CARREGANDO_SUGESTOES = 'Carregando sugestões…';
 export const NENHUMA_SUGESTAO = 'Nenhuma sugestão';
 /** R-15.6 e CA-15.7: o estado do projeto, à parte, que nunca some (R-03.13). */
 export const MODO_RESTRITO = 'Modo restrito';
+
+// C14 parte D (fatia 14). Da spec: os itens do menu de contexto (R-15.21), as mensagens de R-15.14, R-15.19 e R-15.20, o
+// diálogo de R-15.12 ("Renomear X para Y em N arquivos?", "Entendi que são N arquivos"). O resto é provisório (D-236), a
+// confirmar pelo Eduardo.
+export const IR_PARA_DEFINICAO = 'Ir para definição';
+export const IR_PARA_O_TIPO = 'Ir para o tipo';
+export const IR_PARA_A_IMPLEMENTACAO = 'Ir para a implementação';
+export const LOCALIZAR_REFERENCIAS = 'Localizar referências';
+export const RENOMEAR_SIMBOLO = 'Renomear símbolo';
+export const CORRECOES_RAPIDAS = 'Correções rápidas';
+export const ORGANIZAR_IMPORTACOES = 'Organizar importações';
+export const FORMATAR_DOCUMENTO = 'Formatar documento';
+/** Por que um item do menu de contexto está desabilitado (R-15.21). */
+export const SEM_INTELIGENCIA_NO_ARQUIVO = 'Sem inteligência para este arquivo';
+export const ABA_SOMENTE_LEITURA = 'Aba somente leitura';
+export const inteligenciaNaoPronta = (linguagem: string): string => `A inteligência de ${linguagem} não está pronta`;
+export const NENHUMA_DEFINICAO = 'Nenhuma definição encontrada';
+export const NENHUMA_REFERENCIA = 'Nenhuma referência encontrada';
+export const definicaoForaDoProjeto = (caminho: string): string => `A definição fica fora do projeto: ${caminho}`;
+export const DEFINICAO_FORA_DO_PROJETO = 'A definição fica fora do projeto';
+export const FALHA_AO_ABRIR_BIBLIOTECA = 'Não foi possível abrir o arquivo de biblioteca';
+export const referenciasDe = (simbolo: string): string => `Referências de ${simbolo}`;
+export const BUSCANDO_REFERENCIAS = 'Buscando referências…';
+export const referenciaFalada = (arquivo: string, linha: number, trecho: string): string => `${arquivo}, linha ${NUMERO_PT_BR.format(linha)}: ${trecho}`;
+export const ELEMENTO_NAO_RENOMEAVEL = 'Este elemento não pode ser renomeado';
+export const NOVO_NOME = 'Novo nome';
+export const RENOMEANDO = 'Renomeando…';
+export const RENOMEAR = 'Renomear';
+export const renomearEmArquivos = (de: string, para: string, n: number): string => `Renomear ${de} para ${para} em ${NUMERO_PT_BR.format(n)} arquivos?`;
+export const aplicarEmArquivos = (correcao: string, n: number): string => `Aplicar "${correcao}" em ${NUMERO_PT_BR.format(n)} arquivos?`;
+export const APLICAR = 'Aplicar';
+export const entendiQueSaoArquivos =(n: number): string => `Entendi que são ${NUMERO_PT_BR.format(n)} arquivos`;
+export const arquivosSemAbaSeraoAlterados = (n: number): string =>
+  n === 1 ? '1 arquivo sem aba será aberto e alterado.' : `${NUMERO_PT_BR.format(n)} arquivos sem aba serão abertos e alterados.`;
+export const MARCA_NODE_MODULES = 'node_modules';
+export const renomearGrandeDemais = (n: number): string => `Este renomear alteraria ${NUMERO_PT_BR.format(n)} arquivos: o Mimic não aplica acima de 100. Faça pelo agente ou pelo terminal.`;
+export const NENHUMA_CORRECAO = 'Nenhuma correção disponível aqui';
+export const NENHUMA_IMPORTACAO_A_ORGANIZAR = 'Nenhuma importação a organizar';
+export const USA_PRETTIER = 'Este projeto usa Prettier: formate pelo terminal';
+export const semFormatador = (linguagem: string): string => `Não há formatador para ${linguagem}`;
+export const INTELIGENCIA_NAO_RESPONDEU = 'A inteligência não respondeu a tempo';
+/** R-15.12: por que nada foi alterado (o arquivo e o motivo), e o que o servidor pediu que foi recusado. */
+export const MOTIVOS_DO_APLICADOR = {
+  'fora-do-projeto': 'fora do projeto',
+  'operacao-de-arquivo': 'criar, renomear ou apagar arquivo',
+  formato: 'edição inválida',
+  conflito: 'em conflito com o disco',
+  apagada: 'apagado no disco',
+  falha: 'com falha ao salvar',
+  'somente-leitura': 'somente leitura',
+  'nao-abriu': 'não abriu',
+  mudou: 'mudou desde o pedido',
+} as const;
+export const nadaAlterado = (itens: readonly string[]): string => `Nada foi alterado. ${itens.join('; ')}`;
+export const arquivoComMotivo = (arquivo: string, motivo: string): string => (arquivo === '' ? motivo : `${arquivo}: ${motivo}`);
+export const resultadoDaGravacao = (gravados: readonly string[], falhas: readonly string[]): string =>
+  `Gravados: ${gravados.length === 0 ? 'nenhum' : gravados.join(', ')}. Não gravados: ${falhas.join(', ')}.`;
+export const LAMPADA_DE_CORRECOES = 'Correções rápidas desta linha';
