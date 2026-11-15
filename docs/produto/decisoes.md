@@ -1532,3 +1532,12 @@ Decidido por: sessão, pela recomendação de cada pergunta; o Eduardo não esta
 Decisão: (1) "Copiar caminho relativo" usa `\`. (2) "Atualizar" é o último item do menu de cada arquivo e pasta. (3) Pasta só com o ícone de aberta e fechada, sem a seta. (4) Teto de 50.000 itens por pasta, com a linha "e mais <n> itens". (5) Pastas abertas não voltam depois de fechar e reabrir o Mimic nesta fatia.
 Custo de reverter: baixo — cada item é um texto, um estilo ou uma constante.
 Status: vigente, a confirmar pelo Eduardo
+
+## D-158 — Desenvolver tudo até a v1 e rodar só os testes mínimos no fim
+Data: 2026-11-14
+Decidido por: Eduardo ("vamos desenvolver tudo, e depois apenas no final, vamos rodar os testes mínimos, chega de perder tempo e tokens"), depois de a dívida de testes do C2 e do C4 levar mais tempo que o desenvolvimento deles.
+Decisão: do C5 em diante os checkpoints são só desenvolvidos; não se escrevem testes novos nem se roda bateria entre eles. Os testes mínimos rodam uma vez, no fim de tudo. O rastreador de telas roda uma vez só, no fim (decisão dele no mesmo dia). O rastreador do C2 e do C4 ficou interrompido: o código está sem commit em `.claude/worktrees/agent-a1c7a55c23301b79f` e o primeiro estado rodado ("arvore-pasta-aberta") falhou sem a causa investigada.
+Interpretação da sessão, a confirmar: lint, tipos e os testes unitários que já existem continuam rodando no commit (o hook de pre-commit não é pulado); "testes mínimos" quer dizer uma bateria no fim, com o conteúdo a combinar quando chegar a hora.
+Custo de reverter: alto — defeito que só aparece rodando (como os quatro que a bateria do C4 achou) fica escondido até o fim e se acumula entre fatias; a dívida de testes cresce com cada checkpoint.
+Substitui: o ritmo de teste por tarefa da skill construir-produto, para este projeto. Mantém a D-143 (a): só sobe para a Savant o que estiver validado.
+Status: vigente
