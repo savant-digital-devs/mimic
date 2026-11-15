@@ -563,8 +563,13 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
         // CA-15.16: só com histórico; sem ele, Alt+seta segue com o padrão do editor.
         { key: 'Alt-ArrowLeft', run: () => andar(atras, adiante) },
         { key: 'Alt-ArrowRight', run: () => andar(adiante, atras) },
+      ]),
+    ),
+    // Esc com renomear ou referências em andamento: cancela (R-15.7), antes da ordem do Esc de D-225 (que só fecharia o aviso
+    // "Renomeando…"); sem pedido, segue para ela.
+    Prec.highest(
+      keymap.of([
         {
-          // Esc com renomear ou referências em andamento: cancela (R-15.7); sem pedido, segue para a ordem do Esc (D-225).
           key: 'Escape',
           run: (view) => {
             if (!pendente) return false;
