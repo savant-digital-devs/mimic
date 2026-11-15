@@ -2168,4 +2168,35 @@ Data: 2026-11-15
 Decidido por: sessão, no C14 parte D (R-15.9, CA-15.26, D-229)
 Decisão: não feito. Exige pacote novo (o `typescript` 7 por apelido no npm, ao lado do 6, e o binário nativo `@typescript/typescript-win32-x64`, com a prova do Smart App Control), e a regra desta tarefa é não instalar. CA-15.26 e a escolha da versão pelo projeto voltam ao Eduardo.
 Custo de reverter: baixo.
-Status: pendente, decisão do Eduardo
+Status: resolvida pela D-241 (o Eduardo autorizou baixar o que a inteligência precisar)
+
+## D-239 — YAML pelo `yaml-language-server` 2.0.0 num processo próprio, sem rede nem esquema
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte E (fatia 15; R-15.3, R-15.8, R-15.9, CA-15.6, D-085 item 5)
+Decisão: (1) O Mimic monta o pacote num arquivo só (`src/servidores/yaml/index.ts` → `linguagem/yaml.cjs`, em `SERVIDORES_PROPRIOS`), repetindo o `server.js` dele com três trocas: todo pedido de esquema é recusado (remoto, de arquivo ou do editor), com o aviso na linha; o `request-light` (cliente HTTP do catálogo de esquemas e do armazém do Kubernetes) vira `sem-rede.ts` no build, por apelido; sem telemetria e sem traduções do disco (inglês). (2) Processo compartilhado próprio, sob o modelo de permissões do Node como o "web" (leitura só de `linguagem/`, sem escrita nem processo filho), e não dentro do "web" como dizia a D-085: o pacote registra os próprios tratadores na conexão, e uma queda de YAML não leva CSS, HTML e JSON junto. (3) Configuração por lista fechada: validar, informação, sugestões e formatar ligados; catálogo e armazém do Kubernetes desligados; nenhum esquema. Extensões `.yaml` e `.yml`. (4) Teto provisório de 448 MiB (o do "web") e `--max-old-space-size=256`, sem limite próprio de documento, até a medição no fim.
+Alternativas descartadas: copiar a pasta do pacote como servidor de terceiros → dezenas de pacotes aninhados para listar e o cliente HTTP junto; usar só a biblioteca de serviço dentro do "web" → reescrever a ponte que o pacote já traz.
+Custo de reverter: baixo.
+Status: vigente; o teto e a falta de limite de documento a confirmar pela medição
+
+## D-240 — Python pelo `basedpyright` 1.40.2 sem interpretador
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte E (fatia 15; R-15.8, R-15.9, CA-15.6)
+Decisão: (1) Servidor de terceiros `python` (`linguagem/python/servidor/`): `langserver.index.js`, `dist/pyright-langserver.js` e a biblioteca padrão do typeshed (753 arquivos); sem os tipos de terceiros do typeshed (`stubs/`, cerca de 4.600 arquivos, acima do teto de 1.000 por servidor conferido) e sem a linha de comando. (2) Um processo por projeto no `node.exe` embutido, com `--permission`: leitura de `linguagem/` e da pasta do projeto, `--allow-worker` (a análise usa linhas de execução), sem escrita e sem processo filho, então o `basedpyright` não consegue executar o `python` para achar os pacotes do ambiente; o PATH limpo também não tem `python`. (3) Configuração por lista fechada: sem `pythonPath` nem `venvPath`, só arquivos abertos, modo `standard` (o `recommended` do `basedpyright` marca muito mais), mensagens de registro só de erro. Extensões `.py` e `.pyi`. (4) Teto provisório de 1.536 MiB até a medição.
+Limite: o `pyrightconfig.json` ou o `pyproject.toml` do projeto continuam valendo; com `venv` ou `extraPaths` apontando para dentro da pasta, os pacotes desse ambiente são lidos (nunca executados). Ignorar o arquivo do projeto perderia as regras dele; volta ao Eduardo.
+Custo de reverter: baixo.
+Status: vigente; o modo `standard`, a falta dos `stubs/` e o limite do arquivo de configuração a confirmar pelo Eduardo
+
+## D-241 — TypeScript 7 pelo `tsc.exe` nativo, escolhido pela versão do projeto
+Data: 2026-11-15
+Decidido por: Eduardo autorizou baixar o que a inteligência precisar; a forma, a sessão no C14 parte E (R-15.9, CA-15.26, D-229, D-238)
+Decisão: (1) Pacote `@typescript/typescript-win32-x64` 7.0.2 (Apache-2.0, publicado em 2026-07-08, sem script de instalação, só `os: win32` e `cpu: x64`), dependência de produção em versão exata. Sem o pacote `typescript` 7: o lançador dele em Node só acha e executa o `tsc.exe`, e no npm ele exigiria apelido ao lado do 6 e os 20 pacotes de plataforma no lock. (2) Servidor de terceiros `ts7` (`linguagem/ts7/typescript/`: `tsc.exe`, as 108 declarações `lib*.d.ts`, licença e avisos). (3) A definição `ts` continua uma só: o supervisor lê o número maior do TypeScript do projeto antes de montar o comando (`versaoMaiorDoTypeScript` em `arquivos/apoio-da-linguagem.ts`: a versão instalada em `node_modules\typescript\package.json`, ou a faixa do `package.json` da raiz; só leitura, pelo caminho real dentro do projeto). Versão 7 com a pasta `ts7` conferida usa `tsc.exe --lsp --stdio`; qualquer outra (inclusive 5 e anteriores, e sem TypeScript) usa o 6. A versão é lida a cada início do servidor, então "Reiniciar" pega a troca. (4) Modo restrito do 7: executável do Mimic com hash conferido, o 7 não carrega extensões em JavaScript, aquisição de tipos desligada por `disableAutomaticTypeAcquisition` nas seções `typescript`, `javascript` e `js/ts` (o 6 ignora a chave) e sem `npm` no PATH limpo. (5) Smart App Control, só lendo: `VerifiedAndReputablePolicyState` é 0 (desligado) nesta máquina; o `tsc.exe` tem assinatura Authenticode válida da Microsoft Corporation (emissor Microsoft Code Signing PCA 2024), SHA-256 `f9ecfbdc…b2c7`. O binário não foi iniciado; a prova com o controle ligado fica para o fim (CA-15.23).
+Lacunas: a linha de comando `--lsp --stdio` vem da documentação do servidor nativo e das cadeias do binário, sem execução; o teto é o do 6 até medir o 7; o aviso "TypeScript 5 do projeto fora da faixa suportada: usando a versão 6" na barra (CA-15.26) não foi feito (exige campo novo no estado do servidor).
+Custo de reverter: baixo.
+Status: vigente; a linha de comando e o teto a confirmar no fim
+
+## D-242 — PowerShell só com realce na fatia 15
+Data: 2026-11-15
+Decidido por: sessão, no C14 parte E (R-15.8, CA-15.6)
+Decisão: nenhum servidor de PowerShell entra: R-15.8 manda só realce em modo restrito até a matriz de canários mostrar que pode mais, e todo projeto é restrito até a fatia 16. O PowerShellEditorServices roda no `pwsh` da máquina, que carrega perfis e módulos do usuário, e exige o pacote baixado no preparo com endereço e hash (D-085 item 5). Ficam para a fatia 16 ou depois: o download e o inventário dele, a definição com `exigeConfianca`, o motivo "indisponível: PowerShell 7 não encontrado" em `MOTIVOS_DE_INDISPONIVEL`, a telemetria e a verificação de atualização desligadas (R-15.9) e a linha na matriz de canários.
+Custo de reverter: baixo.
+Status: vigente
