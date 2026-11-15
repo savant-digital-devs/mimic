@@ -56,6 +56,7 @@ function copiarLicencas(destino) {
   const pasta = join(destino, 'licencas');
   mkdirSync(pasta, { recursive: true });
   const vistos = new Set();
+  const nomes = new Set();
   const visitar = (nome, deQuem) => {
     if (SUBSTITUIDOS.has(nome)) return;
     const raiz = pastaDoPacote(nome, deQuem);
@@ -63,8 +64,11 @@ function copiarLicencas(destino) {
     const chave = `${nome}@${pacote.version}`;
     if (vistos.has(chave)) return;
     vistos.add(chave);
+    // A segunda versão do mesmo pacote (aninhada) leva a versão no nome do arquivo, para não sobrescrever a primeira.
+    const arquivoDaLicenca = nomes.has(nome) ? chave : nome;
+    nomes.add(nome);
     const licenca = readdirSync(raiz).find((arquivo) => /^licen[cs]e(\.(md|txt))?$/i.test(arquivo));
-    if (licenca) cpSync(join(raiz, licenca), join(pasta, `${chave.replace('/', '__')}.txt`));
+    if (licenca) cpSync(join(raiz, licenca), join(pasta, `${arquivoDaLicenca.replace('/', '__')}.txt`));
     for (const dependencia of Object.keys(pacote.dependencies ?? {})) visitar(dependencia, raiz);
   };
   for (const nome of EMBUTIDOS) visitar(nome, null);
