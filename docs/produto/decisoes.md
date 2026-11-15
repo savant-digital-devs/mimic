@@ -1571,3 +1571,67 @@ Decisão: o item da branch é um alvo de foco (`tabindex="0"`, `data-foco="branc
 Alternativas descartadas: dica só com o mouse → descumpre R-10.4 ("ao passar o mouse ou focar").
 Custo de reverter: baixo.
 Status: vigente
+
+## D-163 — Copiar e colar do terminal passam pelo principal
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05, F-05), sobre a D-051 e a D-152
+Decisão: a interface não usa `navigator.clipboard` (toda permissão é negada, D-051). Dois canais novos: `areaDeTransferencia.ler` e `areaDeTransferencia.escrever`, sobre o `Sistema`, com teto de 1.000.000 de caracteres (acima disso, recusa, sem o conteúdo no log). Ctrl+V, Ctrl+Shift+V e o botão direito leem pelo canal; a colagem nativa que ainda chegar ao xterm (Shift+Insert) é interceptada e passa pelas mesmas regras. No artefato de teste a área de transferência é a memória do Sistema de teste: o que foi copiado é o que a colagem lê, e a do Windows não é tocada.
+Alternativas descartadas: liberar a permissão de área de transferência só para a janela → abre exceção na regra "toda permissão negada"; pedir ao principal que execute o comando de colar na janela → a regra de limpeza e a confirmação ficariam atrás de um evento do navegador, mais difícil de testar.
+Consequências: uma interface comprometida poderia ler a área de transferência; ela já pode escrever nos terminais, então não ganha poder novo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-164 — Links do terminal: tudo vai ao principal, que abre ou bloqueia com o aviso
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05), sobre a D-051
+Decisão: (1) Canal `links.abrir`: o principal lê o esquema; `http` e `https` vão ao ponto único (`Sistema.abrirLink`); qualquer outro esquema, e o `http` que o ponto único recusa (credencial no endereço, longo demais), vira o aviso "Link bloqueado: <esquema>" (nível aviso, some em 8 s), publicado pelo principal, e a resposta diz `aberto: false`. O aviso mostra só o esquema (letras, dígitos, `+`, `.`, `-`; sem esquema legível, "desconhecido"), nunca o endereço. (2) Link embutido por sequência de escape com outro esquema continua clicável, justamente para chegar ao principal e ser bloqueado com o aviso. (3) Endereço escrito na saída é achado por um provedor próprio (só `http` e `https`, juntando a linha que quebrou na largura), sem dependência nova. (4) O link só abre com Ctrl+clique (sem Alt). (5) A dica do link fica junto do ponteiro e mostra o destino real, sem caracteres invisíveis nem de direção, cortado em 300 caracteres, e "Ctrl+clique para abrir".
+Alternativas descartadas: `@xterm/addon-web-links` → dependência nova; bloquear o esquema na interface → dois lugares decidindo o que abre.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-165 — Teclas do terminal: Shift+Enter manda LF; lista de captura num lugar só
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05); a escolha do byte fica a confirmar pelo Eduardo no uso com o Claude Code (CA-05.11)
+Decisão: (1) Shift+Enter envia `\n` (LF) ao programa, no lugar do `\r` do Enter: é "nova linha" ao pé da letra, e o Claude Code trata LF como quebra sem enviar. (2) A lista de R-05.14 fica em `teclas-do-mimic.ts` (`acaoDaTecla`): copiar e colar são executados pela sessão do terminal (que conhece a seleção); os demais atalhos sobem para o registro da janela. Ctrl+Shift+C sem seleção não faz nada e não vai ao programa. (3) Ctrl+Shift+W, Ctrl+PageUp e Ctrl+PageDown valem com o foco no terminal ou nas abas dele; Ctrl+Shift+' é global. (4) Ctrl+vírgula e Ctrl+Shift+K já são capturados no terminal, embora as ações sejam das fatias 07 e 11: até lá a tecla não faz nada, em vez de ir ao programa.
+Alternativas descartadas: `ESC` + `\r` (o que Alt+Enter manda) → o PowerShell não o entende como quebra; deixar o xterm mandar `\r` → Shift+Enter enviaria a mensagem no Claude Code.
+Pendência anotada: os atalhos de Ctrl+' usam `KeyboardEvent.code` `Quote` (desde a fatia 02); num teclado ABNT2 a tecla à esquerda do 1 é `Backquote`. Não foi alterado aqui; precisa da conferência do Eduardo no teclado dele (R-06.7).
+Custo de reverter: baixo.
+Status: vigente, a confirmar pelo Eduardo
+
+## D-166 — Textos do terminal que a spec não fixa
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6; provisórios, a confirmar pelo Eduardo (como na D-130 e na D-161)
+Decisão: nome da lista de abas "Terminais"; botão "+" com a dica "Novo terminal" e o atalho; "Fechar <nome>" (só na marca de fechar); marcas da aba, lidas junto do nome: "em execução", "encerrado", "iniciando"; botões do diálogo de R-05.10: "Encerrar" e "Cancelar"; código de saída na linha do encerrado: "Código de saída: N"; confirmação da colagem: título "Colar várias linhas no terminal?", explicação "O programa pode executar cada linha assim que ela chegar.", rótulo "Texto a colar", botões "Colar" e "Cancelar"; dica do link "Ctrl+clique para abrir"; avisos de falha "Não foi possível criar o terminal: <motivo>", "Não foi possível copiar: <motivo>", "Não foi possível colar: <motivo>", "Não foi possível abrir o link: <motivo>". O `<motivo>` da falha ao iniciar o shell sai da lista da spec: shell não encontrado → "arquivo não encontrado"; pasta do projeto indisponível → "unidade indisponível"; não iniciou em 30 s → "tempo esgotado"; o resto → "erro inesperado (detalhe no log)".
+Custo de reverter: baixo — cada item é um texto.
+Status: vigente, a confirmar pelo Eduardo
+
+## D-167 — Abas de terminal são dado do principal; reiniciar troca o terminal no mesmo lugar
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05), sobre a D-055
+Decisão: (1) O supervisor é dono das abas: número de "pwsh N" (menor livre no projeto), ordem, fechamento e motivo da falha. `terminais.listar` é por projeto e `terminais.mudou` leva a lista inteira do projeto, na ordem; a interface guarda só a aba ativa e o título do programa. (2) `terminais.criar` recebe só o projeto e responde com a aba já em "iniciando"; o início do shell, ou a falha, chega pelo evento. (3) `terminais.fechar` tira a aba na hora e encerra o shell e a árvore em segundo plano. (4) "Reiniciar" e "Tentar de novo" (`terminais.reiniciar`) criam um terminal novo, com id novo, na mesma posição e com o mesmo número; a tela começa limpa (a saída do terminal anterior sai junto com ele). (5) Queda do processo de terminais: quem estava vivo vira "encerrado" com a linha da queda; quem ainda iniciava vira "falha ao iniciar". (6) Todo terminal criado pelos canais é observado para "em execução" (D-047), que alimenta a aba, o diálogo de fechar e o triângulo do ícone do projeto que não é o ativo (R-01.9). (7) O título do programa entra na aba limpo (sem controles nem caracteres de direção) e cortado em 32 caracteres. (8) Projeto que sai da barra perde as abas. (9) `teste.criarTerminal` passa a criar no projeto ativo (sem projeto, no provisório, na pasta de dados).
+Alternativas descartadas: reaproveitar o id ao reiniciar → respostas atrasadas do shell antigo chegariam ao novo; a interface numerar as abas → duas janelas ou uma recarga divergiriam.
+Limite conhecido: recarregar a interface devolve a saída só dos terminais vivos (o buffer de 2 MiB do processo de terminais, D-072); o encerrado volta com a linha e sem a saída. A recarga é de R-06.11, de outra fatia.
+Custo de reverter: médio.
+Status: vigente
+
+## D-168 — Barra de abas do terminal: região própria e fechar fora da leitura de tela
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05)
+Decisão: (1) "abas do terminal" é uma região (`abas-do-terminal`), antes de "terminal" no F6, como na lista da spec; para a memória de foco as duas são o lado do terminal. Sem terminal, a região não existe e o foco do lado vai ao botão "Novo terminal (Ctrl+Shift+')". (2) Lista de abas com foco móvel: setas, Home e End escolhem a aba e ficam na barra; clique, Enter e Espaço levam o foco ao terminal; Delete fecha. (3) A marca de fechar fica fora da árvore de acessibilidade e da tabulação (uma lista de abas só tem abas); pelo teclado, fechar é Delete ou Ctrl+Shift+W. Ela não tem dica própria, porque a lista rola na horizontal e cortaria a dica. (4) O nome falado da aba é o nome completo mais as marcas em texto. (5) Fechar com o foco no lado do terminal leva o foco ao terminal que ficou ativo; sem nenhum, ao botão do estado vazio. (6) A dica ganhou o lado "abaixo-fim" (alinhada à direita da âncora), para o "+" no fim da barra.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-169 — Colagem: o que é removido e quando pede confirmação
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05, R-05.6)
+Decisão: (1) O texto colado perde os controles C0 (inclusive ESC, o que desarma um marcador de fim de colagem embutido), DEL e C1; ficam tabulação e quebra de linha, e `\r\n` e `\r` viram uma quebra. (2) Pede confirmação quando o texto limpo tem qualquer quebra de linha (inclusive uma só, no fim) e o programa não ligou a colagem delimitada; o diálogo mostra até 20.000 caracteres do texto, com foco inicial em "Cancelar". Com a colagem delimitada ligada, cola direto, e quem envolve o texto nos marcadores é o xterm. (3) Botão direito cola, ou copia e limpa a seleção se houver; com o programa capturando o mouse o clique é dele, salvo com Shift. (4) Terminal que não está vivo não recebe colagem nem digitação.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-170 — Terminal com a fonte embutida e rolagem de 10 mil linhas
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C6 (fatia 05, R-05.13, R-06.6)
+Decisão: o xterm passa a usar `--fonte-codigo` (JetBrains Mono embutida) em `--tamanho-codigo`, no lugar da Cascadia Mono da fundação, e só abre depois de a fonte carregar (ele mede a célula ao abrir), com teto de 3 s. Rolagem de 10.000 linhas. O cursor leva a cor do projeto dono do terminal e fica vazado sem o foco. A área de transferência por sequência de escape e a resposta à consulta de título continuam desligadas porque o xterm não as faz sem ser configurado para isso; a campainha e a saída bruta têm ponto de escuta na sessão (D-055), sem ninguém ouvindo ainda.
+Consequências: a prova de carga da fundação (D-101) foi medida com 2.000 linhas de rolagem e outra fonte; o teto de memória precisa ser medido de novo na bateria do fim.
+Custo de reverter: baixo.
+Status: vigente
