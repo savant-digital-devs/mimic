@@ -91,6 +91,8 @@ export interface AbaDoEditor {
   desfezExterna: boolean;
   /** O texto veio de uma cópia de recuperação (R-13.2): suja e sem salvamento automático até Ctrl+S, mesmo que volte a ser igual ao disco. */
   recuperada: boolean;
+  /** A aba de Markdown está na visualização, e não no código (R-11.1). É da aba: vale ao trocar de aba e de projeto (R-11.2). */
+  previa: boolean;
 }
 
 export interface AbasDeUmProjeto {
@@ -159,6 +161,8 @@ export interface EstadoDoEditor {
    * binário), a aba nasce só da cópia, como apagada no disco ou em conflito. Devolve a aba.
    */
   recuperar(projeto: { id: string; pastaId: string }, copia: CopiaDeRecuperacao): Promise<string>;
+  /** Ctrl+Shift+M e o botão da barra de abas (R-11.1): alterna a aba de Markdown entre código e visualização; devolve o modo novo. */
+  alternarPrevia(abaId: string): boolean;
   /** O projeto saiu da barra: as abas dele somem (o principal solta os arquivos sozinho). */
   esquecer(projetoId: string): void;
 }
@@ -179,6 +183,14 @@ export function nomeDoRelativo(relativo: string): string {
  */
 export function podeGravarSozinha(aba: AbaDoEditor | undefined): aba is AbaDoEditor {
   return aba !== undefined && aba.tipo === 'texto' && aba.suja && aba.somenteLeitura === null && !aba.conflito && !aba.apagada && !aba.desfezExterna && !aba.recuperada;
+}
+
+/**
+ * A aba pode ser vista como Markdown formatado (R-11.1): arquivo `.md` ou `.markdown` aberto como texto. Documento acima de
+ * 5 MiB não tem visualização (R-11.6): ele abre somente leitura pelo motivo `grande`.
+ */
+export function podeVisualizar(aba: AbaDoEditor | null | undefined): aba is AbaDoEditor {
+  return aba !== null && aba !== undefined && aba.tipo === 'texto' && aba.linguagem === 'markdown' && aba.somenteLeitura !== 'grande';
 }
 
 /** A aba tem algo que merece a marca de alerta mesmo inativa (R-03.7): falha ao salvar, conflito ou arquivo apagado. */
@@ -272,6 +284,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     apagada: false,
     desfezExterna: false,
     recuperada: false,
+    previa: false,
   });
 
   /** Cria o estado de uma aba de texto a partir do que o principal leu, e devolve o que muda no retrato dela. */
@@ -624,6 +637,13 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     manterMinhaVersao(abaId) {
       const aba = achar(abaId);
       if (aba?.conflito && !aba.manteve) trocarAba(abaId, { manteve: true });
+    },
+
+    alternarPrevia(abaId) {
+      const aba = achar(abaId);
+      if (!podeVisualizar(aba)) return false;
+      trocarAba(abaId, { previa: !aba.previa });
+      return !aba.previa;
     },
 
     esquecer(projetoId) {

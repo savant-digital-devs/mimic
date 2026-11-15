@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type WheelEvent } from 'react';
 import { ABA_APAGADA, ABA_COM_FALHA, ABA_EM_CONFLITO, abaNaoSalva, ABAS_DO_EDITOR, ATALHO_FECHAR_ABA } from '../../compartilhado/textos';
 import { NomeDoItem } from '../arvore/NomeDoItem';
 import { useDepoisDe } from '../comum/usar-depois-de';
@@ -16,6 +16,8 @@ interface Propriedades {
   aoFechar(aba: AbaDoEditor): void;
   /** Botão direito, tecla de menu e Shift+F10: o menu da aba; sem `ponto`, abre ao lado da âncora. */
   aoPedirMenu(aba: AbaDoEditor, ancora: HTMLElement, ponto?: { x: number; y: number }): void;
+  /** O que fica à direita da barra, fora da lista de abas (o `.sp` do mockup): o botão do preview de Markdown (R-11.1). */
+  acoes?: ReactNode;
 }
 
 /** O id do botão da aba, que o painel do editor cita em `aria-labelledby`. */
@@ -33,7 +35,7 @@ const MARGEM_DA_DICA = 8;
  * falha ou em conflito. É uma região própria (F6), antes do editor. Lista com foco móvel: só a ativa entra na tabulação;
  * setas, Home e End escolhem; Delete fecha. Muitas abas rolam na horizontal, com a ativa sempre à vista.
  */
-export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu }: Propriedades) {
+export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu, acoes }: Propriedades) {
   const lista = useRef<HTMLDivElement>(null);
   const sufixos = useMemo(() => sufixosDasAbas(abas), [abas]);
   const [dica, setDica] = useState<{ aba: AbaDoEditor; alvo: HTMLElement } | null>(null);
@@ -94,6 +96,8 @@ export function AbasDoEditor({ abas, ativaId, aoAtivar, aoFechar, aoPedirMenu }:
           />
         ))}
       </div>
+      {/* Fora da lista de abas (que só tem abas) e dentro da região: alcançado por Tab a partir da aba ativa. */}
+      {acoes ? <div className="abas-do-editor__acoes">{acoes}</div> : null}
       {dica && dica.aba.tipo !== 'configuracoes' && <DicaDaAba key={dica.aba.id} relativo={dica.aba.relativo} alvo={dica.alvo} aoFechar={() => setDica(null)} />}
     </div>
   );

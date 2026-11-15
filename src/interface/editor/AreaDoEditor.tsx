@@ -8,6 +8,7 @@ import {
   ARQUIVO_MUDOU_NO_DISCO,
   arquivoPendente,
   arquivoSalvo,
+  ATALHO_DA_VISUALIZACAO,
   CANCELAR,
   COLAR,
   COPIAR,
@@ -43,6 +44,8 @@ import {
   SOBRESCREVER_COM_A_SUA_VERSAO,
   TENTAR_DE_NOVO,
   TEXTO_RECUPERADO,
+  VER_CODIGO,
+  VER_VISUALIZACAO,
   VISAO_EDITOR,
 } from '../../compartilhado/textos';
 import { motivoDaAba } from '../fechamento/coordenador';
@@ -61,7 +64,8 @@ import { AbasDoEditor, focoDaAba, idDaAbaDoEditor } from './AbasDoEditor';
 import { BarraDeLocalizar, BarraIrParaLinha } from './BarraDeLocalizar';
 import { EditorDeCodigo } from './EditorDeCodigo';
 import { PainelDeConfiguracoes } from '../configuracoes/PainelDeConfiguracoes';
-import { podeGravarSozinha, type AbaDoEditor } from './estado-do-editor';
+import { Previa } from '../previa/Previa';
+import { podeGravarSozinha, podeVisualizar, type AbaDoEditor } from './estado-do-editor';
 import { estadoDoEditor, salvamentoDoEditor } from './fonte-do-editor';
 import { abrirLocalizar, diferenciarMaiusculas, estadoDeLocalizar, fecharLocalizar, irParaOcorrencia, mudarConsulta } from './localizar';
 import { revelarNaArvore } from './revelar-na-arvore';
@@ -164,6 +168,25 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   });
 
   const focarEditor = useCallback(() => pedirFoco({ regiao: 'editor', elemento: FOCO_DO_CODIGO }), []);
+
+  // Preview de Markdown (F-11): a aba ativa de `.md` ou `.markdown` alterna entre o código e a visualização. O modo é da aba
+  // (guardado no armazém), então continua valendo ao trocar de aba e de projeto (R-11.2, CA-11.5).
+  const comPrevia = podeVisualizar(ativa);
+  const emPrevia = comPrevia && ativa.previa;
+  /** Alternou pelo atalho ou pelo botão: depois de a tela trocar, o foco vai para o que apareceu (R-06.9). */
+  const focarAoAlternar = useRef(false);
+  const alternarPrevia = useCallback(
+    (abaId: string) => {
+      focarAoAlternar.current = true;
+      armazem.alternarPrevia(abaId);
+    },
+    [armazem],
+  );
+  useEffect(() => {
+    if (!focarAoAlternar.current) return;
+    focarAoAlternar.current = false;
+    focarEditor();
+  }, [emPrevia, focarEditor]);
 
   const ativar = useCallback(
     (abaId: string, levarFoco: boolean) => {
@@ -362,6 +385,17 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
           if (editorNaTela()) setIndoParaLinha(true);
         },
       }),
+      // R-11.1: Ctrl+Shift+M alterna o preview da aba de Markdown. Em outra aba, ou com o editor fora da tela, não faz nada.
+      registrarAtalho({
+        codigo: 'KeyM',
+        ctrl: true,
+        shift: true,
+        contexto: 'global',
+        acao: () => {
+          const aba = ativaAgora();
+          if (visivelAgora.current && !focoNoTerminal() && podeVisualizar(aba)) alternarPrevia(aba.id);
+        },
+      }),
       ...([1, -1] as const).map((sentido) =>
         registrarAtalho({
           codigo: 'F3',
@@ -383,7 +417,7 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
       registrarAtalho({ codigo: 'Numpad0', ctrl: true, contexto: 'global', acao: () => fonte.restaurar() }),
     ];
     return () => desfazer.forEach((d) => d());
-  }, [armazem, projeto.id, salvar, pedirFechar, focarEditor]);
+  }, [armazem, projeto.id, salvar, pedirFechar, focarEditor, alternarPrevia]);
 
   /** Copiar pelo principal: a recusa e o canal que rejeita viram aviso de erro, com o motivo. */
   const copiar = (texto: string): Promise<boolean> =>
@@ -485,7 +519,22 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
   return (
     <div className="editor">
       {abas.length > 0 && (
-        <AbasDoEditor abas={abas} ativaId={ativaId} aoAtivar={ativar} aoFechar={(aba) => pedirFechar([aba.id])} aoPedirMenu={(aba, ancora, ponto) => setMenuDaAba({ aba, ancora, ponto })} />
+        <AbasDoEditor
+          abas={abas}
+          ativaId={ativaId}
+          aoAtivar={ativar}
+          aoFechar={(aba) => pedirFechar([aba.id])}
+          aoPedirMenu={(aba, ancora, ponto) => setMenuDaAba({ aba, ancora, ponto })}
+          acoes={
+            // R-11.1: o botão à direita da barra de abas, só na aba de Markdown; o rótulo diz para onde ele leva (mockup).
+            comPrevia && (
+              <button type="button" className="botao abas-do-editor__acao" data-acao="alternar-previa" data-foco="alternar-previa" data-previa={emPrevia || undefined} aria-keyshortcuts="Control+Shift+M" onClick={() => alternarPrevia(ativa.id)}>
+                {emPrevia ? VER_CODIGO : VER_VISUALIZACAO}
+                <kbd className="atalho">{ATALHO_DA_VISUALIZACAO}</kbd>
+              </button>
+            )
+          }
+        />
       )}
       {/* A região `status` fica sempre no DOM, vazia sem faixa, para o leitor de tela anunciar quando ela aparece. */}
       <div role="status" className="editor__faixas">
@@ -533,6 +582,9 @@ export function AreaDoEditor({ projeto, visivel }: Propriedades) {
                 {MOSTRAR_NO_EXPLORER}
               </button>
             </div>
+          ) : emPrevia ? (
+            // R-11.2: a visualização no lugar do código, somente leitura; localizar e ir para linha não existem nela (R-04.6).
+            <Previa key={texto.id} aba={texto} projeto={projeto} />
           ) : (
             <>
               <EditorDeCodigo abaId={texto.id} vista={vista} aoTentarEditar={() => setTentativas((n) => n + 1)} />
