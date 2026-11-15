@@ -48,6 +48,47 @@ const ARQUIVOS_DO_PRETTIER = /^(\.prettierrc(\.(json|json5|ya?ml|toml|js|cjs|mjs
  * O projeto tem Prettier configurado (R-15.20, D-233): um arquivo de configuração do Prettier na raiz, ou `prettier` no
  * `package.json` da raiz (a chave de configuração ou uma dependência). Só a raiz: subpastas não contam.
  */
+/** Um `package.json` da pasta do projeto como objeto; `null` se não há, é grande demais ou não é JSON de objeto. */
+async function lerPacote(raiz: string, relativo: string): Promise<Record<string, unknown> | null> {
+  const local = await localizarArquivo(raiz, relativo);
+  if (!local.ok) return null;
+  const lido = await lerArquivoLocalizado(local.valor, 1_048_576);
+  if (!lido.ok || lido.valor.bytes === null) return null;
+  try {
+    const pacote: unknown = JSON.parse(lido.valor.bytes.toString('utf8'));
+    return pacote !== null && typeof pacote === 'object' && !Array.isArray(pacote) ? (pacote as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** O primeiro número de um texto de versão ou de faixa (`7.0.2`, `^7.0.0`, `~6.0`, `npm:typescript@7.0.2`). */
+const numeroMaior = (texto: unknown): number | null => {
+  if (typeof texto !== 'string') return null;
+  const achado = /(?:^|[^\d.])(\d{1,3})(?!\d)/.exec(texto.replace(/^npm:typescript@/, ''));
+  return achado ? Number(achado[1]) : null;
+};
+
+/**
+ * O número maior do TypeScript do projeto (R-15.9, D-241), só lendo arquivos dentro da pasta (pelo caminho real): primeiro a
+ * versão instalada em `node_modules\typescript\package.json`; sem ela, a faixa declarada no `package.json` da raiz. `null`
+ * se nenhum dos dois diz. Nada da pasta é executado.
+ */
+export async function versaoMaiorDoTypeScript(raiz: string): Promise<number | null> {
+  const instalado = await lerPacote(raiz, 'node_modules\\typescript\\package.json');
+  const daInstalacao = numeroMaior(instalado?.version);
+  if (daInstalacao !== null) return daInstalacao;
+  const pacote = await lerPacote(raiz, 'package.json');
+  for (const chave of ['devDependencies', 'dependencies', 'peerDependencies']) {
+    const lista = pacote?.[chave];
+    if (lista !== null && typeof lista === 'object') {
+      const declarado = numeroMaior((lista as Record<string, unknown>).typescript);
+      if (declarado !== null) return declarado;
+    }
+  }
+  return null;
+}
+
 export async function usaPrettier(raiz: string): Promise<boolean> {
   try {
     const nomes = await readdir(raiz);

@@ -12,6 +12,8 @@ export interface ContextoDoComando {
   arquivos: ArquivosDaLinguagem;
   /** Pasta real do projeto, para servidor de escopo `projeto`; `null` no compartilhado. */
   raizDoProjeto: string | null;
+  /** O número maior do TypeScript do projeto, só para servidor com `usaVersaoDoTypeScript` (D-241); `null` no resto. */
+  typescriptDoProjeto: number | null;
 }
 
 export interface DefinicaoDeServidor {
@@ -42,6 +44,8 @@ export interface DefinicaoDeServidor {
    * ele no inventário conferido, o servidor fica "indisponível: arquivos do servidor não encontrados" e nada roda.
    */
   terceiro?: string;
+  /** O supervisor lê a versão do TypeScript do projeto antes de montar o comando (R-15.9, D-241). */
+  usaVersaoDoTypeScript?: boolean;
   /** A linha de comando. Sempre caminho absoluto de arquivo do Mimic; nunca nada da pasta do projeto em modo restrito. */
   comando(contexto: ContextoDoComando): { executavel: string; args: string[]; ambiente?: Record<string, string> };
   /** `initializationOptions` do protocolo, montadas como o comando: só com caminhos de arquivos do Mimic. */
@@ -102,7 +106,18 @@ const tsserverRestrito = (arquivos: ArquivosDaLinguagem): string => join(arquivo
  * ganho medido (D-228). Números da prova sem janela (D-228): projeto pequeno com 30 pedidos, pico de 309 MiB; o repositório do
  * Mimic (cerca de 600 arquivos e as dependências), pico de 1.953 MiB. Teto: 1.953 × 1,5. O tsserver fica com o teto de 3 GiB
  * do V8 (`maxTsServerMemory`, o padrão do VS Code): sem ele o limite dependeria da memória da máquina.
+ *
+ * TypeScript 7 (R-15.9, CA-15.26, D-241): projeto cujo TypeScript é da versão 7 (o instalado em `node_modules`, ou o
+ * declarado no `package.json`; só lido, nunca executado) usa o `tsc.exe` 7.0.2 nativo que vem com o Mimic, com `--lsp
+ * --stdio`. O que fecha a porta para a pasta: o executável é o de `linguagem/ts7` (hash conferido), o 7 não carrega extensões
+ * de JavaScript, e a aquisição de tipos fica desligada pela configuração (`disableAutomaticTypeAcquisition`) e sem `npm` no
+ * PATH limpo. Qualquer outra versão, ou sem a pasta `ts7`, usa o 6. O teto é o do 6 até a medição do 7 (D-241).
  */
+const usaTs7 = ({ arquivos, typescriptDoProjeto }: ContextoDoComando): boolean => typescriptDoProjeto === 7 && arquivos.terceiros.ts7 !== undefined;
+
+/** Seções de configuração do TypeScript que levam `disableAutomaticTypeAcquisition` (o 7 lê de lá; o 6 ignora a chave). */
+const SECOES_DO_TYPESCRIPT = new Set(['typescript', 'javascript', 'js/ts']);
+
 const TS: DefinicaoDeServidor = {
   id: 'ts',
   nome: 'TypeScript e JavaScript',
@@ -110,15 +125,21 @@ const TS: DefinicaoDeServidor = {
   linguagens: ['typescript', 'typescriptreact', 'javascript', 'javascriptreact'],
   escopo: 'projeto',
   terceiro: 'ts',
+  usaVersaoDoTypeScript: true,
   // O TypeScript que roda é sempre o do Mimic: nada da pasta é executado. O do projeto (fatia 16) é outra definição.
   exigeConfianca: false,
   gatilhosDeSugestao: ['.', '"', "'", '/', '@', '<'],
   tetoDeMemoriaBytes: 2_930 * MIB,
-  comando: ({ arquivos }) => ({
-    executavel: arquivos.node,
-    args: [join(arquivos.terceiros.ts ?? '', 'servidor', 'lib', 'cli.mjs'), '--stdio'],
-  }),
-  opcoesDeInicio: ({ arquivos }) => ({
+  comando: (contexto) =>
+    usaTs7(contexto)
+      ? { executavel: join(contexto.arquivos.terceiros.ts7 ?? '', 'typescript', 'lib', 'tsc.exe'), args: ['--lsp', '--stdio'] }
+      : { executavel: contexto.arquivos.node, args: [join(contexto.arquivos.terceiros.ts ?? '', 'servidor', 'lib', 'cli.mjs'), '--stdio'] },
+  opcoesDeInicio: (contexto) => (usaTs7(contexto) ? undefined : opcoesDoTs6(contexto)),
+  configuracao: (secao) => (secao !== undefined && SECOES_DO_TYPESCRIPT.has(secao) ? { disableAutomaticTypeAcquisition: true } : null),
+};
+
+function opcoesDoTs6({ arquivos }: ContextoDoComando): unknown {
+  return {
     hostInfo: 'Mimic',
     disableAutomaticTypingAcquisition: true,
     maxTsServerMemory: 3_072,
@@ -128,8 +149,98 @@ const TS: DefinicaoDeServidor = {
     // D-235: renomear troca o nome em todos os arquivos (R-15.2), sem criar apelido na importação (`soma as somar`) e sem
     // renomear o caminho de importação (seria renomear arquivo, que R-15.12 não aceita).
     preferences: { providePrefixAndSuffixTextForRename: false, allowRenameOfImportPath: false },
-  }),
-  configuracao: () => null,
+  };
+}
+
+/** Configuração de YAML do Mimic (R-15.8, R-15.9): sem catálogo de esquemas, sem armazém do Kubernetes, sem esquema nenhum. */
+const CONFIGURACAO_DO_YAML = {
+  validate: true,
+  hover: true,
+  completion: true,
+  format: { enable: true },
+  schemas: {},
+  schemaStore: { enable: false, url: '' },
+  kubernetesCRDStore: { enable: false, url: '' },
+  yamlVersion: '1.2',
+  maxItemsComputed: 5_000,
 };
 
-export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS];
+/**
+ * YAML (R-15.3, R-15.8, D-239): o `yaml-language-server` 2.0.0 montado pelo Mimic num arquivo só (`src/servidores/yaml`),
+ * num processo compartilhado entre os projetos, sob o modelo de permissões do Node como o "web": sem escrita, sem processo
+ * filho, lendo só a pasta `linguagem/`. Sem rede: o cliente HTTP do pacote foi trocado no build por um que recusa tudo, e
+ * todo esquema é recusado com o aviso na linha. Problemas de sintaxe (indentação, chave repetida), estrutura, informação e
+ * formatar valem sem esquema. Teto provisório, o mesmo do "web", até a medição (D-239).
+ */
+const YAML: DefinicaoDeServidor = {
+  id: 'yaml',
+  nome: 'YAML',
+  origem: 'yaml',
+  linguagens: ['yaml'],
+  escopo: 'compartilhado',
+  exigeConfianca: false,
+  gatilhosDeSugestao: [],
+  tetoDeMemoriaBytes: 448 * MIB,
+  comando: ({ arquivos }) => ({
+    executavel: arquivos.node,
+    args: ['--max-old-space-size=256', '--permission', `--allow-fs-read=${arquivos.pasta}\\*`, arquivos.servidores.yaml ?? '', '--stdio'],
+  }),
+  configuracao: (secao) => {
+    if (secao === 'yaml') return CONFIGURACAO_DO_YAML;
+    if (secao === 'http') return { proxy: '', proxyStrictSSL: true };
+    return null;
+  },
+};
+
+/**
+ * Configuração do `basedpyright` (R-15.8): sem `pythonPath` e sem `venvPath` (nenhum interpretador é procurado pelo Mimic), só
+ * os arquivos abertos são conferidos, e o modo de conferência é o `standard` (o padrão do `basedpyright`, `recommended`,
+ * marca muito mais avisos; D-240). O arquivo de configuração do projeto (`pyrightconfig.json`, `pyproject.toml`) ainda vale.
+ */
+const ANALISE_DO_PYTHON = { diagnosticMode: 'openFilesOnly', typeCheckingMode: 'standard', autoSearchPaths: true, useLibraryCodeForTypes: true, logLevel: 'Error' };
+
+/**
+ * Python em modo restrito (R-15.8, D-240): o `basedpyright` 1.40.2 que vem com o Mimic, um processo por projeto, no `node.exe`
+ * embutido sob o modelo de permissões do Node. O que fecha a porta para o código da pasta:
+ * - sem `--allow-child-process`: o `basedpyright` executaria o `python` para achar os pacotes do ambiente; com o modelo de
+ *   permissões a tentativa falha e ele segue sem eles (só a biblioteca padrão do typeshed e a pasta do projeto). O PATH limpo
+ *   do supervisor também não tem `python`.
+ * - leitura só de `linguagem/` e da pasta do projeto, sem escrita; `--allow-worker` porque a análise roda em linhas de execução
+ *   do próprio servidor, que herdam as mesmas permissões.
+ * - configuração pela lista fechada abaixo, sem caminho de interpretador.
+ * Teto provisório até a medição (D-240).
+ */
+const PYTHON: DefinicaoDeServidor = {
+  id: 'python',
+  nome: 'Python',
+  origem: 'basedpyright',
+  linguagens: ['python'],
+  escopo: 'projeto',
+  terceiro: 'python',
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['.', '"', "'", '['],
+  tetoDeMemoriaBytes: 1_536 * MIB,
+  comando: ({ arquivos, raizDoProjeto }) => ({
+    executavel: arquivos.node,
+    args: [
+      '--permission',
+      `--allow-fs-read=${arquivos.pasta}\\*`,
+      ...(raizDoProjeto === null ? [] : [`--allow-fs-read=${raizDoProjeto}`, `--allow-fs-read=${raizDoProjeto}\\*`]),
+      '--allow-worker',
+      join(arquivos.terceiros.python ?? '', 'servidor', 'langserver.index.js'),
+      '--stdio',
+    ],
+  }),
+  configuracao: (secao) => {
+    if (secao === 'basedpyright') return { analysis: ANALISE_DO_PYTHON };
+    if (secao === 'basedpyright.analysis') return ANALISE_DO_PYTHON;
+    if (secao === 'python') return {};
+    return null;
+  },
+};
+
+/**
+ * PowerShell fica só com realce enquanto R-15.8 assim mandar (D-242): o PowerShellEditorServices roda no `pwsh` da máquina,
+ * que executa os perfis e os módulos que o usuário tiver, e a matriz de canários (fatia 16) ainda não mostrou que pode mais.
+ */
+export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS, YAML, PYTHON];

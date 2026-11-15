@@ -7,7 +7,7 @@ import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { localizarArquivo } from './arquivos/arquivo-de-texto';
 import { pastaDaLinguagem, verificarArquivosDaLinguagem } from './arquivos/servidores-de-linguagem';
-import { lerBiblioteca, lerTrechos, usaPrettier } from './arquivos/apoio-da-linguagem';
+import { lerBiblioteca, lerTrechos, usaPrettier, versaoMaiorDoTypeScript } from './arquivos/apoio-da-linguagem';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
@@ -208,7 +208,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // Inteligência de linguagem (F-15, D-085): os servidores que acompanham o Mimic rodam no `node.exe` embutido, como filhos
   // do principal, e só iniciam quando o primeiro arquivo da linguagem é aberto. Aqui o supervisor só é criado; o
   // intermediário nasce com os canais (precisa dos emissores dos eventos). Todo projeto é restrito nesta fatia (R-15.8):
-  // nada da pasta é executado.
+  // nada da pasta é executado. A versão do TypeScript do projeto só é lida, para escolher o 6 ou o 7 embutido (D-241).
   const servidoresDeLinguagem = criarSupervisorDeServidores({
     definicoes: SERVIDORES,
     verificar: () => verificarArquivosDaLinguagem(pastaDaLinguagem(__dirname)),
@@ -216,6 +216,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       const projeto = servico.visao().projetos.find((p) => p.id === projetoId);
       return projeto ? servico.raizDe(projeto.id, projeto.pastaId) : null;
     },
+    versaoMaiorDoTypeScript,
     versao: app.getVersion(),
   });
   let intermediario: Intermediario | null = null;
