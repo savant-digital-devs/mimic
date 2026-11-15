@@ -46,38 +46,25 @@
 
 /* Campo de texto: fundo --campo, borda --borda-controle; sobre, borda --esmaecido; foco, anel duplo e borda --foco. */
 .abrir-pelo-nome__campo {
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-5);
-  padding: 0 var(--espaco-4) 0 0;
+}
+/* O anel de foco duplo é o comum (estilos.css), na própria entrada; o contador fica por cima dela, à direita (96 px reservados). */
+.abrir-pelo-nome__entrada {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--espaco-3) 96px var(--espaco-3) var(--espaco-4);
+  font: inherit;
+  color: var(--texto);
   background: var(--campo);
   border: 1px solid var(--borda-controle);
   border-radius: var(--raio);
 }
-.abrir-pelo-nome__campo:hover {
+.abrir-pelo-nome__entrada:hover {
   border-color: var(--esmaecido);
 }
-/* O anel de foco fica na caixa do campo inteiro (a entrada e o contador), não só na entrada. */
-.abrir-pelo-nome__campo:focus-within {
-  border-color: var(--foco);
-  outline: 2px solid var(--foco);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--foco-interno);
-}
-.abrir-pelo-nome__entrada {
-  flex: 1;
-  min-width: 0;
-  padding: var(--espaco-3) var(--espaco-4);
-  font: inherit;
-  color: var(--texto);
-  background: transparent;
-  border: none;
-}
-.abrir-pelo-nome__entrada:focus,
 .abrir-pelo-nome__entrada:focus-visible {
-  outline: none;
-  box-shadow: none;
+  border-color: var(--foco);
 }
 .abrir-pelo-nome__entrada::placeholder {
   color: var(--fraco);
@@ -86,10 +73,14 @@
   background: var(--selecao-texto);
 }
 .abrir-pelo-nome__contador {
-  flex: none;
+  position: absolute;
+  top: 50%;
+  right: var(--espaco-4);
+  transform: translateY(-50%);
   font-size: var(--tamanho-pequeno);
   white-space: nowrap;
   color: var(--fraco);
+  pointer-events: none;
 }
 
 .abrir-pelo-nome__lista {
