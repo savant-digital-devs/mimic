@@ -146,3 +146,40 @@ export function tamanhoDeFonteValido(valor: number): number {
   if (!Number.isFinite(valor)) return FONTE_PADRAO;
   return Math.min(FONTE_MAXIMA, Math.max(FONTE_MINIMA, Math.round(valor)));
 }
+
+// --- Recuperação de texto não salvo (F-13; fatia 08) ---
+
+/** R-13.1: de quanto em quanto tempo o texto de cada aba suja é copiado para a pasta de dados do Mimic. */
+export const INTERVALO_DA_COPIA_DE_RECUPERACAO_MS = 5_000;
+/** Quantas cópias a pasta de dados guarda de uma vez: acima disto, cópia de arquivo novo é recusada (D-188). */
+export const LIMITE_DE_COPIAS_DE_RECUPERACAO = 500;
+
+/**
+ * A cópia do texto não salvo de uma aba (R-13.1): o projeto, o caminho (relativo ao projeto, nunca absoluto) e a base do
+ * disco que a aba tinha. Só o texto de aba de arquivo entra: nada de terminal, de campo de busca nem de configurações.
+ */
+export interface CopiaDeRecuperacao {
+  projetoId: string;
+  pastaId: string;
+  relativo: string;
+  /** A identidade do arquivo no projeto, a mesma da aba: um arquivo tem uma cópia só. */
+  chave: string;
+  texto: string;
+  base: VersaoDoDisco;
+}
+
+/** Uma cópia na lista do diálogo "Há texto não salvo de N arquivos" (R-13.2): sem o texto. */
+export interface ResumoDaCopia {
+  projetoId: string;
+  pastaId: string;
+  relativo: string;
+  chave: string;
+}
+
+// --- Fechamento (F-14; fatia 08) ---
+
+/**
+ * R-14.5 e D-140: quanto o fechamento espera, em silêncio, as gravações em andamento antes de perguntar. Estourou, as abas
+ * que ainda não foram gravadas entram no diálogo como pendência.
+ */
+export const LIMITE_DA_ESPERA_AO_FECHAR_MS = 5_000;

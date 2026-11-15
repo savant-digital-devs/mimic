@@ -1,7 +1,8 @@
 import { open, readdir, readlink, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { LIMITE_DE_LINKS_RESOLVIDOS, type LinkDoItem, type TipoDeItem } from '../../compartilhado/arvore/contrato';
-import { escondidoNaArvore } from '../../compartilhado/arvore/escondidos';
+import { escondidoNaArvore, PADRAO_DO_TEMPORARIO } from '../../compartilhado/arvore/escondidos';
+import { limparTemporariosOrfaos } from './temporarios-orfaos';
 import { caminhoExato, caminhoRealNativo, estaDentro, normalizarParaExibicao } from './canonico';
 import { validarRelativo } from './confinar';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
@@ -322,6 +323,10 @@ export async function listarNoProjeto(
     // A leitura foi por nome: reconfere que o identificador ainda é o mesmo antes de entregar a lista.
     const depois = await confirmarDentro(identificador, caminho, chaveRaiz);
     if (!depois.ok) return depois;
+    // D-048: temporário de gravação que sobrou de uma queda do Mimic é apagado quando a pasta dele é listada (D-189). Em
+    // segundo plano e sem mudar a lista: a árvore já não mostra esse nome.
+    const temporarios = entradas.filter((e) => e.isFile() && PADRAO_DO_TEMPORARIO.test(e.name)).map((e) => e.name);
+    if (temporarios.length > 0) void limparTemporariosOrfaos(depois.valor, temporarios);
     // Links (link simbólico ou junção) por último, sobre a pasta já confirmada; o teto vale por chamada (D-147). O que a
     // árvore esconde (`.git`, temporário do Mimic) não gasta vaga nem orçamento: vai `nao-conferido` e a listagem o tira.
     const ehLinkAResolver = (e: (typeof entradas)[number]): boolean => e.isSymbolicLink() && !escondidoNaArvore(e.name);

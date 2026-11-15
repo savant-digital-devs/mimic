@@ -20,6 +20,7 @@ import { criarTipoDeUnidade } from './projetos/tipo-de-unidade';
 import { instalarCanais } from './canais/instalar';
 import { criarRegistroDoPrincipal } from './canais/principal';
 import { lerProjetosDeTeste } from './canais/projetos-de-teste';
+import { criarCopiasDeRecuperacao, pastaDasCopiasDeRecuperacao } from './dados/copias-de-recuperacao';
 import { abrirDadosDoMimic } from './dados/dados-do-mimic';
 import { descarregarAoSair } from './dados/descarregar-ao-sair';
 import { prepararPastaDeDados } from './dados/pasta-dados';
@@ -28,6 +29,7 @@ import { iniciarLog, pastaDeLogs, registrar, registrarErro } from './log/log';
 import { instalarBloqueios, contagemDeBloqueios } from './janela/bloqueios';
 import { aplicarCorDaBarraDeTitulo } from './janela/barra-de-titulo';
 import { criarJanela, RAIZ_DA_INTERFACE } from './janela/criar-janela';
+import { instalarFechamento, type Fechamento } from './janela/fechamento';
 import { declararEsquemaApp, registrarProtocoloApp } from './janela/protocolo-app';
 import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 import { criarSistema } from './sistema/sistema';
@@ -91,6 +93,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
   let encerrarObservacao: () => Promise<void> = () => Promise.resolve();
   // A falha de gravação já foi avisada pelo armazém (aoFalharGravacao) e a saída a ignora de todo jeito.
   descarregarAoSair(app, () => Promise.allSettled([dados.descarregar(), encerrarObservacao()]).then(() => undefined), { temPendente: () => dados.temPendente() });
+  // Cópias de recuperação do texto não salvo (F-13): dentro da pasta de dados deste ambiente, nunca na pasta do projeto.
+  const copias = criarCopiasDeRecuperacao({ pasta: pastaDasCopiasDeRecuperacao(pastaDados) });
+  // O fechamento da janela (F-14) nasce com a janela, depois dos canais; os emissores dos eventos dele, com os canais.
+  let fechamento: Fechamento | null = null;
+  let avisosDoFechamento: { pedir(): void; sessaoEncerrando(): void } | null = null;
   testeDeFumacaDosNativos();
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   // O terminal abre na pasta do projeto, e o shell nunca é procurado dentro de pasta de projeto (R-05.1, R-05.2): as duas
@@ -174,6 +181,16 @@ if (instanciaDona) void app.whenReady().then(async () => {
     git: { servico, gerente: gerenteDeGit },
     // Editor (F-03): abre e grava os arquivos das abas; o tamanho da fonte fica nas configurações do Mimic (R-03.4).
     editor: { servico, editor, vigia, configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
+    // Recuperação e fechamento (F-13, F-14) e o erro inesperado da interface (R-06.11): no log, só o nome da classe do erro.
+    fechamento: {
+      servico,
+      copias,
+      fechamento: () => fechamento,
+      aoInstalar: (emissores) => {
+        avisosDoFechamento = emissores;
+      },
+      registrarErroDaInterface: (nome) => registrar({ nivel: 'erro', origem: 'interface', codigo: 'interface.erro_inesperado', dados: { estado: nome } }),
+    },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;
@@ -211,6 +228,44 @@ if (instanciaDona) void app.whenReady().then(async () => {
     });
     janela.once('closed', () => resolver(false));
   });
+  // F-14 (D-190): fechar a janela passa pela interface, que grava, espera as gravações e pergunta pelo que sobrar. Só se pede
+  // a quem pode responder: interface que não carregou, está carregando ou caiu deixa a janela fechar direto (as cópias de
+  // recuperação ficam para a próxima abertura).
+  let interfaceNoAr = false;
+  janela.webContents.on('did-finish-load', () => {
+    interfaceNoAr = true;
+  });
+  const instalado = instalarFechamento({
+    janela,
+    pedir: () => {
+      if (!interfaceNoAr || avisosDoFechamento === null || janela.webContents.isDestroyed() || janela.webContents.isCrashed()) return false;
+      avisosDoFechamento.pedir();
+      return true;
+    },
+    // CA-13.3: depois de um fechamento normal não sobra cópia (menos as que a pessoa ainda não decidiu no diálogo de R-13.2).
+    aoConfirmar: () => copias.limparAoSair(),
+  });
+  fechamento = instalado;
+  // A interface recarregou (R-06.11) ou caiu: a pergunta que estava com ela não vale mais, e a lista de arquivos abertos do
+  // principal é das abas antigas (pendência da D-173): zera, porque a interface nova começa sem aba nenhuma.
+  const interfaceSaiu = (): void => {
+    interfaceNoAr = false;
+    instalado.cancelar();
+    for (const projeto of servico.visao().projetos) editor.esquecerProjeto(projeto.id);
+  };
+  janela.webContents.on('did-start-navigation', (detalhes) => {
+    if (detalhes.isMainFrame && !detalhes.isSameDocument) interfaceSaiu();
+  });
+  janela.webContents.on('render-process-gone', interfaceSaiu);
+  // R-13.3: a sessão do Windows está terminando (desligar, reiniciar, sair). Sem diálogo: a interface grava já as cópias de
+  // recuperação, os dados do Mimic vão ao disco e a janela fecha sem passar pela pergunta. O Windows dá poucos segundos.
+  const sessaoEncerrando = (): void => {
+    instalado.sessaoEncerrando();
+    if (interfaceNoAr) avisosDoFechamento?.sessaoEncerrando();
+    void dados.descarregar().catch(() => undefined);
+  };
+  janela.on('query-session-end', sessaoEncerrando);
+  janela.on('session-end', sessaoEncerrando);
   void Promise.all([projetosIniciados, primeiraCarga]).then(([, carregou]) => {
     if (carregou && !janela.isDestroyed()) {
       gerente.iniciar();
