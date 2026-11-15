@@ -10,8 +10,20 @@ import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { nomeDoRelativo } from './estado-do-editor';
 import { estadoDoEditor } from './fonte-do-editor';
 
-export async function abrirArquivo(loja: Loja, projeto: Pick<ProjetoNaBarra, 'id' | 'pastaId'>, relativo: string): Promise<void> {
+export interface OpcoesDeAbrir {
+  /**
+   * O aviso no lugar de "Não foi possível abrir" quando o principal responde que o caminho resolve para fora do projeto: o
+   * link do preview de Markdown mostra "Link bloqueado" (R-11.4).
+   */
+  avisoDeForaDoProjeto?: string;
+}
+
+export async function abrirArquivo(loja: Loja, projeto: Pick<ProjetoNaBarra, 'id' | 'pastaId'>, relativo: string, opcoes: OpcoesDeAbrir = {}): Promise<void> {
   const resultado = await estadoDoEditor().abrir(projeto, relativo);
+  if (resultado.tipo === 'falha' && resultado.codigo === 'FORA_DO_PROJETO' && opcoes.avisoDeForaDoProjeto !== undefined) {
+    loja.avisar(opcoes.avisoDeForaDoProjeto);
+    return;
+  }
   if (resultado.tipo === 'falha') {
     loja.avisarErro(falhaAoAbrirArquivo(nomeDoRelativo(relativo), motivoDoCodigo(resultado.codigo)));
     return;

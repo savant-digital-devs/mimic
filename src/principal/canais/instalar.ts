@@ -8,6 +8,7 @@ import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvor
 import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './editor';
 import { instalarIpcDoFechamento, type DependenciasDosCanaisDoFechamento } from './fechamento';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
+import { instalarIpcDoIndice, type DependenciasDosCanaisDoIndice } from './indice';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
@@ -34,6 +35,8 @@ export interface DependenciasDoPrincipal {
   editor: DependenciasDosCanaisDoEditor;
   /** Recuperação de texto não salvo, fechamento da janela e erro inesperado da interface (F-13, F-14, R-06.11; fatia 08). */
   fechamento: DependenciasDosCanaisDoFechamento;
+  /** Abrir arquivo pelo nome: a busca na lista de arquivos do projeto (F-12; fatia 09). */
+  indice: DependenciasDosCanaisDoIndice;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -51,6 +54,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDoGit(registro, dependencias.git);
   instalarIpcDoEditor(registro, dependencias.editor);
   instalarIpcDoFechamento(registro, dependencias.fechamento);
+  instalarIpcDoIndice(registro, dependencias.indice);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

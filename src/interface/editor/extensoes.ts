@@ -8,22 +8,13 @@
 // atributo `style` nem relaxa a política.
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, isolateHistory } from '@codemirror/commands';
-import { css } from '@codemirror/lang-css';
-import { html } from '@codemirror/lang-html';
-import { javascript } from '@codemirror/lang-javascript';
-import { json } from '@codemirror/lang-json';
-import { markdown } from '@codemirror/lang-markdown';
-import { python } from '@codemirror/lang-python';
-import { sql } from '@codemirror/lang-sql';
-import { yaml } from '@codemirror/lang-yaml';
-import { HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
-import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
-import { shell } from '@codemirror/legacy-modes/mode/shell';
+import { HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { EditorSelection, EditorState, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type Command, type KeyBinding } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { caractereInvisivel, editorDe } from '../../compartilhado/textos';
 import { lerNonce } from '../seguranca/nonce-de-estilos';
+import { GRUPOS_DO_REALCE, suporteDaLinguagem } from './gramaticas';
 import type { Indentacao } from './indentacao';
 import type { IdDeLinguagem } from './linguagens';
 import { extensaoDeLocalizar } from './localizar';
@@ -31,46 +22,16 @@ import { extensaoDeLocalizar } from './localizar';
 /** Largura com que uma tabulação é desenhada em arquivo indentado por tabulação (provisório, D-178). */
 const LARGURA_DA_TABULACAO = 4;
 
-function linguagem(id: IdDeLinguagem): Extension {
-  switch (id) {
-    case 'typescript':
-      return javascript({ typescript: true });
-    case 'tsx':
-      return javascript({ typescript: true, jsx: true });
-    case 'javascript':
-      return javascript();
-    case 'jsx':
-      return javascript({ jsx: true });
-    case 'json':
-      return json();
-    case 'html':
-      return html();
-    case 'css':
-      return css();
-    case 'markdown':
-      return markdown();
-    case 'sql':
-      return sql();
-    case 'yaml':
-      return yaml();
-    case 'python':
-      return python();
-    case 'shell':
-      return StreamLanguage.define(shell);
-    case 'powershell':
-      return StreamLanguage.define(powerShell);
-    case 'texto':
-      return [];
-  }
-}
+/** A linguagem da aba (as gramáticas ficam em `gramaticas.ts`, que o preview de Markdown também usa). */
+const linguagem = (id: IdDeLinguagem): Extension => suporteDaLinguagem(id) ?? [];
 
 /** As cinco cores fixas do realce (tokens.md, "Realce de sintaxe"); o que não entra aqui fica em `--texto`. */
 const realce = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.self, t.attributeName, t.heading, t.processingInstruction], color: 'var(--sintaxe-palavra)' },
-  { tag: [t.string, t.special(t.string), t.regexp, t.attributeValue, t.character, t.url, t.link], color: 'var(--sintaxe-texto)' },
-  { tag: [t.comment, t.meta, t.documentMeta], color: 'var(--sintaxe-comentario)', fontStyle: 'italic' },
-  { tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color, t.escape, t.monospace], color: 'var(--sintaxe-numero)' },
-  { tag: [t.typeName, t.className, t.namespace, t.tagName, t.standard(t.name)], color: 'var(--sintaxe-tipo)' },
+  { tag: [...GRUPOS_DO_REALCE.palavra], color: 'var(--sintaxe-palavra)' },
+  { tag: [...GRUPOS_DO_REALCE.texto], color: 'var(--sintaxe-texto)' },
+  { tag: [...GRUPOS_DO_REALCE.comentario], color: 'var(--sintaxe-comentario)', fontStyle: 'italic' },
+  { tag: [...GRUPOS_DO_REALCE.numero], color: 'var(--sintaxe-numero)' },
+  { tag: [...GRUPOS_DO_REALCE.tipo], color: 'var(--sintaxe-tipo)' },
   { tag: t.heading, fontWeight: 'var(--peso-forte)' },
   { tag: t.strong, fontWeight: 'var(--peso-forte)' },
   { tag: t.emphasis, fontStyle: 'italic' },

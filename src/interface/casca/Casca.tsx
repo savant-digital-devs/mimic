@@ -1,5 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { CONFIGURACOES, FECHAR, tituloDaJanela } from '../../compartilhado/textos';
+import { AbrirPeloNome } from '../abrir-pelo-nome/AbrirPeloNome';
+import { abrirPeloNome } from '../abrir-pelo-nome/fonte-da-busca';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
@@ -66,6 +68,24 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   }, []);
 
   useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);
+
+  // R-12.1: Ctrl+P abre "abrir arquivo pelo nome" para o projeto ativo e disponível. Com o foco no terminal a tecla é do
+  // programa (R-05.14): o xterm já a consome antes do registro de atalhos, e a conferência aqui vale para o resto do lado dele.
+  useEffect(
+    () =>
+      registrarAtalho({
+        codigo: 'KeyP',
+        ctrl: true,
+        contexto: 'global',
+        acao: () => {
+          const { projetos, ativoId } = loja.obter().projetos;
+          const projeto = projetos.find((p) => p.id === ativoId);
+          if (!projeto || projeto.estado !== 'disponivel' || regiaoDoElemento(document.activeElement) === 'terminal') return;
+          abrirPeloNome(projeto);
+        },
+      }),
+    [loja],
+  );
 
   // R-03.4: o tamanho da fonte gravado vale desde a carga, para o editor e para todo terminal que abrir.
   useEffect(() => tamanhoDaFonte().iniciar(), []);
@@ -164,6 +184,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       {ativo && <BarraDeStatus ativo={ativo} />}
       {caixaDeTeste}
       <Avisos />
+      {/* O campo de "abrir arquivo pelo nome" (F-12), sobre a janela. */}
+      <AbrirPeloNome projeto={ativo} />
       {/* O diálogo único de fechamento (R-14.2) e a oferta de recuperação (R-13.2); os dois são modais. */}
       <DialogoDeFechamento />
       <DialogoDeRecuperacao />

@@ -1374,6 +1374,44 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(await chamar('app', 'erroNaInterface', { nome: 'Error', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
       });
     });
+
+    // Fatia 09 (F-12): abrir arquivo pelo nome. Só os casos da matriz (D-158: CA-12.1 a CA-12.3 ficam para a bateria do fim).
+    describe('abrir pelo nome', () => {
+      let pastaId = '';
+      const buscar = (consulta: unknown, extra: Record<string, unknown> = {}) => chamar('arquivos', 'buscar', { projetoId, pastaId, consulta, ...extra });
+
+      beforeAll(async () => {
+        pastaId = (await doProjeto(projetoId))!.pastaId;
+      });
+
+      it('arquivos.buscar: sucesso', async () => {
+        // A primeira busca começa a montar a lista (R-12.2); depois de pronta, o arquivo aparece pelo relativo, sem caminho absoluto.
+        await expect
+          .poll(async () => ((await buscar('oktxt')) as { valor: { estado: string } }).valor.estado, { timeout: 30_000 })
+          .toBe('pronto');
+        const resposta = await buscar('oktxt');
+        expect(resposta).toMatchObject({ ok: true, valor: { estado: 'pronto', limitado: false } });
+        expect((resposta as { valor: { resultados: string[] } }).valor.resultados[0]).toBe('ok.txt');
+        semVazamento(resposta, SEGREDO, 'segredo.txt');
+        // Texto vazio não lista nada (os arquivos abertos em aba são da interface, R-12.3).
+        expect(await buscar('')).toMatchObject({ ok: true, valor: { resultados: [], total: 0 } });
+        // O que está atrás de uma junção para fora do projeto não entra na lista.
+        expect(await buscar('segredo')).toMatchObject({ ok: true, valor: { resultados: [], total: 0 } });
+      });
+      it('arquivos.buscar: entrada-invalida', async () => {
+        falhou(await buscar(42), 'ENTRADA_INVALIDA');
+        falhou(await buscar('x'.repeat(257)), 'ENTRADA_INVALIDA');
+      });
+      it('arquivos.buscar: campo-desconhecido', async () => {
+        const resposta = await buscar('ok', { [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('arquivos.buscar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('arquivos', 'buscar', (id) => ({ projetoId: id, pastaId, consulta: 'ok' }))) falhou(resposta, 'NAO_ENCONTRADO');
+        falhou(await chamar('arquivos', 'buscar', { projetoId, pastaId: 'pasta-que-nao-existe', consulta: 'ok' }), 'NAO_ENCONTRADO');
+      });
+    });
   });
 
   describe('a API da interface', () => {
@@ -1393,6 +1431,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
       expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual([
+        'aoEvento.arquivos.indiceMudou',
         'aoEvento.arvore.mudou',
         'aoEvento.avisos.novo',
         'aoEvento.editor.mudouNoDisco',

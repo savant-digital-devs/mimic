@@ -11,6 +11,7 @@ import {
   REGIAO_BARRA_DE_STATUS,
   SOMENTE_LEITURA,
 } from '../../compartilhado/textos';
+import { podeVisualizar } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { nomeDaLinguagem } from '../editor/linguagens';
 import type { ProjetoNaBarra } from '../estado/contrato';
@@ -58,6 +59,8 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const { visao } = ativo.interface;
   const doEditor = ativo.estado !== 'indisponivel' && (visao === 'editor' || (visao === 'dividir' && lado === 'editor'));
   const aba = doEditor ? (abas.find((a) => a.id === ativaId && a.tipo === 'texto') ?? null) : null;
+  // R-11.2: com a aba na visualização de Markdown (somente leitura, sem cursor), a direita mostra só a linguagem.
+  const emPrevia = podeVisualizar(aba) && aba.previa;
 
   const barra = useRef<HTMLElement>(null);
   const [nivel, setNivel] = useState(0);
@@ -71,7 +74,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}`;
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const elemento = barra.current;
@@ -92,7 +95,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     if (fim > limite + 0.5) setNivel(nivel + 1);
   });
 
-  const some = (item: Item): boolean => ORDEM_DE_SAIDA.indexOf(item) < nivel;
+  const some = (item: Item): boolean => (emPrevia && item !== 'linguagem') || ORDEM_DE_SAIDA.indexOf(item) < nivel;
 
   return (
     <footer ref={barra} className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status" data-nivel={nivel}>
@@ -126,7 +129,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
               {nomeDaLinguagem(aba.linguagem)}
             </span>
           )}
-          {aba.somenteLeitura !== null && (
+          {aba.somenteLeitura !== null && !emPrevia && (
             <span className="barra-de-status__item barra-de-status__item--fixo" data-item="somente-leitura">
               {SOMENTE_LEITURA}
             </span>

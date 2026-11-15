@@ -29,6 +29,18 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* À direita das abas (o .sp do mockup): o botão do preview de Markdown (R-11.1), que nunca encolhe nem rola com as abas. */
+.abas-do-editor__acoes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: 0 var(--espaco-4);
+}
+.abas-do-editor__acao {
+  padding-top: var(--espaco-1);
+  padding-bottom: var(--espaco-1);
+}
 
 /* Aba em repouso: texto --esmaecido sobre --painel. Sobre: --sobre. Ativa: --aba-ativa-fundo, peso 500 e sublinhado --pc. */
 .aba-do-editor {

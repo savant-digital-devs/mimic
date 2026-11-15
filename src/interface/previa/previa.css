@@ -1,0 +1,250 @@
+/*
+ * Preview de Markdown (F-11): o .md do mockup (docs/produto/mockups/telas-v1.html) e a linha "link" da tabela de estados de
+ * docs/produto/tokens.md. Só tokens nas cores; as medidas sem token (13 px do texto, 19 e 14 px dos títulos, 20 e 34 px de
+ * margem, a altura de linha 1,65) seguem o mockup em px (D-122). O documento não define estilo nenhum: tudo aqui é do Mimic.
+ * Os blocos de código usam as cinco cores fixas do realce do editor (D-063); só os links levam a cor do projeto (R-06.1).
+ */
+.previa {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.previa__rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--espaco-8) 34px;
+  color: var(--texto);
+  background: var(--fundo);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+/* A área só hospeda o foco para a rolagem pelo teclado: o anel fica por dentro, como no estado vazio do editor. */
+.previa__rolagem:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+.previa__rolagem ::selection {
+  background: var(--selecao-texto);
+}
+.previa__documento {
+  max-width: 860px;
+}
+.previa__documento > :first-child {
+  margin-top: 0;
+}
+.previa__aviso {
+  margin: 0;
+  color: var(--esmaecido);
+}
+
+.previa__documento p,
+.previa__documento ul,
+.previa__documento ol,
+.previa__documento blockquote,
+.previa__documento pre,
+.previa__tabela {
+  margin: 0 0 var(--espaco-5);
+}
+.previa__titulo {
+  margin: var(--espaco-7) 0 var(--espaco-3);
+  font-weight: var(--peso-forte);
+  line-height: 1.3;
+}
+h1.previa__titulo {
+  font-size: 19px;
+}
+h2.previa__titulo {
+  font-size: var(--tamanho-destaque);
+}
+h3.previa__titulo {
+  font-size: 14px;
+}
+h4.previa__titulo,
+h5.previa__titulo,
+h6.previa__titulo {
+  font-size: 13px;
+}
+h6.previa__titulo {
+  color: var(--esmaecido);
+}
+
+.previa__documento em {
+  font-style: italic;
+}
+.previa__documento strong {
+  font-weight: var(--peso-forte);
+}
+.previa__documento del {
+  text-decoration: line-through;
+  color: var(--esmaecido);
+}
+
+/* Link (tokens.md): texto --pc sublinhado; sobre, sublinhado de 2 px; pressionado, texto --texto com sublinhado --pc. */
+.previa__link {
+  color: var(--pc);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  border-radius: var(--espaco-1);
+  cursor: pointer;
+}
+.previa__link:hover {
+  text-decoration-thickness: 2px;
+}
+.previa__link:active {
+  color: var(--texto);
+  text-decoration-color: var(--pc);
+}
+/* Bloqueado (outro esquema, fora do projeto): --esmaecido sem sublinhado; o motivo aparece no pé e no aviso ao ativar. */
+.previa__link--bloqueado,
+.previa__link--bloqueado:active {
+  color: var(--esmaecido);
+  text-decoration: none;
+  cursor: default;
+}
+
+.previa__codigo-em-linha,
+.previa__codigo {
+  font-family: var(--fonte-codigo);
+  font-size: var(--tamanho-interface);
+}
+.previa__codigo-em-linha {
+  padding: 1px 5px;
+  background: var(--elevado);
+  border-radius: var(--raio-pequeno);
+}
+.previa__codigo {
+  padding: var(--espaco-5) var(--espaco-6);
+  overflow-x: auto;
+  line-height: var(--altura-linha-codigo);
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 4;
+  background: var(--painel);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+}
+/* As cinco cores do realce de sintaxe, as mesmas do editor. */
+.previa-s-palavra {
+  color: var(--sintaxe-palavra);
+}
+.previa-s-texto {
+  color: var(--sintaxe-texto);
+}
+.previa-s-comentario {
+  color: var(--sintaxe-comentario);
+  font-style: italic;
+}
+.previa-s-numero {
+  color: var(--sintaxe-numero);
+}
+.previa-s-tipo {
+  color: var(--sintaxe-tipo);
+}
+
+.previa__citacao {
+  padding: 0 0 0 var(--espaco-6);
+  color: var(--esmaecido);
+  border-left: 2px solid var(--borda-dialogo);
+}
+.previa__citacao > :last-child {
+  margin-bottom: 0;
+}
+.previa__lista {
+  padding-left: var(--espaco-8);
+}
+.previa__lista .previa__lista {
+  margin-bottom: 0;
+}
+.previa__lista > li > :last-child {
+  margin-bottom: 0;
+}
+/* Item de tarefa: sem o marcador da lista; a caixa desenhada ocupa o lugar dele. */
+.previa__tarefa {
+  list-style: none;
+}
+.previa__caixa {
+  display: inline-block;
+  width: var(--espaco-8);
+  margin-left: calc(-1 * var(--espaco-8));
+  color: var(--esmaecido);
+}
+.previa__caixa[data-feita] {
+  color: var(--texto);
+}
+.previa__linha {
+  height: 0;
+  margin: var(--espaco-7) 0;
+  border: none;
+  border-top: 1px solid var(--linha);
+}
+
+.previa__tabela {
+  overflow-x: auto;
+}
+.previa__tabela table {
+  border-collapse: collapse;
+}
+.previa__tabela th,
+.previa__tabela td {
+  padding: var(--espaco-2) var(--espaco-6);
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--linha);
+}
+.previa__tabela th {
+  font-weight: var(--peso-forte);
+  background: var(--painel);
+}
+.previa__tabela .previa__celula--centro {
+  text-align: center;
+}
+.previa__tabela .previa__celula--direita {
+  text-align: right;
+}
+
+/* HTML embutido: aparece como o texto que está no arquivo (D-066), em tom esmaecido, como no mockup. */
+.previa__literal {
+  white-space: pre-wrap;
+  color: var(--esmaecido);
+}
+
+.previa__imagem {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+/* Imagem que não entra (R-11.5): o texto alternativo e "Imagem não carregada", numa caixa tracejada. */
+.previa__sem-imagem {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-3);
+  padding: 1px var(--espaco-3);
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--raio-pequeno);
+}
+.previa__motivo {
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+
+/* O destino do link apontado, no pé (R-11.4): --dialogo com borda, como as dicas; uma linha, cortada com reticências. */
+.previa__destino {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  max-width: 80%;
+  padding: var(--espaco-1) var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  background: var(--dialogo);
+  border: 1px solid var(--borda-controle);
+  border-radius: 0 var(--raio) 0 0;
+  pointer-events: none;
+}

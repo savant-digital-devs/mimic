@@ -81,6 +81,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
 
+### `arquivos.buscar`
+
+- API: `window.mimic.arquivos.buscar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), consulta: texto (até 256 caracteres) }`
+- Saída: `{ estado: "indexando" | "pronto", resultados: lista de texto (1 a 4096 caracteres) (até 50 itens), total: inteiro (a partir de 0), limitado: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho: o texto é só comparado com a lista de arquivos do projeto
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
 ### `arvore.atualizar`
 
 - API: `window.mimic.arvore.atualizar(entrada)`
@@ -492,6 +503,11 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
 
 ## Eventos (principal → interface)
+
+### `arquivos.indiceMudou`
+
+- Dados: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), estado: "indexando" | "pronto" }`
+- Entrega: `window.mimic.aoEvento.arquivos.indiceMudou(ouvinte)`
 
 ### `arvore.mudou`
 

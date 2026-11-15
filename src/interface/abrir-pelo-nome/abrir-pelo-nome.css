@@ -1,0 +1,143 @@
+/*
+ * Abrir arquivo pelo nome (F-12): o .pal2, o .inp e o .it do mockup (docs/produto/mockups/telas-v1.html), com os estados de
+ * "campo de texto" e de "item de sugestão" de docs/produto/tokens.md. Só tokens; as medidas sem token (480 px de largura,
+ * 48 px do topo, 360 px de altura da lista) seguem o mockup em px (D-122). A sombra sai de --fundo com transparência, como
+ * no diálogo.
+ */
+/* O <dialog> ocupa a janela inteira e é transparente: o clique fora da caixa cai nele e fecha o campo. Sem véu, como no mockup. */
+.abrir-pelo-nome {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 48px var(--espaco-7) var(--espaco-7);
+  color: var(--texto);
+  font: inherit;
+  background: transparent;
+  border: none;
+}
+.abrir-pelo-nome:not([open]) {
+  display: none;
+}
+.abrir-pelo-nome::backdrop {
+  background: transparent;
+}
+.abrir-pelo-nome:focus {
+  outline: none;
+}
+.abrir-pelo-nome__caixa {
+  box-sizing: border-box;
+  width: 480px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: var(--espaco-4);
+  display: flex;
+  flex-direction: column;
+  background: var(--dialogo);
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-grande);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+
+/* Campo de texto: fundo --campo, borda --borda-controle; sobre, borda --esmaecido; foco, anel duplo e borda --foco. */
+.abrir-pelo-nome__campo {
+  position: relative;
+  flex: none;
+}
+/* O anel de foco duplo é o comum (estilos.css), na própria entrada; o contador fica por cima dela, à direita (96 px reservados). */
+.abrir-pelo-nome__entrada {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--espaco-3) 96px var(--espaco-3) var(--espaco-4);
+  font: inherit;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+}
+.abrir-pelo-nome__entrada:hover {
+  border-color: var(--esmaecido);
+}
+.abrir-pelo-nome__entrada:focus-visible {
+  border-color: var(--foco);
+}
+.abrir-pelo-nome__entrada::placeholder {
+  color: var(--fraco);
+}
+.abrir-pelo-nome__entrada::selection {
+  background: var(--selecao-texto);
+}
+.abrir-pelo-nome__contador {
+  position: absolute;
+  top: 50%;
+  right: var(--espaco-4);
+  transform: translateY(-50%);
+  font-size: var(--tamanho-pequeno);
+  white-space: nowrap;
+  color: var(--fraco);
+  pointer-events: none;
+}
+
+.abrir-pelo-nome__lista {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 360px;
+  margin: var(--espaco-3) 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.abrir-pelo-nome__lista[hidden] {
+  display: none;
+}
+/* Item: texto --esmaecido; sobre, fundo --sobre; selecionado, fundo tingido, texto --texto e a marca de 2 px à esquerda (o
+   segundo sinal além da cor, R-06.2). */
+.abrir-pelo-nome__item {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-2) var(--espaco-4);
+  color: var(--esmaecido);
+  border-left: 2px solid transparent;
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.abrir-pelo-nome__item:hover {
+  background: var(--sobre);
+}
+.abrir-pelo-nome__item:active {
+  background: var(--elevado);
+}
+.abrir-pelo-nome__item--selecionado,
+.abrir-pelo-nome__item--selecionado:hover {
+  color: var(--texto);
+  background: var(--item-escolhido-fundo);
+  border-left-color: var(--pc);
+}
+.abrir-pelo-nome__nome {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* A pasta, à direita: --fraco; no item selecionado, --esmaecido (R-06.16). */
+.abrir-pelo-nome__pasta {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.abrir-pelo-nome__item--selecionado .abrir-pelo-nome__pasta {
+  color: var(--esmaecido);
+}
+
+.abrir-pelo-nome__mensagem {
+  margin: var(--espaco-3) 0 0;
+  padding: 0 var(--espaco-4);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
