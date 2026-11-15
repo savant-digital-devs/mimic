@@ -5,8 +5,7 @@ import { useMemo } from 'react';
 import type { ApiMimic } from '../../compartilhado/canais';
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import type { Resultado } from '../../compartilhado/erros';
-import { projetoComArquivosNaoSalvos } from '../../compartilhado/textos';
-import { estadoDoEditor, salvamentoDoEditor } from '../editor/fonte-do-editor';
+import { coordenadorDoFechamento } from '../fechamento/fonte-do-fechamento';
 import { useLoja } from '../estado/usar-loja';
 
 export interface AcoesDoProjeto {
@@ -43,51 +42,17 @@ export function acoesDoPrincipal(api: ApiMimic): AcoesDoProjeto {
   };
 }
 
-/** O que "Fechar projeto" precisa saber das abas do editor do projeto antes de pedir o fechamento ao principal. */
-export interface AbasAoFecharProjeto {
-  /** Com o salvamento automático ligado, grava as abas sujas que ele pode gravar (R-08.1); desligado, não faz nada. */
-  gravar(projetoId: string): Promise<void>;
-  /** Quantas abas do projeto continuam com texto não salvo. */
-  naoSalvas(projetoId: string): number;
-  /** Diz à pessoa por que o projeto não fechou. */
-  avisar(projetoId: string, naoSalvas: number): void;
-}
-
 /**
- * "Fechar projeto" sem perder texto (D-058, CA-08.2): com o salvamento automático ligado, grava antes, em silêncio. Se ainda
- * sobrar aba não salva (ele está desligado, a gravação falhou, a aba está em conflito ou o arquivo foi apagado no disco), o
- * projeto não fecha e um aviso diz por quê: nada é descartado em silêncio. O aviso único que lista arquivos e terminais, com
- * "Salvar tudo e fechar", é da fatia 08 (F-14). "Remover da lista" não passa por aqui: o projeto indisponível não tem a área
- * do editor na tela para a pessoa resolver as abas.
+ * "Fechar projeto" e "Remover da lista" pelas regras de fechamento (F-14, R-01.8, R-14.7): com o salvamento automático
+ * ligado, grava antes, em silêncio; se sobrar aba não salva ou houver terminal em execução, o diálogo único pergunta
+ * (CA-14.4) e só a resposta da pessoa fecha. Nada é descartado nem encerrado sem pergunta. `true` se o projeto saiu da barra.
  */
-export function fecharSemPerderTexto(acoes: AcoesDoProjeto, abas: AbasAoFecharProjeto): AcoesDoProjeto {
-  return {
-    ...acoes,
-    async fechar(projetoId) {
-      await abas.gravar(projetoId);
-      const restantes = abas.naoSalvas(projetoId);
-      if (restantes > 0) {
-        abas.avisar(projetoId, restantes);
-        return false;
-      }
-      return acoes.fechar(projetoId);
-    },
-  };
+export function comRegrasDeFechamento(acoes: AcoesDoProjeto, pedir: (projetoId: string, acao: 'fechar' | 'remover') => Promise<boolean>): AcoesDoProjeto {
+  return { ...acoes, fechar: (projetoId) => pedir(projetoId, 'fechar'), removerDaLista: (projetoId) => pedir(projetoId, 'remover') };
 }
 
-/** As ações ligadas ao `window.mimic` gerado pelo preload, com a guarda das abas não salvas em "Fechar projeto". */
+/** As ações ligadas ao `window.mimic` gerado pelo preload; fechar e remover da lista passam pelo coordenador do fechamento. */
 export function useAcoesDoProjeto(): AcoesDoProjeto {
   const loja = useLoja();
-  return useMemo(
-    () =>
-      fecharSemPerderTexto(acoesDoPrincipal(window.mimic), {
-        gravar: (projetoId) => salvamentoDoEditor().gravarDoProjeto(projetoId),
-        naoSalvas: (projetoId) => estadoDoEditor().doProjeto(projetoId).abas.filter((aba) => aba.suja).length,
-        avisar: (projetoId, naoSalvas) => {
-          const nome = loja.obter().projetos.projetos.find((p) => p.id === projetoId)?.nome ?? '';
-          loja.avisarErro(projetoComArquivosNaoSalvos(nome, naoSalvas));
-        },
-      }),
-    [loja],
-  );
+  return useMemo(() => comRegrasDeFechamento(acoesDoPrincipal(window.mimic), (projetoId, acao) => coordenadorDoFechamento(loja).pedir({ tipo: 'projeto', projetoId, acao })), [loja]);
 }

@@ -7,6 +7,8 @@ const FOCAVEIS = 'button, input, select, textarea, a[href], [tabindex]';
 
 interface Propriedades {
   titulo: string;
+  /** A largura do diálogo de fechamento do mockup (440 px), para listas; sem ele, a dos diálogos de pergunta (360 px). */
+  largo?: boolean;
   /** Recebe o foco ao abrir; sem ele, o primeiro focável do diálogo. */
   focoInicial?: RefObject<HTMLElement | null>;
   /**
@@ -28,7 +30,7 @@ const focaveisDe = (raiz: HTMLElement): HTMLElement[] =>
  * `focoInicial`; Tab e Shift+Tab presos dentro; Esc fecha (equivale a cancelar); ao sair da tela, o foco volta à origem.
  * Enquanto aberto, as teclas não chegam aos atalhos da janela (é modal). Fica no `body` (portal).
  */
-export function Dialogo({ titulo, focoInicial, devolverFocoA, aoFechar, children }: Propriedades) {
+export function Dialogo({ titulo, largo, focoInicial, devolverFocoA, aoFechar, children }: Propriedades) {
   const idDoTitulo = useId();
   const dialogo = useRef<HTMLDialogElement>(null);
   const fechar = useRef(aoFechar);
@@ -89,7 +91,7 @@ export function Dialogo({ titulo, focoInicial, devolverFocoA, aoFechar, children
     // O <dialog> já tem o papel; `role` e `aria-modal` explícitos deixam o contrato visível aos testes e ao leitor de tela.
     // `tabIndex={-1}`: clique em área não focável do diálogo põe o foco nele (não no corpo), e as teclas continuam passando
     // pelo `onKeyDown` daqui, sem chegar aos atalhos da janela.
-    <dialog ref={dialogo} role="dialog" aria-modal="true" aria-labelledby={idDoTitulo} className="dialogo" tabIndex={-1} onKeyDown={aoTeclar}>
+    <dialog ref={dialogo} role="dialog" aria-modal="true" aria-labelledby={idDoTitulo} className={largo ? 'dialogo dialogo--largo' : 'dialogo'} tabIndex={-1} onKeyDown={aoTeclar}>
       <h2 id={idDoTitulo} className="dialogo__titulo">
         {titulo}
       </h2>

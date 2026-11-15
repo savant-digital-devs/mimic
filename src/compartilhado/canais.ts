@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { CANAIS_DA_ARVORE, EVENTOS_DA_ARVORE } from './canais-arvore';
 import { CANAIS_DO_EDITOR, EVENTOS_DO_EDITOR } from './canais-editor';
+import { CANAIS_DO_FECHAMENTO, EVENTOS_DO_FECHAMENTO } from './canais-fechamento';
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
 import { CANAIS_DO_SISTEMA } from './canais-sistema';
@@ -42,9 +43,20 @@ export const appAbrirPastaDeLogs = definirCanal('app.abrirPastaDeLogs', SemEntra
  * (fatia 06), de `canais-editor.ts`; os de teste (grupo `teste`) vêm
  * de `canais-teste.ts` e só existem no artefato de teste.
  */
-export const CANAIS = [appVersao, appAbrirPastaDeLogs, ...CANAIS_DE_TERMINAIS, ...CANAIS_DO_SISTEMA, ...CANAIS_DE_PROJETOS, ...CANAIS_DA_ARVORE, ...CANAIS_DO_GIT, ...CANAIS_DO_EDITOR] as const;
+export const CANAIS = [
+  appVersao,
+  appAbrirPastaDeLogs,
+  ...CANAIS_DE_TERMINAIS,
+  ...CANAIS_DO_SISTEMA,
+  ...CANAIS_DE_PROJETOS,
+  ...CANAIS_DA_ARVORE,
+  ...CANAIS_DO_GIT,
+  ...CANAIS_DO_EDITOR,
+  // Fatia 08: recuperação de texto não salvo (F-13), fechamento (F-14) e o erro inesperado da interface (R-06.11).
+  ...CANAIS_DO_FECHAMENTO,
+] as const;
 
-export const EVENTOS = [...EVENTOS_DE_TERMINAIS, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT, ...EVENTOS_DO_EDITOR] as const;
+export const EVENTOS = [...EVENTOS_DE_TERMINAIS, ...EVENTOS_DE_PROJETOS, ...EVENTOS_DA_ARVORE, ...EVENTOS_DO_GIT, ...EVENTOS_DO_EDITOR, ...EVENTOS_DO_FECHAMENTO] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */
 export function canaisDoArtefato(): readonly QualquerCanal[] {

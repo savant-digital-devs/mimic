@@ -1,7 +1,7 @@
 // Matriz de casos do contrato, exercitada no artefato de teste de verdade (saida/build-teste): janela com sandbox, preload
 // real e `window.mimic` gerado. Cada `it` tem o título "<canal>: <caso>"; o teste de inventário (testes/meta) confere que
 // cada caso declarado em `casos` tem o seu aqui e que todo caso ausente tem o motivo em `naoSeAplica`.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1252,6 +1252,128 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 13, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
       });
     });
+
+    // Fatia 08 (F-13, F-14, R-06.11): cópias de recuperação, o fechamento da janela e o erro inesperado da interface. Só os
+    // casos da matriz (D-158: CA-13.x e CA-14.x ficam para a bateria do fim). Escritos e nunca rodados.
+    describe('recuperação e fechamento', () => {
+      const BASE = { tamanho: 0, modificadoEm: 0, hash: '0'.repeat(64) };
+      let pastaId = '';
+      const copia = (extra: Record<string, unknown> = {}) => ({ projetoId, pastaId, relativo: 'ok.txt', chave: 'ok.txt', texto: 'texto não salvo', base: BASE, ...extra });
+
+      beforeAll(async () => {
+        pastaId = (await doProjeto(projetoId))!.pastaId;
+      });
+
+      it('recuperacao.guardar: sucesso', async () => {
+        expect(await chamar('recuperacao', 'guardar', copia())).toEqual({ ok: true, valor: null });
+        // A cópia fica na pasta de dados do Mimic, nunca na do projeto, e o nome do arquivo não leva o caminho.
+        const nomes = readdirSync(join(mimic.pastaDados, 'recuperacao'));
+        expect(nomes.filter((nome) => /^[0-9a-f]{32}\.json$/.test(nome))).toHaveLength(1);
+      });
+      it('recuperacao.guardar: entrada-invalida', async () => {
+        falhou(await chamar('recuperacao', 'guardar', copia({ texto: 42 })), 'ENTRADA_INVALIDA');
+        falhou(await chamar('recuperacao', 'guardar', copia({ relativo: '..\\fora\\segredo.txt' })), 'ENTRADA_INVALIDA');
+        falhou(await chamar('recuperacao', 'guardar', copia({ base: { ...BASE, hash: 'curto' } })), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.guardar: campo-desconhecido', async () => {
+        falhou(await chamar('recuperacao', 'guardar', copia({ [SENTINELA]: SENTINELA })), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.guardar: projeto-inexistente', async () => {
+        falhou(await chamar('recuperacao', 'guardar', copia({ projetoId: DESCONHECIDO })), 'NAO_ENCONTRADO');
+      });
+
+      it('recuperacao.listar: sucesso', async () => {
+        await chamar('recuperacao', 'guardar', copia());
+        const resposta = (await chamar('recuperacao', 'listar', {})) as { ok: true; valor: { copias: Array<Record<string, unknown>> } };
+        expect(resposta.ok).toBe(true);
+        // Sem o texto e sem caminho absoluto: só o projeto, a pasta, o relativo e a chave.
+        expect(resposta.valor.copias).toContainEqual({ projetoId, pastaId, relativo: 'ok.txt', chave: 'ok.txt' });
+        semVazamento(resposta);
+      });
+      it('recuperacao.listar: entrada-invalida', async () => {
+        falhou(await chamar('recuperacao', 'listar', SENTINELA), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.listar: campo-desconhecido', async () => {
+        falhou(await chamar('recuperacao', 'listar', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      it('recuperacao.ler: sucesso', async () => {
+        await chamar('recuperacao', 'guardar', copia());
+        expect(await chamar('recuperacao', 'ler', { projetoId, chave: 'ok.txt' })).toEqual({ ok: true, valor: copia() });
+      });
+      it('recuperacao.ler: entrada-invalida', async () => {
+        falhou(await chamar('recuperacao', 'ler', { projetoId, chave: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.ler: campo-desconhecido', async () => {
+        falhou(await chamar('recuperacao', 'ler', { projetoId, chave: 'ok.txt', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.ler: projeto-inexistente', async () => {
+        falhou(await chamar('recuperacao', 'ler', { projetoId: DESCONHECIDO, chave: 'ok.txt' }), 'NAO_ENCONTRADO');
+      });
+      it('recuperacao.ler: recurso-inexistente', async () => {
+        falhou(await chamar('recuperacao', 'ler', { projetoId, chave: 'nunca-copiado.txt' }), 'NAO_ENCONTRADO');
+      });
+
+      it('recuperacao.descartar: sucesso', async () => {
+        await chamar('recuperacao', 'guardar', copia());
+        expect(await chamar('recuperacao', 'descartar', { projetoId, chave: 'ok.txt' })).toEqual({ ok: true, valor: null });
+        falhou(await chamar('recuperacao', 'ler', { projetoId, chave: 'ok.txt' }), 'NAO_ENCONTRADO');
+        // Descartar o que não existe (ou de projeto desconhecido) não é erro.
+        expect(await chamar('recuperacao', 'descartar', { projetoId: DESCONHECIDO, chave: 'ok.txt' })).toEqual({ ok: true, valor: null });
+      });
+      it('recuperacao.descartar: entrada-invalida', async () => {
+        falhou(await chamar('recuperacao', 'descartar', { projetoId, chave: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('recuperacao.descartar: campo-desconhecido', async () => {
+        falhou(await chamar('recuperacao', 'descartar', { projetoId, chave: 'ok.txt', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      // Sem pedido de fechamento em andamento, os três respondem nulo e não fazem nada: a janela continua aberta.
+      it('fechamento.recebido: sucesso', async () => {
+        expect(await chamar('fechamento', 'recebido', {})).toEqual({ ok: true, valor: null });
+        expect(await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+      });
+      it('fechamento.recebido: entrada-invalida', async () => {
+        falhou(await chamar('fechamento', 'recebido', SENTINELA), 'ENTRADA_INVALIDA');
+      });
+      it('fechamento.recebido: campo-desconhecido', async () => {
+        falhou(await chamar('fechamento', 'recebido', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('fechamento.confirmar: sucesso', async () => {
+        expect(await chamar('fechamento', 'confirmar', {})).toEqual({ ok: true, valor: null });
+        expect(await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+      });
+      it('fechamento.confirmar: entrada-invalida', async () => {
+        falhou(await chamar('fechamento', 'confirmar', SENTINELA), 'ENTRADA_INVALIDA');
+      });
+      it('fechamento.confirmar: campo-desconhecido', async () => {
+        falhou(await chamar('fechamento', 'confirmar', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('fechamento.cancelar: sucesso', async () => {
+        expect(await chamar('fechamento', 'cancelar', {})).toEqual({ ok: true, valor: null });
+        expect(await mimic.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+      });
+      it('fechamento.cancelar: entrada-invalida', async () => {
+        falhou(await chamar('fechamento', 'cancelar', SENTINELA), 'ENTRADA_INVALIDA');
+      });
+      it('fechamento.cancelar: campo-desconhecido', async () => {
+        falhou(await chamar('fechamento', 'cancelar', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      it('app.erroNaInterface: sucesso', async () => {
+        expect(await chamar('app', 'erroNaInterface', { nome: `TypeError ${SENTINELA}` })).toEqual({ ok: true, valor: null });
+        // No log, só o nome da classe, sem espaço nem o resto do que a interface mandou além de letras e dígitos.
+        const log = readFileSync(join(mimic.pastaDados, 'logs', 'mimic.log'), 'utf8');
+        expect(log).toContain('interface.erro_inesperado');
+        expect(log).not.toContain(`TypeError ${SENTINELA}`);
+      });
+      it('app.erroNaInterface: entrada-invalida', async () => {
+        falhou(await chamar('app', 'erroNaInterface', { nome: 'x'.repeat(65) }), 'ENTRADA_INVALIDA');
+      });
+      it('app.erroNaInterface: campo-desconhecido', async () => {
+        falhou(await chamar('app', 'erroNaInterface', { nome: 'Error', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+    });
   });
 
   describe('a API da interface', () => {
@@ -1270,7 +1392,16 @@ describe('contrato entre processos, no artefato de teste', () => {
       const canais = canaisDoArtefato();
       expect(real.grupos).toEqual([...new Set(['aoEvento', ...canais.map((c) => c.grupo)])].sort());
       expect(Object.keys(real.funcoes).filter((nome) => !nome.startsWith('aoEvento.')).sort()).toEqual(canais.map((c) => c.nome).sort());
-      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual(['aoEvento.arvore.mudou', 'aoEvento.avisos.novo', 'aoEvento.git.mudou', 'aoEvento.projetos.mudou', 'aoEvento.terminais.mudou']);
+      expect(Object.keys(real.funcoes).filter((nome) => nome.startsWith('aoEvento.')).sort()).toEqual([
+        'aoEvento.arvore.mudou',
+        'aoEvento.avisos.novo',
+        'aoEvento.editor.mudouNoDisco',
+        'aoEvento.fechamento.pedido',
+        'aoEvento.fechamento.sessaoEncerrando',
+        'aoEvento.git.mudou',
+        'aoEvento.projetos.mudou',
+        'aoEvento.terminais.mudou',
+      ]);
       expect(real.ipc).toBe('undefined');
       expect(real.eletron).toBe('undefined');
     });

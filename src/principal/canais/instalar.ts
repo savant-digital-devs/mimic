@@ -6,6 +6,7 @@ import { instalarIpcDeTerminais, type DependenciasDosCanaisDeTerminais } from '.
 import { instalarIpcDoApp } from './app';
 import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvore';
 import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './editor';
+import { instalarIpcDoFechamento, type DependenciasDosCanaisDoFechamento } from './fechamento';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -31,6 +32,8 @@ export interface DependenciasDoPrincipal {
   git: DependenciasDosCanaisDoGit;
   /** Editor: abrir, salvar e soltar arquivo, e as configurações do Mimic (F-03; fatia 06). */
   editor: DependenciasDosCanaisDoEditor;
+  /** Recuperação de texto não salvo, fechamento da janela e erro inesperado da interface (F-13, F-14, R-06.11; fatia 08). */
+  fechamento: DependenciasDosCanaisDoFechamento;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -47,6 +50,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDaArvore(registro, dependencias.arvore);
   instalarIpcDoGit(registro, dependencias.git);
   instalarIpcDoEditor(registro, dependencias.editor);
+  instalarIpcDoFechamento(registro, dependencias.fechamento);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

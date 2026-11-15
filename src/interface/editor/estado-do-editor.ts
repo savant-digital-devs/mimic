@@ -12,6 +12,7 @@ import type {
   ArquivoAberto,
   ArquivoSalvo,
   AtributosParaRecriar,
+  CopiaDeRecuperacao,
   FimDeLinha,
   ModoDeSalvar,
   MotivoDeSomenteLeitura,
@@ -88,6 +89,8 @@ export interface AbaDoEditor {
   apagada: boolean;
   /** A pessoa desfez uma recarga vinda do disco (R-03.8): suja e sem salvamento automático até Ctrl+S. */
   desfezExterna: boolean;
+  /** O texto veio de uma cópia de recuperação (R-13.2): suja e sem salvamento automático até Ctrl+S, mesmo que volte a ser igual ao disco. */
+  recuperada: boolean;
 }
 
 export interface AbasDeUmProjeto {
@@ -144,6 +147,16 @@ export interface EstadoDoEditor {
   recarregar(abaId: string): Promise<void>;
   /** "Manter minha versão": a aba segue em conflito, suja e sem salvamento automático, com a outra faixa. */
   manterMinhaVersao(abaId: string): void;
+  /** A base do disco da aba de texto (a que vai em `editor.salvar` e na cópia de recuperação). */
+  baseDe(abaId: string): VersaoDoDisco | undefined;
+  /** R-14.5: resolve quando as gravações em andamento neste momento terminam (as pedidas depois não contam). */
+  esperarGravacoes(): Promise<void>;
+  /**
+   * "Recuperar" (R-13.2): reabre a aba com o texto da cópia, suja; em conflito se o disco não é mais a base da cópia
+   * (CA-13.4). Nada é gravado no arquivo. Se o arquivo não abre mais como texto editável (sumiu, projeto indisponível, virou
+   * binário), a aba nasce só da cópia, como apagada no disco ou em conflito. Devolve a aba.
+   */
+  recuperar(projeto: { id: string; pastaId: string }, copia: CopiaDeRecuperacao): Promise<string>;
   /** O projeto saiu da barra: as abas dele somem (o principal solta os arquivos sozinho). */
   esquecer(projetoId: string): void;
 }
@@ -163,7 +176,7 @@ export function nomeDoRelativo(relativo: string): string {
  * não é a de quem desfez uma alteração externa. (Recriar arquivo nunca: isso é do modo `recriar`, que ele não usa.)
  */
 export function podeGravarSozinha(aba: AbaDoEditor | undefined): aba is AbaDoEditor {
-  return aba !== undefined && aba.tipo === 'texto' && aba.suja && aba.somenteLeitura === null && !aba.conflito && !aba.apagada && !aba.desfezExterna;
+  return aba !== undefined && aba.tipo === 'texto' && aba.suja && aba.somenteLeitura === null && !aba.conflito && !aba.apagada && !aba.desfezExterna && !aba.recuperada;
 }
 
 /** A aba tem algo que merece a marca de alerta mesmo inativa (R-03.7): falha ao salvar, conflito ou arquivo apagado. */
@@ -250,6 +263,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     manteve: false,
     apagada: false,
     desfezExterna: false,
+    recuperada: false,
   });
 
   /** Cria o estado de uma aba de texto a partir do que o principal leu, e devolve o que muda no retrato dela. */
@@ -264,7 +278,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
   };
 
   /** O que uma aba volta a ser depois de recarregada ou gravada: sem nenhuma pendência com o disco. */
-  const EM_DIA = { suja: false, salvando: false, falha: null, conflito: false, manteve: false, apagada: false, desfezExterna: false } as const;
+  const EM_DIA = { suja: false, salvando: false, falha: null, conflito: false, manteve: false, apagada: false, desfezExterna: false, recuperada: false } as const;
 
   /** Uma gravação: manda o texto de agora com a base de agora e aplica a resposta (planos/06-editor-contrato.md, "Editar e salvar"). */
   const gravar = async (abaId: string, modo: ModoDeSalvar): Promise<boolean> => {
@@ -502,7 +516,8 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       estados.set(abaId, estado);
       if (anterior.doc !== estado.doc) {
         const aba = achar(abaId);
-        const suja = !estado.doc.eq(salvos.get(abaId) ?? estado.doc);
+        // A aba recuperada continua não salva até Ctrl+S, mesmo que o texto volte a ser o do disco (R-13.2).
+        const suja = aba?.recuperada === true || !estado.doc.eq(salvos.get(abaId) ?? estado.doc);
         const parcial: Partial<AbaDoEditor> = {};
         if (aba?.suja !== suja) parcial.suja = suja;
         // R-03.8: voltar ao texto de antes da recarga (Ctrl+Z) deixa a aba suja e sem salvamento automático até Ctrl+S;
@@ -546,6 +561,52 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       // gravado nem trocado; nova alteração reabre a faixa de quem tinha escolhido manter (D-056). Aba limpa recarrega.
       if (aba.tipo === 'texto' && (aba.suja || aba.conflito || aba.desfezExterna)) trocarAba(aba.id, { apagada: false, conflito: true, manteve: false });
       else void recarregar(aba.id, true);
+    },
+
+    baseDe: (abaId) => bases.get(abaId),
+
+    async esperarGravacoes() {
+      await Promise.all([...gravando.values()].map((gravacao) => gravacao.catch(() => false)));
+    },
+
+    async recuperar(projeto, copia) {
+      const aberta = await this.abrir(projeto, copia.relativo);
+      if (aberta.tipo === 'aba') {
+        const aba = achar(aberta.abaId);
+        const estado = estados.get(aberta.abaId);
+        const base = bases.get(aberta.abaId);
+        if (aba && estado && base && aba.tipo === 'texto' && aba.somenteLeitura === null) {
+          const novo = estado.toText(copia.texto);
+          // Igual ao que está no disco: não há o que recuperar, a aba fica limpa.
+          if (estado.doc.eq(novo) && !aba.suja) return aba.id;
+          // Troca o texto inteiro num passo do histórico: desfazer volta ao texto do disco, e a aba continua não salva.
+          const recuperado = estado.update({ changes: { from: 0, to: estado.doc.length, insert: novo }, userEvent: 'input.recuperar' }).state;
+          estados.set(aba.id, recuperado);
+          rolagens.delete(aba.id);
+          if (vista?.abaId === aba.id) vista.trocarEstado(recuperado);
+          // CA-13.4: o disco mudou depois da cópia (o hash da base dela não é o do disco de agora).
+          trocarAba(aba.id, { suja: true, recuperada: true, conflito: aba.conflito || base.hash !== copia.base.hash, manteve: false });
+          avisar(ouvintesDoTexto);
+          return aba.id;
+        }
+        // A aba que abriu não serve para o texto (binário, somente leitura): sai, e a recuperada entra no lugar.
+        if (aba) this.fechar(aba.id);
+      }
+      // O arquivo não abre mais como texto editável: a aba nasce só da cópia. Sumiu do disco (ou o projeto está indisponível,
+      // R-01.12): apagada no disco, e Ctrl+S pergunta se recria. Qualquer outro caso: em conflito, e Ctrl+S pergunta se sobrescreve.
+      const sumiu = aberta.tipo === 'falha' && aberta.codigo === 'NAO_ENCONTRADO';
+      const atual = retrato.porProjeto.get(projeto.id) ?? VAZIO;
+      const id = `aba-${++contador}`;
+      const nome = nomeDoRelativo(copia.relativo);
+      const indentacao = detectarIndentacao(copia.texto.split('\n', 2_001));
+      const estado = fabrica({ texto: copia.texto, nome, linguagem: linguagemDoArquivo(nome), indentacao, somenteLeitura: false });
+      estados.set(id, estado);
+      // O texto do disco não é conhecido: a aba conta como não salva pelo `recuperada`, não pela comparação.
+      salvos.set(id, estado.toText(''));
+      bases.set(id, copia.base);
+      const aba: AbaDoEditor = { ...novaAba(id, projeto, copia.relativo, copia.chave, nome), tipo: 'texto', naoExibivel: null, indentacao, suja: true, recuperada: true, apagada: sumiu, conflito: !sumiu };
+      trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: id });
+      return id;
     },
 
     recarregar: (abaId) => recarregar(abaId, false),

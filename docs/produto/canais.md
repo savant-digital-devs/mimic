@@ -21,6 +21,18 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos de projeto
   - recurso-inexistente: não recebe identificador de recurso
 
+### `app.erroNaInterface`
+
+- API: `window.mimic.app.erroNaInterface(entrada)`
+- Entrada: `{ nome: texto (até 64 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
 ### `app.estado`
 
 - API: `window.mimic.app.estado(entrada)`
@@ -197,6 +209,42 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Limite da mensagem: 50397184 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
 
+### `fechamento.cancelar`
+
+- API: `window.mimic.fechamento.cancelar(entrada)`
+- Entrada: `{}`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `fechamento.confirmar`
+
+- API: `window.mimic.fechamento.confirmar(entrada)`
+- Entrada: `{}`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `fechamento.recebido`
+
+- API: `window.mimic.fechamento.recebido(entrada)`
+- Entrada: `{}`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos
+  - recurso-inexistente: não recebe identificador de recurso
+
 ### `git.estado`
 
 - API: `window.mimic.git.estado(entrada)`
@@ -343,6 +391,51 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `recuperacao.descartar`
+
+- API: `window.mimic.recuperacao.descartar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), chave: texto (até 4096 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: apagar a cópia de um projeto que já saiu da barra é o que se quer: responde nulo
+  - fora-do-projeto: não toca arquivos do projeto: a cópia fica na pasta de dados do Mimic
+  - recurso-inexistente: descartar o que não existe responde nulo, como dispensar um aviso que já saiu
+
+### `recuperacao.guardar`
+
+- API: `window.mimic.recuperacao.guardar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres), texto: texto (até 16777216 caracteres), base: { tamanho: inteiro (a partir de 0), modificadoEm: número (a partir de 0), hash: texto } }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 50397184 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não toca arquivos do projeto: a cópia fica na pasta de dados do Mimic; o relativo só é conferido como texto
+  - recurso-inexistente: cria a cópia que não existe
+
+### `recuperacao.ler`
+
+- API: `window.mimic.recuperacao.ler(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), chave: texto (até 4096 caracteres) }`
+- Saída: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres), texto: texto (até 16777216 caracteres), base: { tamanho: inteiro (a partir de 0), modificadoEm: número (a partir de 0), hash: texto } }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, recurso-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não toca arquivos do projeto: a cópia fica na pasta de dados do Mimic
+
+### `recuperacao.listar`
+
+- API: `window.mimic.recuperacao.listar(entrada)`
+- Entrada: `{}`
+- Saída: `{ copias: lista de { projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres) } (até 500 itens) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto: lista as cópias de todos os que estão na barra
+  - fora-do-projeto: não toca arquivos do projeto: a cópia fica na pasta de dados do Mimic
+  - recurso-inexistente: lista, não busca uma cópia
+
 ### `terminais.criar`
 
 - API: `window.mimic.terminais.criar(entrada)`
@@ -414,6 +507,16 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - Dados: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), chave: texto (até 4096 caracteres), estado: "alterado" | "apagado" | "presente" }`
 - Entrega: `window.mimic.aoEvento.editor.mudouNoDisco(ouvinte)`
+
+### `fechamento.pedido`
+
+- Dados: `{}`
+- Entrega: `window.mimic.aoEvento.fechamento.pedido(ouvinte)`
+
+### `fechamento.sessaoEncerrando`
+
+- Dados: `{}`
+- Entrega: `window.mimic.aoEvento.fechamento.sessaoEncerrando(ouvinte)`
 
 ### `git.mudou`
 

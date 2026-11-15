@@ -1767,3 +1767,52 @@ Decidido por: sessão, no desenvolvimento do C8 (fatia 07, F-09, D-062)
 Decisão: `configuracoes.json` guarda em `icones` só os tipos em Material (o que difere do padrão); chave ou valor desconhecido é ignorado na leitura e some na gravação seguinte. `configuracoes.guardar` troca o mapa inteiro e recusa chave ou valor fora das listas. A família em uso de um tipo é a escolhida se ela tem o ícone, senão a outra (`leia-me` só existe em Material e `tsconfig` só em Symbols): a opção sem ícone fica desabilitada e as ações em massa não gravam nada para esses tipos. As ações em massa valem para todos os tipos, não só os filtrados; "Desfazer" devolve o mapa de antes da ação e o aviso sai ao ser usado ou no prazo comum dos avisos. Cada ícone da árvore e das abas assina as configurações, então a troca vale na hora em todos os projetos. A opção de família usa os estados do botão de alternar de `tokens.md` (sem linha nova na tabela de estados).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-188 — Cópias de recuperação: um arquivo por aba suja na pasta de dados, pedidas pela interface a cada 5 s
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08, F-13, D-059)
+Decisão: (1) a cópia fica em `<dados>\recuperacao\<32 hex>.json` (hash do projeto e da identidade do arquivo: nada do caminho no nome), com projeto, pasta, relativo, chave, base do disco e o texto; gravação por temporário e renomeação, uma operação por cópia de cada vez (`src/principal/dados/copias-de-recuperacao.ts`). O texto nunca vai ao log. (2) Quem dispara é a interface (`editor/copias-de-recuperacao.ts`), num relógio de 5 s injetável: só abas de arquivo, de texto e sujas, e só as que mudaram desde a última cópia; a cópia some quando a aba é salva, fechada ou descartada e quando o projeto sai da barra. Configurações, terminais e campos de busca nunca entram. (3) Limites: texto acima de 16 MiB (o teto de `editor.salvar`) não é copiado; no máximo 500 cópias. (4) Não há marca de "encerramento anormal": o fechamento normal apaga as cópias (CA-13.3), então cópia no disco na partida é texto que não foi salvo. A interface pergunta `recuperacao.listar` uma vez por carga (também depois de recarregar, R-06.11) e o que volta fica "pendente": o fechamento normal não apaga cópia pendente, só a decisão da pessoa. (5) "Recuperar" abre o arquivo e troca o texto pelo da cópia num passo de desfazer; a aba fica "recuperada" (não salva e fora do salvamento automático até Ctrl+S, com a faixa da D-193) e em conflito se o hash do disco não é o da base da cópia. Arquivo que não abre mais como texto editável: a aba nasce só da cópia, "apagada no disco" se sumiu (ou se o projeto está indisponível) e em conflito nos demais casos. (6) Falha ao guardar: aviso "Não foi possível guardar a cópia de recuperação: <motivo>", uma vez por sequência de falhas. (7) O diálogo de recuperação não fecha com Esc: fica até o último arquivo ser decidido.
+Limites conhecidos: cópia de projeto que não está na barra não é oferecida e fica no disco até o projeto voltar; até 5 s de digitação podem se perder (R-06.11); a aba recuperada só da cópia não é vigiada pelo principal.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-189 — Temporário de gravação órfão é apagado quando a pasta dele é listada
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08), sobre a D-048 ("órfãos são limpos ao abrir o projeto") e a D-172
+Decisão: o temporário `.~mimic-<16hex>.tmp` pode ter sobrado em qualquer pasta do projeto, e varrer o projeto inteiro ao abrir custaria caro num projeto grande. A limpeza acontece em `listarNoProjeto`, sobre a lista que a árvore já leu (a raiz ao abrir o projeto, as outras pastas ao serem abertas), em segundo plano: só arquivo comum, com o nome reservado exato e parado há mais de 60 s (`src/principal/arquivos/temporarios-orfaos.ts`).
+Alternativas descartadas: varredura completa ao abrir → custo proporcional ao projeto para um caso raro; registrar cada temporário num diário → mais uma gravação por salvamento.
+Limite conhecido: órfão em pasta que a árvore nunca abre fica lá (a árvore e o observador já não o mostram).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-190 — Fechar a janela passa pela interface: o principal segura o `close` e espera a resposta
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08, F-14, D-058), fechando as pendências da D-184
+Decisão: (1) o principal segura o `close` da janela e manda `fechamento.pedido`; a interface responde `recebido` na hora e depois `confirmar` ou `cancelar` (`src/principal/janela/fechamento.ts`, sem Electron, com janela e relógio injetáveis). (2) Na interface, o coordenador (`fechamento/coordenador.ts`) segue R-14.4: com o salvamento automático ligado grava em silêncio o que ele pode, espera as gravações em andamento até 5 s, coleta abas não salvas e terminais em execução e, sem pendência, confirma direto (CA-14.3). Com pendência, o diálogo único; "Salvar tudo e fechar" grava as comuns, pergunta uma a uma pelas em conflito ou apagadas e, sobrando qualquer aba não salva, não fecha e mostra a lista com o motivo. (3) "Fechar projeto" e "Remover da lista" usam o mesmo coordenador e o mesmo diálogo, restritos ao projeto; o aviso de erro da D-184 (5) saiu. (4) Interface que não pode responder (não carregou, caiu) ou que não diz "recebido" em 3 s não segura o Mimic: a janela fecha e as cópias de recuperação ficam. (5) Confirmado, o principal apaga as cópias (até 2 s) e fecha a janela; os terminais e os dados seguem pelos ouvintes de `before-quit` que já existiam (3 s e 5 s). (6) Recarregar a interface cancela o pedido em aberto e zera a lista de arquivos abertos do principal (pendência da D-173). (7) `beforeunload` deixou de gravar.
+Alternativas descartadas: diálogo nativo do sistema no principal → o principal não conhece as abas, e a spec pede diálogo desenhado; a interface fechar a janela por conta própria → janela travada ficaria sem como fechar.
+Limite conhecido: na saída, terminais e dados do Mimic rodam em paralelo, não em sequência como R-14.4 descreve (salvar continua vindo antes dos dois).
+Custo de reverter: médio.
+Status: vigente
+
+## D-191 — Fim de sessão do Windows: cópias gravadas na hora, sem diálogo
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08, R-13.3)
+Decisão: em `query-session-end` e `session-end` o principal libera o fechamento sem pergunta, manda `fechamento.sessaoEncerrando` à interface (que grava já as cópias de recuperação e, com o salvamento automático ligado, as abas que ele grava) e descarrega os dados do Mimic. O desligamento não é adiado e as cópias não são apagadas: na abertura seguinte o diálogo de recuperação oferece o que não chegou a ser salvo.
+Limite conhecido: o Windows dá poucos segundos e não há como testar isso sem encerrar a sessão; fica como roteiro manual.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-192 — Tela "Algo deu errado": só erro de desenho, e só o nome do erro no log
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08, R-06.11, CA-C.15)
+Decisão: um limite de erro do React em volta da janela mostra "Algo deu errado" com "Recarregar a interface" (recarrega a página) e "Abrir pasta de logs". O erro vai ao log pelo canal novo `app.erroNaInterface`, só com o nome da classe do erro (a mensagem pode ter texto de arquivo). Depois de recarregar, a recuperação da D-188 oferece o texto não salvo e os terminais voltam pelo que a fatia 05 já faz.
+Limite conhecido: erro fora do desenho (promessa rejeitada, ouvinte de evento) não mostra a tela nem vai ao log.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-193 — Textos da fatia 08 que a spec não fixa
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C9 (fatia 08); provisórios, a confirmar pelo Eduardo
+Decisão: (1) títulos do diálogo de fechamento de projeto: "Fechar <projeto>?" e "Remover <projeto> da lista?" ("Fechar o Mimic?" é do mockup); (2) motivos na lista além dos do mockup ("não salvo", "mudou no disco, não salvo"): "apagado no disco, não salvo", "alteração externa desfeita, não salvo", "texto recuperado, não salvo", "gravação em andamento" e "não foi possível salvar: <motivo>"; (3) "Nem tudo foi salvo, e nada foi fechado" e "Salvando…"; (4) a forma curta ganhou a linha "<arquivo> — <motivo>" sob a pergunta; (5) faixa da aba recuperada: "Texto recuperado de antes de o Mimic fechar. Ctrl+S grava no arquivo"; (6) "Não foi possível recuperar <arquivo>: <motivo>" e "Não foi possível guardar a cópia de recuperação: <motivo>"; (7) apoio da tela de erro: "A interface encontrou um erro inesperado. Os terminais continuam abertos, e o texto não salvo é oferecido de volta depois de recarregar."; (8) no diálogo de recuperação cada linha mostra o caminho relativo ao projeto, sob o nome do projeto.
+Custo de reverter: baixo.
+Status: vigente

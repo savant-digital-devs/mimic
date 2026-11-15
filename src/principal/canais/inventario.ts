@@ -10,6 +10,7 @@ import type { Supervisor } from '../terminais/supervisor';
 import { instalarCanais } from './instalar';
 import type { DependenciasDosCanaisDaArvore } from './arvore';
 import type { DependenciasDosCanaisDoEditor } from './editor';
+import type { DependenciasDosCanaisDoFechamento } from './fechamento';
 import type { DependenciasDosCanaisDoGit } from './git';
 import type { DependenciasDosCanaisDeProjetos } from './projetos';
 import type { DependenciasDosCanaisDoSistema } from './sistema';
@@ -149,6 +150,9 @@ const EDITOR_DE_MENTIRA = {
   configuracoes: { inicial: { tamanhoFonte: 13, salvamentoAutomatico: true, icones: {} }, alterar: () => undefined },
 } as unknown as DependenciasDosCanaisDoEditor;
 
+/** Fechamento de mentira: a instalação só assina a visão dos projetos. */
+const FECHAMENTO_DE_MENTIRA = { servico: { aoMudar: () => () => undefined }, copias: {}, fechamento: () => null, registrarErroDaInterface: () => undefined } as unknown as DependenciasDosCanaisDoFechamento;
+
 /** Registra tudo num registro que só anota, e junta as mensagens das duas portas de terminal. */
 export function montarInventario(): Inventario {
   const registro = criarRegistro({
@@ -157,7 +161,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, fechamento: FECHAMENTO_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

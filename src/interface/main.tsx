@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css';
 import './estilo/tokens.css';
 import './estilos.css';
 import { App } from './App';
+import { LimiteDeErro } from './casca/LimiteDeErro';
 import { fonteDoPrincipal } from './estado/fonte';
 import { criarLoja } from './estado/loja';
 import { ContextoDaLoja } from './estado/usar-loja';
@@ -23,8 +24,11 @@ void loja.iniciar();
 
 createRoot(raiz).render(
   <StrictMode>
-    <ContextoDaLoja.Provider value={loja}>
-      <App />
-    </ContextoDaLoja.Provider>
+    {/* R-06.11: erro ao desenhar a janela mostra "Algo deu errado", com "Recarregar a interface". */}
+    <LimiteDeErro>
+      <ContextoDaLoja.Provider value={loja}>
+        <App />
+      </ContextoDaLoja.Provider>
+    </LimiteDeErro>
   </StrictMode>,
 );
