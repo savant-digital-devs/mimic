@@ -115,6 +115,10 @@ Na área de terminais (fatia 05): a fonte é `--fonte-codigo` em `--tamanho-codi
 | `--terminal-ansi-ciano-brilhante` | `#a6e5db` | 14,15 |
 | `--terminal-ansi-branco-brilhante` | `#f4f4f6` | 18,22 |
 
+### Janela
+
+Na fatia 10 (barra de título, seletor de visão, barra de status e largura da árvore; `barra-de-titulo.css`, `visoes.css`, `casca.css`), sem token novo. Barra de título: ao lado do nome do projeto (`--texto`, peso 500) vão a barra "/" e o arquivo ou terminal ativo em `--esmaecido` (o `.crumb` do mockup); o item encolhe com reticências antes do projeto, e a barra corta por níveis (`data-nivel`: 1, seletor em três ícones; 2, item fora). Seletor de visão: as marcas de cada lado ficam depois do nome do segmento, com as formas e as cores das abas (ponto `--texto` de 7 px, triângulo `--ok`, exclamação `--aviso` com o sinal `--marca-texto`) e, no segmento escolhido, invertidas (`--sobre-cor`; a exclamação com o sinal `--pc`); no modo compacto cada segmento é um ícone de 14 px na cor do texto dele. O grupo não corta mais o conteúdo (a dica de cada segmento abre para fora), então os cantos arredondados são dos segmentos das pontas. Barra de status na visão Terminal: nome e estado do terminal como itens comuns (`--esmaecido`). Divisória da árvore: os estados da linha "divisória" da tabela; a linha é a borda `--linha` da árvore. Com o foco na árvore, o rótulo dela passa a `--texto` (R-06.3).
+
 ## Ajustes sobre o mockup
 
 Contraste calculado pela fórmula da WCAG 2 (`contraste` em `tokens.ts`). "Antes" é o pior caso com o valor do mockup; "depois", o pior caso com o valor ajustado. Os tons da paleta não mudaram.
@@ -166,7 +170,7 @@ Os arquivos estão no repositório, não no `package.json`: a OFL não está na 
 | `--altura-status` | 26px |
 | `--icone-projeto` | 36px |
 | `--largura-barra-projetos` | 54px |
-| `--largura-arvore` | 214px (mínimo 160 px, R-06.5) |
+| `--largura-arvore` | 214px sem ajuste; a pessoa ajusta de 160 a 480 px pela divisória da árvore (R-02.13), e a janela estreita a encolhe até 160 px (R-06.5) |
 | `--largura-painel` | 318px (mínimo 280 px, R-06.5) |
 
 ## Estados por componente

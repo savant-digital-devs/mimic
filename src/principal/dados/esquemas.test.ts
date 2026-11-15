@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
 import { ConfiguracoesPadrao, EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos, JanelaPadrao, ProjetosPadrao } from './esquemas';
 
-const interfaceGravada = { visao: 'dividir', arvore: { editor: true, terminal: true, dividir: false }, divisoria: 0.4 };
+const interfaceGravada = { visao: 'dividir', arvore: { editor: true, terminal: true, dividir: false }, divisoria: 0.4, larguraDaArvore: 300 };
 const projeto = {
   id: 'p1',
   nomeExibicao: 'Meu',
@@ -14,7 +14,7 @@ const projeto = {
 };
 const ler = (p: object) => EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [p] }).projetos[0];
 
-describe('esquema de projetos (formato 2)', () => {
+describe('esquema de projetos (formato 3)', () => {
   it('aceita um projeto válido sem mudar nada e preserva campo desconhecido', () => {
     const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [{ ...projeto, futuro: 1 }] });
     expect(lido.projetos[0]).toEqual({ ...projeto, futuro: 1 });
@@ -58,12 +58,20 @@ describe('esquema de projetos (formato 2)', () => {
     expect(ler({ ...projeto, interface: { ...interfaceGravada, divisoria } })?.interface.divisoria).toBe(divisoria);
   });
 
+  it.each([159, 481, 214.5, '300', -1, {}])('larguraDaArvore %j fora de 160 a 480 px inteiros vira null (CA-D.3)', (larguraDaArvore) => {
+    expect(ler({ ...projeto, interface: { ...interfaceGravada, larguraDaArvore } })?.interface).toEqual({ ...interfaceGravada, larguraDaArvore: null });
+  });
+
+  it.each([160, 214, 480, null])('larguraDaArvore %j fica', (larguraDaArvore) => {
+    expect(ler({ ...projeto, interface: { ...interfaceGravada, larguraDaArvore } })?.interface.larguraDaArvore).toBe(larguraDaArvore);
+  });
+
   it.each([undefined, null, 'x', [], 5])('interface %j vira a padrão do mockup', (valor) => {
     expect(ler({ ...projeto, interface: valor })?.interface).toEqual(INTERFACE_PADRAO);
   });
 
   it('a interface padrão é a do mockup aprovado', () => {
-    expect(INTERFACE_PADRAO).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null });
+    expect(INTERFACE_PADRAO).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null });
   });
 
   it('pasta sem ultimaChave lê null e o caminho fica', () => {
@@ -84,9 +92,9 @@ describe('esquema de projetos (formato 2)', () => {
     expect(lido.projetos.map((p) => p.id)).toEqual(['p1']);
   });
 
-  it('o padrão é válido e está no formato 2', () => {
+  it('o padrão é válido e está no formato 3', () => {
     expect(EsquemaProjetos.parse(ProjetosPadrao)).toEqual(ProjetosPadrao);
-    expect(ProjetosPadrao.versaoEsquema).toBe(2);
+    expect(ProjetosPadrao.versaoEsquema).toBe(3);
   });
 });
 

@@ -6,6 +6,8 @@ export function instalar(opcoes?: { destino?: string; pastaAtalho?: string; said
   versao: string;
   atalho: string;
   removidas: string[];
+  /** Versões antigas que deviam sair e estavam abertas: ficam na lista e saem numa instalação seguinte. */
+  emUso: string[];
   executavel: string;
 };
 export function lerOpcao(argv: readonly string[], nome: string): string | undefined;

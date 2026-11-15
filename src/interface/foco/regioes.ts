@@ -43,11 +43,13 @@ export function aoAlternarDividir(atual: Visao, ladoComFoco: Lado | null, ladoLe
 }
 
 /**
- * Ctrl+' (R-06.8): alterna entre editor e terminal, trocando a visão; em Dividir, troca o lado do foco. Sem terminal, a
- * visão Terminal mostra "Novo terminal (Ctrl+Shift+')", e quem trata o atalho cria um (R-06.8; `AreaPrincipal`).
+ * Ctrl+' (R-06.8): alterna entre editor e terminal, trocando a visão; em Dividir, troca o lado do foco. Com o foco fora dos
+ * dois lados (na árvore, numa barra), o atalho vai ao editor em qualquer visão (CA-D.1): na visão Editor só leva o foco a
+ * ele, sem trocar para Terminal. Sem terminal, a visão Terminal mostra "Novo terminal (Ctrl+Shift+')", e quem trata o
+ * atalho cria um (R-06.8; `AreaPrincipal`).
  */
 export function aoAlternarEditorETerminal(atual: Visao, ladoComFoco: Lado | null): { visao: Visao; lado: Lado } {
-  if (atual === 'editor') return { visao: 'terminal', lado: 'terminal' };
+  if (atual === 'editor') return ladoComFoco === null ? { visao: 'editor', lado: 'editor' } : { visao: 'terminal', lado: 'terminal' };
   if (atual === 'terminal') return { visao: 'editor', lado: 'editor' };
   return { visao: 'dividir', lado: ladoComFoco === 'editor' ? 'terminal' : 'editor' };
 }

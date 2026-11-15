@@ -316,7 +316,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `projetos.guardarInterface`
 
 - API: `window.mimic.projetos.guardarInterface(entrada)`
-- Entrada: `{ projetoId: texto (1 a 128 caracteres), visao?: "editor" | "terminal" | "dividir", arvore?: { editor?: verdadeiro ou falso, terminal?: verdadeiro ou falso, dividir?: verdadeiro ou falso }, divisoria?: número (0.05 a 0.95) | nulo }`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), visao?: "editor" | "terminal" | "dividir", arvore?: { editor?: verdadeiro ou falso, terminal?: verdadeiro ou falso, dividir?: verdadeiro ou falso }, divisoria?: número (0.05 a 0.95) | nulo, larguraDaArvore?: inteiro (160 a 480) | nulo }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
@@ -328,7 +328,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.projetos.listar(entrada)`
 - Entrada: `{}`
-- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
+- Saída: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
@@ -541,7 +541,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `projetos.mudou`
 
-- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
+- Dados: `{ projetos: lista de { id: texto (1 a 128 caracteres), pastaId: texto (até 128 caracteres), nome: texto (até 2000 caracteres), cor: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", caminho: texto (até 32767 caracteres), estado: "verificando" | "disponivel" | "indisponivel", motivo: texto (até 200 caracteres) | nulo, interface: { visao: "editor" | "terminal" | "dividir", arvore: { editor: verdadeiro ou falso, terminal: verdadeiro ou falso, dividir: verdadeiro ou falso }, divisoria: número (0.05 a 0.95) | nulo, larguraDaArvore: inteiro (160 a 480) | nulo } } (até 10000 itens), ativoId: texto (1 a 128 caracteres) | nulo }`
 - Entrega: `window.mimic.aoEvento.projetos.mudou(ouvinte)`
 
 ### `terminais.mudou`

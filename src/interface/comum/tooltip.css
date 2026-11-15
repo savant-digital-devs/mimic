@@ -46,6 +46,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* Acima da âncora e alinhada à direita dela (direita da barra de status): cresce para a esquerda, com quebra de linha. */
+.tooltip--acima-fim {
+  bottom: calc(100% + var(--espaco-3));
+  right: 0;
+  width: max-content;
+  max-width: 420px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Posição fixa na janela (âncora dentro de área que rola): --tooltip-x e --tooltip-y vêm da âncora, pelo CSSOM. */
 .tooltip--fixa {
   position: fixed;
@@ -64,4 +73,25 @@
   white-space: normal;
   overflow-wrap: anywhere;
   color: var(--esmaecido);
+}
+
+/*
+ * A dica de uma aba (DicaDeAba: o caminho do arquivo, o nome completo do terminal), fixa na janela logo abaixo dela;
+ * --dica-x e --dica-y vêm da aba, pelo CSSOM. O caminho vai na fonte de código.
+ */
+.dica-de-aba {
+  position: fixed;
+  left: var(--dica-x, 0px);
+  top: var(--dica-y, 0px);
+  max-width: min(480px, calc(100vw - 2 * var(--espaco-4)));
+  pointer-events: none;
+}
+.dica-de-aba--codigo {
+  font-family: var(--fonte-codigo);
+}
+/* O nome longo do terminal quebra dentro da dica em vez de vazar da janela. */
+.dica-de-aba__texto {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

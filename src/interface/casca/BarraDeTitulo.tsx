@@ -1,65 +1,135 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
-import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO } from '../../compartilhado/textos';
+import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
 import { Tooltip } from '../comum/Tooltip';
 import type { ProjetoNaBarra } from '../estado/contrato';
+import { useItemAtivo } from './item-ativo';
 import './barra-de-titulo.css';
 
 /** R-06.12: o nome do projeto ganha reticências até sobrarem 8 caracteres. */
 const CARACTERES_MINIMOS_DO_NOME = 8;
 
+/**
+ * R-06.12, o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o seletor vira três ícones; no 2 o
+ * nome do arquivo ou do terminal some. Antes disso (nível 0) é o próprio layout que encolhe: primeiro o nome do arquivo ou
+ * do terminal, depois o do projeto, até 8 caracteres.
+ */
+const NIVEL_DO_SELETOR_COMPACTO = 1;
+const NIVEL_SEM_ITEM = 2;
+
 interface Propriedades {
   ativo: ProjetoNaBarra | null;
   administrador: boolean;
   /**
-   * O seletor de visão (tarefa 12). Só aparece com projeto ativo e disponível (R-06.12); fica fora da área de arrasto, para
-   * o clique não mover a janela (CA-D.4).
+   * O seletor de visão (tarefa 12), compacto (três ícones) quando a barra não comporta os nomes. Só aparece com projeto ativo
+   * e disponível (R-06.12); fica fora da área de arrasto, para o clique não mover a janela (CA-D.4).
    */
-  seletor?: ReactNode;
+  seletor?: (compacto: boolean) => ReactNode;
 }
 
 /**
  * Barra de título própria (R-06.4, D-076, D-123): ícone, "Mimic" sempre visível, "Administrador" quando o Mimic roda com
- * privilégio (RG-5), o nome do projeto ativo e o seletor de visão. Os controles da janela são os do sistema, desenhados
- * pelo Electron sobre a faixa da direita (`titleBarOverlay`); a barra reserva essa faixa por `env(titlebar-area-*)`.
- * A barra arrasta a janela (`app-region: drag`) na faixa livre de pelo menos 48 px; ícone, nomes e seletor não arrastam.
- * O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos controles (`corDaBarraDeTitulo`).
+ * privilégio (RG-5), o nome do projeto ativo, ao lado dele o arquivo ou o terminal ativo (CA-06.10) e o seletor de visão. Os
+ * controles da janela são os do sistema, desenhados pelo Electron sobre a faixa da direita (`titleBarOverlay`); a barra
+ * reserva essa faixa por `env(titlebar-area-*)`. A barra arrasta a janela (`app-region: drag`) na faixa livre de pelo menos
+ * 48 px; ícone, nomes e seletor não arrastam. O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos
+ * controles (`corDaBarraDeTitulo`). O título da janela (R-06.12) sai daqui, do mesmo item que a barra mostra.
  */
 export function BarraDeTitulo({ ativo, administrador, seletor }: Propriedades) {
   const barra = useRef<HTMLElement>(null);
+  const identidade = useRef<HTMLDivElement>(null);
   const cor = ativo?.cor ?? null;
   useLayoutEffect(() => {
     // Propriedade pelo CSSOM, não atributo `style`: a política de conteúdo não aceita estilo em linha.
     barra.current?.style.setProperty('--barra-titulo', corDaBarraDeTitulo(cor).fundo);
   }, [cor]);
 
+  const item = useItemAtivo(ativo).nome;
+  const nome = ativo?.nome ?? null;
+  useEffect(() => {
+    document.title = tituloDaJanela(nome, item);
+  }, [nome, item]);
+
   const comSeletor = ativo !== null && ativo.estado === 'disponivel' && seletor !== undefined;
 
+  // A largura da barra e o que ela mostra decidem o nível: a cada mudança, a conta recomeça do zero (o mesmo método da
+  // barra de status, D-180). Não coube quando o último elemento da identidade passa da caixa dela: os nomes já estão no
+  // mínimo e não há mais o que encolher. Mede o elemento, e não a rolagem da caixa: a dica aberta de um nome cortado fica
+  // para fora dela e não pode contar como falta de espaço.
+  const [nivel, setNivel] = useState(0);
+  const [largura, setLargura] = useState(0);
+  useLayoutEffect(() => {
+    const elemento = barra.current;
+    if (!elemento) return;
+    const observador = new ResizeObserver(() => setLargura(elemento.clientWidth));
+    observador.observe(elemento);
+    return () => observador.disconnect();
+  }, []);
+  // As fontes embutidas chegam depois do primeiro desenho e mudam a largura dos nomes sem mudar a da barra: mede de novo.
+  const [fontes, setFontes] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    void document.fonts.ready.then(() => {
+      if (vivo) setFontes(true);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const conteudo = `${largura}|${fontes}|${ativo?.id ?? ''}|${nome ?? ''}|${item ?? ''}|${administrador}|${comSeletor}`;
+  const medido = useRef(conteudo);
+  useLayoutEffect(() => {
+    const caixa = identidade.current;
+    if (!caixa) return;
+    if (medido.current !== conteudo) {
+      medido.current = conteudo;
+      if (nivel !== 0) {
+        setNivel(0);
+        return;
+      }
+    }
+    if (nivel >= NIVEL_SEM_ITEM) return;
+    // Não coube: corta mais um passo e a medição se repete antes de a tela ser pintada.
+    const ultimo = caixa.lastElementChild;
+    if (ultimo && ultimo.getBoundingClientRect().right > caixa.getBoundingClientRect().right + 0.5) setNivel(nivel + 1);
+  });
+
+  const mostrarItem = ativo !== null && item !== null && nivel < NIVEL_SEM_ITEM;
+
   return (
-    <header ref={barra} className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo">
-      <div className="barra-de-titulo__identidade" data-parte="identidade">
+    <header ref={barra} className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo" data-nivel={nivel}>
+      <div ref={identidade} className="barra-de-titulo__identidade" data-parte="identidade">
         <img className="barra-de-titulo__icone sem-arrasto" src={iconeDoMimic} alt="" width={20} height={20} />
         <span className="barra-de-titulo__marca sem-arrasto">{NOME_DO_APLICATIVO}</span>
         {administrador && <span className="barra-de-titulo__administrador sem-arrasto">{ADMINISTRADOR}</span>}
         {ativo && (
           <>
             <span className="barra-de-titulo__separador" aria-hidden="true" />
-            <NomeDoProjeto nome={ativo.nome} />
+            <NomeCortavel nome={ativo.nome} parte="projeto" longo={[...ativo.nome].length > CARACTERES_MINIMOS_DO_NOME} />
+            {mostrarItem && (
+              <>
+                <span className="barra-de-titulo__barra" aria-hidden="true">
+                  /
+                </span>
+                <NomeCortavel nome={item} parte="item" longo />
+              </>
+            )}
           </>
         )}
       </div>
       <div className="barra-de-titulo__arrasto" data-parte="arrasto" aria-hidden="true" />
-      {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor}</div>}
+      {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
     </header>
   );
 }
 
 /**
- * Nome do projeto: encolhe com reticências até 8 caracteres (R-06.12). Cortado, mostra o nome completo no `Tooltip` ao
- * passar o mouse ou focar, e só então entra na ordem de tabulação.
+ * Um nome da barra (o do projeto, ou o do arquivo ou terminal ativo) que encolhe com reticências (R-06.12). Cortado, mostra
+ * o nome completo no `Tooltip` ao passar o mouse ou focar, e só então entra na ordem de tabulação. `longo` desligado é o
+ * nome do projeto de até 8 caracteres, que nunca é cortado.
  */
-function NomeDoProjeto({ nome }: { nome: string }) {
+function NomeCortavel({ nome, parte, longo }: { nome: string; parte: 'projeto' | 'item'; longo: boolean }) {
   const elemento = useRef<HTMLSpanElement>(null);
   const [cortado, setCortado] = useState(false);
 
@@ -73,13 +143,12 @@ function NomeDoProjeto({ nome }: { nome: string }) {
     return () => observador.disconnect();
   }, [nome]);
 
-  const longo = [...nome].length > CARACTERES_MINIMOS_DO_NOME;
   return (
     <Tooltip texto={nome} ativa={cortado}>
       <span
         ref={elemento}
-        className={`barra-de-titulo__projeto sem-arrasto${longo ? ' barra-de-titulo__projeto--longo' : ''}`}
-        data-parte="projeto"
+        className={`barra-de-titulo__${parte} sem-arrasto${longo ? ` barra-de-titulo__${parte}--longo` : ''}`}
+        data-parte={parte}
         tabIndex={cortado ? 0 : undefined}
       >
         {nome}

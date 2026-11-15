@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { definirCanal, definirEvento } from './definir';
 import { CORES_DE_PROJETO } from './projetos/cores';
-import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, type InterfaceDoProjeto } from './projetos/interface-do-projeto';
+import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, type InterfaceDoProjeto } from './projetos/interface-do-projeto';
 import { type Aviso, type ProjetoNaBarra, type VisaoDosProjetos } from './projetos/visao';
 
 const identificador = z.string().min(1).max(128);
@@ -21,6 +21,7 @@ const EsquemaInterface = z.strictObject({
   visao: EsquemaVisaoDaInterface,
   arvore: z.strictObject({ editor: z.boolean(), terminal: z.boolean(), dividir: z.boolean() }),
   divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable(),
+  larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable(),
 }) satisfies z.ZodType<InterfaceDoProjeto>;
 
 const EsquemaProjetoNaBarra = z.strictObject({
@@ -92,7 +93,7 @@ export const projetosMudarCor = definirCanal('projetos.mudarCor', z.strictObject
   naoSeAplica: SOBRE_O_PROJETO,
 });
 
-/** Visão, árvore por visão e divisória, gravadas sem eco: não gera `projetos.mudou` (D-108). */
+/** Visão, árvore por visão, divisória e largura da árvore, gravadas sem eco: não gera `projetos.mudou` (D-108). */
 export const projetosGuardarInterface = definirCanal(
   'projetos.guardarInterface',
   z.strictObject({
@@ -100,6 +101,7 @@ export const projetosGuardarInterface = definirCanal(
     visao: EsquemaVisaoDaInterface.optional(),
     arvore: z.strictObject({ editor: z.boolean().optional(), terminal: z.boolean().optional(), dividir: z.boolean().optional() }).optional(),
     divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().optional(),
+    larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().optional(),
   }),
   z.null(),
   { casos: [...CASOS_SOBRE_O_PROJETO], naoSeAplica: SOBRE_O_PROJETO },

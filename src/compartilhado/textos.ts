@@ -37,10 +37,28 @@ export const VISAO_TERMINAL = 'Terminal';
 export const VISAO_DIVIDIR = 'Dividir';
 /** Nome do grupo do seletor para o leitor de tela (o `title` do seletor no mockup). */
 export const SELETOR_DE_VISAO = 'Visão';
+// Fatia 10 (janela completa): textos que a spec não fixa. Provisórios, decididos na sessão (D-203), a confirmar pelo Eduardo.
+/** R-06.6: atalhos mostrados na dica de cada segmento do seletor (Ctrl+' alterna entre editor e terminal, R-06.8). */
+export const ATALHO_ALTERNAR_EDITOR_E_TERMINAL = "Ctrl+'";
+export const ATALHO_DIVIDIR = 'Ctrl+Shift+J';
+/** R-06.14: texto alternativo das marcas do seletor de visão (ponto, exclamação e triângulo). */
+export const MARCA_DE_NAO_SALVO_NO_SELETOR = 'há arquivo não salvo';
+export const MARCA_DE_ALERTA_NO_EDITOR = 'há arquivo em conflito, apagado no disco ou com falha ao salvar';
+export const MARCA_DE_EXECUCAO_NO_SELETOR = 'há terminal em execução';
+export const MARCA_DE_ALERTA_NO_TERMINAL = 'há terminal encerrado ou com falha ao iniciar';
+/** R-03.13: o estado do terminal ativo na direita da barra de status, com as palavras do vocabulário da spec. */
+export const TERMINAL_INICIANDO = 'iniciando';
+export const TERMINAL_VIVO = 'vivo';
+export const TERMINAL_ENCERRANDO = 'encerrando';
+export const TERMINAL_ENCERRADO = 'encerrado';
+export const terminalEncerradoComCodigo = (codigo: number): string => `encerrado (código ${codigo})`;
+export const TERMINAL_COM_FALHA_AO_INICIAR = 'falha ao iniciar';
 /** R-05.1 e D-065: sem terminal, a visão Terminal mostra o botão com este texto. */
 export const NOVO_TERMINAL_SEM_TERMINAL = "Novo terminal (Ctrl+Shift+')";
 /** Nome da divisória de Dividir para o leitor de tela (texto provisório, decidido por Claude, D-130). */
 export const DIVISORIA_DE_DIVIDIR = 'Divisória entre editor e terminal';
+/** Nome da divisória da largura da árvore (R-02.13) para o leitor de tela (provisório, D-201). */
+export const DIVISORIA_DA_ARVORE = 'Divisória entre a árvore e a área principal';
 /**
  * R-03.12 e D-104: orientação do editor sem aba, só texto até a fatia 06. A spec dá os atalhos, não as frases: os nomes
  * das ações são os do mockup e da spec ("Abrir arquivo pelo nome", "Abrir projeto", "Novo terminal"), pendentes do Eduardo.
@@ -97,8 +115,12 @@ export const falhaAoAbrirLink = (motivo: string): string => `Não foi possível 
 
 // Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
 export const NOME_DO_APLICATIVO = 'Mimic';
-/** D-076 e R-06.12: o título da janela termina sempre em "Mimic". */
-export const tituloDaJanela = (projeto: string | null): string => (projeto === null ? NOME_DO_APLICATIVO : `${projeto} — ${NOME_DO_APLICATIVO}`);
+/**
+ * D-076 e R-06.12: o título da janela é "<arquivo ou terminal> — <projeto> — Mimic" e termina sempre em "Mimic"; sem arquivo
+ * nem terminal ativo, "<projeto> — Mimic"; sem projeto, "Mimic".
+ */
+export const tituloDaJanela = (projeto: string | null, item: string | null = null): string =>
+  projeto === null ? NOME_DO_APLICATIVO : item === null ? `${projeto} — ${NOME_DO_APLICATIVO}` : `${item} — ${projeto} — ${NOME_DO_APLICATIVO}`;
 export const ABRIR_PROJETO = 'Abrir projeto';
 /** RG-5 e R-06.12: o Mimic iniciado como administrador mostra isto na barra de título. */
 export const ADMINISTRADOR = 'Administrador';

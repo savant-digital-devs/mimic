@@ -106,3 +106,10 @@ export function partesDoNome(nome: string): ParteDoNome[] {
   if (texto !== '') partes.push({ tipo: 'texto', texto });
   return partes;
 }
+
+/** O nome numa linha de texto puro, com o marcador no lugar de cada caractere invisível (título da janela e dicas). */
+export function nomeEmTexto(nome: string): string {
+  return partesDoNome(nome)
+    .map((parte) => (parte.tipo === 'texto' ? parte.texto : parte.simbolo))
+    .join('');
+}

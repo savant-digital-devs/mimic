@@ -19,7 +19,8 @@ import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { ganchoTeste } from '../terminal/gancho-teste';
 import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { Divisoria } from './Divisoria';
-import { distribuir, larguraDoEditor, type Lado } from './layout';
+import { DivisoriaDaArvore } from './DivisoriaDaArvore';
+import { distribuir, larguraDoEditor, maximoDaArvore, type Lado } from './layout';
 import { prontoParaMarcar } from './pronto';
 import type { AoEscolherVisao } from './SeletorDeVisao';
 import './visoes.css';
@@ -63,7 +64,8 @@ interface Propriedades {
 }
 
 /**
- * A área entre a barra de projetos e a barra de status (R-06.5): a árvore de arquivos e a área principal, com Editor ou Terminal
+ * A área entre a barra de projetos e a barra de status (R-06.5): a árvore de arquivos, com a largura ajustável pela divisória
+ * dela (R-02.13), e a área principal, com Editor ou Terminal
  * ocupando a área toda, ou Dividir com o editor à esquerda, a divisória e o terminal à direita (D-074). A visão escondida
  * fica `hidden` e `inert` (nunca tem foco, R-06.13) e continua montada (o terminal escondido mantém o tamanho e só é
  * redimensionado depois de visível). Aplica as regras de largura de `layout.ts` e registra os atalhos de região e de visão.
@@ -75,15 +77,22 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const estado = useEstadoDaLoja();
   const largura = useLarguraDaPagina();
   const [arrasto, setArrasto] = useState<number | null>(null);
+  /** A largura da árvore durante o arrasto da divisória dela (R-02.13); gravada ao soltar. */
+  const [arrastoDaArvore, setArrastoDaArvore] = useState<number | null>(null);
   const arvoreRef = useRef<HTMLElement>(null);
   const principalRef = useRef<HTMLElement>(null);
   const acoes = useAcoesDoProjeto();
 
-  const { visao, arvore, divisoria } = ativo.interface;
+  const { visao, arvore, divisoria, larguraDaArvore: larguraGravada } = ativo.interface;
   const memoria = estado.memoriaDeFoco.get(ativo.id);
   const ladoLembrado: Lado = memoria?.lado ?? 'editor';
   const arvorePedida = arvore[visao] && ativo.estado !== 'indisponivel';
-  const { larguraDaArvore, larguraDaArea, ladosVisiveis } = distribuir(largura, 1, { visao, arvoreVisivel: arvorePedida, ladoComFoco: ladoLembrado });
+  const { larguraDaArvore, larguraDaArea, ladosVisiveis } = distribuir(largura, 1, {
+    visao,
+    arvoreVisivel: arvorePedida,
+    ladoComFoco: ladoLembrado,
+    larguraDaArvore: arrastoDaArvore ?? larguraGravada,
+  });
   // Indisponível (R-01.11, tarefa 14): a área do indisponível ocupa a área principal, na região do editor; as visões ficam
   // montadas (os terminais seguem), escondidas e `inert`, e não há divisória.
   const indisponivel = ativo.estado === 'indisponivel';
@@ -302,6 +311,17 @@ export function AreaPrincipal({ ativo }: Propriedades) {
             menu={(pedido, fechar) => <MenuDaArvore projeto={ativo} pedido={pedido} aoFechar={fechar} />}
           />
         </aside>
+      )}
+      {larguraDaArvore !== null && (
+        <DivisoriaDaArvore
+          largura={larguraDaArvore}
+          maximo={maximoDaArvore(largura, 1, visao)}
+          aoArrastar={setArrastoDaArvore}
+          aoGravar={(nova) => {
+            setArrastoDaArvore(null);
+            void loja.mudarInterface(ativo.id, { larguraDaArvore: nova });
+          }}
+        />
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
         {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}

@@ -4,7 +4,8 @@
 //   --pasta-atalho   onde criar o Mimic.lnk (padrão: Menu Iniciar do usuário)
 //   --saida          pasta dos artefatos e do verificado.json (padrão saida)
 // Recusa se saida/verificado.json não for do commit atual e do hash atual de saida/diario. Mantém as 2 versões anteriores.
-// O arquivo mimic.teste.json (configuração da cópia sob teste) nunca é copiado.
+// O arquivo mimic.teste.json (configuração da cópia sob teste) nunca é copiado. Versão em uso (o Mimic dela aberto) não é
+// apagada pela metade: reinstalar a mesma versão é recusado com o pedido de fechar o Mimic, e a antiga aberta fica para depois.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -35,6 +36,29 @@ function motivoDeRecusa(saida, commitAtual, hashAtual) {
   if (verificado.arvoreLimpa !== true) return 'a verificação foi feita com a árvore de trabalho suja: faça o commit e rode "npm run verificar" de novo.';
   if (verificado.hashArtefatoDiario !== hashAtual) return 'o artefato de uso diário mudou depois da verificação: rode "npm run verificar" de novo.';
   return undefined;
+}
+
+/**
+ * Tira uma pasta de versão do caminho, inteira: renomeia para `<pasta>.removendo` e só então apaga. Devolve `false`, sem ter
+ * apagado nada, quando a pasta está em uso (o Windows recusa renomear a pasta de um executável aberto). Pasta que não existe
+ * conta como tirada.
+ */
+function tirarDoCaminho(pasta) {
+  if (!existsSync(pasta)) return true;
+  const deLado = `${pasta}.removendo`;
+  try {
+    rmSync(deLado, { recursive: true, force: true });
+    renameSync(pasta, deLado);
+  } catch {
+    return false;
+  }
+  // Já fora do caminho: se sobrar algum arquivo preso, a próxima instalação apaga o resto.
+  try {
+    rmSync(deLado, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // A pasta nova pode entrar no lugar mesmo assim.
+  }
+  return true;
 }
 
 function criarAtalho({ pastaAtalho, executavel, argumentos, pastaDeTrabalho, icone }) {
@@ -85,7 +109,12 @@ export function instalar({ destino, pastaAtalho, saida = 'saida', origem: origem
   const provisoria = `${pasta}.novo`;
   rmSync(provisoria, { recursive: true, force: true });
   cpSync(origem, provisoria, { recursive: true, filter: (caminho) => !caminho.endsWith(`${NOME_CONFIGURACAO_DE_TESTE}`) });
-  rmSync(pasta, { recursive: true, force: true });
+  // Reinstalar a mesma versão: a pasta antiga sai inteira ou não sai. Apagar direto uma versão aberta removeria só os
+  // arquivos soltos e deixaria a instalação pela metade; renomear a pasta falha de uma vez enquanto o Mimic dela roda.
+  if (!tirarDoCaminho(pasta)) {
+    rmSync(provisoria, { recursive: true, force: true });
+    throw new Error(`a versão ${versao} está em uso: feche o Mimic e rode "npm run instalar" de novo.`);
+  }
   renameSync(provisoria, pasta);
 
   // Ícone fora da pasta da versão (o hash dela continua igual ao do artefato verificado).
@@ -97,12 +126,14 @@ export function instalar({ destino, pastaAtalho, saida = 'saida', origem: origem
   const anteriores = existsSync(arquivoOrdem) ? lerJson(arquivoOrdem) : [];
   const ordem = [...anteriores.filter((nome) => nome !== versao), versao];
   const removidas = [];
+  // Versão antiga ainda aberta não é apagada pela metade: fica na lista e sai numa instalação seguinte.
+  const emUso = [];
   while (ordem.length > 1 + VERSOES_ANTERIORES_MANTIDAS) {
     const velha = ordem.shift();
-    rmSync(join(pastaVersoes, velha), { recursive: true, force: true });
-    removidas.push(velha);
+    if (tirarDoCaminho(join(pastaVersoes, velha))) removidas.push(velha);
+    else emUso.push(velha);
   }
-  writeFileSync(arquivoOrdem, `${JSON.stringify(ordem, null, 2)}\n`);
+  writeFileSync(arquivoOrdem, `${JSON.stringify([...emUso, ...ordem], null, 2)}\n`);
 
   const executavel = join(pasta, manifesto.variante === 'D' ? 'electron.exe' : 'Mimic.exe');
   const atalho = criarAtalho({
@@ -112,7 +143,7 @@ export function instalar({ destino, pastaAtalho, saida = 'saida', origem: origem
     pastaDeTrabalho: pasta,
     icone,
   });
-  return { pasta, versao, atalho, removidas, executavel };
+  return { pasta, versao, atalho, removidas, emUso, executavel };
 }
 
 /**
@@ -137,6 +168,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(`Mimic ${resultado.versao} instalado em ${resultado.pasta}`);
     console.log(`Atalho: ${resultado.atalho}`);
     if (resultado.removidas.length > 0) console.log(`Versões removidas: ${resultado.removidas.join(', ')}`);
+    if (resultado.emUso.length > 0) console.log(`Versões antigas ainda abertas, mantidas por enquanto: ${resultado.emUso.join(', ')}`);
+    console.log('A versão nova vale na próxima abertura do Mimic pelo atalho.');
   } catch (erro) {
     console.error(`erro: ${erro instanceof Error ? erro.message : erro}`);
     process.exit(1);

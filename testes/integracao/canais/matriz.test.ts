@@ -617,6 +617,7 @@ describe('contrato entre processos, no artefato de teste', () => {
       it('projetos.guardarInterface: entrada-invalida', async () => {
         falhou(await chamar('projetos', 'guardarInterface', { projetoId, divisoria: 2 }), 'ENTRADA_INVALIDA');
         falhou(await chamar('projetos', 'guardarInterface', { projetoId, visao: 'outra' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'guardarInterface', { projetoId, larguraDaArvore: 159 }), 'ENTRADA_INVALIDA');
       });
       it('projetos.guardarInterface: campo-desconhecido', async () => {
         falhou(await chamar('projetos', 'guardarInterface', { projetoId, arvore: { editor: true, [SENTINELA]: true } }), 'ENTRADA_INVALIDA');

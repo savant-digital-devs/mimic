@@ -5,17 +5,28 @@
  */
 
 /* Seletor de visão: grupo com borda --borda-controle (3:1, R-06.16), segmentos com texto --esmaecido sobre --fundo. */
+/* Sem `overflow: hidden` (a dica de cada segmento abre para fora do grupo): os cantos são dos segmentos das pontas. */
 .seletor-de-visao {
   display: flex;
-  overflow: hidden;
   background: var(--fundo);
   border: 1px solid var(--borda-controle);
   border-radius: var(--raio-medio);
+}
+.seletor-de-visao > .tooltip-ancora:first-child .seletor-de-visao__opcao {
+  border-top-left-radius: calc(var(--raio-medio) - 1px);
+  border-bottom-left-radius: calc(var(--raio-medio) - 1px);
+}
+.seletor-de-visao > .tooltip-ancora:last-child .seletor-de-visao__opcao {
+  border-top-right-radius: calc(var(--raio-medio) - 1px);
+  border-bottom-right-radius: calc(var(--raio-medio) - 1px);
 }
 /* Cada opção também declara no-drag (além do grupo, .sem-arrasto da barra): o clique troca a visão sem arrastar a janela (CA-D.4). */
 .seletor-de-visao__opcao {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
   padding: var(--espaco-2) var(--espaco-6);
   font: inherit;
   white-space: nowrap;
@@ -39,10 +50,67 @@
   color: var(--sobre-cor);
   background: var(--pc);
 }
-/* O grupo corta o que passa da borda: o anel duplo do segmento fica por dentro dele. */
+/* O anel duplo do segmento fica por dentro dele, para não cobrir o vizinho nem a borda do grupo. */
 .seletor-de-visao__opcao:focus-visible {
   outline-offset: -2px;
   box-shadow: inset 0 0 0 4px var(--foco-interno);
+}
+
+/*
+ * Seletor compacto (R-06.12): três ícones no lugar dos nomes, na altura de uma linha de texto para a barra não mudar de
+ * altura; o nome de cada um está na dica e no nome falado.
+ */
+.seletor-de-visao--compacto .seletor-de-visao__opcao {
+  padding: var(--espaco-2) var(--espaco-4);
+  min-height: calc(var(--tamanho-interface) * var(--altura-linha-interface) + 2 * var(--espaco-2));
+}
+.seletor-de-visao__icone {
+  display: block;
+  flex: none;
+}
+
+/*
+ * Marcas do segmento (R-06.14; .seg .tri e .seg .ex do mockup), cada uma com a sua forma (R-06.2): ponto de não salvo
+ * (--texto), triângulo de em execução (--ok) e exclamação de alerta (--aviso com o sinal --marca-texto), as mesmas das abas.
+ * No segmento escolhido ficam invertidas: --sobre-cor sobre --pc (tokens.md, "segmento do seletor de visão").
+ */
+.seletor-de-visao__marca {
+  flex: none;
+}
+.seletor-de-visao__marca--ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--texto);
+}
+.seletor-de-visao__marca--triangulo {
+  width: 0;
+  height: 0;
+  border-left: 7px solid var(--ok);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+.seletor-de-visao__marca--exclamacao {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--marca-texto);
+  background: var(--aviso);
+}
+.seletor-de-visao__opcao[aria-checked='true'] .seletor-de-visao__marca--ponto {
+  background: var(--sobre-cor);
+}
+.seletor-de-visao__opcao[aria-checked='true'] .seletor-de-visao__marca--triangulo {
+  border-left-color: var(--sobre-cor);
+}
+.seletor-de-visao__opcao[aria-checked='true'] .seletor-de-visao__marca--exclamacao {
+  color: var(--pc);
+  background: var(--sobre-cor);
 }
 
 /* Área principal: os lados ficam lado a lado (Dividir) ou um ocupa tudo (Editor, Terminal). */
@@ -98,4 +166,20 @@
 .divisoria:focus-visible .divisoria__alca,
 .divisoria--arrastando .divisoria__alca {
   background: var(--foco);
+}
+
+/*
+ * Divisória da largura da árvore (R-02.13): a linha é a borda direita da árvore, então a divisória não tem largura própria;
+ * a área de arrasto fica por cima das duas (menos sobre a árvore, para não tomar a barra de rolagem dela) e a alça, centrada
+ * na borda. Estados iguais aos da divisória de Dividir.
+ */
+.divisoria--da-arvore {
+  width: 0;
+  background: none;
+}
+.divisoria--da-arvore::before {
+  inset: 0 -5px 0 -3px;
+}
+.divisoria--da-arvore .divisoria__alca {
+  left: -2px;
 }

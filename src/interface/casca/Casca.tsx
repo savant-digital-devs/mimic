@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { CONFIGURACOES, FECHAR, tituloDaJanela } from '../../compartilhado/textos';
+import { CONFIGURACOES, FECHAR } from '../../compartilhado/textos';
 import { AbrirPeloNome } from '../abrir-pelo-nome/AbrirPeloNome';
 import { abrirPeloNome } from '../abrir-pelo-nome/fonte-da-busca';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
@@ -36,7 +36,7 @@ interface Propriedades {
  * A casca do mockup (R-06.5): barra de título (38 px), barra de projetos (54 px), árvore, área principal e barra de status
  * (26 px). Sem projeto ativo, a tela inicial ocupa o lugar da árvore, da área principal e da barra de status. Escuta o
  * teclado da janela para os atalhos (atalhos.ts), põe a cor do projeto ativo no <html> (`data-cor`, que define `--pc`;
- * sem projeto, o neutro de tokens.css) e o título da janela.
+ * sem projeto, o neutro de tokens.css). O título da janela é da BarraDeTitulo, junto do arquivo ou terminal ativo.
  */
 export function Casca({ caixaDeTeste }: Propriedades) {
   const loja = useLoja();
@@ -49,11 +49,6 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     if (cor) raiz.dataset['cor'] = cor;
     else delete raiz.dataset['cor'];
   }, [cor]);
-
-  const nome = ativo?.nome ?? null;
-  useEffect(() => {
-    document.title = tituloDaJanela(nome);
-  }, [nome]);
 
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent) => {
@@ -160,7 +155,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
 
   return (
     <div className="casca">
-      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} seletor={ativo ? <SeletorDeVisao visao={ativo.interface.visao} aoEscolher={trocarVisao} /> : undefined} />
+      <BarraDeTitulo ativo={ativo} administrador={estado.administrador} seletor={ativo ? (compacto) => <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={compacto} /> : undefined}
+      />
       <div className="casca__corpo">
         <BarraDeProjetos />
         {/* Árvore e área principal com as visões (tarefa 12): visoes/AreaPrincipal.tsx. */}

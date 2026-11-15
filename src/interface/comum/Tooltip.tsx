@@ -13,8 +13,9 @@ interface Propriedades {
   /**
    * 'acima' é para a barra de status, no pé da janela: alinhada à esquerda da âncora e com quebra de linha (nome longo).
    * 'abaixo-fim' é para âncora perto da borda direita da área (o "+" das abas de terminal): alinhada à direita da âncora.
+   * 'acima-fim' é o 'acima' para o lado direito da barra de status (o nome do terminal): alinhada à direita da âncora.
    */
-  lado?: 'direita' | 'abaixo' | 'acima' | 'abaixo-fim';
+  lado?: 'direita' | 'abaixo' | 'acima' | 'abaixo-fim' | 'acima-fim';
   /**
    * Posição fixa na janela, calculada da âncora ao abrir (e a cada rolagem enquanto aberta): para âncora dentro de área que
    * rola, que cortaria a dica posicionada dentro dela (a lista da barra de projetos). Só com `lado="direita"`.

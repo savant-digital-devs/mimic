@@ -7,6 +7,8 @@ import {
   DIVISORIA_MAXIMA,
   DIVISORIA_MINIMA,
   INTERFACE_PADRAO,
+  LARGURA_MAXIMA_DA_ARVORE,
+  LARGURA_MINIMA_DA_ARVORE,
   type InterfaceDoProjeto,
 } from '../../compartilhado/projetos/interface-do-projeto';
 
@@ -67,12 +69,14 @@ export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
     visao: z.enum(['editor', 'terminal', 'dividir']).catch(INTERFACE_PADRAO.visao),
     arvore: EsquemaArvore,
     divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().catch(null),
+    // R-02.13 e CA-D.3: fora de 160 a 480, quebrado ou de outro tipo, volta ao padrão (`null`, os 214 px).
+    larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().catch(null),
   })
   .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
 
 const Pasta = z.looseObject({ id: identificador, caminho: caminhoDePasta, ultimaChave });
 
-// Formato 2. `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
+// Formato 3 (o 3 acrescentou `interface.larguraDaArvore`). `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
 // `cor` nula = sem cor; a carga aplica a regra única da cor aos abertos. Fechado e removido ficam `aberto: false` (D-064).
 const Projeto = z.looseObject({
   id: identificador,
@@ -91,7 +95,7 @@ export const EsquemaProjetos = z.looseObject({
 });
 export type Projetos = z.infer<typeof EsquemaProjetos>;
 export type ProjetoGravado = Projetos['projetos'][number];
-export const ProjetosPadrao: Projetos = { versaoEsquema: 2, projetoAtivoId: null, projetos: [] };
+export const ProjetosPadrao: Projetos = { versaoEsquema: 3, projetoAtivoId: null, projetos: [] };
 
 const TIPOS_CONHECIDOS: ReadonlySet<string> = new Set(TIPOS_DE_ICONE);
 

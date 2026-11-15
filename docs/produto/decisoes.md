@@ -1864,3 +1864,57 @@ Decidido por: sessão, no desenvolvimento do C10 (fatia 09, F-11); provisórios,
 Decisão: (1) o botão à direita da barra de abas diz para onde leva: "Ver visualização" no código e "Ver código" na visualização (este é do mockup), com "Ctrl+Shift+M" ao lado; só aparece na aba de `.md` ou `.markdown` aberta como texto. (2) Nome da área para leitor de tela: "Visualização de <arquivo>". (3) Documento acima de 5 MiB (R-11.6): a aba abre somente leitura e não tem o botão; se o texto passar disso com a aba já na visualização, ela mostra "Documento grande demais para a visualização". (4) Caixa de tarefa: "☑" e "☐", lidas como "Tarefa feita" e "Tarefa pendente". (5) Depois de alternar, o foco vai para o que apareceu (o texto ou a visualização). (6) A rolagem do preview é lembrada por aba enquanto a aba existe. (7) No preview a barra de status também não mostra "Somente leitura" (R-11.2 pede só a linguagem).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-200 — Largura da árvore: por projeto, em px, no formato 3 de `projetos.json`
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (fatia 10, R-02.13, R-01.7, CA-D.3), fechando a D-156
+Decisão: (1) a largura fica em `interface.larguraDaArvore` de cada projeto, em px inteiros de 160 a 480; `null` = ainda não ajustada (os 214 px do mockup). É por projeto, como a visão e a divisória de Dividir, e não por visão. (2) O formato de `projetos.json` sobe para 3, com a migração 2 → 3 (acrescenta o campo nulo; a cópia `projetos.v2.json` é guardada antes). Valor fora da faixa, quebrado ou de outro tipo volta a `null`. (3) O valor gravado é o pedido pela pessoa: a janela estreita continua encolhendo a árvore até 160 px e escondendo-a (R-06.5) sem mudar o que está gravado. (4) Grava por `projetos.guardarInterface`, sem eco (D-108).
+Alternativas descartadas: uma largura só para a janela, em `janela.json` → CA-D.3 trata visão, árvore e divisória por projeto, e projetos com árvores de nomes longos e curtos pedem larguras diferentes; gravar fração da janela → a árvore mudaria de largura a cada redimensionamento.
+Pendente: "painel de contexto aberto e largura" (R-01.7, CA-D.3) entra com o painel, na fatia 11; confiança e vínculos de task, nas fatias deles.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-201 — Divisória da árvore: mesmos gestos da divisória de Dividir, fora das regiões
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (R-02.13, R-06.5: "divisórias ajustáveis por arrasto e por teclado, com limites")
+Decisão: (1) um `separator` vertical focável entre a árvore e a área principal (`src/interface/visoes/DivisoriaDaArvore.tsx`): arrasto, setas em passos de 16 px, Home nos 160 px, End no máximo de agora, duplo clique de volta ao padrão (grava `null`). (2) O máximo é 480 px ou o que sobra depois do mínimo da área principal (320 px em visão única, 641 em Dividir), o que for menor. (3) O arrasto muda só a tela; grava ao soltar e a cada tecla. (4) A linha é a borda da árvore: a divisória não tem largura própria, e a área de arrasto avança 3 px sobre a árvore e 5 px sobre a área principal. (5) Como a de Dividir, fica fora de toda região: recebe o foco pelo Tab, não pelo F6. Nome para o leitor de tela: "Divisória entre a árvore e a área principal" (provisório).
+Custo de reverter: baixo.
+Status: vigente, com o texto a confirmar pelo Eduardo
+
+## D-202 — Barra de título: arquivo ou terminal ativo, título da janela e a ordem de corte
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (R-06.4, R-06.12, CA-06.10), fechando a pendência da D-180
+Decisão: (1) ao lado do projeto, no desenho "projeto / item" do mockup, vai o arquivo ativo na visão Editor, o terminal ativo na visão Terminal e o do lado com foco em Dividir (o último lado lembrado; sem nenhum, o editor); a aba das configurações aparece como "Configurações"; projeto indisponível não mostra item. Caractere invisível do nome aparece pelo marcador (R-02.12). (2) Título da janela: "<item> — <projeto> — Mimic"; sem item, "<projeto> — Mimic"; sem projeto, "Mimic". (3) Corte em janela estreita: o item encolhe com reticências até 5 caracteres, depois o projeto até 8 (isso é do próprio layout); se ainda não couber, a barra mede e corta por níveis, como a barra de status: no nível 1 o seletor vira três ícones, no nível 2 o item some. O chip entra nessa ordem na fatia 11. (4) Os três ícones do seletor compacto são desenhados no código (linhas de texto, sinal de comando, área partida ao meio), na cor do texto do segmento; o nome de cada um continua na dica e no nome falado. (5) O título da janela passa a ser posto pela barra de título, não pela casca.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-203 — Marcas do seletor de visão, barra de status na visão Terminal e os textos que a spec não fixa
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (R-06.14, R-03.13, R-06.6, CA-06.12); textos provisórios, a confirmar pelo Eduardo
+Decisão: (1) as marcas ficam sempre no segmento do lado delas, esteja ele escondido ou na tela (o mockup mostra o triângulo no "Terminal" com a visão Editor escolhida, e `tokens.md` descreve a marca invertida no segmento escolhido); "Dividir" não tem marca. "Editor": ponto com alguma aba suja, exclamação com alguma aba em conflito, apagada no disco ou com falha ao salvar. "Terminal": triângulo com algum terminal em execução, exclamação com algum encerrado (a aba fechada pela pessoa some, então o encerrado é sempre o que terminou sozinho ou pela queda) ou com falha ao iniciar. (2) Texto alternativo, no nome falado do segmento e na dica: "há arquivo não salvo", "há arquivo em conflito, apagado no disco ou com falha ao salvar", "há terminal em execução", "há terminal encerrado ou com falha ao iniciar". (3) Cada segmento ganhou a dica própria com o atalho: "Ctrl+'" em Editor e em Terminal, "Ctrl+Shift+J" em Dividir. (4) Barra de status na visão Terminal (e em Dividir com o foco no lado do terminal): o nome do terminal ativo e o estado, com as palavras do vocabulário da spec: "iniciando", "vivo", "em execução", "encerrando", "encerrado", "encerrado (código N)", "falha ao iniciar". Em janela estreita o estado sai antes do nome, depois de tudo o que é do editor; nenhum dos dois entra na lista do que nunca some. (5) A aba de terminal ganhou a dica com o nome completo e "Ctrl+Shift+W" (a aba corta o nome em 32 caracteres), pelo mesmo componente da dica das abas do editor.
+Custo de reverter: baixo — cada item é um texto ou uma regra de estilo.
+Status: vigente, com os textos a confirmar pelo Eduardo
+
+## D-204 — Ctrl+' com o foco fora da área principal vai ao editor; "Recuperar" muda para a visão Editor
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (CA-D.1)
+Decisão: (1) CA-D.1 pede que Ctrl+' com o foco na árvore vá ao editor. Em Terminal e em Dividir já era assim; na visão Editor o atalho trocava para Terminal. Agora, com o foco fora dos dois lados (árvore, barras), o atalho na visão Editor só leva o foco ao editor; com o foco no editor, continua trocando para Terminal. (2) "Recuperar" do diálogo de F-13 muda a visão do projeto da aba para Editor quando ela está em Terminal, como abrir um arquivo (R-06.13).
+Alternativas descartadas: na visão Terminal com o foco na árvore, levar o foco ao terminal → o critério diz "vai ao editor" sem distinguir a visão.
+Custo de reverter: baixo — `src/interface/foco/regioes.ts`.
+Status: vigente
+
+## D-205 — Janela: monitor principal na frente, tamanho limitado ao recentralizar e cabeçalho da árvore marcado
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (R-06.5, R-06.3, CA-06.2)
+Decisão: (1) posição, tamanho do estado normal e "maximizada" já eram gravados em `janela.json` e conferidos contra os monitores (fatia 01). `posicaoVisivel` centraliza no primeiro monitor da lista, e `screen.getAllDisplays()` não promete que o principal venha primeiro: a lista passa a ser montada com `getPrimaryDisplay()` na frente. (2) Recentralizada, a janela abre no máximo do tamanho da área útil do principal (nunca abaixo de 800 por 500). (3) R-06.3, "cabeçalho marcado": com o foco na árvore, o rótulo dela passa de `--esmaecido` a `--texto`.
+Pendente, a decidir pelo Eduardo: em Dividir, o lado com foco só se distingue pelo cursor (aceso no editor, cheio no terminal e vazado sem foco); não há marca no cabeçalho de cada lado, porque o mockup não desenha uma.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-206 — Cópia de uso diário: a exigência da verificação fica; versão em uso não é apagada pela metade
+Data: 2026-11-15
+Decidido por: sessão, no desenvolvimento do C11 (D-054, D-098, RG-7), só por leitura: nada foi instalado nem empacotado
+Decisão: (1) `scripts/empacotar.mjs` e `scripts/instalar.mjs` cobrem o que a D-054, a D-098 e a RG-7 pedem: `electron.exe` original renomeado para `Mimic.exe`, pasta versionada em `%LOCALAPPDATA%\Programs\Mimic\versoes\<versão>-<commit>`, as 2 anteriores mantidas, atalho "Mimic" no Menu Iniciar com o ícone, `mimic.teste.json` nunca copiado. (2) Conserto: reinstalar a mesma versão, ou remover uma antiga, com o Mimic dela aberto apagava os arquivos soltos e parava no primeiro preso, deixando a instalação pela metade. Agora a pasta sai por renomeação (inteira ou nada): a mesma versão aberta é recusada com "feche o Mimic", e a antiga aberta fica na lista para sair depois. (3) Não foi mexido: `npm run instalar` só instala com `saida/verificado.json` do commit e do hash atuais, gravado por `npm run verificar` inteiro (D-054).
+Conflito que volta ao Eduardo: pela D-158 a bateria só roda no fim, então hoje `npm run instalar` recusa. Para usar a cópia antes disso, ou a bateria roda (`npm run verificar`, cerca de 20 minutos, abre janelas do Mimic de teste e provavelmente acusa os testes que as fatias 04 a 10 deixaram desatualizados), ou ele autoriza uma instalação sem verificação (uma opção explícita no instalador, ainda não escrita).
+Custo de reverter: baixo.
+Status: vigente, com o conflito aberto

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { falha, motivoDe, ok, type CodigoComMotivo, type CodigoErro, type Resultado } from '../../compartilhado/erros';
 import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projetos/cores';
 import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
-import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA } from '../../compartilhado/projetos/interface-do-projeto';
+import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor, validarNome } from '../../compartilhado/projetos/regras';
 import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import {
@@ -67,6 +67,7 @@ const ParcialDaInterface = z.strictObject({
   visao: z.enum(['editor', 'terminal', 'dividir']).optional(),
   arvore: z.strictObject({ editor: z.boolean().optional(), terminal: z.boolean().optional(), dividir: z.boolean().optional() }).optional(),
   divisoria: z.number().min(DIVISORIA_MINIMA).max(DIVISORIA_MAXIMA).nullable().optional(),
+  larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().optional(),
 });
 export type ParcialDaInterface = z.input<typeof ParcialDaInterface>;
 
@@ -113,6 +114,7 @@ export class ServicoDeProjetos {
           visao: p.interface.visao,
           arvore: { editor: p.interface.arvore.editor, terminal: p.interface.arvore.terminal, dividir: p.interface.arvore.dividir },
           divisoria: p.interface.divisoria,
+          larguraDaArvore: p.interface.larguraDaArvore,
         },
       };
     });
@@ -251,7 +253,7 @@ export class ServicoDeProjetos {
         nomeExibicao: nomeSeguro(win32.basename(r.exibicao), r.real),
         cor: proximaCor(coresAbertas),
         aberto: true,
-        interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null },
+        interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore } },
         pastas: [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
         config: {},
       };
@@ -362,7 +364,7 @@ export class ServicoDeProjetos {
     return Promise.resolve(ok(undefined));
   }
 
-  /** Grava visão, árvore e divisória sem avisar os ouvintes: a interface já mudou na hora (D-108). */
+  /** Grava visão, árvore, divisória e largura da árvore sem avisar os ouvintes: a interface já mudou na hora (D-108). */
   guardarInterface(id: string, parcial: ParcialDaInterface): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
     const lido = ParcialDaInterface.safeParse(parcial);
