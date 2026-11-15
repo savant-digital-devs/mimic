@@ -1,11 +1,12 @@
 // Monta a pasta `linguagem/` de um build (D-214): o `node.exe` oficial embutido, os servidores de linguagem escritos pelo
-// Mimic (cada um num arquivo só, com as dependências dentro) e o `inventario.json` com o hash de cada arquivo, que o
+// Mimic (cada um num arquivo só, com as dependências dentro), os de terceiros (cada um na sua pasta, só com o que o processo
+// carrega) e o `inventario.json` com o hash de cada arquivo, que o
 // principal confere antes de iniciar qualquer servidor (R-15.4). A pasta fica fora do asar no pacote (scripts/empacotar.mjs):
 // o `node.exe` de fora não lê de dentro dele.
 // Uso direto: node scripts/build-servidores.mjs <pasta-do-build>
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Servidores próprios: o arquivo de entrada e o nome do arquivo gerado. Servidor novo escrito pelo Mimic entra aqui. */
@@ -46,6 +47,87 @@ function copiarLicencas(destino) {
   return [...vistos].sort();
 }
 
+/**
+ * Servidores de terceiros (D-221, D-226): cada um numa pasta de `linguagem/`, com só os arquivos que o processo carrega, e o
+ * hash de cada arquivo no inventário. `arquivos` diz, por pacote do npm, o que copiar (caminhos relativos ao pacote) para
+ * `<pasta>/<destino>`; `proprios` são arquivos escritos pelo Mimic, copiados como estão.
+ *
+ * TypeScript e JavaScript (`ts`): o `typescript-language-server` (um arquivo só, sem dependências) e o `typescript` que vem
+ * com o Mimic, que o modo restrito usa sempre (R-15.8, R-15.9). Do `typescript` vão só o tsserver, a biblioteca que ele
+ * carrega, o vigia de pastas que ele roda no Windows e as declarações da biblioteca padrão: sem `tsc`, sem o instalador de
+ * tipos (a aquisição de tipos fica desligada, R-15.9) e sem as traduções (as mensagens vêm em inglês, D-089 item 6).
+ * `restrito/lib/tsserver.js` é o tsserver sem extensões (`src/servidores/ts/tsserver.cjs`); o `package.json` ao lado dele
+ * leva a versão do `typescript`, que o servidor de linguagem lê de lá para saber o que o tsserver aceita.
+ */
+export const SERVIDORES_DE_TERCEIROS = [
+  {
+    id: 'ts',
+    pasta: 'ts',
+    pacotes: [
+      { nome: 'typescript-language-server', destino: 'servidor', arquivos: ['package.json', 'LICENSE', 'lib/cli.mjs'] },
+      {
+        nome: 'typescript',
+        destino: 'typescript',
+        arquivos: ['package.json', 'LICENSE.txt', 'ThirdPartyNoticeText.txt', 'lib/tsserver.js', 'lib/_tsserver.js', 'lib/typescript.js', 'lib/watchGuard.js', /^lib\/lib(\.[a-z0-9.]+)?\.d\.ts$/],
+      },
+    ],
+    proprios: [{ origem: 'src/servidores/ts/tsserver.cjs', destino: 'restrito/lib/tsserver.js' }],
+    /** O `package.json` do tsserver restrito, com a versão do `typescript` copiado. */
+    pacoteDoRestrito: () => ({ name: 'tsserver-restrito-do-mimic', private: true, version: versaoDe('typescript') }),
+  },
+];
+
+const versaoDe = (nome) => JSON.parse(readFileSync(join('node_modules', nome, 'package.json'), 'utf8')).version;
+const licencaDe = (nome) => JSON.parse(readFileSync(join('node_modules', nome, 'package.json'), 'utf8')).license;
+
+/** Os arquivos de um pacote que casam com a lista (texto exato ou expressão sobre o caminho com `/`). */
+function arquivosDoPacote(nome, lista) {
+  const raiz = join('node_modules', nome);
+  const todos = [];
+  const visitar = (relativo) => {
+    for (const entrada of readdirSync(join(raiz, relativo), { withFileTypes: true })) {
+      const caminho = relativo === '' ? entrada.name : `${relativo}/${entrada.name}`;
+      if (entrada.isDirectory()) visitar(caminho);
+      else todos.push(caminho);
+    }
+  };
+  visitar('');
+  const escolhidos = todos.filter((caminho) => lista.some((item) => (typeof item === 'string' ? item === caminho : item.test(caminho))));
+  for (const item of lista) {
+    if (typeof item === 'string' && !escolhidos.includes(item)) throw new Error(`${nome}: falta ${item}; nada foi copiado.`);
+  }
+  return escolhidos;
+}
+
+/** Copia um servidor de terceiros para `linguagem/<pasta>/` e devolve a entrada dele no inventário. */
+function copiarTerceiro(destino, servidor) {
+  const raiz = join(destino, servidor.pasta);
+  const arquivos = {};
+  const anotar = (relativo) => {
+    arquivos[relativo] = sha256(join(raiz, ...relativo.split('/')));
+  };
+  const pacotes = {};
+  for (const pacote of servidor.pacotes) {
+    for (const relativo of arquivosDoPacote(pacote.nome, pacote.arquivos)) {
+      const alvo = join(raiz, pacote.destino, ...relativo.split('/'));
+      mkdirSync(dirname(alvo), { recursive: true });
+      cpSync(join('node_modules', pacote.nome, ...relativo.split('/')), alvo);
+      anotar(`${pacote.destino}/${relativo}`);
+    }
+    pacotes[pacote.nome] = { versao: versaoDe(pacote.nome), licenca: licencaDe(pacote.nome) };
+  }
+  for (const proprio of servidor.proprios) {
+    const alvo = join(raiz, ...proprio.destino.split('/'));
+    mkdirSync(dirname(alvo), { recursive: true });
+    cpSync(proprio.origem, alvo);
+    anotar(proprio.destino);
+  }
+  const pacoteDoRestrito = join(raiz, 'restrito', 'package.json');
+  writeFileSync(pacoteDoRestrito, `${JSON.stringify(servidor.pacoteDoRestrito(), null, 2)}\n`);
+  anotar('restrito/package.json');
+  return { pasta: servidor.pasta, pacotes, arquivos };
+}
+
 export async function construirServidores(pastaDoBuild) {
   const destino = join(resolve(pastaDoBuild), 'linguagem');
   rmSync(destino, { recursive: true, force: true });
@@ -77,6 +159,7 @@ export async function construirServidores(pastaDoBuild) {
   const inventario = {
     node: { arquivo: 'node.exe', versao: versaoDoNode, origem: 'npm:node-win-x64', licenca: 'MIT', sha256: sha256(join(destino, 'node.exe')) },
     servidores: Object.fromEntries(SERVIDORES_PROPRIOS.map((s) => [s.id, { arquivo: s.arquivo, origem: s.entrada, licenca: 'MIT', sha256: sha256(join(destino, s.arquivo)) }])),
+    terceiros: Object.fromEntries(SERVIDORES_DE_TERCEIROS.map((s) => [s.id, copiarTerceiro(destino, s)])),
     // Só informativo: o principal não lê este campo. O texto da licença do próprio Node ainda falta (D-221).
     embutidos: copiarLicencas(destino),
   };
@@ -91,5 +174,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(2);
   }
   const inventario = await construirServidores(pasta);
-  console.log(`linguagem/ pronta em ${pasta}: node ${inventario.node.versao}, servidores ${Object.keys(inventario.servidores).join(', ')}.`);
+  console.log(`linguagem/ pronta em ${pasta}: node ${inventario.node.versao}, servidores ${[...Object.keys(inventario.servidores), ...Object.keys(inventario.terceiros)].join(', ')}.`);
 }

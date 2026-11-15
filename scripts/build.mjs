@@ -31,6 +31,6 @@ for (const artefato of ARTEFATOS) {
   // Os servidores de linguagem (F-15, D-221): o node.exe embutido, os servidores do Mimic e o inventário com os hashes, em
   // linguagem/ ao lado do principal (pastaDaLinguagem). Os mesmos bytes nos dois artefatos.
   const inventario = await construirServidores(`saida/build-${artefato}`);
-  console.log(`linguagem/: node ${inventario.node.versao}, servidores ${Object.keys(inventario.servidores).join(', ')}`);
+  console.log(`linguagem/: node ${inventario.node.versao}, servidores ${[...Object.keys(inventario.servidores), ...Object.keys(inventario.terceiros)].join(', ')}`);
 }
 console.log('\nBuilds prontos em saida/build-teste e saida/build-diario.');
