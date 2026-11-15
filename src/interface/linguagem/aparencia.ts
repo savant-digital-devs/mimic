@@ -52,6 +52,13 @@ export const aparenciaDaInteligencia = EditorView.theme({
   // R-15.18: tamanho máximo com rolagem.
   '.cm-lsp-hover-tooltip': { maxWidth: '520px', maxHeight: '320px', overflow: 'auto', padding: 'var(--espaco-3) var(--espaco-4)' },
   '.cm-lsp-documentation code, .cm-lsp-documentation pre': { fontFamily: 'var(--fonte-codigo)', backgroundColor: 'var(--elevado)', borderRadius: 'var(--raio-pequeno)' },
+  // R-15.17: "Carregando sugestões…" e "Nenhuma sugestão", junto do cursor.
+  '.cm-aviso-da-inteligencia': { padding: 'var(--espaco-2) var(--espaco-4)', color: 'var(--esmaecido)' },
+  // R-15.18: o parâmetro atual da ajuda de parâmetros em negrito e sublinhado.
+  '.cm-lsp-signature-tooltip': { maxWidth: '520px', maxHeight: '320px', overflow: 'auto', padding: 'var(--espaco-3) var(--espaco-4)', fontFamily: 'var(--fonte-codigo)' },
+  '.cm-lsp-active-parameter': { fontWeight: 'var(--peso-forte)', textDecoration: 'underline', textUnderlineOffset: '3px' },
+  '.cm-lsp-signature-num': { color: 'var(--esmaecido)', fontFamily: 'var(--fonte-interface)' },
+  '.cm-lsp-signature-documentation': { fontFamily: 'var(--fonte-interface)', marginTop: 'var(--espaco-2)' },
   '.cm-diagnostic': { padding: 'var(--espaco-3) var(--espaco-4)', borderLeft: '3px solid var(--esmaecido)', whiteSpace: 'pre-wrap' },
   '.cm-diagnostic-error': { borderLeftColor: 'var(--erro)' },
   '.cm-diagnostic-warning': { borderLeftColor: 'var(--aviso)' },
