@@ -54,7 +54,7 @@ Total do médio prazo: 7 a 12 janelas. No fim dele o Eduardo usa o Mimic para tr
 
 ## Longo prazo — resto da v1
 
-- **C13. Parte 2 — painel de task (ClickUp) e PR (GitHub), fatia 11.** 150% a 220% de uma janela.
+- **C13. Parte 2 — painel de task (ClickUp) e PR (GitHub), fatia 11 (desenvolvido, falta testar).** 150% a 220% de uma janela.
 - **C14. Parte 3 — inteligência de linguagem, fatias 12 a 16** (prova técnica, CSS/HTML/JSON, TypeScript/JavaScript, navegação e correções, YAML/Python/PowerShell, ESLint/Tailwind). 6 a 10 janelas.
 - **C15. Fechamento da v1, fatia 17** (roteiros manuais, auditoria final). 100% a 150%.
 
@@ -73,5 +73,5 @@ Total do longo prazo: 9 a 14 janelas.
 ## Onde está o estado
 
 - Situação atual e perguntas abertas: `docs/produto/ESTADO.md`.
-- Decisões (até D-206): `docs/produto/decisoes.md`.
+- Decisões (até D-213): `docs/produto/decisoes.md`.
 - Registro do processo da fatia 02: `.superpowers/sdd/03-casca-e-projetos/progress.md` (fora do git; vai para a branch `processo/continuidade` com `scripts/guardar-processo.sh`).
