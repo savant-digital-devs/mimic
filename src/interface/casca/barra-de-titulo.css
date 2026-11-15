@@ -27,7 +27,7 @@
   app-region: no-drag;
 }
 
-/* Ícone, "Mimic", "Administrador" e projeto: nunca encolhem, exceto o nome do projeto (R-06.12). */
+/* Ícone, "Mimic" e "Administrador" nunca encolhem; o nome do projeto e o do arquivo ou terminal, sim (R-06.12). */
 .barra-de-titulo__identidade {
   flex: 0 1 auto;
   /* Item flex com texto nowrap dentro: sem min-width: 0 o mínimo seria o nome inteiro e ele nunca ganharia reticências. */
@@ -81,6 +81,27 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/*
+ * O arquivo ou o terminal ativo, ao lado do projeto (.crumb do mockup: "projeto / arquivo", o arquivo em --esmaecido). É o
+ * primeiro a ganhar reticências (R-06.12): encolhe mil vezes mais depressa que o nome do projeto, até o piso de 5 caracteres
+ * e as reticências; daí em diante encolhe o projeto e, se ainda faltar, a BarraDeTitulo corta por níveis (`data-nivel`).
+ */
+.barra-de-titulo__barra {
+  flex: none;
+  margin: 0 calc(-1 * var(--espaco-2));
+  color: var(--esmaecido);
+}
+.barra-de-titulo__identidade > .tooltip-ancora:has(> .barra-de-titulo__item) {
+  flex: 0 1000 auto;
+  min-width: 6ch;
+}
+.barra-de-titulo__item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--esmaecido);
 }
 
 /* Faixa livre de arrasto: pelo menos 48 px, sempre (R-06.12). Empurra o seletor para a direita, como o mockup. */

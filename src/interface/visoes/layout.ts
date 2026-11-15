@@ -51,6 +51,14 @@ export function posicaoDaDivisoria(fracao: number | null, tecla: TeclaDaDivisori
   return fracaoDe(alvo, largura);
 }
 
+/**
+ * O lado da área principal a que a barra de título e a barra de status se referem (R-06.12, R-03.13): o da visão e, em
+ * Dividir, o lado com foco (o último lembrado; sem nenhum, o editor).
+ */
+export function ladoEmDestaque(visao: Visao, ladoLembrado: Lado | null): Lado {
+  return visao === 'dividir' ? (ladoLembrado ?? 'editor') : visao;
+}
+
 export interface Distribuicao {
   /** Largura da árvore em px, ou `null` quando ela não aparece (escondida pelo usuário ou sem espaço). */
   larguraDaArvore: number | null;
