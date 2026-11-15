@@ -77,6 +77,21 @@ export function limparTitulo(titulo: string): string | null {
   return [...limpo].slice(0, LIMITE_DO_TITULO_GUARDADO).join('');
 }
 
+/** O título é o do próprio shell: o caminho ou o nome do `pwsh.exe` ou do `powershell.exe`. */
+const TITULO_DO_SHELL = /(^|[\\/])(pwsh|powershell)(\.exe)?$/i;
+/** Prefixo que o Windows põe no título do console de um processo elevado. */
+const PREFIXO_DE_ADMINISTRADOR = /^(Administrador|Administrator): /;
+
+/**
+ * O título que vale como nome da aba (R-05.9). O console do Windows já nasce com um título, o caminho do executável do
+ * shell, e volta a ele quando o programa termina: isso não é "título definido pelo programa", e a aba fica em "pwsh N".
+ */
+export function tituloDoPrograma(titulo: string): string | null {
+  const limpo = limparTitulo(titulo);
+  if (limpo === null) return null;
+  return TITULO_DO_SHELL.test(limpo.replace(PREFIXO_DE_ADMINISTRADOR, '')) ? null : limpo;
+}
+
 /** Corta em caracteres visíveis (não em unidades UTF-16), com reticências no fim. */
 export function truncar(texto: string, limite: number): string {
   const caracteres = [...texto];

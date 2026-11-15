@@ -3,7 +3,7 @@
 // saída do terminal). Guardado pela sessão da página, para os terminais de um projeto em segundo plano continuarem montados
 // e o ícone dele mostrar "em execução" (R-01.9). Sem React e sem `window`: a porta é injetada, para testar sem Electron.
 import type { CodigoErro, Resultado } from '../../compartilhado/erros';
-import { abaAtivaDepoisDe, abaVizinha, limparTitulo, type AbaDeTerminal, type TerminaisDoProjeto } from '../../compartilhado/terminais/aba';
+import { abaAtivaDepoisDe, abaVizinha, tituloDoPrograma, type AbaDeTerminal, type TerminaisDoProjeto } from '../../compartilhado/terminais/aba';
 
 /** A porta por onde o armazém fala com o principal: a mesma forma dos canais `terminais.*` e do evento `terminais.mudou`. */
 export interface PortaDosTerminais {
@@ -54,7 +54,7 @@ export interface EstadoDosTerminais {
   ativar(projetoId: string, terminalId: string): void;
   /** Ativa a aba vizinha (Ctrl+PageDown: 1; Ctrl+PageUp: -1) e devolve o id dela. */
   ativarVizinha(projetoId: string, sentido: 1 | -1): string | null;
-  /** O programa definiu o título (R-05.8): entra como texto puro, limpo e cortado; vazio volta a "pwsh N". */
+  /** O programa definiu o título (R-05.8): entra como texto puro, limpo e cortado; vazio, ou o do próprio shell, volta a "pwsh N". */
   definirTitulo(terminalId: string, titulo: string): void;
   /** Pede o foco para o terminal (quem o mostra chama `focoEntregue` depois de focar). */
   pedirFoco(terminalId: string): void;
@@ -249,7 +249,7 @@ export function criarEstadoDosTerminais(porta: PortaDosTerminais): EstadoDosTerm
     definirTitulo(terminalId, titulo) {
       const projetoId = projetoDe(terminalId);
       if (projetoId === null) return;
-      const limpo = limparTitulo(titulo);
+      const limpo = tituloDoPrograma(titulo);
       if ((titulos.get(terminalId) ?? null) === limpo) return;
       if (limpo === null) titulos.delete(terminalId);
       else titulos.set(terminalId, limpo);
