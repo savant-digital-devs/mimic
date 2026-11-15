@@ -64,6 +64,10 @@
   text-transform: uppercase;
   color: var(--esmaecido);
 }
+/* R-06.3: com o foco na árvore, o cabeçalho dela fica marcado (texto --texto), além do anel na linha focada. */
+.arvore:focus-within .arvore__rotulo {
+  color: var(--texto);
+}
 
 /* Área principal (.main): os lados de Editor e Terminal em linha (visoes.css). */
 .area-principal {

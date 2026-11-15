@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow, Menu, nativeImage, screen } from 'electron';
+import { BrowserWindow, Menu, nativeImage, screen, type Display } from 'electron';
 import type { Janela } from '../dados/esquemas';
 import { posicaoVisivel } from '../dados/posicao-da-janela';
 import { sobreposicaoDaBarraDeTitulo } from './barra-de-titulo';
@@ -29,17 +29,20 @@ export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
 
   const icone = nativeImage.createFromPath(CAMINHO_DO_ICONE);
   const salvo = estado?.salvo;
-  // Posição guardada só vale se a janela aparece em algum monitor; senão abre centralizada no principal.
-  const posicao = salvo
-    ? posicaoVisivel(
-        salvo,
-        screen.getAllDisplays().map((d) => ({ x: d.workArea.x, y: d.workArea.y, largura: d.workArea.width, altura: d.workArea.height })),
-      )
-    : undefined;
+  // Posição guardada só vale se a janela aparece em algum monitor; senão abre centralizada no principal (R-06.5, CA-06.2).
+  // O principal vai na frente da lista: `getAllDisplays` não promete ordem, e `posicaoVisivel` centraliza no primeiro.
+  const principal = screen.getPrimaryDisplay();
+  const areaDe = (d: Display) => ({ x: d.workArea.x, y: d.workArea.y, largura: d.workArea.width, altura: d.workArea.height });
+  const monitores = [principal, ...screen.getAllDisplays().filter((d) => d.id !== principal.id)].map(areaDe);
+  const posicao = salvo ? posicaoVisivel(salvo, monitores) : undefined;
+  // Recentralizada (o monitor gravado não existe mais), a janela também não pode ser maior que o monitor em que vai abrir.
+  const recentralizada = salvo !== undefined && posicao !== undefined && (posicao.x !== salvo.x || posicao.y !== salvo.y);
+  const largura = salvo?.largura ?? 1280;
+  const altura = salvo?.altura ?? 800;
   const janela = new BrowserWindow({
     ...(icone.isEmpty() ? {} : { icon: icone }),
-    width: salvo?.largura ?? 1280,
-    height: salvo?.altura ?? 800,
+    width: recentralizada ? Math.min(largura, Math.max(800, principal.workArea.width)) : largura,
+    height: recentralizada ? Math.min(altura, Math.max(500, principal.workArea.height)) : altura,
     ...(posicao ?? {}),
     minWidth: 800,
     minHeight: 500,

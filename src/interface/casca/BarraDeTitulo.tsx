@@ -66,7 +66,18 @@ export function BarraDeTitulo({ ativo, administrador, seletor }: Propriedades) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo?.id ?? ''}|${nome ?? ''}|${item ?? ''}|${administrador}|${comSeletor}`;
+  // As fontes embutidas chegam depois do primeiro desenho e mudam a largura dos nomes sem mudar a da barra: mede de novo.
+  const [fontes, setFontes] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    void document.fonts.ready.then(() => {
+      if (vivo) setFontes(true);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const conteudo = `${largura}|${fontes}|${ativo?.id ?? ''}|${nome ?? ''}|${item ?? ''}|${administrador}|${comSeletor}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const caixa = identidade.current;
