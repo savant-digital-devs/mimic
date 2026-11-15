@@ -109,6 +109,8 @@ export interface EstadoDoEditor {
   /** O retrato atual; o mesmo objeto enquanto nada muda (para `useSyncExternalStore`). */
   obter(): RetratoDoEditor;
   doProjeto(projetoId: string): AbasDeUmProjeto;
+  /** As abas de arquivo do projeto, da que esteve ativa por último para a mais antiga (R-12.3: o campo vazio de "abrir pelo nome"). */
+  recentes(projetoId: string): readonly AbaDoEditor[];
   aba(abaId: string): AbaDoEditor | undefined;
   assinar(ouvinte: () => void): () => void;
   /** Avisado a cada mudança de qualquer `EditorState` (digitação, cursor, busca). */
@@ -200,6 +202,9 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
   const gravando = new Map<string, Promise<boolean>>();
   const gravarDeNovo = new Map<string, ModoDeSalvar>();
   const recarregando = new Set<string>();
+  /** Quando cada aba ficou ativa pela última vez (um contador, não a hora): a ordem de "mais recente" de R-12.3. */
+  const usos = new Map<string, number>();
+  let usoAtual = 0;
   let vista: VistaDoEditor | null = null;
   let contador = 0;
 
@@ -208,6 +213,8 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
   };
 
   const trocarProjeto = (projetoId: string, novo: AbasDeUmProjeto | null): void => {
+    const ativaId = novo?.ativaId ?? null;
+    if (ativaId !== null && ativaId !== retrato.porProjeto.get(projetoId)?.ativaId) usos.set(ativaId, ++usoAtual);
     const porProjeto = new Map(retrato.porProjeto);
     if (novo === null || novo.abas.length === 0) porProjeto.delete(projetoId);
     else porProjeto.set(projetoId, novo);
@@ -238,6 +245,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     rolagens.delete(abaId);
     linhasNoTopo.delete(abaId);
     gravarDeNovo.delete(abaId);
+    usos.delete(abaId);
   };
 
   const novaAba = (id: string, projeto: { id: string; pastaId: string }, relativo: string, chave: string, nome: string): AbaDoEditor => ({
@@ -414,6 +422,8 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
   return {
     obter: () => retrato,
     doProjeto: (projetoId) => retrato.porProjeto.get(projetoId) ?? VAZIO,
+    recentes: (projetoId) =>
+      (retrato.porProjeto.get(projetoId)?.abas ?? []).filter((aba) => aba.tipo !== 'configuracoes').sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0)),
     aba: achar,
 
     assinar(ouvinte) {

@@ -421,3 +421,33 @@ export const falhaAoRecuperar = (arquivo: string, motivo: string): string => `N�
 export const falhaAoGuardarCopia = (motivo: string): string => `Não foi possível guardar a cópia de recuperação: ${motivo}`;
 /** Apoio da tela "Algo deu errado" (R-06.11 dá só o título e as ações). */
 export const ALGO_DEU_ERRADO_APOIO = 'A interface encontrou um erro inesperado. Os terminais continuam abertos, e o texto não salvo é oferecido de volta depois de recarregar.';
+
+// Abrir arquivo pelo nome (F-12; fatia 09). Da spec (R-12.2, R-12.3): a lista limitada e "Nenhum arquivo encontrado".
+export const LISTA_LIMITADA = 'Lista limitada aos primeiros 50.000 arquivos';
+export const NENHUM_ARQUIVO_ENCONTRADO = 'Nenhum arquivo encontrado';
+/** O nome do campo (o título do mockup e a dica de R-03.12). */
+export const ABRIR_ARQUIVO_PELO_NOME = 'Abrir arquivo pelo nome';
+/** O contador à direita do campo, como no mockup ("3 resultados"). */
+export const resultadosDaBusca = (n: number): string => (n === 1 ? '1 resultado' : `${NUMERO_PT_BR.format(n)} resultados`);
+// Provisórios, decididos na sessão (D-196), a confirmar pelo Eduardo.
+export const ARQUIVOS_ENCONTRADOS = 'Arquivos encontrados';
+export const ARQUIVOS_ABERTOS = 'Arquivos abertos';
+/** Enquanto a lista do projeto é montada pela primeira vez (R-12.2). */
+export const LISTANDO_ARQUIVOS = 'Listando os arquivos do projeto…';
+/** A pasta de um arquivo que está direto na pasta do projeto, para o leitor de tela. */
+export const NA_PASTA_DO_PROJETO = 'pasta do projeto';
+
+// Preview de Markdown (F-11; fatia 09). Da spec (R-11.5): "Imagem não carregada"; do mockup: "Ver código" e o atalho.
+export const IMAGEM_NAO_CARREGADA = 'Imagem não carregada';
+export const VER_CODIGO = 'Ver código';
+export const ATALHO_DA_VISUALIZACAO = 'Ctrl+Shift+M';
+// Provisórios, decididos na sessão (D-199), a confirmar pelo Eduardo.
+export const VER_VISUALIZACAO = 'Ver visualização';
+export const visualizacaoDe = (arquivo: string): string => `Visualização de ${arquivo}`;
+/** R-11.6: documento acima de 5 MiB não tem visualização. */
+export const SEM_VISUALIZACAO = 'Documento grande demais para a visualização';
+/** Caixa de tarefa, só leitura (R-11.1): o que o leitor de tela diz no lugar do quadrado. */
+export const TAREFA_FEITA = 'Tarefa feita';
+export const TAREFA_PENDENTE = 'Tarefa pendente';
+/** O que o leitor de tela diz ao lado do texto alternativo da imagem que não entrou; o visível é `IMAGEM_NAO_CARREGADA`. */
+export const imagemNaoCarregada = (alternativo: string): string => (alternativo === '' ? IMAGEM_NAO_CARREGADA : `${alternativo} (${IMAGEM_NAO_CARREGADA})`);
