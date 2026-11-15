@@ -210,6 +210,8 @@ export function criarCopiasDeRecuperacao(opcoes: OpcoesDasCopias): CopiasDeRecup
 
     async limparAoSair() {
       saindo = true;
+      // Uma cópia que estava sendo gravada agora entra na lista antes de ela ser lida: nenhuma escapa da limpeza.
+      await Promise.all([...filas.values()]);
       const ids = [...conhecidas.keys()].filter((id) => !pendentes.has(id));
       await Promise.all(ids.map((id) => naFila(id, () => apagar(id))));
     },
