@@ -1,0 +1,72 @@
+// O que a inteligência de linguagem da fatia 14 lê do disco (R-15.14, R-15.19, R-15.20), em `arquivos/` porque toca o disco:
+// o texto de uma biblioteca do Mimic (a pasta virtual somente leitura, D-230), a linha de cada referência num arquivo sem aba
+// (D-231) e se o projeto usa Prettier (D-233). Tudo passa pelo confinamento por caminho real (`localizarArquivo`), com
+// tamanho limitado. O conteúdo lido nunca vai para o log.
+import { readdir } from 'node:fs/promises';
+import { falha, ok, type Resultado } from '../../compartilhado/erros';
+import { lerArquivoLocalizado, localizarArquivo } from './arquivo-de-texto';
+
+/** A maior biblioteca que abre (a `lib.dom.d.ts` do TypeScript tem cerca de 2 MiB). */
+const LIMITE_DA_BIBLIOTECA = 5 * 1_048_576;
+/** Só declarações: é o que a pasta das bibliotecas tem para ler (nunca os servidores nem o `node.exe`). */
+const EXTENSAO_DA_BIBLIOTECA = /\.d\.[cm]?ts$/i;
+const LIMITE_DO_ARQUIVO_DOS_TRECHOS = 5 * 1_048_576;
+const LIMITE_DO_TRECHO = 300;
+
+/** O texto de uma biblioteca do Mimic, pelo relativo dentro da pasta `linguagem/` (`pasta`). */
+export async function lerBiblioteca(pasta: string, relativo: string): Promise<Resultado<string>> {
+  if (!EXTENSAO_DA_BIBLIOTECA.test(relativo)) return falha('ENTRADA_INVALIDA');
+  const local = await localizarArquivo(pasta, relativo);
+  if (!local.ok) return local;
+  const lido = await lerArquivoLocalizado(local.valor, LIMITE_DA_BIBLIOTECA);
+  if (!lido.ok) return lido;
+  if (lido.valor.bytes === null) return falha('ENTRADA_INVALIDA');
+  return ok(lido.valor.bytes.toString('utf8'));
+}
+
+/**
+ * A linha (cortada, sem os espaços da ponta) de cada número pedido (a partir de 0) num arquivo do projeto, para a lista de
+ * referências. Arquivo que não abre ou grande demais volta sem trechos.
+ */
+export async function lerTrechos(raiz: string, relativo: string, linhas: readonly number[]): Promise<Map<number, string>> {
+  const trechos = new Map<number, string>();
+  const local = await localizarArquivo(raiz, relativo);
+  if (!local.ok) return trechos;
+  const lido = await lerArquivoLocalizado(local.valor, LIMITE_DO_ARQUIVO_DOS_TRECHOS);
+  if (!lido.ok || lido.valor.bytes === null) return trechos;
+  const todas = lido.valor.bytes.toString('utf8').split(/\r\n|\r|\n/);
+  for (const numero of linhas) {
+    const linha = todas[numero];
+    if (linha !== undefined) trechos.set(numero, linha.trim().slice(0, LIMITE_DO_TRECHO));
+  }
+  return trechos;
+}
+
+const ARQUIVOS_DO_PRETTIER = /^(\.prettierrc(\.(json|json5|ya?ml|toml|js|cjs|mjs|ts|cts|mts))?|prettier\.config\.(js|cjs|mjs|ts|cts|mts))$/i;
+
+/**
+ * O projeto tem Prettier configurado (R-15.20, D-233): um arquivo de configuração do Prettier na raiz, ou `prettier` no
+ * `package.json` da raiz (a chave de configuração ou uma dependência). Só a raiz: subpastas não contam.
+ */
+export async function usaPrettier(raiz: string): Promise<boolean> {
+  try {
+    const nomes = await readdir(raiz);
+    if (nomes.some((nome) => ARQUIVOS_DO_PRETTIER.test(nome))) return true;
+  } catch {
+    return false;
+  }
+  const local = await localizarArquivo(raiz, 'package.json');
+  if (!local.ok) return false;
+  const lido = await lerArquivoLocalizado(local.valor, 1_048_576);
+  if (!lido.ok || lido.valor.bytes === null) return false;
+  try {
+    const pacote = JSON.parse(lido.valor.bytes.toString('utf8')) as Record<string, unknown>;
+    if (pacote.prettier !== undefined) return true;
+    return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some((chave) => {
+      const lista = pacote[chave];
+      return lista !== null && typeof lista === 'object' && Object.hasOwn(lista, 'prettier');
+    });
+  } catch {
+    return false;
+  }
+}

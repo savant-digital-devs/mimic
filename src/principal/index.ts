@@ -7,6 +7,7 @@ import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { localizarArquivo } from './arquivos/arquivo-de-texto';
 import { pastaDaLinguagem, verificarArquivosDaLinguagem } from './arquivos/servidores-de-linguagem';
+import { lerBiblioteca, lerTrechos, usaPrettier } from './arquivos/apoio-da-linguagem';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
@@ -269,6 +270,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
           supervisor: servidoresDeLinguagem,
           projetoAberto: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
           raizDe: (projetoId, pastaId) => servico.raizDe(projetoId, pastaId),
+          // Fatia 14 (D-230, D-231, D-233): a pasta virtual das bibliotecas, as linhas das referências e o Prettier do projeto.
+          pastaDasBibliotecas: () => pastaDaLinguagem(__dirname),
+          lerBiblioteca: (relativo) => lerBiblioteca(pastaDaLinguagem(__dirname), relativo),
+          lerTrechos,
+          usaPrettier,
           ...saidas,
         });
         intermediario = novo;

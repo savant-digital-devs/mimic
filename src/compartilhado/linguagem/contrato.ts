@@ -118,6 +118,96 @@ export function linguagemDoProtocolo(nomeDoArquivo: string): string | null {
   return POR_EXTENSAO[nomeDoArquivo.slice(ponto + 1).toLowerCase()] ?? null;
 }
 
+/**
+ * A pasta virtual somente leitura das bibliotecas do Mimic (R-15.14, R-15.15, D-230): as declarações que acompanham o Mimic
+ * (as `lib*.d.ts` do TypeScript embutido). A interface só vê `mimic-lib://<relativo>`, nunca o caminho, e o texto vem pelo
+ * pedido `mimic/biblioteca`. É também o id da pasta nas abas dessas bibliotecas.
+ */
+export const PASTA_DAS_BIBLIOTECAS = ':biblioteca';
+const ESQUEMA_DAS_BIBLIOTECAS = 'mimic-lib://';
+
+export function enderecoDaBiblioteca(relativo: string): string {
+  return `${ESQUEMA_DAS_BIBLIOTECAS}${relativo.split(/[\\/]/).filter((parte) => parte !== '').map(encodeURIComponent).join('/')}`;
+}
+
+/** O relativo (com `\`) de um endereço de biblioteca; `null` se não é um bem formado. */
+export function lerEnderecoDaBiblioteca(endereco: unknown): string | null {
+  if (typeof endereco !== 'string' || !endereco.startsWith(ESQUEMA_DAS_BIBLIOTECAS) || endereco.length > 4_096) return null;
+  try {
+    const partes = endereco.slice(ESQUEMA_DAS_BIBLIOTECAS.length).split('/').map((parte) => decodeURIComponent(parte));
+    if (partes.some((parte) => parte === '' || parte === '.' || parte === '..' || /[\\/:]/.test(parte))) return null;
+    return partes.join('\\');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Destino de navegação fora do projeto e fora das bibliotecas (R-15.14, D-230): `mimic-fora:` seguido do caminho, só para a
+ * mensagem "A definição fica fora do projeto: <caminho>". A interface nunca o usa como endereço; nos demais pedidos o
+ * principal manda só `mimic-fora:`.
+ */
+export function caminhoForaDoProjeto(endereco: string): string | null {
+  if (!endereco.startsWith(ENDERECO_FORA_DO_PROJETO)) return null;
+  const resto = endereco.slice(ENDERECO_FORA_DO_PROJETO.length);
+  try {
+    return decodeURIComponent(resto);
+  } catch {
+    return resto;
+  }
+}
+
+/** Posição e faixa do protocolo (linha e unidade UTF-16, a partir de 0). */
+export interface PosicaoDoProtocolo {
+  line: number;
+  character: number;
+}
+export interface FaixaDoProtocolo {
+  start: PosicaoDoProtocolo;
+  end: PosicaoDoProtocolo;
+}
+
+/** Um destino de navegação ou uma referência como a interface recebe (D-231): o endereço já traduzido e, nas referências, o trecho da linha. */
+export interface LocalDoProtocolo {
+  uri: string;
+  range: FaixaDoProtocolo;
+  /** A linha do local, cortada; só nas referências. */
+  trecho?: string;
+}
+
+/** Uma edição de texto conferida pelo aplicador (R-15.12): faixas ordenadas e sem sobreposição. */
+export interface EdicaoDoPlano {
+  range: FaixaDoProtocolo;
+  newText: string;
+}
+
+/** Por que uma edição pedida pelo servidor foi recusada inteira (R-15.12, CA-15.12). */
+export type MotivoDaRecusa = 'fora-do-projeto' | 'operacao-de-arquivo' | 'formato';
+
+/**
+ * Uma alteração em vários arquivos já conferida pelo aplicador do principal (R-15.12, D-232): só edições de texto em
+ * documentos do projeto (`mimic-doc://`), cada arquivo uma vez. Se há recusa, a interface não aplica nada e lista as recusas;
+ * `exibicao` é o que a mensagem mostra do destino recusado.
+ */
+export interface PlanoDeEdicao {
+  arquivos: { uri: string; edicoes: EdicaoDoPlano[] }[];
+  recusas: { motivo: MotivoDaRecusa; exibicao: string }[];
+}
+
+/** Uma correção rápida (R-15.2, R-15.19): o título do servidor (texto, R-15.10) e a edição já conferida. */
+export interface CorrecaoDoProtocolo {
+  title: string;
+  kind: string | null;
+  isPreferred: boolean;
+  plano: PlanoDeEdicao;
+}
+
+/** Códigos de erro próprios do intermediário nas respostas da interface (D-233). */
+export const ERRO_USA_PRETTIER = -32_901;
+
+/** Os tipos de correção que a interface pode pedir em `textDocument/codeAction` (D-233). */
+export const TIPOS_DE_CORRECAO = ['quickfix', 'source.organizeImports'] as const;
+
 /** Do pior para o melhor: a barra de status mostra o pior estado entre os servidores do arquivo (R-15.6). */
 const GRAVIDADE: Readonly<Record<EstadoDoServidor, number>> = {
   erro: 6,
