@@ -29,6 +29,7 @@ import { SeletorDeVisao } from '../visoes/SeletorDeVisao';
 import { BarraDeStatus } from './BarraDeStatus';
 import { BarraDeTitulo } from './BarraDeTitulo';
 import { TelaInicial } from './TelaInicial';
+import { FaixaDoModoRestrito } from '../linguagem/Confianca';
 import './casca.css';
 
 interface Propriedades {
@@ -175,6 +176,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
         chip={ativo ? (corte) => <ChipDeContexto projeto={ativo} corte={corte} /> : undefined}
         chaveDoChip={chaveDoChip}
       />
+      {ativo && <FaixaDoModoRestrito projeto={ativo} />}
       <div className="casca__corpo">
         <BarraDeProjetos />
         {/* Árvore e área principal com as visões (tarefa 12): visoes/AreaPrincipal.tsx. */}

@@ -10,7 +10,6 @@ import {
   INDENTACAO_TABULACAO,
   indentacaoEmEspacos,
   linhaEColuna,
-  MODO_RESTRITO,
   REGIAO_BARRA_DE_STATUS,
   SOMENTE_LEITURA,
 } from '../../compartilhado/textos';
@@ -23,6 +22,7 @@ import type { ProjetoNaBarra } from '../estado/contrato';
 import { useLoja } from '../estado/usar-loja';
 import { BranchNaBarra } from '../git/BranchNaBarra';
 import { abrirProblemas } from '../linguagem/abrir-problemas';
+import { ConfiancaNaBarra } from '../linguagem/Confianca';
 import { EstadoDaInteligencia } from '../linguagem/EstadoDaInteligencia';
 import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
@@ -92,7 +92,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}|${inteligencia.contagem ?? ''}|${inteligencia.estado ?? ''}|${inteligencia.restrito}`;
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}|${inteligencia.contagem ?? ''}|${inteligencia.estado ?? ''}|${inteligencia.restrito}|${ativo.confiavelDesde ?? ''}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const elemento = barra.current;
@@ -139,14 +139,10 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
         </button>
       )}
       {/*
-        R-15.6 e R-03.13: o modo restrito é do projeto, mostrado à parte, e nunca some. Sem ação até a fatia 16, que traz
-        "Confiar nesta pasta" (o item vira botão com a ação; até lá não tem aparência de clicável).
+        R-15.6, R-15.8 e R-03.13: o estado da confiança é do projeto, mostrado à parte, e nunca some: "Modo restrito" com
+        "Confiar nesta pasta", ou "Pasta confiável" com "Revogar confiança" (D-243).
       */}
-      {inteligencia.restrito && (
-        <span className="barra-de-status__item barra-de-status__item--fixo modo-restrito" data-item="modo-restrito">
-          {MODO_RESTRITO}
-        </span>
-      )}
+      <ConfiancaNaBarra projeto={ativo} restrito={inteligencia.restrito} />
       {terminal && (
         <div className="barra-de-status__direita">
           {!some('linguagem') && (

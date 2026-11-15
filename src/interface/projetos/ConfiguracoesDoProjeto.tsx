@@ -19,6 +19,7 @@ import {
 } from '../../compartilhado/textos';
 import { Dialogo } from '../comum/Dialogo';
 import { Tooltip } from '../comum/Tooltip';
+import { InterruptorDeConfianca } from '../linguagem/Confianca';
 import { estadoDoContexto } from '../contexto/fonte-do-contexto';
 import type { AcoesDoProjeto } from './acoes-do-projeto';
 import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
@@ -87,7 +88,7 @@ interface Propriedades {
  * campo ou com Enter, depois de `validarNome`. Vazio ou só espaços: "Informe um nome para o projeto", o digitado fica, o foco
  * volta ao campo e o nome anterior continua. O campo limpa o que entra e não passa de 40 caracteres visíveis (D-109). Esc
  * fecha sem gravar o nome em edição. Nada aqui muda a tela por conta própria: nome e cor chegam pela `projetos.mudou`.
- * "Task na branch" (fatia 11) vem depois da cor; "Confiar nesta pasta" entra na fatia 16.
+ * "Task na branch" (fatia 11) vem depois da cor; "Confiar nesta pasta" (fatia 16, R-15.8) vem por último.
  */
 export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFocoA, aoFechar }: Propriedades) {
   const idDoCampo = useId();
@@ -302,6 +303,8 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
       </div>
 
       <TaskNaBranch projetoId={projeto.id} />
+
+      <InterruptorDeConfianca projeto={projeto} />
 
       <div className="dialogo__acoes">
         <button type="button" className="botao" onClick={fechar}>

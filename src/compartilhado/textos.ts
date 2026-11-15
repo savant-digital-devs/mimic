@@ -663,6 +663,35 @@ export const NENHUMA_SUGESTAO = 'Nenhuma sugestão';
 /** R-15.6 e CA-15.7: o estado do projeto, à parte, que nunca some (R-03.13). */
 export const MODO_RESTRITO = 'Modo restrito';
 
+// C14 parte F (fatia 16), a confiança na pasta. Da spec (R-15.8, R-07.3): a faixa, "Confiar nesta pasta", "Manter restrito",
+// o texto do diálogo, "Não confiar" e "Confiável desde <data>". O resto é provisório (D-248), a confirmar pelo Eduardo.
+export const CONFIAR_NESTA_PASTA = 'Confiar nesta pasta';
+export const MANTER_RESTRITO = 'Manter restrito';
+export const NAO_CONFIAR = 'Não confiar';
+/** O botão que confirma no diálogo (a confirmar pelo Eduardo). */
+export const CONFIAR = 'Confiar';
+/** Título do diálogo de confirmar (a confirmar pelo Eduardo). */
+export const CONFIAR_NESTA_PASTA_PERGUNTA = 'Confiar nesta pasta?';
+export const AVISO_DA_CONFIANCA =
+  'Se confiar, o Mimic executa código desta pasta automaticamente ao abrir arquivos, com as suas permissões: esse código pode ler e alterar qualquer arquivo seu e usar a rede';
+/** Os itens da faixa, pelo que a pasta tem (R-15.8; a forma de cada nome a confirmar pelo Eduardo). */
+export const NOMES_DOS_ITENS_DE_CONFIANCA = { eslint: 'ESLint', tailwind: 'Tailwind', typescript: 'TypeScript do projeto', python: 'ambiente do Python' } as const;
+/** "A", "A e B", "A, B e C". */
+const emLista = (itens: readonly string[]): string => (itens.length <= 1 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`);
+/** R-15.8: a faixa não bloqueante do modo restrito. */
+export const faixaDoModoRestrito = (itens: readonly string[]): string => `Modo restrito: ${emLista(itens)} desta pasta estão desligados porque executam código do projeto`;
+/** R-07.3: a data da confiança, no formato do Mimic ("14/11/2026 15:30"). */
+export const confiavelDesde = (data: string): string => `Confiável desde ${data}`;
+/** O estado do projeto na barra quando a pasta é confiável, com a ação de revogar (a confirmar pelo Eduardo). */
+export const PASTA_CONFIAVEL = 'Pasta confiável';
+export const REVOGAR_CONFIANCA = 'Revogar confiança';
+/** Nome acessível dos menus da barra (a confirmar pelo Eduardo). */
+export const CONFIANCA_NA_PASTA = 'Confiança na pasta';
+/** RG-5 e R-15.8: iniciado como administrador, nada é confiável (a confirmar pelo Eduardo). */
+export const RESTRITO_COMO_ADMINISTRADOR = 'Iniciado como administrador: todo projeto fica em modo restrito';
+/** Projeto indisponível não recebe confiança (a confirmar pelo Eduardo). */
+export const CONFIANCA_SO_COM_A_PASTA_DISPONIVEL = 'A pasta precisa estar disponível';
+
 // C14 parte D (fatia 14). Da spec: os itens do menu de contexto (R-15.21), as mensagens de R-15.14, R-15.19 e R-15.20, o
 // diálogo de R-15.12 ("Renomear X para Y em N arquivos?", "Entendi que são N arquivos"). O resto é provisório (D-236), a
 // confirmar pelo Eduardo.
