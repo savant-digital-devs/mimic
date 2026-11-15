@@ -1541,3 +1541,33 @@ Interpretação da sessão, a confirmar: lint, tipos e os testes unitários que 
 Custo de reverter: alto — defeito que só aparece rodando (como os quatro que a bateria do C4 achou) fica escondido até o fim e se acumula entre fatias; a dívida de testes cresce com cada checkpoint.
 Substitui: o ritmo de teste por tarefa da skill construir-produto, para este projeto. Mantém a D-143 (a): só sobe para a Savant o que estiver validado.
 Status: vigente
+
+## D-159 — Leitura de git da barra de status: comandos, ambiente e o que vira "git indisponível"
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C5 (fatia 04, F-10), sobre a D-051 e a D-052
+Decisão: (1) Cada leitura roda de três a quatro vezes o `git.exe`, só `rev-parse`, `symbolic-ref` e `for-each-ref` (lista fechada conferida no executor), sempre com `--no-pager --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=NUL -c core.pager=`: `rev-parse --path-format=absolute --git-dir --git-common-dir` (exige git 2.31 ou mais novo; as duas pastas vêm absolutas e pelo caminho real), `symbolic-ref -q HEAD` (sem `--short`, que fica ambíguo com tag de mesmo nome), `rev-parse -q --verify HEAD`, `for-each-ref` com `%(upstream)` e `%(upstream:track,nobracket)` da branch atual, e `rev-parse --short=7 HEAD` no HEAD destacado. (2) Ambiente por lista de permissão (pastas do Windows e do usuário, onde fica o `safe.directory`, e `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`, para os repositórios de teste), PATH só com a pasta do próprio `git.exe` e as do Windows, mais `GIT_OPTIONAL_LOCKS=0`, `GIT_TERMINAL_PROMPT=0` e `LC_ALL=C` (o leitor reconhece as mensagens em inglês). (3) O `git.exe` só vale em entrada do PATH com letra de unidade e fora de projeto aberto. (4) No tempo limite de 3 s o processo e os filhos são mortos por `taskkill /T /F` em caminho absoluto (o `git.exe` do PATH é um lançador). (5) "git indisponível" tem motivo de lista fechada, sem texto do git nem caminho: não respondeu em 3 s; dono duvidoso (`safe.directory`); corrompido (o git diz "não é repositório" mas há `.git` na pasta do projeto, ou um comando de leitura falha de modo inesperado); erro inesperado. (6) Rebase e merge em andamento saem da existência de `rebase-merge`, `rebase-apply` e `MERGE_HEAD`, lida em `src/principal/arquivos/`; o nome mostrado no rebase vem de `head-name`.
+Alternativas descartadas: `git -C` com outra pasta de trabalho → o desenho pede a pasta do projeto, e o git troca de pasta do mesmo jeito; repassar o PATH do usuário → pode ter entrada relativa ou dentro de projeto.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-160 — Gerente de git: uma leitura por projeto, estado nulo no evento e consulta de 5 s
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C5 (fatia 04, F-10)
+Decisão: (1) A leitura é serializada por projeto aberto, não por repositório: o repositório só é conhecido depois de ler, e a leitura não toma trava; dois projetos no mesmo repositório leem em paralelo. (2) `git.mudou` leva `estado: null` quando o projeto deixa de ser lido (indisponível, em verificação ou fechado): a barra some em vez de mostrar branch velha. (3) A assinatura da pasta do git ignora `objects` e `logs`, e eventos de `index` e `index.lock` não pedem releitura (mudam a cada `git status` de quem trabalha no terminal). (4) A consulta de 5 s do projeto ativo vale sempre que não há assinatura viva: pasta do git em rede, falha ao assinar, três erros do observador, e também pasta sem repositório ou com o git indisponível — assim um `git init` ou a instalação do git aparecem sem reabrir o projeto. (5) A interface pede `git.estado` uma vez para cada projeto que entra na barra e depois vive do evento.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-161 — Textos e formato da branch na barra de status
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C5; os textos fora da spec são provisórios, a confirmar pelo Eduardo (como na D-130)
+Decisão: (1) Com qualquer das duas contagens acima de zero, as duas aparecem (`main ↑2 ↓0`, como no mockup); em dia, só o nome. (2) Explicações da dica fora do modelo de R-10.4: "em dia com o remoto, segundo o último fetch"; "sem upstream configurado ou sem remoto"; "a branch do remoto não existe mais, segundo o último fetch"; "nenhuma branch selecionada"; "a branch ainda não tem commits"; "a pasta do projeto não é um repositório git"; "o git não foi encontrado no PATH do sistema"; e os motivos do indisponível: "o git não respondeu em 3 segundos", "a pasta do repositório pertence a outro usuário (safe.directory)", "o repositório não pôde ser lido", "erro inesperado (detalhe no log)". (3) O leitor de tela ouve "Git: <nome>, <explicação>", sem as setas, no nome do item e na região `aria-live="polite"`. (4) O caminho da pasta, que a fatia 02 pôs na barra de status, continua lá, depois da branch, até o editor ocupar a barra (testes e2e existentes dependem dele).
+Custo de reverter: baixo — cada item é um texto.
+Status: vigente, a confirmar pelo Eduardo
+
+## D-162 — Item da branch recebe foco: a barra de status entra no ciclo do F6
+Data: 2026-11-14
+Decidido por: sessão, no desenvolvimento do C5
+Decisão: o item da branch é um alvo de foco (`tabindex="0"`, `data-foco="branch"`), sem ação e sem aparência de clicável, para a dica abrir com o teclado (R-10.4). Com isso a barra de status, que não tinha nada focável, passa a ser uma parada do F6 e do Shift+F6 quando há projeto ativo e o git já foi lido (R-06.15). A dica ganhou o lado "acima", alinhada à esquerda da âncora e com quebra de linha, para não sair da janela no pé dela.
+Alternativas descartadas: dica só com o mouse → descumpre R-10.4 ("ao passar o mouse ou focar").
+Custo de reverter: baixo.
+Status: vigente
