@@ -369,6 +369,37 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `linguagem.enviar`
+
+- API: `window.mimic.linguagem.enviar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), mensagem: texto (2 a 10551296 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 31719424 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto
+- Casos que não se aplicam:
+  - recurso-inexistente: documento que não está aberto no intermediário responde nulo ao pedido, pelo evento
+
+### `linguagem.estado`
+
+- API: `window.mimic.linguagem.estado(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `linguagem.reiniciar`
+
+- API: `window.mimic.linguagem.reiniciar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), servidor: texto (1 a 64 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, recurso-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+
 ### `links.abrir`
 
 - API: `window.mimic.links.abrir(entrada)`
@@ -650,6 +681,16 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - Dados: `{ projetoId: texto (1 a 128 caracteres), estado: { tipo: "branch", nome: texto (1 a 1024 caracteres), aEnviar: inteiro (0 a 9999999), aPuxar: inteiro (0 a 9999999) } | { tipo: "so-local", nome: texto (1 a 1024 caracteres) } | { tipo: "remoto-apagado", nome: texto (1 a 1024 caracteres) } | { tipo: "head-destacado", hash: texto (7 a 64 caracteres) } | { tipo: "sem-commits", nome: texto (1 a 1024 caracteres) } | { tipo: "rebase", nome: texto (1 a 1024 caracteres) } | { tipo: "merge", nome: texto (1 a 1024 caracteres) } | { tipo: "sem-git" } | { tipo: "git-nao-encontrado" } | { tipo: "indisponivel", motivo: "tempo-esgotado" | "dono-duvidoso" | "corrompido" | "inesperado" } | nulo }`
 - Entrega: `window.mimic.aoEvento.git.mudou(ouvinte)`
+
+### `linguagem.estadoMudou`
+
+- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso }`
+- Entrega: `window.mimic.aoEvento.linguagem.estadoMudou(ouvinte)`
+
+### `linguagem.mensagem`
+
+- Dados: `{ projetoId: texto (1 a 128 caracteres), mensagem: texto (2 a 10551296 caracteres) }`
+- Entrega: `window.mimic.aoEvento.linguagem.mensagem(ouvinte)`
 
 ### `projetos.mudou`
 

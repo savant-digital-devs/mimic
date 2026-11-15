@@ -10,6 +10,7 @@ import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './edito
 import { instalarIpcDoFechamento, type DependenciasDosCanaisDoFechamento } from './fechamento';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDoIndice, type DependenciasDosCanaisDoIndice } from './indice';
+import { instalarIpcDaLinguagem, type DependenciasDosCanaisDaLinguagem } from './linguagem';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
 import type { Registro } from './registrar';
@@ -40,6 +41,8 @@ export interface DependenciasDoPrincipal {
   indice: DependenciasDosCanaisDoIndice;
   /** Painel de contexto: task, PR, vínculo por branch e o token do ClickUp (F-16; fatia 11). */
   contexto: DependenciasDosCanaisDoContexto;
+  /** Inteligência de linguagem: o canal do protocolo, o estado dos servidores e "Reiniciar" (F-15; fatia 13). */
+  linguagem: DependenciasDosCanaisDaLinguagem;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -59,6 +62,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDoFechamento(registro, dependencias.fechamento);
   instalarIpcDoIndice(registro, dependencias.indice);
   instalarIpcDoContexto(registro, dependencias.contexto);
+  instalarIpcDaLinguagem(registro, dependencias.linguagem);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

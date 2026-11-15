@@ -9,6 +9,7 @@ import { CANAIS_DO_EDITOR, EVENTOS_DO_EDITOR } from './canais-editor';
 import { CANAIS_DO_FECHAMENTO, EVENTOS_DO_FECHAMENTO } from './canais-fechamento';
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
 import { CANAIS_DO_INDICE, EVENTOS_DO_INDICE } from './canais-indice';
+import { CANAIS_DA_LINGUAGEM, EVENTOS_DA_LINGUAGEM } from './canais-linguagem';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
 import { CANAIS_DO_SISTEMA } from './canais-sistema';
 import { CANAIS_DE_TERMINAIS, EVENTOS_DE_TERMINAIS } from './canais-terminais';
@@ -60,6 +61,8 @@ export const CANAIS = [
   ...CANAIS_DO_INDICE,
   // Fatia 11: painel de contexto, task do ClickUp e PR do GitHub (F-16), de `canais-contexto.ts`.
   ...CANAIS_DO_CONTEXTO,
+  // Fatia 13: inteligência de linguagem (F-15), de `canais-linguagem.ts`.
+  ...CANAIS_DA_LINGUAGEM,
 ] as const;
 
 export const EVENTOS = [
@@ -71,6 +74,7 @@ export const EVENTOS = [
   ...EVENTOS_DO_FECHAMENTO,
   ...EVENTOS_DO_INDICE,
   ...EVENTOS_DO_CONTEXTO,
+  ...EVENTOS_DA_LINGUAGEM,
 ] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */
