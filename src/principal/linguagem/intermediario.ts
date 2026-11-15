@@ -47,7 +47,11 @@ export const PEDIDOS_DE_DOCUMENTO: Readonly<Record<string, PedidoDeDocumento>> =
   'textDocument/signatureHelp': { capacidade: 'signatureHelpProvider', prazoMs: PRAZO_DO_PEDIDO_MS, fusao: 'primeiro', aoFalhar: 'nulo' },
 };
 
-/** Os demais métodos aceitos da interface: o ciclo da conexão e a sincronização dos documentos. */
+/**
+ * Os demais métodos aceitos da interface: o ciclo da conexão, a sincronização dos documentos e `completionItem/resolve`, que
+ * pede a edição de importação de uma sugestão aceita (D-227). Ele não leva documento nem posição: só a ficha que o
+ * intermediário pôs na sugestão.
+ */
 export const METODOS_DA_INTERFACE: readonly string[] = [
   'initialize',
   'initialized',
@@ -57,6 +61,7 @@ export const METODOS_DA_INTERFACE: readonly string[] = [
   'textDocument/didChange',
   'textDocument/didClose',
   '$/cancelRequest',
+  'completionItem/resolve',
   ...Object.keys(PEDIDOS_DE_DOCUMENTO),
 ];
 
@@ -82,6 +87,19 @@ const MAXIMO_DE_DOCUMENTOS = 500;
 const MAXIMO_DE_PROBLEMAS = 1_000;
 const MAXIMO_DE_SUGESTOES = 5_000;
 const MAXIMO_DE_ALTERACOES = 2_000;
+/** Edições de importação numa sugestão resolvida, e o tamanho de cada texto: uma importação é uma linha. */
+const MAXIMO_DE_EDICOES_DA_SUGESTAO = 100;
+const LIMITE_DO_TEXTO_DA_EDICAO = 10_000;
+
+/**
+ * Uma sugestão que o servidor pode completar depois (D-227): o `data` que ele mandou fica aqui, e a interface só vê a ficha
+ * (`{ mimic: n }`). O `data` é do servidor e pode ter qualquer coisa, inclusive caminho absoluto: nunca vai para a interface.
+ */
+interface SugestaoGuardada {
+  instancia: InstanciaDeServidor;
+  documento: Documento;
+  dados: unknown;
+}
 
 interface Documento {
   /** O endereço da interface (`mimic-doc://…`). */
@@ -109,6 +127,9 @@ interface Sessao {
   grandes: Set<string>;
   fichas: number;
   recarregadoEm: number;
+  /** As sugestões da última lista, pela ficha: a lista seguinte as substitui (o servidor também esquece as anteriores). */
+  sugestoes: Map<number, SugestaoGuardada>;
+  proximaFicha: number;
 }
 
 export interface OpcoesDoIntermediario {
@@ -437,11 +458,79 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       // A sessão acabou enquanto o servidor respondia: não há mais quem ouça.
       if (sessoes.get(sessao.projetoId) !== sessao) return;
       if (controle.signal.aborted) return responder(sessao.projetoId, id, null);
+      if (pedido.fusao === 'sugestoes') {
+        sessao.sugestoes.clear();
+        respostas.forEach((resposta, i) => {
+          const instancia = alvos[i];
+          if (resposta !== null && instancia) guardarSugestoes(sessao, documento, instancia, resposta.valor);
+        });
+      }
       const validas = respostas.filter((r) => r !== null).map((r) => r.valor);
       if (validas.length === 0) return pedido.aoFalhar === 'erro' ? responderErro(sessao.projetoId, id, ERRO_INTERNO) : responder(sessao.projetoId, id, null);
       const fundida = pedido.fusao === 'sugestoes' ? fundirSugestoes(validas) : (validas.find((v) => v !== null && v !== undefined) ?? null);
       responder(sessao.projetoId, id, respostaParaAInterface(fundida, tradutorDe(documento)));
     });
+    return ok(null);
+  };
+
+  /**
+   * Troca o `data` de cada sugestão pela ficha do Mimic (D-227). Só quem declarou `resolveProvider` guarda o `data`; nos
+   * outros ele some, porque não tem quem o use e a interface não deve ver o que o servidor guarda nele.
+   */
+  const guardarSugestoes = (sessao: Sessao, documento: Documento, instancia: InstanciaDeServidor, lista: unknown): void => {
+    const itens = Array.isArray(lista) ? lista : ehObjeto(lista) && Array.isArray(lista.items) ? lista.items : [];
+    const capacidade = instancia.capacidades()?.completionProvider;
+    const resolve = ehObjeto(capacidade) && capacidade.resolveProvider === true;
+    for (const item of itens.slice(0, MAXIMO_DE_SUGESTOES)) {
+      if (!ehObjeto(item) || item.data === undefined) continue;
+      if (!resolve) {
+        delete item.data;
+        continue;
+      }
+      const ficha = ++sessao.proximaFicha;
+      sessao.sugestoes.set(ficha, { instancia, documento, dados: item.data });
+      item.data = { mimic: ficha };
+    }
+  };
+
+  /**
+   * `completionItem/resolve` (D-227): o cliente aceitou uma sugestão e pede as edições que vêm com ela (a importação
+   * automática). Vai ao servidor que deu a sugestão, com o `data` guardado; da resposta, só as edições no mesmo documento,
+   * conferidas campo a campo, voltam. Não é cancelado quando o documento muda: a sugestão aceita acabou de mudá-lo.
+   */
+  const aoResolver = (sessao: Sessao, id: string | number | undefined, params: unknown): Resultado<null> => {
+    if (id === undefined || !ehObjeto(params)) return falha('ENTRADA_INVALIDA');
+    const ficha = ehObjeto(params.data) ? params.data.mimic : undefined;
+    const guardada = ehInteiro(ficha) ? sessao.sugestoes.get(ficha) : undefined;
+    const rotulo = typeof params.label === 'string' ? params.label.slice(0, LIMITE_DO_TEXTO_DA_EDICAO) : '';
+    // Ficha de uma lista antiga, documento fechado ou servidor que saiu de cena: a sugestão fica sem as edições.
+    if (!guardada || sessao.documentos.get(guardada.documento.endereco) !== guardada.documento || !guardada.documento.abertoEm.has(guardada.instancia.chave) || sessao.pendentes.size >= MAXIMO_DE_PEDIDOS) {
+      responder(sessao.projetoId, id, null);
+      return ok(null);
+    }
+    const controle = new AbortController();
+    sessao.pendentes.set(id, controle);
+    const item = { label: rotulo, ...(ehInteiro(params.kind, 25) ? { kind: params.kind } : {}), data: guardada.dados };
+    void guardada.instancia.pedir('completionItem/resolve', item, { prazoMs: PRAZO_DO_PEDIDO_MS, sinal: controle.signal }).then(
+      (valor) => {
+        if (sessao.pendentes.get(id) !== controle) return;
+        sessao.pendentes.delete(id);
+        if (sessoes.get(sessao.projetoId) !== sessao) return;
+        const edicoes: Objeto[] = [];
+        const lista = ehObjeto(valor) && Array.isArray(valor.additionalTextEdits) ? valor.additionalTextEdits.slice(0, MAXIMO_DE_EDICOES_DA_SUGESTAO) : [];
+        for (const edicao of lista) {
+          if (!ehObjeto(edicao) || !ehObjeto(edicao.range) || !ehPosicao(edicao.range.start) || !ehPosicao(edicao.range.end) || typeof edicao.newText !== 'string' || edicao.newText.length > LIMITE_DO_TEXTO_DA_EDICAO) continue;
+          const { start, end } = edicao.range;
+          edicoes.push({ range: { start: { line: start.line, character: start.character }, end: { line: end.line, character: end.character } }, newText: edicao.newText });
+        }
+        responder(sessao.projetoId, id, { label: rotulo, ...(edicoes.length > 0 ? { additionalTextEdits: edicoes } : {}) });
+      },
+      () => {
+        if (sessao.pendentes.get(id) !== controle) return;
+        sessao.pendentes.delete(id);
+        if (sessoes.get(sessao.projetoId) === sessao) responder(sessao.projetoId, id, null);
+      },
+    );
     return ok(null);
   };
 
@@ -451,7 +540,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       positionEncoding: 'utf-16',
       // Incremental: o texto inteiro só viaja ao abrir.
       textDocumentSync: { openClose: true, change: 2 },
-      completionProvider: { triggerCharacters: [...new Set(supervisor.definicoes.flatMap((d) => d.gatilhosDeSugestao))] },
+      // `resolveProvider`: o cliente pede a importação da sugestão aceita (D-227).
+      completionProvider: { triggerCharacters: [...new Set(supervisor.definicoes.flatMap((d) => d.gatilhosDeSugestao))], resolveProvider: true },
       hoverProvider: true,
       signatureHelpProvider: { triggerCharacters: ['(', ','] },
     },
@@ -480,7 +570,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
         if (id === undefined) return falha('ENTRADA_INVALIDA');
         // Conexão nova do cliente (a primeira, ou a interface reconectou): o que havia da anterior é descartado.
         encerrarSessao(projetoId);
-        sessoes.set(projetoId, { projetoId, documentos: new Map(), pendentes: new Map(), grandes: new Set(), fichas: RAJADA, recarregadoEm: agora() });
+        sessoes.set(projetoId, { projetoId, documentos: new Map(), pendentes: new Map(), grandes: new Set(), fichas: RAJADA, recarregadoEm: agora(), sugestoes: new Map(), proximaFicha: 0 });
         responder(projetoId, id, capacidadesDaFachada());
         opcoes.estadoMudou(estadoDe(projetoId));
         return ok(null);
@@ -515,6 +605,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
           return aoAbrir(sessao, params);
         case 'textDocument/didChange':
           return aoAlterar(sessao, params);
+        case 'completionItem/resolve':
+          return aoResolver(sessao, id, params);
         case 'textDocument/didClose': {
           const documento = documentoDosParametros(sessao, params);
           if (documento) fecharDocumento(sessao, documento);
