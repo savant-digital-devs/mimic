@@ -236,3 +236,62 @@ export const NENHUM_RESULTADO = 'Nenhum resultado';
 /** R-04.3: "n de total"; acima de 999 ocorrências mostra "999+". Consulta vazia não tem contador (não chame). */
 export const contadorDeOcorrencias = (atual: number, total: number): string => (total > 999 ? '999+' : `${atual} de ${total}`);
 export const DIFERENCIAR_MAIUSCULAS = 'Diferenciar maiúsculas';
+
+// Editor, abas e localizar: textos que a spec não fixa (fatia 06, parte B). Provisórios, decididos na sessão (D-178), a
+// confirmar pelo Eduardo.
+/** Nome da barra de abas e dos menus para o leitor de tela. */
+export const ABAS_DO_EDITOR = 'Abas do editor';
+export const MENU_DA_ABA = 'Ações da aba';
+export const MENU_DO_EDITOR = 'Ações do editor';
+/** Atalho de fechar a aba, mostrado na dica dela. */
+export const ATALHO_FECHAR_ABA = 'Ctrl+W';
+/** Texto alternativo das marcas da aba além de "não salvo" (R-03.7): falha ao salvar e conflito com o disco. */
+export const ABA_COM_FALHA = 'falha ao salvar';
+export const ABA_EM_CONFLITO = 'mudou no disco';
+/** R-03.7: texto alternativo do selo de alerta no ícone do projeto com aba em falha ou em conflito, e o anúncio de "salvo" (R-06.6). */
+export const ABA_EM_ALERTA_NO_PROJETO = 'arquivo com falha ao salvar ou alterado no disco';
+export const arquivoSalvo = (arquivo: string): string => `${arquivo} salvo`;
+/** Sufixo da aba de nome repetido cujo arquivo está na própria pasta do projeto (R-03.11). */
+export const PASTA_DO_PROJETO_NA_ABA = '.';
+/** R-14.6: pergunta da forma curta do diálogo de fechar aba suja (a spec fixa só os três botões). */
+export const salvarAntesDeFechar = (arquivo: string): string => `Salvar as alterações em ${arquivo} antes de fechar?`;
+/** R-03.8, adiantado: faixa simples da aba que não pôde gravar porque o disco mudou (as ações dela são da fatia 07). */
+export const ARQUIVO_MUDOU_NO_DISCO = 'Este arquivo mudou no disco';
+/** R-03.3: menu de contexto do editor ("Colar" é `COLAR`). */
+export const RECORTAR = 'Recortar';
+export const COPIAR = 'Copiar';
+export const SELECIONAR_TUDO = 'Selecionar tudo';
+export const falhaAoCopiarDoEditor = (motivo: string): string => `Não foi possível copiar: ${motivo}`;
+export const falhaAoColarNoEditor = (motivo: string): string => `Não foi possível colar: ${motivo}`;
+/** R-03.3: ir para linha (Ctrl+G); a dica do campo diz a faixa aceita. */
+export const IR_PARA_A_LINHA = 'Ir para a linha';
+export const linhaDeUmAte = (ultima: number): string => `de 1 a ${NUMERO_PT_BR.format(ultima)}`;
+/** R-03.13: indentação e nomes das linguagens na barra de status. */
+export const INDENTACAO_TABULACAO = 'Tabulação';
+export const indentacaoEmEspacos = (n: number): string => `Espaços: ${n}`;
+export const NOMES_DAS_LINGUAGENS = {
+  typescript: 'TypeScript',
+  tsx: 'TypeScript JSX',
+  javascript: 'JavaScript',
+  jsx: 'JavaScript JSX',
+  json: 'JSON',
+  html: 'HTML',
+  css: 'CSS',
+  markdown: 'Markdown',
+  sql: 'SQL',
+  yaml: 'YAML',
+  python: 'Python',
+  shell: 'Shell',
+  powershell: 'PowerShell',
+  texto: TEXTO_SIMPLES,
+} as const;
+/** Nome do editor de texto de uma aba para o leitor de tela. */
+export const editorDe = (arquivo: string): string => `Editor de ${arquivo}`;
+/** F-04: nome do campo e da barra, e os atalhos mostrados nas dicas dos botões (R-04.2, R-04.4). */
+export const LOCALIZAR = 'Localizar';
+export const ATALHO_LOCALIZAR_PROXIMA = 'Enter';
+export const ATALHO_LOCALIZAR_ANTERIOR = 'Shift+Enter';
+export const ATALHO_FECHAR_LOCALIZAR = 'Esc';
+export const ATALHO_DIFERENCIAR_MAIUSCULAS = 'Alt+C';
+/** O que o botão de alternância mostra (o nome dele é `DIFERENCIAR_MAIUSCULAS`). */
+export const MARCA_DE_MAIUSCULAS = 'Aa';

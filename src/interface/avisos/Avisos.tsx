@@ -20,6 +20,12 @@ export function Avisos() {
               !
             </span>
             <p className="aviso__texto">{aviso.texto}</p>
+            {/* A ação de um aviso criado na interface (R-03.5: "Mostrar no Explorer"); o aviso continua até "Fechar". */}
+            {aviso.acao && (
+              <button type="button" className="botao aviso__fechar" data-acao="acao-do-aviso" onClick={aviso.acao.executar}>
+                {aviso.acao.rotulo}
+              </button>
+            )}
             <button type="button" className="botao aviso__fechar" onClick={() => void loja.dispensarAviso(aviso.id)}>
               {FECHAR}
             </button>

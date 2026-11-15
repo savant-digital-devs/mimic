@@ -21,9 +21,18 @@ export interface MemoriaDeFoco {
   lado: 'editor' | 'terminal' | null;
 }
 
+/** A ação de um aviso criado na interface (R-03.5: "Mostrar no Explorer" no aviso do arquivo grande demais). */
+export interface AcaoDoAviso {
+  rotulo: string;
+  executar(): void;
+}
+
+/** O aviso como a tela o mostra: o do principal, ou um criado aqui, que pode levar uma ação. */
+export type AvisoNaTela = Aviso & { acao?: AcaoDoAviso };
+
 export interface EstadoDaLoja {
   projetos: VisaoDosProjetos;
-  avisos: Aviso[];
+  avisos: AvisoNaTela[];
   administrador: boolean;
   focoPorProjeto: ReadonlyMap<string, FocoDoProjeto>;
   memoriaDeFoco: ReadonlyMap<string, MemoriaDeFoco>;
@@ -52,8 +61,11 @@ export interface Loja {
    */
   ativar(projetoId: string): Promise<void>;
   dispensarAviso(id: string): Promise<void>;
-  /** Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal. */
-  avisarErro(texto: string): void;
+  /**
+   * Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal.
+   * Com `acao`, o aviso ganha um botão que a executa.
+   */
+  avisarErro(texto: string, acao?: AcaoDoAviso): void;
   guardarFoco(projetoId: string, foco: FocoDoProjeto): void;
 }
 
@@ -107,7 +119,7 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
     if (aviso.nivel === 'aviso' && !prazos.has(aviso.id)) prazos.set(aviso.id, setTimeout(() => tirarAviso(aviso.id), DURACAO_DO_AVISO_MS));
   };
 
-  const acrescentarAviso = (aviso: Aviso): void => {
+  const acrescentarAviso = (aviso: AvisoNaTela): void => {
     if (dispensados.has(aviso.id) || estado.avisos.some((a) => a.id === aviso.id)) return;
     contarPrazo(aviso);
     mudar({ avisos: [...estado.avisos, aviso] });
@@ -282,11 +294,11 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
       }
     },
 
-    avisarErro(texto) {
+    avisarErro(texto, acao) {
       avisosLocais += 1;
       const id = `interface:erro-${avisosLocais}`;
       locais.add(id);
-      acrescentarAviso({ id, nivel: 'erro', texto });
+      acrescentarAviso(acao ? { id, nivel: 'erro', texto, acao } : { id, nivel: 'erro', texto });
     },
 
     guardarFoco(projetoId, foco) {
