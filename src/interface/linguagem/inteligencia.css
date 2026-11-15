@@ -43,9 +43,18 @@
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-/* A contagem "N erros, M avisos" (sem ação nesta fatia: a lista "Problemas" chega com o TypeScript). */
+/* A contagem "N erros, M avisos": botão sem aparência de botão, que abre a lista "Problemas" (R-15.2). */
 .contagem-de-problemas {
-  cursor: default;
+  padding: 0;
+  border: none;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.contagem-de-problemas:hover {
+  color: var(--texto);
 }
 
 /* Só para leitor de tela: o anúncio da mudança para erro (R-15.6). */

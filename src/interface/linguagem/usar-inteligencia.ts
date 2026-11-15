@@ -20,6 +20,8 @@ export interface InteligenciaNaBarra {
   servidores: readonly ServidorDeLinguagem[];
   /** O pior estado entre eles, quando é um dos que a barra mostra. */
   estado: EstadoDoServidor | null;
+  /** O projeto está em modo restrito (R-15.6, R-15.8); `false` enquanto o estado não chegou. */
+  restrito: boolean;
 }
 
 export function useInteligencia(projetoId: string, nomeDoArquivo: string | null, somenteLeitura: boolean): InteligenciaNaBarra {
@@ -41,6 +43,9 @@ export function useInteligencia(projetoId: string, nomeDoArquivo: string | null,
     }
   }, [retrato, loja]);
 
+  // O modo restrito é do projeto, não do arquivo: o estado é pedido mesmo sem aba com inteligência.
+  useEffect(() => gerente.conhecer(projetoId), [gerente, projetoId]);
+
   const problemas = problemasDoProjeto(retrato, projetoId);
   const linguagem = nomeDoArquivo === null || somenteLeitura ? null : linguagemDoProtocolo(nomeDoArquivo);
   const servidores = linguagem === null ? [] : servidoresDaLinguagem(retrato, projetoId, linguagem);
@@ -50,5 +55,6 @@ export function useInteligencia(projetoId: string, nomeDoArquivo: string | null,
     indisponivel: problemas !== null && !problemas.pronta,
     servidores,
     estado: pior !== null && VISIVEIS.has(pior) ? pior : null,
+    restrito: retrato.porProjeto.get(projetoId)?.restrito ?? false,
   };
 }

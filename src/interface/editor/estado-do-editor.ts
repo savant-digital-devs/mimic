@@ -22,7 +22,7 @@ import type {
 } from '../../compartilhado/editor/contrato';
 import type { CodigoComMotivo, CodigoErro, Resultado } from '../../compartilhado/erros';
 import { abaVizinha } from '../../compartilhado/terminais/aba';
-import { CONFIGURACOES } from '../../compartilhado/textos';
+import { CONFIGURACOES, PROBLEMAS } from '../../compartilhado/textos';
 import { detectarIndentacao, INDENTACAO_PADRAO, type Indentacao } from './indentacao';
 import { linguagemDoArquivo, type IdDeLinguagem } from './linguagens';
 
@@ -70,8 +70,11 @@ export interface AbaDoEditor {
   /** Identidade do arquivo no projeto: a mesma chave é a mesma aba (R-03.1, CA-02.8). */
   chave: string;
   nome: string;
-  /** `nao-exibivel`: aba sem editor (R-03.5). `configuracoes`: a aba especial das configurações do Mimic (R-08.5), sem arquivo. */
-  tipo: 'texto' | 'nao-exibivel' | 'configuracoes';
+  /**
+   * `nao-exibivel`: aba sem editor (R-03.5). `configuracoes`: a aba especial das configurações do Mimic (R-08.5), sem arquivo.
+   * `problemas`: a lista "Problemas" do projeto (R-15.2, R-15.16), também sem arquivo.
+   */
+  tipo: 'texto' | 'nao-exibivel' | 'configuracoes' | 'problemas';
   /** Por que a aba não exibe o arquivo: binário, ou grande demais depois de uma recarga (R-03.5 reaplicada). */
   naoExibivel: 'binario' | 'grande-demais' | null;
   somenteLeitura: MotivoDeSomenteLeitura | null;
@@ -128,6 +131,8 @@ export interface EstadoDoEditor {
   abrir(projeto: { id: string; pastaId: string }, relativo: string): Promise<ResultadoDeAbrir>;
   /** Abre (ou ativa) a aba das configurações do Mimic no projeto (R-08.5); devolve a aba. */
   abrirConfiguracoes(projeto: { id: string; pastaId: string }): string;
+  /** Abre (ou ativa) a aba "Problemas" do projeto (R-15.2); devolve a aba. */
+  abrirProblemas(projeto: { id: string; pastaId: string }): string;
   ativar(projetoId: string, abaId: string): void;
   /** Ctrl+Tab (1) e Ctrl+Shift+Tab (-1), na ordem visual, dando a volta (R-03.11); devolve a aba que ficou ativa. */
   ativarVizinha(projetoId: string, sentido: 1 | -1): string | null;
@@ -183,6 +188,10 @@ const VAZIO: AbasDeUmProjeto = { abas: [], ativaId: null };
 
 /** A identidade da aba das configurações: `:` não entra em nome de arquivo, então nunca é a chave de um arquivo. */
 const CHAVE_DAS_CONFIGURACOES = ':configuracoes';
+const CHAVE_DOS_PROBLEMAS = ':problemas';
+
+/** A aba não tem arquivo (configurações, "Problemas"): não recarrega, não grava, não vai à árvore nem ao principal. */
+export const abaSemArquivo = (aba: AbaDoEditor): boolean => aba.tipo === 'configuracoes' || aba.tipo === 'problemas';
 
 /** O nome do arquivo: o último trecho do relativo (que usa `\`). */
 export function nomeDoRelativo(relativo: string): string {
@@ -385,7 +394,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
    */
   const recarregar = async (abaId: string, automatica: boolean): Promise<void> => {
     const aba = achar(abaId);
-    if (!aba || aba.tipo === 'configuracoes' || recarregando.has(abaId)) return;
+    if (!aba || abaSemArquivo(aba) || recarregando.has(abaId)) return;
     recarregando.add(abaId);
     let resposta: Resultado<ArquivoAberto>;
     try {
@@ -448,7 +457,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     obter: () => retrato,
     doProjeto: (projetoId) => retrato.porProjeto.get(projetoId) ?? VAZIO,
     recentes: (projetoId) =>
-      (retrato.porProjeto.get(projetoId)?.abas ?? []).filter((aba) => aba.tipo !== 'configuracoes').sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0)),
+      (retrato.porProjeto.get(projetoId)?.abas ?? []).filter((aba) => !abaSemArquivo(aba)).sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0)),
     aba: achar,
 
     assinar(ouvinte) {
@@ -510,6 +519,19 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       return id;
     },
 
+    abrirProblemas(projeto) {
+      const atual = retrato.porProjeto.get(projeto.id) ?? VAZIO;
+      const existente = atual.abas.find((a) => a.tipo === 'problemas');
+      if (existente) {
+        if (atual.ativaId !== existente.id) trocarProjeto(projeto.id, { ...atual, ativaId: existente.id });
+        return existente.id;
+      }
+      const id = `aba-${++contador}`;
+      const aba: AbaDoEditor = { ...novaAba(id, projeto, '', CHAVE_DOS_PROBLEMAS, PROBLEMAS), tipo: 'problemas', naoExibivel: null, linguagem: 'texto' };
+      trocarProjeto(projeto.id, { abas: [...atual.abas, aba], ativaId: id });
+      return id;
+    },
+
     ativar(projetoId, abaId) {
       const atual = retrato.porProjeto.get(projetoId);
       if (!atual || atual.ativaId === abaId || !atual.abas.some((a) => a.id === abaId)) return;
@@ -540,7 +562,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
       trocarProjeto(aba.projetoId, { abas, ativaId });
       // A aba das configurações não tem arquivo. Das outras, só a de texto está na lista de abertos do principal; soltar o
       // que não está lá também não é erro.
-      if (aba.tipo !== 'configuracoes') void porta.fechar({ projetoId: aba.projetoId, pastaId: aba.pastaId, relativo: aba.relativo }).catch(() => undefined);
+      if (!abaSemArquivo(aba)) void porta.fechar({ projetoId: aba.projetoId, pastaId: aba.pastaId, relativo: aba.relativo }).catch(() => undefined);
     },
 
     estadoDe: (abaId) => estados.get(abaId),
@@ -592,7 +614,7 @@ export function criarEstadoDoEditor(porta: PortaDoEditor, fabrica: FabricaDeEsta
     salvar,
 
     mudouNoDisco({ projetoId, chave, estado }) {
-      const aba = retrato.porProjeto.get(projetoId)?.abas.find((a) => a.chave === chave && a.tipo !== 'configuracoes');
+      const aba = retrato.porProjeto.get(projetoId)?.abas.find((a) => a.chave === chave && !abaSemArquivo(a));
       if (!aba) return;
       if (estado === 'apagado') {
         if (!aba.apagada) trocarAba(aba.id, { apagada: true });

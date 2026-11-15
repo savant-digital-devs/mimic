@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { EditorState } from '@codemirror/state';
 import {
+  abrirListaDeProblemas,
   arquivosNaoSalvos,
   CODIFICACAO_UTF8,
   CODIFICACAO_UTF8_COM_BOM,
@@ -9,6 +10,7 @@ import {
   INDENTACAO_TABULACAO,
   indentacaoEmEspacos,
   linhaEColuna,
+  MODO_RESTRITO,
   REGIAO_BARRA_DE_STATUS,
   SOMENTE_LEITURA,
 } from '../../compartilhado/textos';
@@ -18,7 +20,9 @@ import { podeVisualizar } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { nomeDaLinguagem } from '../editor/linguagens';
 import type { ProjetoNaBarra } from '../estado/contrato';
+import { useLoja } from '../estado/usar-loja';
 import { BranchNaBarra } from '../git/BranchNaBarra';
+import { abrirProblemas } from '../linguagem/abrir-problemas';
 import { EstadoDaInteligencia } from '../linguagem/EstadoDaInteligencia';
 import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
@@ -30,6 +34,7 @@ import { useItemAtivo } from './item-ativo';
  * não salvos" e "Somente leitura" nunca somem.
  */
 const ORDEM_DE_SAIDA = ['codificacao', 'fim-de-linha', 'indentacao', 'posicao', 'linguagem'] as const;
+// A contagem de problemas e "Modo restrito" ficam à esquerda e não entram na ordem: nunca somem (R-03.13).
 type Item = (typeof ORDEM_DE_SAIDA)[number];
 const NIVEL_MAXIMO = ORDEM_DE_SAIDA.length;
 
@@ -59,6 +64,7 @@ export function posicaoDoCursor(estado: EditorState): { linha: number; coluna: n
  * projeto ativo: na tela inicial a casca não a monta.
  */
 export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
+  const loja = useLoja();
   const armazem = estadoDoEditor();
   const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
   const { abas } = retrato.porProjeto.get(ativo.id) ?? armazem.doProjeto(ativo.id);
@@ -86,7 +92,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}|${inteligencia.contagem ?? ''}|${inteligencia.estado ?? ''}`;
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}|${inteligencia.contagem ?? ''}|${inteligencia.estado ?? ''}|${inteligencia.restrito}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const elemento = barra.current;
@@ -117,10 +123,28 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
           {arquivosNaoSalvos(naoSalvos)}
         </span>
       )}
-      {/* R-15.16: os problemas das abas abertas do projeto ativo; "—" com servidor fora de "pronto" (R-15.6). Nunca some. */}
+      {/*
+        R-15.16: os problemas das abas abertas do projeto ativo; "—" com servidor fora de "pronto" (R-15.6). Nunca some.
+        R-15.2: clicar abre a lista "Problemas" numa aba.
+      */}
       {inteligencia.contagem !== null && (
-        <span className="barra-de-status__item contagem-de-problemas" data-item="problemas" aria-label={inteligencia.indisponivel ? CONTAGEM_INDISPONIVEL_FALADA : undefined}>
+        <button
+          type="button"
+          className="barra-de-status__item contagem-de-problemas"
+          data-item="problemas"
+          aria-label={abrirListaDeProblemas(inteligencia.indisponivel ? CONTAGEM_INDISPONIVEL_FALADA : inteligencia.contagem)}
+          onClick={() => abrirProblemas(loja, ativo)}
+        >
           {inteligencia.contagem}
+        </button>
+      )}
+      {/*
+        R-15.6 e R-03.13: o modo restrito é do projeto, mostrado à parte, e nunca some. Sem ação até a fatia 16, que traz
+        "Confiar nesta pasta" (o item vira botão com a ação; até lá não tem aparência de clicável).
+      */}
+      {inteligencia.restrito && (
+        <span className="barra-de-status__item barra-de-status__item--fixo modo-restrito" data-item="modo-restrito">
+          {MODO_RESTRITO}
         </span>
       )}
       {terminal && (
