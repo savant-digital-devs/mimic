@@ -4,6 +4,7 @@ import {
   arquivosNaoSalvos,
   CODIFICACAO_UTF8,
   CODIFICACAO_UTF8_COM_BOM,
+  CONTAGEM_INDISPONIVEL_FALADA,
   FIM_DE_LINHA_MISTO,
   INDENTACAO_TABULACAO,
   indentacaoEmEspacos,
@@ -18,6 +19,8 @@ import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { nomeDaLinguagem } from '../editor/linguagens';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { BranchNaBarra } from '../git/BranchNaBarra';
+import { EstadoDaInteligencia } from '../linguagem/EstadoDaInteligencia';
+import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
 import { useItemAtivo } from './item-ativo';
 
@@ -51,7 +54,9 @@ export function posicaoDoCursor(estado: EditorState): { linha: number; coluna: n
  * salvos" (oculto em zero). À direita, com uma aba de texto ativa e o editor na tela: "Lin X, Col Y", indentação, fim de
  * linha, codificação, linguagem e "Somente leitura". Na visão Terminal, e em Dividir com o foco no lado do terminal, a
  * direita mostra o terminal ativo e o estado dele; em janela estreita o estado sai antes do nome, depois de tudo o que é do
- * editor. Nenhum item tem ação, então nenhum parece clicável. Só existe com projeto ativo: na tela inicial a casca não a monta.
+ * editor. A inteligência de linguagem (F-15) acrescenta "N erros, M avisos" à esquerda e, fora de "pronto", o estado dos
+ * servidores do arquivo ao lado da linguagem: é o único item com ação (abre a lista de servidores, R-15.6). Só existe com
+ * projeto ativo: na tela inicial a casca não a monta.
  */
 export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const armazem = estadoDoEditor();
@@ -66,6 +71,8 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const nomeCortado = terminal !== null && nomeDaAba(terminal, terminal.titulo) !== nomeCompletoDaAba(terminal, terminal.titulo);
   // R-11.2: com a aba na visualização de Markdown (somente leitura, sem cursor), a direita mostra só a linguagem.
   const emPrevia = podeVisualizar(aba) && aba.previa;
+  // F-15: a contagem de problemas do projeto ativo e o estado dos servidores do arquivo (R-15.6, R-15.16).
+  const inteligencia = useInteligencia(ativo.id, aba?.nome ?? null, aba?.somenteLeitura !== null);
 
   const barra = useRef<HTMLElement>(null);
   const [nivel, setNivel] = useState(0);
@@ -79,7 +86,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
     observador.observe(elemento);
     return () => observador.disconnect();
   }, []);
-  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}`;
+  const conteudo = `${largura}|${ativo.id}|${naoSalvos}|${aba?.id ?? ''}|${aba?.somenteLeitura ?? ''}|${emPrevia}|${terminal?.id ?? ''}|${terminal?.titulo ?? ''}|${estadoDoTerminal}|${inteligencia.contagem ?? ''}|${inteligencia.estado ?? ''}`;
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const elemento = barra.current;
@@ -108,6 +115,12 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
       {naoSalvos > 0 && (
         <span className="barra-de-status__item" data-item="nao-salvos">
           {arquivosNaoSalvos(naoSalvos)}
+        </span>
+      )}
+      {/* R-15.16: os problemas das abas abertas do projeto ativo; "—" com servidor fora de "pronto" (R-15.6). Nunca some. */}
+      {inteligencia.contagem !== null && (
+        <span className="barra-de-status__item contagem-de-problemas" data-item="problemas" aria-label={inteligencia.indisponivel ? CONTAGEM_INDISPONIVEL_FALADA : undefined}>
+          {inteligencia.contagem}
         </span>
       )}
       {terminal && (
@@ -151,6 +164,10 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
             <span className="barra-de-status__item" data-item="linguagem">
               {nomeDaLinguagem(aba.linguagem)}
             </span>
+          )}
+          {/* R-15.6: fora de "pronto", o pior estado dos servidores do arquivo, junto da linguagem (sai com ela). */}
+          {!some('linguagem') && !emPrevia && (
+            <EstadoDaInteligencia projetoId={ativo.id} linguagem={nomeDaLinguagem(aba.linguagem)} servidores={inteligencia.servidores} estado={inteligencia.estado} />
           )}
           {aba.somenteLeitura !== null && !emPrevia && (
             <span className="barra-de-status__item barra-de-status__item--fixo" data-item="somente-leitura">
