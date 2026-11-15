@@ -205,7 +205,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
   const responder = (projetoId: string, id: string | number, resultado: unknown): void => mandar(projetoId, { id, result: resultado ?? null });
   const responderErro = (projetoId: string, id: string | number, codigo: number): void => mandar(projetoId, { id, error: { code: codigo, message: 'Pedido recusado.' } });
 
-  const estadoDe = (projetoId: string): EstadoDaLinguagem => ({ projetoId, servidores: supervisor.estadoPara(projetoId), restrito: true });
+  const estadoDe = (projetoId: string): EstadoDaLinguagem => ({ projetoId, servidores: supervisor.estadoPara(projetoId), restrito: supervisor.restrito(projetoId) });
 
   /** Os problemas de todos os servidores do documento, com a origem de cada um, prontos para a interface. */
   const publicarProblemas = (documento: Documento): void => {
