@@ -16,8 +16,13 @@ export interface Sistema {
    * recusa o que não for caminho local absoluto com unidade (rede e dispositivo, sem chamar o shell). Nunca executa o item.
    */
   selecionarNoExplorer(caminho: string): Promise<Resultado<void>>;
-  /** Escreve na área de transferência (só o principal escreve, D-152): de 1 a 32.767 caracteres. */
-  copiarTexto(texto: string): Resultado<void>;
+  /**
+   * Escreve na área de transferência (só o principal escreve, D-152): de 1 a 32.767 caracteres. `limite` troca o teto para
+   * quem copia texto que não é caminho (a seleção do terminal, D-163).
+   */
+  copiarTexto(texto: string, limite?: number): Resultado<void>;
+  /** O texto da área de transferência, vazio se não há texto (colar no terminal, D-163). Acima de `limite` caracteres, recusa. */
+  lerTexto(limite: number): Promise<Resultado<string>>;
 }
 
 /** As chamadas que o substituto de teste troca, além de `abrirNoShell`. */
@@ -28,6 +33,8 @@ export interface FerramentasDoSistema {
   marcarNoExplorer?(caminho: string): void;
   /** `clipboard.writeText`; sem ele, o de verdade. */
   escreverNaAreaDeTransferencia?(texto: string): void;
+  /** `clipboard.readText`; sem ele, o de verdade. */
+  lerDaAreaDeTransferencia?(): string | Promise<string>;
 }
 
 export const TAMANHO_MAXIMO_DO_LINK = 2048;
@@ -45,6 +52,7 @@ const ferramentasPadrao = {
   abrirExterno: (url: string) => shell.openExternal(url),
   marcarNoExplorer: (caminho: string) => shell.showItemInFolder(caminho),
   escreverNaAreaDeTransferencia: (texto: string) => clipboard.writeText(texto),
+  lerDaAreaDeTransferencia: () => clipboard.readText(),
 } satisfies Required<FerramentasDoSistema>;
 
 /** Só o texto decide: o endereço precisa ser um URL absoluto `http(s):` com servidor, sem credencial, sem controle e curto. */
@@ -109,9 +117,22 @@ export function criarSistema(
       }
     },
 
-    copiarTexto(texto) {
-      if (typeof texto !== 'string' || texto.length === 0 || texto.length > TAMANHO_MAXIMO_DO_TEXTO_COPIADO) {
-        return falha('ENTRADA_INVALIDA', 'O texto a copiar precisa ter de 1 a 32.767 caracteres.');
+    async lerTexto(limite) {
+      try {
+        const texto = await (ferramentas.lerDaAreaDeTransferencia ?? ferramentasPadrao.lerDaAreaDeTransferencia)();
+        if (typeof texto !== 'string') return ok('');
+        // O conteúdo não vai ao log nem à mensagem: só o fato de ser grande demais.
+        if (texto.length > limite) return falha('ENTRADA_INVALIDA', 'O texto da área de transferência é grande demais.');
+        return ok(texto);
+      } catch {
+        registrar({ nivel: 'aviso', origem: 'sistema', codigo: 'sistema.area_de_transferencia_recusou' });
+        return falha('INESPERADO');
+      }
+    },
+
+    copiarTexto(texto, limite = TAMANHO_MAXIMO_DO_TEXTO_COPIADO) {
+      if (typeof texto !== 'string' || texto.length === 0 || texto.length > limite) {
+        return falha('ENTRADA_INVALIDA', limite === TAMANHO_MAXIMO_DO_TEXTO_COPIADO ? 'O texto a copiar precisa ter de 1 a 32.767 caracteres.' : 'O texto a copiar é grande demais.');
       }
       try {
         (ferramentas.escreverNaAreaDeTransferencia ?? ferramentasPadrao.escreverNaAreaDeTransferencia)(texto);

@@ -37,7 +37,7 @@ export const VISAO_TERMINAL = 'Terminal';
 export const VISAO_DIVIDIR = 'Dividir';
 /** Nome do grupo do seletor para o leitor de tela (o `title` do seletor no mockup). */
 export const SELETOR_DE_VISAO = 'Visão';
-/** R-05.1 e D-104: sem terminal, a visão Terminal mostra isto como texto até a fatia 05. */
+/** R-05.1 e D-065: sem terminal, a visão Terminal mostra o botão com este texto. */
 export const NOVO_TERMINAL_SEM_TERMINAL = "Novo terminal (Ctrl+Shift+')";
 /** Nome da divisória de Dividir para o leitor de tela (texto provisório, decidido por Claude, D-130). */
 export const DIVISORIA_DE_DIVIDIR = 'Divisória entre editor e terminal';
@@ -51,9 +51,49 @@ export const DICAS_DO_EDITOR: ReadonlyArray<{ acao: string; atalho: string }> = 
   { acao: 'Abrir projeto', atalho: 'Ctrl O' },
   { acao: 'Novo terminal', atalho: "Ctrl Shift '" },
 ];
-/** Abas da área de terminais provisória da fundação (até a fatia 05). */
+
+// Terminal (F-05; fatia 05). Os textos entre aspas na spec são exatamente os dela (R-05.1, R-05.7, R-05.9 a R-05.11 e
+// "Erros"); os demais são provisórios, decididos na sessão (D-166), a confirmar pelo Eduardo. `<motivo>` só por `motivoDe`.
+/** Nome da barra de abas de terminal para o leitor de tela (provisório). */
 export const ABAS_DE_TERMINAIS = 'Terminais';
-export const abaDeTerminalProvisoria = (posicao: number): string => `Terminal ${posicao}`;
+/** R-05.9: nome da aba sem título do programa, com o menor número livre. */
+export const nomeDoTerminal = (numero: number): string => `pwsh ${numero}`;
+/** R-05.1: o botão "+" da barra de abas; o atalho vai na dica. */
+export const NOVO_TERMINAL = 'Novo terminal';
+export const ATALHO_NOVO_TERMINAL = "Ctrl+Shift+'";
+/** Nome acessível do botão de fechar de cada aba (provisório); a dica mostra o atalho. */
+export const fecharTerminal = (nome: string): string => `Fechar ${nome}`;
+export const ATALHO_FECHAR_TERMINAL = 'Ctrl+Shift+W';
+/** R-01.9: texto alternativo do triângulo no ícone do projeto que não é o ativo. */
+export const TERMINAL_EM_EXECUCAO = 'terminal em execução';
+/** Texto alternativo das marcas da aba (provisórios): triângulo, exclamação e indicador de início. */
+export const ABA_EM_EXECUCAO = 'em execução';
+export const ABA_ENCERRADA = 'encerrado';
+export const ABA_INICIANDO = 'iniciando';
+/** R-05.10: pergunta do diálogo ao fechar um terminal em execução; os rótulos dos botões são provisórios. */
+export const CONFIRMAR_ENCERRAR_TERMINAL = 'Há um programa em execução neste terminal. Encerrar?';
+export const ENCERRAR = 'Encerrar';
+export const CANCELAR = 'Cancelar';
+/** R-05.11: linha da aba do shell que terminou sozinho, o código de saída (formato provisório) e a ação. */
+export const PROCESSO_ENCERRADO = 'Processo encerrado. Feche a aba ou abra um novo terminal';
+export const codigoDeSaida = (codigo: number): string => `Código de saída: ${codigo}`;
+export const REINICIAR = 'Reiniciar';
+/** F-05, "Erros": queda do processo de terminais e shell que não inicia (a ação é `TENTAR_DE_NOVO`). */
+export const TERMINAIS_ENCERRADOS_POR_FALHA = 'Os terminais foram encerrados por uma falha interna';
+export const falhaAoIniciarShell = (motivo: string): string => `Não foi possível iniciar o PowerShell: ${motivo}`;
+/** R-05.7: aviso do link de esquema que não é `http` nem `https`, e a linha da dica do link (provisória). */
+export const linkBloqueado = (esquema: string): string => `Link bloqueado: ${esquema}`;
+export const ABRIR_LINK_COM_CTRL_CLIQUE = 'Ctrl+clique para abrir';
+/** R-05.6: confirmação da colagem de várias linhas num programa sem colagem delimitada (textos provisórios). */
+export const COLAR_VARIAS_LINHAS = 'Colar várias linhas no terminal?';
+export const COLAR_VARIAS_LINHAS_EXPLICACAO = 'O programa pode executar cada linha assim que ela chegar.';
+export const TEXTO_A_COLAR = 'Texto a colar';
+export const COLAR = 'Colar';
+/** Falhas das ações do terminal que viram aviso (provisórias, no modelo "Não foi possível <ação>: <motivo>"). */
+export const falhaAoCriarTerminal = (motivo: string): string => `Não foi possível criar o terminal: ${motivo}`;
+export const falhaAoCopiarDoTerminal = (motivo: string): string => `Não foi possível copiar: ${motivo}`;
+export const falhaAoColarNoTerminal = (motivo: string): string => `Não foi possível colar: ${motivo}`;
+export const falhaAoAbrirLink = (motivo: string): string => `Não foi possível abrir o link: ${motivo}`;
 
 // Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
 export const NOME_DO_APLICATIVO = 'Mimic';

@@ -14,7 +14,7 @@ export interface ControleDoSistemaDeTeste {
   segurarSeletor(): void;
   /** Fecha o seletor segurado com este caminho (ou `null`, cancelado). */
   liberarSeletor(caminho: string | null): void;
-  /** Cada seletor aberto (valor vazio), pasta mostrada, link aberto, item marcado no Explorer (`selecionarNoExplorer`) e texto copiado (`copiarTexto`), na ordem. Recusas do Sistema não chegam aqui. */
+  /** Cada seletor aberto (valor vazio), pasta mostrada, link aberto, item marcado no Explorer (`selecionarNoExplorer`), texto copiado (`copiarTexto`) e leitura da área de transferência (`lerTexto`, valor vazio), na ordem. Recusas do Sistema não chegam aqui. */
   chamadas(): Array<{ acao: string; valor: string }>;
 }
 
@@ -26,6 +26,7 @@ export function criarSistemaDeTeste(janela: () => BrowserWindow | null = () => n
   let segurando = false;
   let liberacao: { valor: string | null } | undefined;
   let espera: ((valor: string | null) => void) | undefined;
+  let copiado = '';
 
   const sistema = criarSistema(
     janela,
@@ -57,8 +58,14 @@ export function criarSistemaDeTeste(janela: () => BrowserWindow | null = () => n
       marcarNoExplorer: (caminho) => {
         chamadas.push({ acao: 'selecionarNoExplorer', valor: caminho });
       },
+      // A área de transferência do teste é esta memória: o que foi copiado é o que a colagem lê, sem tocar a do Windows.
       escreverNaAreaDeTransferencia: (texto) => {
         chamadas.push({ acao: 'copiarTexto', valor: texto });
+        copiado = texto;
+      },
+      lerDaAreaDeTransferencia: () => {
+        chamadas.push({ acao: 'lerTexto', valor: '' });
+        return copiado;
       },
     },
   );
