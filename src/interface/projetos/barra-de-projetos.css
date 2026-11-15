@@ -141,6 +141,18 @@
   background: var(--aviso);
   pointer-events: none;
 }
+/* Terminal em execução num projeto que não é o ativo (R-01.9; .run do mockup): o triângulo --ok no canto de baixo. */
+.icone-projeto__execucao {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid var(--ok);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  pointer-events: none;
+}
 
 /* Verificando ("carregando", depois de 200 ms): anel tracejado --esmaecido em volta, girando; parado com movimento reduzido. */
 .icone-projeto[aria-busy='true']::before {

@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { REGIAO_PROJETOS } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { BotaoAbrirProjeto } from '../casca/BotaoAbrirProjeto';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { reservaDaBarra } from '../foco/precedencia';
+import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { useAcoesDoProjeto } from './acoes-do-projeto';
 import { registrarAtalhosDosProjetos } from './atalhos-dos-projetos';
 import { descreverIcone, indiceDaTecla, indiceTabulavel } from './barra';
@@ -23,6 +24,9 @@ import './barra-de-projetos.css';
 export function BarraDeProjetos() {
   const loja = useLoja();
   const { projetos, ativoId } = useEstadoDaLoja().projetos;
+  // R-01.9: o ícone de quem não é o ativo mostra se algum terminal dele está em execução (o armazém ouve todos os projetos).
+  const terminais = useSyncExternalStore(estadoDosTerminais().assinar, estadoDosTerminais().obter);
+  const comTerminalEmExecucao = (projetoId: string): boolean => terminais.porProjeto.get(projetoId)?.abas.some((aba) => aba.emExecucao) ?? false;
   const [focadoId, setFocadoId] = useState<string | null>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>());
   const navegacao = useRef<HTMLElement>(null);
@@ -114,7 +118,7 @@ export function BarraDeProjetos() {
                 if (botao) botoes.current.set(projeto.id, botao);
                 else botoes.current.delete(projeto.id);
               }}
-              icone={descreverIcone(projeto, posicao, ativoId)}
+              icone={descreverIcone(projeto, posicao, ativoId, comTerminalEmExecucao(projeto.id))}
               tabulavel={posicao === tabulavel}
               aoAtivar={() => void loja.ativar(projeto.id)}
               aoFocar={() => {
