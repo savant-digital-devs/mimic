@@ -4,7 +4,7 @@ Do C5 em diante os checkpoints são desenvolvidos sem testes novos. Este arquivo
 
 ## Pendências gerais
 
-- Rastreador de telas das fatias 02 e 03 e comparação com o mockup: código sem commit em `.claude/worktrees/agent-a1c7a55c23301b79f`; o primeiro estado ("arvore-pasta-aberta") falhou sem a causa investigada. Roda uma vez só.
+- Rastreador de telas das fatias 02 e 03 e comparação com o mockup: código no commit 39d0aee da branch `worktree-agent-a1c7a55c23301b79f`, ainda não juntado; o primeiro estado ("arvore-pasta-aberta") falhou sem a causa investigada. Roda uma vez só.
 - Estados de `testes/estados-esperados.json` das fatias 03, 05 e 06 sem montagem registrada.
 - `testes/criterios.json` sem entradas dos critérios das fatias 04 em diante.
 - Teto de memória da D-101: medir de novo (rolagem do terminal passou a 10 mil linhas, fonte JetBrains Mono, CodeMirror no bundle).
