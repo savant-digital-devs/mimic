@@ -5,12 +5,19 @@
 // o `node.exe` de fora não lê de dentro dele.
 // Uso direto: node scripts/build-servidores.mjs <pasta-do-build>
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** Servidores próprios: o arquivo de entrada e o nome do arquivo gerado. Servidor novo escrito pelo Mimic entra aqui. */
-export const SERVIDORES_PROPRIOS = [{ id: 'web', entrada: 'src/servidores/web/index.ts', arquivo: 'web.cjs' }];
+/**
+ * Servidores próprios: o arquivo de entrada e o nome do arquivo gerado. Servidor novo escrito pelo Mimic entra aqui.
+ * `apelidos` troca um pacote por um arquivo do Mimic dentro do arquivo gerado: o de YAML leva `sem-rede.ts` no lugar do
+ * cliente HTTP do `yaml-language-server` (D-239), então não há rede nem que a configuração pedisse.
+ */
+export const SERVIDORES_PROPRIOS = [
+  { id: 'web', entrada: 'src/servidores/web/index.ts', arquivo: 'web.cjs' },
+  { id: 'yaml', entrada: 'src/servidores/yaml/index.ts', arquivo: 'yaml.cjs', apelidos: { 'request-light': 'src/servidores/yaml/sem-rede.ts' } },
+];
 
 /** O Node embutido: o `node.exe` oficial, do pacote `node-win-x64` na versão fixada no package.json (os mesmos bytes do instalador). */
 const NODE_EMBUTIDO = join('node_modules', 'node-win-x64', 'bin', 'node.exe');
@@ -28,22 +35,39 @@ const sha256 = (arquivo) => createHash('sha256').update(readFileSync(arquivo)).d
  * Os pacotes que vão dentro dos servidores próprios: as licenças deles (MIT, que exige o aviso junto das cópias) vão para
  * `linguagem/licencas/`, com as das dependências. Servidor novo acrescenta aqui os pacotes que embute.
  */
-const EMBUTIDOS = ['vscode-css-languageservice', 'vscode-html-languageservice', 'vscode-json-languageservice', 'vscode-languageserver', 'vscode-languageserver-textdocument'];
+const EMBUTIDOS = ['vscode-css-languageservice', 'vscode-html-languageservice', 'vscode-json-languageservice', 'vscode-languageserver', 'vscode-languageserver-textdocument', 'yaml-language-server'];
+
+/** Pacotes que um apelido tira de dentro dos servidores próprios: não vão no arquivo gerado, então a licença também não. */
+const SUBSTITUIDOS = new Set(SERVIDORES_PROPRIOS.flatMap((servidor) => Object.keys(servidor.apelidos ?? {})));
+
+/**
+ * A pasta de um pacote como o Node a acharia a partir de quem depende dele: primeiro o `node_modules` dentro do pacote que
+ * pede (o `yaml-language-server` traz o `ajv` 8 aninhado), depois o de cima.
+ */
+function pastaDoPacote(nome, deQuem) {
+  if (deQuem !== null) {
+    const aninhada = join(deQuem, 'node_modules', ...nome.split('/'));
+    if (existsSync(join(aninhada, 'package.json'))) return aninhada;
+  }
+  return join('node_modules', ...nome.split('/'));
+}
 
 function copiarLicencas(destino) {
   const pasta = join(destino, 'licencas');
   mkdirSync(pasta, { recursive: true });
   const vistos = new Set();
-  const visitar = (nome) => {
-    if (vistos.has(nome)) return;
-    vistos.add(nome);
-    const raiz = join('node_modules', ...nome.split('/'));
+  const visitar = (nome, deQuem) => {
+    if (SUBSTITUIDOS.has(nome)) return;
+    const raiz = pastaDoPacote(nome, deQuem);
     const pacote = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8'));
+    const chave = `${nome}@${pacote.version}`;
+    if (vistos.has(chave)) return;
+    vistos.add(chave);
     const licenca = readdirSync(raiz).find((arquivo) => /^licen[cs]e(\.(md|txt))?$/i.test(arquivo));
-    if (licenca) cpSync(join(raiz, licenca), join(pasta, `${nome.replace('/', '__')}.txt`));
-    for (const dependencia of Object.keys(pacote.dependencies ?? {})) visitar(dependencia);
+    if (licenca) cpSync(join(raiz, licenca), join(pasta, `${chave.replace('/', '__')}.txt`));
+    for (const dependencia of Object.keys(pacote.dependencies ?? {})) visitar(dependencia, raiz);
   };
-  EMBUTIDOS.forEach(visitar);
+  for (const nome of EMBUTIDOS) visitar(nome, null);
   return [...vistos].sort();
 }
 
@@ -74,6 +98,41 @@ export const SERVIDORES_DE_TERCEIROS = [
     proprios: [{ origem: 'src/servidores/ts/tsserver.cjs', destino: 'restrito/lib/tsserver.js' }],
     /** O `package.json` do tsserver restrito, com a versão do `typescript` copiado. */
     pacoteDoRestrito: () => ({ name: 'tsserver-restrito-do-mimic', private: true, version: versaoDe('typescript') }),
+  },
+  /**
+   * TypeScript 7 (`ts7`, D-241): o compilador nativo do pacote da plataforma (`tsc.exe`, que também é o servidor de linguagem)
+   * e as declarações da biblioteca padrão, que ele lê da pasta dele. Sem o pacote `typescript` 7: o lançador em Node só acha o
+   * `tsc.exe` e o executa, e o Mimic executa o `tsc.exe` direto.
+   */
+  {
+    id: 'ts7',
+    pasta: 'ts7',
+    pacotes: [
+      {
+        nome: '@typescript/typescript-win32-x64',
+        destino: 'typescript',
+        arquivos: ['package.json', 'LICENSE', 'NOTICE.txt', 'lib/tsc.exe', /^lib\/lib(\.[a-z0-9.]+)?\.d\.ts$/],
+      },
+    ],
+    proprios: [],
+  },
+  /**
+   * Python (`python`, D-240): o `basedpyright` (um arquivo só, feito pelo webpack, sem dependências) com o typeshed que ele
+   * traz, só a biblioteca padrão (753 arquivos, 5 MB). Sem o `pyright.js` de linha de comando, sem os mapas de fonte e sem
+   * os tipos de pacotes de terceiros do typeshed (`stubs/`, 18 MB e cerca de 4.600 arquivos, que passariam do teto de 1.000
+   * arquivos conferidos por servidor).
+   */
+  {
+    id: 'python',
+    pasta: 'python',
+    pacotes: [
+      {
+        nome: 'basedpyright',
+        destino: 'servidor',
+        arquivos: ['package.json', 'LICENSE.txt', 'langserver.index.js', 'dist/pyright-langserver.js', /^dist\/typeshed-fallback\/(LICENSE|commit\.txt|stdlib\/.+)$/],
+      },
+    ],
+    proprios: [],
   },
 ];
 
@@ -122,9 +181,12 @@ function copiarTerceiro(destino, servidor) {
     cpSync(proprio.origem, alvo);
     anotar(proprio.destino);
   }
-  const pacoteDoRestrito = join(raiz, 'restrito', 'package.json');
-  writeFileSync(pacoteDoRestrito, `${JSON.stringify(servidor.pacoteDoRestrito(), null, 2)}\n`);
-  anotar('restrito/package.json');
+  if (servidor.pacoteDoRestrito) {
+    const pacoteDoRestrito = join(raiz, 'restrito', 'package.json');
+    mkdirSync(dirname(pacoteDoRestrito), { recursive: true });
+    writeFileSync(pacoteDoRestrito, `${JSON.stringify(servidor.pacoteDoRestrito(), null, 2)}\n`);
+    anotar('restrito/package.json');
+  }
   return { pasta: servidor.pasta, pacotes, arquivos };
 }
 
@@ -141,6 +203,7 @@ export async function construirServidores(pastaDoBuild) {
       logLevel: 'warn',
       // Tudo dentro do arquivo: no pacote não há `node_modules` ao lado do servidor.
       ssr: { noExternal: true },
+      resolve: { alias: Object.fromEntries(Object.entries(servidor.apelidos ?? {}).map(([pacote, arquivo]) => [pacote, resolve(arquivo)])) },
       build: {
         ssr: resolve(servidor.entrada),
         outDir: destino,
