@@ -1,0 +1,501 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
+import { selectAll } from '@codemirror/commands';
+import type { EditorView } from '@codemirror/view';
+import {
+  ARQUIVO_BINARIO,
+  ARQUIVO_MUDOU_NO_DISCO,
+  arquivoSalvo,
+  CANCELAR,
+  COLAR,
+  COPIAR,
+  COPIAR_CAMINHO,
+  COPIAR_CAMINHO_RELATIVO,
+  DICAS_DO_EDITOR,
+  faixaDeSomenteLeitura,
+  falhaAoColarNoEditor,
+  falhaAoCopiarCaminho,
+  falhaAoCopiarDoEditor,
+  falhaAoMostrarNoExplorer,
+  falhaAoSalvarArquivo,
+  FECHAR,
+  FECHAR_OUTRAS,
+  FECHAR_TODAS,
+  MENU_DA_ABA,
+  MENU_DO_EDITOR,
+  MOSTRAR_NO_EXPLORER,
+  NAO_SALVAR,
+  RECORTAR,
+  SALVAR,
+  salvarAntesDeFechar,
+  SELECIONAR_TUDO,
+  TENTAR_DE_NOVO,
+  VISAO_EDITOR,
+} from '../../compartilhado/textos';
+import { motivoDe, type Resultado } from '../../compartilhado/erros';
+import { registrarAtalho } from '../atalhos/atalhos';
+import { Dialogo } from '../comum/Dialogo';
+import { Menu, type ItemDeMenu } from '../comum/Menu';
+import type { ProjetoNaBarra } from '../estado/contrato';
+import { ladoDaRegiao, regiaoDoElemento } from '../estado/regiao';
+import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
+import { useLoja } from '../estado/usar-loja';
+import { pedirFoco } from '../foco/foco-pendente';
+import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
+import { AbasDoEditor, focoDaAba, idDaAbaDoEditor } from './AbasDoEditor';
+import { BarraDeLocalizar, BarraIrParaLinha } from './BarraDeLocalizar';
+import { EditorDeCodigo } from './EditorDeCodigo';
+import type { AbaDoEditor } from './estado-do-editor';
+import { estadoDoEditor } from './fonte-do-editor';
+import { abrirLocalizar, diferenciarMaiusculas, estadoDeLocalizar, fecharLocalizar, irParaOcorrencia, mudarConsulta } from './localizar';
+import { revelarNaArvore } from './revelar-na-arvore';
+import './editor.css';
+
+interface Propriedades {
+  /** O projeto ativo: as abas da barra são as dele; as dos outros projetos abertos ficam guardadas no armazém. */
+  projeto: ProjetoNaBarra;
+  /** A visão Editor (ou o lado do editor em Dividir) está na tela: os atalhos que mexem na tela só valem assim. */
+  visivel: boolean;
+}
+
+/** O `data-foco` do texto do editor (posto pelo estado do CodeMirror, `extensoes.ts`). */
+const FOCO_DO_CODIGO = 'codigo';
+
+type Fechamento = { abaId: string; nome: string; restantes: string[]; origem: HTMLElement | null; volta: VoltaDoFoco };
+/** Para onde o foco vai depois de fechar: fica onde está, volta à barra de abas ou ao editor (sem aba, à árvore: R-06.9). */
+type VoltaDoFoco = 'nenhuma' | 'abas' | 'editor';
+
+const ITENS_DO_MENU_DA_ABA: readonly ItemDeMenu[] = [
+  { id: 'fechar', rotulo: FECHAR },
+  { id: 'fechar-outras', rotulo: FECHAR_OUTRAS },
+  { id: 'fechar-todas', rotulo: FECHAR_TODAS },
+  { id: 'copiar', rotulo: COPIAR_CAMINHO },
+  { id: 'copiar-relativo', rotulo: COPIAR_CAMINHO_RELATIVO },
+];
+const RECORTAR_E_COLAR: readonly ItemDeMenu[] = [
+  { id: 'recortar', rotulo: RECORTAR },
+  { id: 'copiar', rotulo: COPIAR },
+  { id: 'colar', rotulo: COLAR },
+  { id: 'selecionar-tudo', rotulo: SELECIONAR_TUDO },
+];
+const SO_COPIAR: readonly ItemDeMenu[] = RECORTAR_E_COLAR.filter((item) => item.id === 'copiar' || item.id === 'selecionar-tudo');
+
+/** O foco está no lado do terminal: aí Ctrl+S, Ctrl+W e os demais atalhos do editor não são dele (R-05.14). */
+const focoNoTerminal = (): boolean => ladoDaRegiao(regiaoDoElemento(document.activeElement)) === 'terminal';
+
+/**
+ * A área do editor (F-03, F-04): a barra de abas do projeto ativo, as faixas da aba (somente leitura, falha ao salvar, arquivo
+ * que mudou no disco), o editor da aba ativa com a barra de localizar e, sem aba, a orientação de R-03.12. Daqui saem o
+ * diálogo curto de fechar aba suja (R-14.6), os menus da aba e do editor e os atalhos do editor (R-06.8): Ctrl+S, Ctrl+W,
+ * Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+F, F3, Ctrl+G, Ctrl+=, Ctrl+- e Ctrl+0. Com o foco no terminal essas teclas vão para o
+ * programa (o xterm as consome antes do registro de atalhos, R-05.14).
+ */
+export function AreaDoEditor({ projeto, visivel }: Propriedades) {
+  const loja = useLoja();
+  const armazem = estadoDoEditor();
+  const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
+  const { abas, ativaId } = retrato.porProjeto.get(projeto.id) ?? armazem.doProjeto(projeto.id);
+  const ativa = abas.find((a) => a.id === ativaId) ?? null;
+  const texto = ativa?.tipo === 'texto' ? ativa : null;
+
+  const vista = useRef<EditorView | null>(null);
+  const campoDeLocalizar = useRef<HTMLInputElement>(null);
+  const focarCampo = useRef(false);
+  const localizar = useSyncExternalStore(armazem.assinarTexto, () => {
+    const estado = texto === null ? undefined : armazem.estadoDe(texto.id);
+    return estado === undefined ? null : estadoDeLocalizar(estado);
+  });
+
+  const [fechamento, setFechamento] = useState<Fechamento | null>(null);
+  const [menuDaAba, setMenuDaAba] = useState<{ aba: AbaDoEditor; ancora: HTMLElement; ponto?: { x: number; y: number } } | null>(null);
+  const [menuDoEditor, setMenuDoEditor] = useState<{ x: number; y: number } | null>(null);
+  const [indoParaLinha, setIndoParaLinha] = useState(false);
+  /** Sobe a cada tentativa de editar uma aba somente leitura: a faixa do motivo é destacada de novo (R-03.5). */
+  const [tentativas, setTentativas] = useState(0);
+  const botaoSalvar = useRef<HTMLButtonElement>(null);
+
+  // O que é da aba que estava na tela não passa para a seguinte.
+  useEffect(() => {
+    setIndoParaLinha(false);
+    setTentativas(0);
+    setMenuDoEditor(null);
+  }, [ativaId]);
+
+  // R-02.6: ativar uma aba destaca o arquivo na árvore. Só na troca de aba dentro do projeto: ao trocar de projeto a árvore
+  // volta como estava (R-02.5).
+  const anterior = useRef({ projetoId: projeto.id, abaId: ativaId });
+  useEffect(() => {
+    const antes = anterior.current;
+    anterior.current = { projetoId: projeto.id, abaId: ativaId };
+    if (ativa !== null && antes.projetoId === projeto.id && antes.abaId !== ativaId) revelarNaArvore(projeto.id, ativa.relativo);
+  }, [projeto.id, ativaId, ativa]);
+
+  // Ctrl+F: o campo recebe o foco e fica selecionado depois de a barra aparecer.
+  useEffect(() => {
+    if (!focarCampo.current || !campoDeLocalizar.current) return;
+    focarCampo.current = false;
+    campoDeLocalizar.current.focus();
+    campoDeLocalizar.current.select();
+  });
+
+  const focarEditor = useCallback(() => pedirFoco({ regiao: 'editor', elemento: FOCO_DO_CODIGO }), []);
+
+  const ativar = useCallback(
+    (abaId: string, levarFoco: boolean) => {
+      armazem.ativar(projeto.id, abaId);
+      if (levarFoco) focarEditor();
+    },
+    [armazem, projeto.id, focarEditor],
+  );
+
+  /** O foco depois de fechar abas (R-06.9: fechar a última aba foca a árvore; se ela não está na tela, a área do editor). */
+  const devolverFoco = useCallback(
+    (volta: VoltaDoFoco) => {
+      if (volta === 'nenhuma') return;
+      const proxima = armazem.doProjeto(projeto.id).ativaId;
+      const lembrados = loja.obter().memoriaDeFoco.get(projeto.id)?.porRegiao ?? {};
+      if (proxima === null) pedirFoco({ regiao: 'arvore', elemento: lembrados.arvore ?? null, senao: [{ regiao: 'editor', elemento: null }] });
+      else if (volta === 'abas') pedirFoco({ regiao: 'abas-do-editor', elemento: focoDaAba(proxima), senao: [{ regiao: 'editor', elemento: FOCO_DO_CODIGO }] });
+      else focarEditor();
+    },
+    [armazem, loja, projeto.id, focarEditor],
+  );
+
+  /** Fecha as abas da fila, na ordem; na primeira suja, para e pergunta (R-14.6). A resposta do diálogo continua a fila. */
+  const fecharEmFila = useCallback(
+    (ids: readonly string[], origem: HTMLElement | null, volta: VoltaDoFoco) => {
+      const fila = [...ids];
+      while (fila.length > 0) {
+        const id = fila.shift()!;
+        const aba = armazem.aba(id);
+        if (!aba) continue;
+        if (aba.suja) {
+          armazem.ativar(aba.projetoId, id);
+          setFechamento({ abaId: id, nome: aba.nome, restantes: fila, origem, volta });
+          return;
+        }
+        armazem.fechar(id);
+      }
+      setFechamento(null);
+      devolverFoco(volta);
+    },
+    [armazem, devolverFoco],
+  );
+
+  const pedirFechar = useCallback(
+    (ids: readonly string[]) => {
+      const foco = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const regiao = regiaoDoElemento(foco);
+      // O clique no "×" deixa o foco no próprio botão, que some com a aba: conta como foco no editor.
+      const volta: VoltaDoFoco = regiao === 'abas-do-editor' && foco?.getAttribute('role') === 'tab' ? 'abas' : ladoDaRegiao(regiao) === 'editor' ? 'editor' : 'nenhuma';
+      fecharEmFila(ids, foco, volta);
+    },
+    [fecharEmFila],
+  );
+
+  const responderFechamento = async (resposta: 'salvar' | 'nao-salvar' | 'cancelar') => {
+    if (!fechamento) return;
+    const { abaId, restantes, origem, volta } = fechamento;
+    if (resposta === 'cancelar') {
+      setFechamento(null);
+      return;
+    }
+    // "Salvar" grava e só então fecha (CA-03.4); se a gravação falhar, a aba fica, com a faixa da falha.
+    if (resposta === 'salvar' && !(await armazem.salvar(abaId))) {
+      setFechamento(null);
+      return;
+    }
+    armazem.fechar(abaId);
+    fecharEmFila(restantes, origem, volta);
+  };
+
+  /** R-06.6: "salvo" é anunciado a leitor de tela (o sinal visível é o ponto de não salvo que some). */
+  const [anuncio, setAnuncio] = useState('');
+  useEffect(() => {
+    if (anuncio === '') return;
+    const prazo = setTimeout(() => setAnuncio(''), 3_000);
+    return () => clearTimeout(prazo);
+  }, [anuncio]);
+
+  const salvar = useCallback(
+    (aba: AbaDoEditor | undefined) => {
+      if (!aba || aba.tipo !== 'texto' || aba.somenteLeitura !== null) return;
+      void armazem.salvar(aba.id).then((limpa) => {
+        if (limpa) setAnuncio(arquivoSalvo(aba.nome));
+      });
+    },
+    [armazem],
+  );
+
+  const fecharBarraDeLocalizar = useCallback(() => {
+    const view = vista.current;
+    if (!view) return;
+    fecharLocalizar(view);
+    view.focus();
+  }, []);
+
+  // Atalhos do editor (R-06.8, D-121). Leem o armazém na hora: o efeito não é refeito a cada tecla digitada.
+  const visivelAgora = useRef(visivel);
+  visivelAgora.current = visivel;
+  useEffect(() => {
+    const ativaAgora = (): AbaDoEditor | undefined => {
+      const atual = armazem.doProjeto(projeto.id);
+      return atual.abas.find((a) => a.id === atual.ativaId);
+    };
+    /** O editor de texto que está na tela, para os atalhos que mexem nele (R-04.6: sem aba e em aba não exibível, nada). */
+    const editorNaTela = (): EditorView | null => (visivelAgora.current && !focoNoTerminal() && ativaAgora()?.tipo === 'texto' ? vista.current : null);
+    const trocarDeAba = (sentido: 1 | -1) => {
+      if (!visivelAgora.current || focoNoTerminal()) return;
+      const nasAbas = regiaoDoElemento(document.activeElement) === 'abas-do-editor';
+      const destino = armazem.ativarVizinha(projeto.id, sentido);
+      if (destino === null) return;
+      // O foco continua onde estava: na barra de abas (a aba nova) ou no editor (o da aba nova).
+      if (nasAbas) pedirFoco({ regiao: 'abas-do-editor', elemento: focoDaAba(destino) });
+      else if (regiaoDoElemento(document.activeElement) === 'editor') focarEditor();
+    };
+    const fonte = tamanhoDaFonte();
+    const desfazer = [
+      registrarAtalho({ codigo: 'KeyS', ctrl: true, contexto: 'global', acao: () => (focoNoTerminal() ? undefined : salvar(ativaAgora())) }),
+      registrarAtalho({
+        codigo: 'KeyW',
+        ctrl: true,
+        contexto: 'global',
+        acao: () => {
+          const aba = ativaAgora();
+          if (aba && visivelAgora.current && !focoNoTerminal()) pedirFechar([aba.id]);
+        },
+      }),
+      registrarAtalho({ codigo: 'Tab', ctrl: true, contexto: 'global', acao: () => trocarDeAba(1) }),
+      registrarAtalho({ codigo: 'Tab', ctrl: true, shift: true, contexto: 'global', acao: () => trocarDeAba(-1) }),
+      registrarAtalho({
+        codigo: 'KeyF',
+        ctrl: true,
+        contexto: 'global',
+        acao: () => {
+          const view = editorNaTela();
+          if (!view) return;
+          setIndoParaLinha(false);
+          // Com a barra aberta, Ctrl+F só seleciona o campo (R-04.1).
+          if (estadoDeLocalizar(view.state).aberta && campoDeLocalizar.current) {
+            campoDeLocalizar.current.focus();
+            campoDeLocalizar.current.select();
+            return;
+          }
+          abrirLocalizar(view);
+          focarCampo.current = true;
+        },
+      }),
+      registrarAtalho({
+        codigo: 'KeyG',
+        ctrl: true,
+        contexto: 'global',
+        acao: () => {
+          if (editorNaTela()) setIndoParaLinha(true);
+        },
+      }),
+      ...([1, -1] as const).map((sentido) =>
+        registrarAtalho({
+          codigo: 'F3',
+          shift: sentido === -1,
+          contexto: 'editor',
+          acao: () => {
+            const view = editorNaTela();
+            if (view) irParaOcorrencia(view, sentido);
+          },
+        }),
+      ),
+      // R-03.4: Ctrl+= (também com Shift, o "+", e no teclado numérico), Ctrl+- e Ctrl+0.
+      registrarAtalho({ codigo: 'Equal', ctrl: true, contexto: 'global', acao: () => fonte.mudar(1) }),
+      registrarAtalho({ codigo: 'Equal', ctrl: true, shift: true, contexto: 'global', acao: () => fonte.mudar(1) }),
+      registrarAtalho({ codigo: 'NumpadAdd', ctrl: true, contexto: 'global', acao: () => fonte.mudar(1) }),
+      registrarAtalho({ codigo: 'Minus', ctrl: true, contexto: 'global', acao: () => fonte.mudar(-1) }),
+      registrarAtalho({ codigo: 'NumpadSubtract', ctrl: true, contexto: 'global', acao: () => fonte.mudar(-1) }),
+      registrarAtalho({ codigo: 'Digit0', ctrl: true, contexto: 'global', acao: () => fonte.restaurar() }),
+      registrarAtalho({ codigo: 'Numpad0', ctrl: true, contexto: 'global', acao: () => fonte.restaurar() }),
+    ];
+    return () => desfazer.forEach((d) => d());
+  }, [armazem, projeto.id, salvar, pedirFechar, focarEditor]);
+
+  /** Copiar pelo principal: a recusa e o canal que rejeita viram aviso de erro, com o motivo. */
+  const copiar = (texto: string): Promise<boolean> =>
+    window.mimic.areaDeTransferencia.escrever({ texto }).then(
+      (resposta: Resultado<null>) => {
+        if (!resposta.ok) loja.avisarErro(falhaAoCopiarDoEditor(motivoDoCodigo(resposta.erro.codigo)));
+        return resposta.ok;
+      },
+      () => {
+        loja.avisarErro(falhaAoCopiarDoEditor(motivoDe('INESPERADO')));
+        return false;
+      },
+    );
+
+  const escolherNoMenuDaAba = (id: string) => {
+    if (!menuDaAba) return;
+    const { aba } = menuDaAba;
+    setMenuDaAba(null);
+    const arquivo = { projetoId: aba.projetoId, pastaId: aba.pastaId, relativo: aba.relativo };
+    if (id === 'fechar') pedirFechar([aba.id]);
+    else if (id === 'fechar-outras') pedirFechar(abas.filter((a) => a.id !== aba.id).map((a) => a.id));
+    else if (id === 'fechar-todas') pedirFechar(abas.map((a) => a.id));
+    // O caminho absoluto é montado e copiado pelo principal (D-050, D-152): daqui só sai o relativo. A recusa dele já vira
+    // aviso publicado por ele; aqui só o canal que rejeita.
+    else if (id === 'copiar' || id === 'copiar-relativo')
+      void window.mimic.arvore.copiarCaminho({ ...arquivo, forma: id === 'copiar' ? 'absoluto' : 'relativo' }).catch(() => loja.avisarErro(falhaAoCopiarCaminho(motivoDe('INESPERADO'))));
+  };
+
+  /** Menu de contexto do editor (R-03.3). A área de transferência é a do principal, como no terminal (D-163). */
+  const escolherNoMenuDoEditor = async (id: string) => {
+    setMenuDoEditor(null);
+    const view = vista.current;
+    if (!view) return;
+    const selecionado = view.state.selection.ranges
+      .filter((faixa) => !faixa.empty)
+      .map((faixa) => view.state.sliceDoc(faixa.from, faixa.to))
+      .join('\n');
+    if (id === 'selecionar-tudo') selectAll(view);
+    else if (id === 'copiar' || id === 'recortar') {
+      if (selecionado === '') return;
+      const copiou = await copiar(selecionado);
+      if (copiou && id === 'recortar' && !view.state.readOnly) view.dispatch(view.state.replaceSelection(''), { userEvent: 'delete.cut', scrollIntoView: true });
+    } else if (id === 'colar' && !view.state.readOnly) {
+      const lido = await window.mimic.areaDeTransferencia.ler({}).catch(() => null);
+      if (!lido?.ok) loja.avisarErro(falhaAoColarNoEditor(motivoDoCodigo(lido?.erro.codigo ?? 'INESPERADO')));
+      else if (lido.valor.texto !== '') view.dispatch(view.state.replaceSelection(lido.valor.texto), { userEvent: 'input.paste', scrollIntoView: true });
+    }
+  };
+
+  const aoPedirMenuDoEditor = (evento: MouseEvent<HTMLDivElement>) => {
+    if (!(evento.target instanceof Element) || !evento.target.closest('.cm-editor')) return;
+    evento.preventDefault();
+    setMenuDoEditor({ x: evento.clientX, y: evento.clientY });
+  };
+
+  // Com a barra de localizar aberta e o foco no texto: Esc fecha a barra e Alt+C alterna as maiúsculas (R-04.1, R-04.4).
+  const aoTeclarNoCorpo = (evento: KeyboardEvent<HTMLDivElement>) => {
+    const view = vista.current;
+    if (!view || !localizar?.aberta || evento.defaultPrevented) return;
+    if (evento.key === 'Escape' && !evento.ctrlKey && !evento.altKey && !evento.shiftKey) fecharBarraDeLocalizar();
+    else if (evento.code === 'KeyC' && evento.altKey && !evento.ctrlKey && !evento.shiftKey && !evento.getModifierState('AltGraph')) diferenciarMaiusculas(view, !localizar.sensivel);
+    else return;
+    evento.preventDefault();
+  };
+
+  // A recusa do principal já vira aviso publicado por ele (como no menu da árvore); aqui só o canal que rejeita.
+  const mostrarNoExplorer = (aba: AbaDoEditor) =>
+    void window.mimic.arvore
+      .mostrarNoExplorer({ projetoId: aba.projetoId, pastaId: aba.pastaId, relativo: aba.relativo })
+      .catch(() => loja.avisarErro(falhaAoMostrarNoExplorer(motivoDe('INESPERADO'))));
+
+  let faixa: { texto: string; acao?: () => void } | null = null;
+  if (ativa?.conflito) faixa = { texto: ARQUIVO_MUDOU_NO_DISCO };
+  else if (ativa && ativa.falha !== null) faixa = { texto: falhaAoSalvarArquivo(ativa.nome, motivoDe(ativa.falha)), acao: () => salvar(ativa) };
+  else if (ativa && ativa.somenteLeitura !== null) faixa = { texto: faixaDeSomenteLeitura(ativa.somenteLeitura) };
+
+  return (
+    <div className="editor">
+      {abas.length > 0 && (
+        <AbasDoEditor abas={abas} ativaId={ativaId} aoAtivar={ativar} aoFechar={(aba) => pedirFechar([aba.id])} aoPedirMenu={(aba, ancora, ponto) => setMenuDaAba({ aba, ancora, ponto })} />
+      )}
+      {/* A região `status` fica sempre no DOM, vazia sem faixa, para o leitor de tela anunciar quando ela aparece. */}
+      <div role="status" className="editor__faixas">
+        {faixa && (
+          // A chave refaz a faixa a cada tentativa de editar a aba somente leitura: o destaque dela toca de novo (R-03.5).
+          <div key={tentativas} className={tentativas > 0 ? 'faixa-do-editor faixa-do-editor--destacada' : 'faixa-do-editor'} data-faixa={ativa?.conflito ? 'conflito' : ativa?.falha ? 'falha' : 'somente-leitura'}>
+            <span className="faixa-do-editor__marca" aria-hidden="true">
+              !
+            </span>
+            <span className="faixa-do-editor__texto">{faixa.texto}</span>
+            {faixa.acao && (
+              <button type="button" className="botao" data-acao="tentar-de-novo" onClick={faixa.acao}>
+                {TENTAR_DE_NOVO}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {ativa === null ? (
+        // Sem aba (R-03.12): a orientação com os atalhos principais, só texto. Focável para o editor ser uma região de F6.
+        <div className="editor-vazio" role="group" tabIndex={0} aria-label={VISAO_EDITOR} data-foco="editor" data-foco-inicial>
+          <ul className="editor-vazio__dicas">
+            {DICAS_DO_EDITOR.map(({ acao, atalho }) => (
+              <li key={atalho} className="editor-vazio__dica">
+                <span>{acao}</span>
+                <kbd className="atalho">{atalho}</kbd>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="editor__corpo" role="tabpanel" aria-labelledby={idDaAbaDoEditor(ativa.id)} onContextMenu={aoPedirMenuDoEditor} onKeyDown={aoTeclarNoCorpo}>
+          {texto === null ? (
+            // Arquivo binário (R-03.5): a aba existe, sem editor, com a ação de mostrar o arquivo.
+            <div className="editor-vazio">
+              <p className="editor-vazio__mensagem">{ARQUIVO_BINARIO}</p>
+              <button type="button" className="botao" data-foco="mostrar-no-explorer" data-foco-inicial onClick={() => mostrarNoExplorer(ativa)}>
+                {MOSTRAR_NO_EXPLORER}
+              </button>
+            </div>
+          ) : (
+            <>
+              <EditorDeCodigo abaId={texto.id} vista={vista} aoTentarEditar={() => setTentativas((n) => n + 1)} />
+              {indoParaLinha ? (
+                <BarraIrParaLinha
+                  linhas={armazem.estadoDe(texto.id)?.doc.lines ?? 1}
+                  aoFechar={() => setIndoParaLinha(false)}
+                  aoIr={(linha) => {
+                    setIndoParaLinha(false);
+                    const view = vista.current;
+                    if (!view) return;
+                    view.dispatch({ selection: { anchor: view.state.doc.line(linha).from }, scrollIntoView: true });
+                    view.focus();
+                  }}
+                />
+              ) : (
+                localizar?.aberta && (
+                  <BarraDeLocalizar
+                    ref={campoDeLocalizar}
+                    estado={localizar}
+                    aoMudarConsulta={(consulta) => vista.current && mudarConsulta(vista.current, consulta)}
+                    aoDiferenciar={(ligado) => vista.current && diferenciarMaiusculas(vista.current, ligado)}
+                    aoIr={(sentido) => vista.current && irParaOcorrencia(vista.current, sentido)}
+                    aoFechar={fecharBarraDeLocalizar}
+                  />
+                )
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <span className="editor__anuncio" aria-live="polite" data-parte="anuncio-do-editor">
+        {anuncio}
+      </span>
+      {menuDaAba && (
+        <Menu rotulo={MENU_DA_ABA} itens={ITENS_DO_MENU_DA_ABA} ancora={menuDaAba.ancora} ponto={menuDaAba.ponto} aoEscolher={escolherNoMenuDaAba} aoFechar={() => setMenuDaAba(null)} />
+      )}
+      {menuDoEditor && vista.current && (
+        <Menu
+          rotulo={MENU_DO_EDITOR}
+          itens={texto !== null && texto.somenteLeitura !== null ? SO_COPIAR : RECORTAR_E_COLAR}
+          ancora={vista.current.contentDOM}
+          ponto={menuDoEditor}
+          aoEscolher={(id) => void escolherNoMenuDoEditor(id)}
+          aoFechar={() => setMenuDoEditor(null)}
+        />
+      )}
+      {fechamento && (
+        <Dialogo titulo={salvarAntesDeFechar(fechamento.nome)} focoInicial={botaoSalvar} devolverFocoA={() => fechamento.origem} aoFechar={() => void responderFechamento('cancelar')}>
+          <div className="dialogo__acoes">
+            <button type="button" className="botao" data-acao="cancelar" onClick={() => void responderFechamento('cancelar')}>
+              {CANCELAR}
+            </button>
+            <button type="button" className="botao" data-acao="nao-salvar" onClick={() => void responderFechamento('nao-salvar')}>
+              {NAO_SALVAR}
+            </button>
+            <button ref={botaoSalvar} type="button" className="botao botao--primario" data-acao="salvar" onClick={() => void responderFechamento('salvar')}>
+              {SALVAR}
+            </button>
+          </div>
+        </Dialogo>
+      )}
+    </div>
+  );
+}

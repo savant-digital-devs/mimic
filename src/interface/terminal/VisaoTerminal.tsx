@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { codigoDeSaida, falhaAoIniciarShell, PROCESSO_ENCERRADO, REINICIAR, TENTAR_DE_NOVO, TERMINAIS_ENCERRADOS_POR_FALHA } from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
+import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import type { AbaNaTela } from './estado-dos-terminais';
 import { ganchoTeste } from './gancho-teste';
 import { SessaoDeTerminal, type ServicosDaSessao } from './sessao-terminal';
@@ -45,12 +46,16 @@ export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, 
   useEffect(() => {
     const elemento = caixa.current;
     if (!elemento) return;
-    const nova = new SessaoDeTerminal(terminalId, elemento, servicos, cursorAgora.current);
+    const fonte = tamanhoDaFonte();
+    const nova = new SessaoDeTerminal(terminalId, elemento, servicos, cursorAgora.current, fonte.obter());
     sessao.current = nova;
+    // R-03.4: o tamanho da fonte do editor e do terminal é um só; cada mudança chega a todo terminal aberto.
+    const pararFonte = fonte.assinar(() => nova.definirTamanhoDaFonte(fonte.obter()));
     if (__MIMIC_TESTE__) ganchoTeste.registrarSessao(terminalId, nova);
     if (visivelAgora.current) nova.definirVisivel(true);
     nova.definirEstado(estadoAgora.current);
     return () => {
+      pararFonte();
       if (__MIMIC_TESTE__) ganchoTeste.removerSessao(terminalId);
       sessao.current = null;
       nova.dispose();

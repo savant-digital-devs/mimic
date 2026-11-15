@@ -3,6 +3,8 @@ import { falhaAoCriarTerminal, REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITO
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
 import { MenuDaArvore } from '../arvore/MenuDaArvore';
+import { abrirArquivo } from '../editor/abrir-arquivo';
+import { AreaDoEditor } from '../editor/AreaDoEditor';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -17,7 +19,6 @@ import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 import { ganchoTeste } from '../terminal/gancho-teste';
 import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { Divisoria } from './Divisoria';
-import { EditorProvisorio } from './EditorProvisorio';
 import { distribuir, larguraDoEditor, type Lado } from './layout';
 import { prontoParaMarcar } from './pronto';
 import type { AoEscolherVisao } from './SeletorDeVisao';
@@ -296,6 +297,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
             projeto={ativo}
             lembrado={memoria?.porRegiao.arvore ?? null}
             aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)}
+            // R-02.3: clique ou Enter num arquivo abre a aba (ou ativa a que já existe) e leva o foco ao editor.
+            aoAbrirArquivo={(relativo) => void abrirArquivo(loja, ativo, relativo)}
             menu={(pedido, fechar) => <MenuDaArvore projeto={ativo} pedido={pedido} aoFechar={fechar} />}
           />
         </aside>
@@ -303,7 +306,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
         {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
-          <EditorProvisorio />
+          <AreaDoEditor projeto={ativo} visivel={editorVisivel} />
         </section>
         {comDivisoria && (
           <Divisoria

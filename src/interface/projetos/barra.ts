@@ -3,7 +3,7 @@
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import { iniciais } from '../../compartilhado/projetos/regras';
 import type { EstadoDoProjeto, ProjetoNaBarra } from '../../compartilhado/projetos/visao';
-import { PASTA_INDISPONIVEL_NA_BARRA, rotuloDoProjeto, TERMINAL_EM_EXECUCAO, VERIFICANDO } from '../../compartilhado/textos';
+import { ABA_EM_ALERTA_NO_PROJETO, PASTA_INDISPONIVEL_NA_BARRA, rotuloDoProjeto, TERMINAL_EM_EXECUCAO, VERIFICANDO } from '../../compartilhado/textos';
 
 /** R-06.8: Ctrl+1 a Ctrl+9; do décimo projeto em diante não há atalho. */
 export const MAXIMO_DE_ATALHOS = 9;
@@ -35,6 +35,8 @@ export interface IconeDescrito {
   atalho: AtalhoDoProjeto | null;
   /** R-01.9: o projeto não é o ativo e tem terminal em execução (o triângulo no canto; o texto vai na dica e na descrição). */
   emExecucao: boolean;
+  /** R-03.7: o projeto tem aba com falha ao salvar ou em conflito (o selo de alerta; o texto vai na dica e na descrição). */
+  alerta: boolean;
 }
 
 /** O atalho da posição (0 = primeiro), ou `null` fora de 0 a 8. */
@@ -50,13 +52,16 @@ const TEXTO_DO_ESTADO: Record<EstadoDoProjeto, string | null> = {
   verificando: VERIFICANDO,
 };
 
-/** `comTerminalEmExecucao`: algum terminal do projeto está em execução (D-047); só aparece no projeto que não é o ativo. */
-export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId: string | null, comTerminalEmExecucao = false): IconeDescrito {
+/**
+ * `comTerminalEmExecucao`: algum terminal do projeto está em execução (D-047); só aparece no projeto que não é o ativo.
+ * `comAbaEmAlerta`: alguma aba do editor do projeto está com falha ao salvar ou em conflito (R-03.7); aparece em qualquer projeto.
+ */
+export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId: string | null, comTerminalEmExecucao = false, comAbaEmAlerta = false): IconeDescrito {
   const estado = TEXTO_DO_ESTADO[projeto.estado];
   const atalho = atalhoDaPosicao(posicao);
   const ativo = projeto.id === ativoId;
   const emExecucao = comTerminalEmExecucao && !ativo;
-  const estados = [estado, emExecucao ? TERMINAL_EM_EXECUCAO : null].filter((parte): parte is string => Boolean(parte));
+  const estados = [estado, emExecucao ? TERMINAL_EM_EXECUCAO : null, comAbaEmAlerta ? ABA_EM_ALERTA_NO_PROJETO : null].filter((parte): parte is string => Boolean(parte));
   return {
     id: projeto.id,
     iniciais: iniciais(projeto.nome),
@@ -68,6 +73,7 @@ export function descreverIcone(projeto: ProjetoNaBarra, posicao: number, ativoId
     descricao: [...estados, atalho?.texto].filter((parte): parte is string => Boolean(parte)).join(', '),
     atalho,
     emExecucao,
+    alerta: comAbaEmAlerta,
   };
 }
 

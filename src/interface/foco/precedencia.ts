@@ -34,11 +34,16 @@ export function focoAoTrocarDeProjeto(troca: TrocaDeProjeto): PedidoDeFoco | nul
   if (troca.focoPostoPelaBarra || !lembrado) return null;
   const lado = ladoDaRegiao(lembrado.regiao);
   const escondido = (lado !== null && !ladosNaTela.includes(lado)) || (lembrado.regiao === 'arvore' && !troca.arvoreNaTela);
-  // As abas do terminal podem ter sumido (o último terminal fechou em segundo plano): aí o foco vai ao lado do terminal.
+  // As abas do terminal podem ter sumido (o último terminal fechou em segundo plano): aí o foco vai ao lado do terminal. O
+  // mesmo vale para as abas do editor, que somem com a última aba.
   if (!escondido) {
-    return lembrado.regiao === 'abas-do-terminal'
-      ? { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: 'terminal', elemento: lembrados.terminal ?? null }] }
-      : { regiao: lembrado.regiao, elemento: lembrado.elemento };
+    if (lembrado.regiao === 'abas-do-terminal') {
+      return { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: 'terminal', elemento: lembrados.terminal ?? null }] };
+    }
+    if (lembrado.regiao === 'abas-do-editor') {
+      return { regiao: lembrado.regiao, elemento: lembrado.elemento, senao: [{ regiao: 'editor', elemento: lembrados.editor ?? null }] };
+    }
+    return { regiao: lembrado.regiao, elemento: lembrado.elemento };
   }
   const destino = ladosNaTela[0] ?? 'editor';
   return { regiao: destino, elemento: lembrados[destino] ?? null };

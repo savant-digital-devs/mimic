@@ -137,20 +137,27 @@ test('CA-02.2: abrir e fechar a pasta por Enter e pelas setas troca o ícone do 
     await expect.poll(() => tipoDoIcone(src)).toBe('pasta');
     await expect(linhaDoRelativo(janela, 'src\\app')).toHaveCount(0);
 
-    // Num arquivo, Enter só seleciona (D-151) e as setas laterais não fazem nada.
+    // Num arquivo as setas laterais não abrem nada; Enter seleciona a linha e abre a aba, com o foco no editor (R-02.3,
+    // fatia 06, no lugar da D-151). Ajustado sem rodar (D-158): conferir na bateria do fim.
     await janela.keyboard.press('ArrowRight');
     await janela.keyboard.press('ArrowRight');
     await janela.keyboard.press('ArrowDown');
     await janela.keyboard.press('ArrowDown');
     const index = linhaDoRelativo(janela, 'src\\index.ts');
     await expect(index).toBeFocused();
-    await janela.keyboard.press('Enter');
-    await expect(index).toHaveAttribute('aria-selected', 'true');
     await expect(index).not.toHaveAttribute('aria-expanded', /.*/);
     await janela.keyboard.press('ArrowRight');
     await expect(index).toBeFocused();
     await janela.keyboard.press('ArrowLeft');
     await expect(src).toBeFocused();
+    await janela.keyboard.press('ArrowRight');
+    await janela.keyboard.press('ArrowDown');
+    await janela.keyboard.press('ArrowDown');
+    await expect(index).toBeFocused();
+    await janela.keyboard.press('Enter');
+    await expect(index).toHaveAttribute('aria-selected', 'true');
+    await expect(janela.locator('[data-regiao="abas-do-editor"] [role="tab"][aria-selected="true"]')).toHaveAccessibleName('index.ts');
+    await expect(janela.locator('[data-regiao="editor"] .cm-content')).toBeFocused();
   } finally {
     await mimic.fechar();
     await projeto.limpar();
