@@ -17,16 +17,24 @@ function dentroDe(pasta: string, raiz: string): boolean {
 }
 
 /**
+ * As entradas do PATH em que o Mimic aceita procurar um executável (D-051): só as absolutas e que não estejam dentro de
+ * uma pasta de projeto, na ordem do PATH. Usada pelo shell do terminal e pelo `git.exe` da leitura de branch.
+ */
+export function entradasConfiaveisDoPath(path: string, pastasDeProjeto: readonly string[]): string[] {
+  return path
+    .split(delimiter)
+    .map((entrada) => entrada.trim().replace(/^"(.*)"$/, '$1'))
+    .filter((entrada) => entrada !== '' && isAbsolute(entrada))
+    .filter((entrada) => !pastasDeProjeto.some((projeto) => dentroDe(entrada, projeto)));
+}
+
+/**
  * Acha o shell do terminal: pwsh (PowerShell 7) se houver, senão o powershell do Windows.
  * Só entram entradas absolutas do PATH e que não estejam dentro de uma pasta de projeto: um pwsh.exe
  * plantado num projeto ou numa pasta relativa nunca é executado (a busca do Windows incluiria a pasta atual).
  */
 export async function resolverShell(path: string, pastasDeProjeto: string[], opcoes: OpcoesResolverShell = {}): Promise<ShellResolvido> {
-  const entradas = path
-    .split(delimiter)
-    .map((entrada) => entrada.trim().replace(/^"(.*)"$/, '$1'))
-    .filter((entrada) => entrada !== '' && isAbsolute(entrada))
-    .filter((entrada) => !pastasDeProjeto.some((projeto) => dentroDe(entrada, projeto)));
+  const entradas = entradasConfiaveisDoPath(path, pastasDeProjeto);
 
   for (const nome of ['pwsh', 'powershell'] as const) {
     for (const entrada of entradas) {
