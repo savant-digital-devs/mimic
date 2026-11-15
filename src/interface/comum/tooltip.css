@@ -32,6 +32,15 @@
   left: 50%;
   transform: translateX(-50%);
 }
+/* Acima da âncora e alinhada à esquerda dela (barra de status): o nome longo quebra em vez de vazar da janela. */
+.tooltip--acima {
+  bottom: calc(100% + var(--espaco-3));
+  left: 0;
+  width: max-content;
+  max-width: 420px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Posição fixa na janela (âncora dentro de área que rola): --tooltip-x e --tooltip-y vêm da âncora, pelo CSSOM. */
 .tooltip--fixa {
   position: fixed;

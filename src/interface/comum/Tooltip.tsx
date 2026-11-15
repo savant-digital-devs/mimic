@@ -10,7 +10,8 @@ interface Propriedades {
   detalhes?: readonly string[];
   /** Atalho da ação, como aparece para a pessoa (`Ctrl+O`). R-06.6: a dica mostra o atalho. */
   atalho?: string;
-  lado?: 'direita' | 'abaixo';
+  /** 'acima' é para a barra de status, no pé da janela: alinhada à esquerda da âncora e com quebra de linha (nome longo). */
+  lado?: 'direita' | 'abaixo' | 'acima';
   /**
    * Posição fixa na janela, calculada da âncora ao abrir (e a cada rolagem enquanto aberta): para âncora dentro de área que
    * rola, que cortaria a dica posicionada dentro dela (a lista da barra de projetos). Só com `lado="direita"`.
