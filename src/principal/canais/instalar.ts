@@ -4,6 +4,7 @@ import type { Supervisor } from '../terminais/supervisor';
 import { instalarIpcDeTerminais, type DependenciasDosCanaisDeTerminais } from '../terminais/ipc';
 import { instalarIpcDoApp } from './app';
 import { instalarIpcDaArvore, type DependenciasDosCanaisDaArvore } from './arvore';
+import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './editor';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -25,6 +26,8 @@ export interface DependenciasDoPrincipal {
   arvore: DependenciasDosCanaisDaArvore;
   /** Branch na barra de status: o estado git de cada projeto aberto (F-10; fatia 04). */
   git: DependenciasDosCanaisDoGit;
+  /** Editor: abrir, salvar e soltar arquivo, e as configurações do Mimic (F-03; fatia 06). */
+  editor: DependenciasDosCanaisDoEditor;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -40,6 +43,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDeProjetos(registro, dependencias.projetos);
   instalarIpcDaArvore(registro, dependencias.arvore);
   instalarIpcDoGit(registro, dependencias.git);
+  instalarIpcDoEditor(registro, dependencias.editor);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

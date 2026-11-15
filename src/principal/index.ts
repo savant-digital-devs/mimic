@@ -6,6 +6,7 @@ import { chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
+import { criarServicoDoEditor } from './editor/servico-do-editor';
 import { criarGerenteDeGit } from './git/gerente-de-git';
 import { criarLeitorDeGit } from './git/leitor';
 import type { AvisoDoArmazem } from './dados/armazem';
@@ -161,6 +162,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
     git: { servico, gerente: gerenteDeGit },
+    // Editor (F-03): abre e grava os arquivos das abas; o tamanho da fonte fica nas configurações do Mimic (R-03.4).
+    editor: { servico, editor: criarServicoDoEditor(), configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();
       return c.navegacoes + c.aberturas;

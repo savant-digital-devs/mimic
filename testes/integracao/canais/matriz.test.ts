@@ -1047,6 +1047,158 @@ describe('contrato entre processos, no artefato de teste', () => {
           expect(avisos.valor.map((a) => a.texto)).toContain(`Não foi possível ler ${join(base, 'projeto', 'nao-existe.txt')}: arquivo não encontrado`);
         });
       });
+
+      // Fatia 06 (F-03): abrir, salvar e soltar um arquivo do projeto. Só os casos da matriz (D-158: os critérios CA-03.x ficam
+      // para a bateria do fim). A interface manda ids, relativo e o texto (D-050); a resposta leva o relativo do arquivo real e
+      // a base do disco, nunca caminho absoluto. O arquivo gravado fica em `grande`, para não mexer no que os outros casos leem.
+      describe('editor', () => {
+        type Versao = { tamanho: number; modificadoEm: number; hash: string };
+        type Texto = { tipo: 'texto'; relativo: string; chave: string; texto: string; somenteLeitura: string | null; versao: Versao };
+        const ARQUIVO = 'grande\\arquivo2000.txt';
+        const BASE_QUALQUER: Versao = { tamanho: 1, modificadoEm: 1, hash: 'a'.repeat(64) };
+        const abrir = (relativo: unknown) => chamar('editor', 'abrir', item(relativo));
+        const aberto = async (relativo: string): Promise<Texto> => {
+          const resposta = await abrir(relativo);
+          expect(resposta).toMatchObject({ ok: true, valor: { tipo: 'texto' } });
+          return (resposta as { valor: Texto }).valor;
+        };
+        const salvar = (relativo: unknown, texto: unknown, baseDaAba: unknown) => chamar('editor', 'salvar', { ...item(relativo), texto, base: baseDaAba });
+
+        it('editor.abrir: sucesso', async () => {
+          const resposta = await abrir('ok.txt');
+          expect(resposta).toMatchObject({
+            ok: true,
+            valor: { tipo: 'texto', relativo: 'ok.txt', chave: 'ok.txt', texto: 'conteudo do arquivo', codificacao: 'utf-8', bom: false, fimDeLinha: 'LF', misto: false, somenteLeitura: null },
+          });
+          const { versao } = (resposta as { valor: Texto }).valor;
+          expect(versao.tamanho).toBe(19);
+          expect(versao.hash).toMatch(/^[0-9a-f]{64}$/);
+          semVazamento(resposta);
+        });
+        it('editor.abrir: entrada-invalida', async () => {
+          falhou(await abrir(42), 'ENTRADA_INVALIDA');
+          for (const relativo of ['', join(base, 'fora', 'segredo.txt'), '..\\fora\\segredo.txt', '\\\\192.0.2.1\\x', 'grande']) {
+            const resposta = await abrir(relativo);
+            falhou(resposta, 'ENTRADA_INVALIDA');
+            semVazamento(resposta, SEGREDO);
+          }
+        });
+        it('editor.abrir: campo-desconhecido', async () => {
+          const resposta = await chamar('editor', 'abrir', { ...item('ok.txt'), caminho: join(base, 'fora', 'segredo.txt'), [SENTINELA]: SENTINELA });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta, SEGREDO);
+        });
+        it('editor.abrir: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('editor', 'abrir', { ...pedido, relativo: 'ok.txt' }), 'NAO_ENCONTRADO');
+        });
+        it('editor.abrir: fora-do-projeto', async () => {
+          const resposta = await abrir('atalho\\segredo.txt');
+          falhou(resposta, 'FORA_DO_PROJETO');
+          semVazamento(resposta, SEGREDO, 'segredo.txt');
+        });
+        it('editor.abrir: recurso-inexistente', async () => {
+          const resposta = await abrir('nao-existe.txt');
+          falhou(resposta, 'NAO_ENCONTRADO');
+          semVazamento(resposta, 'nao-existe');
+        });
+
+        it('editor.salvar: sucesso', async () => {
+          const antes = await aberto(ARQUIVO);
+          const novo = `${antes.texto}\nlinha nova`;
+          const salvo = await salvar(antes.relativo, novo, antes.versao);
+          expect(salvo).toMatchObject({ ok: true, valor: { bom: false, versao: { hash: expect.stringMatching(/^[0-9a-f]{64}$/) } } });
+          semVazamento(salvo);
+          const depois = await aberto(ARQUIVO);
+          expect(depois.texto).toBe(novo);
+          expect(depois.versao.hash).toBe((salvo as { valor: { versao: Versao } }).valor.versao.hash);
+          // A base antiga já não é o disco: a gravação é recusada e o disco fica como estava (CA-03.7).
+          falhou(await salvar(antes.relativo, 'outro texto', antes.versao), 'CONFLITO_DISCO');
+          expect((await aberto(ARQUIVO)).texto).toBe(novo);
+          // Nenhum temporário de gravação sobra nem aparece na árvore (CA-03.9).
+          const pasta = (await chamar('arvore', 'listarPasta', item('grande'))) as { valor: { total: number; nomes: string[] } };
+          expect(pasta.valor.total).toBe(2_001);
+          expect(pasta.valor.nomes.filter((nome) => nome.startsWith('.~mimic'))).toEqual([]);
+        });
+        it('editor.salvar: entrada-invalida', async () => {
+          falhou(await salvar('ok.txt', 42, BASE_QUALQUER), 'ENTRADA_INVALIDA');
+          falhou(await salvar('ok.txt', 'x', { ...BASE_QUALQUER, hash: 'curto' }), 'ENTRADA_INVALIDA');
+          falhou(await salvar('ok.txt', 'x', undefined), 'ENTRADA_INVALIDA');
+          for (const relativo of ['', join(base, 'fora', 'segredo.txt'), '..\\fora\\segredo.txt']) falhou(await salvar(relativo, 'x', BASE_QUALQUER), 'ENTRADA_INVALIDA');
+          expect(readFileSync(join(base, 'fora', 'segredo.txt'), 'utf8')).toBe(SEGREDO);
+        });
+        it('editor.salvar: campo-desconhecido', async () => {
+          const resposta = await chamar('editor', 'salvar', { ...item('ok.txt'), texto: SENTINELA, base: BASE_QUALQUER, caminho: join(base, 'fora', 'segredo.txt') });
+          falhou(resposta, 'ENTRADA_INVALIDA');
+          semVazamento(resposta, SEGREDO);
+        });
+        it('editor.salvar: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('editor', 'salvar', { ...pedido, relativo: 'ok.txt', texto: 'x', base: BASE_QUALQUER }), 'NAO_ENCONTRADO');
+        });
+        it('editor.salvar: fora-do-projeto', async () => {
+          const resposta = await salvar('atalho\\segredo.txt', SENTINELA, BASE_QUALQUER);
+          falhou(resposta, 'FORA_DO_PROJETO');
+          semVazamento(resposta, SEGREDO, 'segredo.txt');
+          expect(readFileSync(join(base, 'fora', 'segredo.txt'), 'utf8')).toBe(SEGREDO);
+        });
+        it('editor.salvar: recurso-inexistente', async () => {
+          const resposta = await salvar('nao-existe.txt', 'x', BASE_QUALQUER);
+          falhou(resposta, 'NAO_ENCONTRADO');
+          // Salvar não cria arquivo que não existe (recriar é da fatia 07, com confirmação).
+          expect(existsSync(join(base, 'projeto', 'nao-existe.txt'))).toBe(false);
+        });
+
+        it('editor.fechar: sucesso', async () => {
+          await aberto('ok.txt');
+          expect(await chamar('editor', 'fechar', item('ok.txt'))).toEqual({ ok: true, valor: null });
+          // Soltar o que não está aberto (ou nem existe) não é erro.
+          expect(await chamar('editor', 'fechar', item('nao-existe.txt'))).toEqual({ ok: true, valor: null });
+        });
+        it('editor.fechar: entrada-invalida', async () => {
+          falhou(await chamar('editor', 'fechar', item(42)), 'ENTRADA_INVALIDA');
+          falhou(await chamar('editor', 'fechar', item('..\\fora\\segredo.txt')), 'ENTRADA_INVALIDA');
+        });
+        it('editor.fechar: campo-desconhecido', async () => {
+          falhou(await chamar('editor', 'fechar', { ...item('ok.txt'), [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+        });
+        it('editor.fechar: projeto-inexistente', async () => {
+          for (const pedido of inexistentes()) falhou(await chamar('editor', 'fechar', { ...pedido, relativo: 'ok.txt' }), 'NAO_ENCONTRADO');
+        });
+      });
+    });
+
+    // Fatia 06 (R-03.4): o tamanho da fonte do editor e do terminal nas configurações do Mimic. Só os casos da matriz (D-158:
+    // CA-03.20 fica para a bateria do fim).
+    describe('configurações', () => {
+      it('configuracoes.ler: sucesso', async () => {
+        const resposta = (await chamar('configuracoes', 'ler', {})) as { ok: true; valor: { tamanhoDaFonte: number } };
+        expect(resposta.ok).toBe(true);
+        expect(resposta.valor.tamanhoDaFonte).toBeGreaterThanOrEqual(10);
+        expect(resposta.valor.tamanhoDaFonte).toBeLessThanOrEqual(24);
+      });
+      it('configuracoes.ler: entrada-invalida', async () => {
+        falhou(await chamar('configuracoes', 'ler', 'x'), 'ENTRADA_INVALIDA');
+      });
+      it('configuracoes.ler: campo-desconhecido', async () => {
+        falhou(await chamar('configuracoes', 'ler', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      it('configuracoes.guardar: sucesso', async () => {
+        const antes = ((await chamar('configuracoes', 'ler', {})) as { valor: { tamanhoDaFonte: number } }).valor.tamanhoDaFonte;
+        try {
+          expect(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 17 })).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          expect(await chamar('configuracoes', 'ler', {})).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
+          // Sem campo nenhum, nada muda e a resposta são as configurações em vigor.
+          expect(await chamar('configuracoes', 'guardar', {})).toEqual({ ok: true, valor: { tamanhoDaFonte: 17 } });
+        } finally {
+          await chamar('configuracoes', 'guardar', { tamanhoDaFonte: antes });
+        }
+      });
+      it('configuracoes.guardar: entrada-invalida', async () => {
+        for (const tamanhoDaFonte of [9, 25, 13.5, '13', null]) falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte }), 'ENTRADA_INVALIDA');
+      });
+      it('configuracoes.guardar: campo-desconhecido', async () => {
+        falhou(await chamar('configuracoes', 'guardar', { tamanhoDaFonte: 13, salvamentoAutomatico: true }), 'ENTRADA_INVALIDA');
+      });
     });
   });
 

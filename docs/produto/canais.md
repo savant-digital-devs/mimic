@@ -126,6 +126,57 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
 
+### `configuracoes.guardar`
+
+- API: `window.mimic.configuracoes.guardar(entrada)`
+- Entrada: `{ tamanhoDaFonte?: inteiro (10 a 24) }`
+- Saída: `{ tamanhoDaFonte: inteiro (10 a 24) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `configuracoes.ler`
+
+- API: `window.mimic.configuracoes.ler(entrada)`
+- Entrada: `{}`
+- Saída: `{ tamanhoDaFonte: inteiro (10 a 24) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não toca arquivos do projeto
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `editor.abrir`
+
+- API: `window.mimic.editor.abrir(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres) }`
+- Saída: `{ tipo: "texto", relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres), texto: texto (até 52428800 caracteres), codificacao: "utf-8" | "nao-suportada", bom: verdadeiro ou falso, fimDeLinha: "LF" | "CRLF" | "CR", misto: verdadeiro ou falso, somenteLeitura: "codificacao" | "grande" | "linha-longa" | nulo, versao: { tamanho: inteiro (a partir de 0), modificadoEm: número (a partir de 0), hash: texto } } | { tipo: "nao-exibivel", relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres), motivo: "binario" } | { tipo: "grande-demais", relativo: texto (até 4096 caracteres), chave: texto (até 4096 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
+
+### `editor.fechar`
+
+- API: `window.mimic.editor.fechar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não toca o disco: só tira o arquivo da lista de abertos
+  - recurso-inexistente: soltar o que não está aberto responde nulo, como dispensar um aviso que já saiu
+
+### `editor.salvar`
+
+- API: `window.mimic.editor.salvar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), relativo: texto (até 4096 caracteres), texto: texto (até 16777216 caracteres), base: { tamanho: inteiro (a partir de 0), modificadoEm: número (a partir de 0), hash: texto } }`
+- Saída: `{ versao: { tamanho: inteiro (a partir de 0), modificadoEm: número (a partir de 0), hash: texto }, bom: verdadeiro ou falso, fimDeLinha: "LF" | "CRLF" | "CR", misto: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 50397184 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
+
 ### `git.estado`
 
 - API: `window.mimic.git.estado(entrada)`
