@@ -45,7 +45,7 @@ Cada fatia tem o mesmo ciclo: plano, auditoria do plano, tarefas em paralelo com
 - **C6. Fatia 05 — terminal completo (abas, novo terminal, indicador de comando rodando) (desenvolvido, falta testar).** 100% a 160%.
 - **C7. Fatia 06 — editor, abas, salvar e localizar (desenvolvido, falta testar).** É a maior. 150% a 230%.
 - **C8. Fatia 07 — alteração externa, conflito, salvamento automático e configurações (desenvolvido, falta testar).** 100% a 150%.
-- **C9. Fatia 08 — recuperação depois de queda e fechamento seguro.** 70% a 110%.
+- **C9. Fatia 08 — recuperação depois de queda e fechamento seguro (desenvolvido, falta testar).** 70% a 110%.
 - **C10. Fatia 09 — abrir pelo nome e preview de Markdown.** 70% a 110%.
 - **C11. Fatia 10 — janela completa, desempenho com 5 projetos e instalação da cópia de uso diário.** 80% a 130%.
 - **C12. Pendências da fundação** (provas de rede da tarefa 7, dados de teste restantes, fechamento da fatia 01, Smart App Control). 40% a 70%. Parte disso depende de respostas do Eduardo.
@@ -73,5 +73,5 @@ Total do longo prazo: 9 a 14 janelas.
 ## Onde está o estado
 
 - Situação atual e perguntas abertas: `docs/produto/ESTADO.md`.
-- Decisões (até D-187): `docs/produto/decisoes.md`.
+- Decisões (até D-193): `docs/produto/decisoes.md`.
 - Registro do processo da fatia 02: `.superpowers/sdd/03-casca-e-projetos/progress.md` (fora do git; vai para a branch `processo/continuidade` com `scripts/guardar-processo.sh`).
