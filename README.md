@@ -140,21 +140,28 @@ Ctrl+P lista os arquivos do projeto conforme você digita.
 
 ## Estado da v1
 
-A v1 é construída em fatias, cada uma com testes automáticos, revisão independente e auditoria antes de ser dada como pronta.
+A v1 é construída em fatias (checkpoints C1 a C15). **Todas as funcionalidades da v1 já estão desenvolvidas** e o programa empacotado abre e funciona; falta a rodada final de testes automáticos das partes mais novas.
 
-**Já funciona no programa**
+**Desenvolvido e testado**
 
 - Fundação: janela segura, empacotamento, dados do aplicativo com recuperação de arquivo corrompido, registro de eventos, instância única.
 - Terminal real (xterm.js com node-pty) em processo separado, com controle de fluxo e encerramento da árvore de processos.
-- Casca da janela: barra de título própria com a cor do projeto, barra de projetos, abrir, trocar, fechar, renomear e colorir projeto, projeto indisponível, visões Editor, Terminal e Dividir com divisória, árvore de arquivos do primeiro nível, tela inicial e avisos.
+- Casca da janela: barra de título própria com a cor do projeto, barra de projetos, abrir, trocar, fechar, renomear e colorir projeto, projeto indisponível, visões Editor, Terminal e Dividir, tela inicial e avisos.
+- Árvore de arquivos completa: pastas em qualquer nível, ícones por tipo, atualização quando o disco muda, menu de contexto e virtualização para pastas grandes.
 
-**Em andamento**
+**Desenvolvido, falta a rodada de testes**
 
-- Casca da janela e árvore de arquivos completa (pastas em qualquer nível, ícones por tipo, atualização quando o disco muda, menu de contexto): desenvolvidas e auditadas por leitura; falta a verificação completa com os testes (a lista está em `docs/produto/CHECKPOINTS.md`).
+- Branch do git na barra de status e terminal com abas.
+- Editor (CodeMirror 6): abas, realce, salvar preservando fim de linha e codificação, localizar e substituir.
+- Alteração externa com aviso de conflito, salvamento automático e recuperação depois de uma queda.
+- Abrir arquivo pelo nome (`Ctrl+P`) e preview de Markdown.
+- Painel de contexto com a task do ClickUp e a PR do GitHub ligadas à branch.
+- Inteligência de linguagem: CSS, HTML, JSON, TypeScript, JavaScript, YAML e Python, com ESLint e Tailwind em pastas confiáveis, e modo restrito por padrão.
 
-**A construir**
+**Falta**
 
-- Branch do git na barra de status, terminal com abas, editor, alteração externa e salvamento automático, recuperação, abrir pelo nome, preview de Markdown, painel de contexto e inteligência de linguagem.
+- A rodada final de testes (o que testar em cada parte está em [`docs/produto/TESTES-DO-FIM.md`](docs/produto/TESTES-DO-FIM.md)) e o rastreador de telas.
+- PowerShell na inteligência de linguagem e abrir projeto remoto por SSH, que dependem de decisão pendente.
 
 O que entrou em cada versão está no [`CHANGELOG.md`](CHANGELOG.md) e nos [lançamentos](https://github.com/savant-digital-devs/mimic/releases). O andamento detalhado está em [`docs/produto/ESTADO.md`](docs/produto/ESTADO.md), o roteiro em [`docs/produto/MAPA.md`](docs/produto/MAPA.md) e o que cada etapa entrega em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md).
 
