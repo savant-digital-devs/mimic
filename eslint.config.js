@@ -44,6 +44,8 @@ const PADRAO_DE_REDE = {
 };
 const NET_DO_ELECTRON = { name: 'electron', importNames: ['net', 'ClientRequest'], message: SO_NO_MODULO_DE_REDE };
 const MODULO_DE_REDE = 'src/principal/rede/**';
+/** O servidor de GraphQL (D-265) lê os `.graphql` da pasta do projeto num único arquivo, sob o modelo de permissões do Node (só leitura). */
+const LEITURA_DO_SERVIDOR_DE_GRAPHQL = 'src/servidores/graphql/leitura-do-projeto.ts';
 const GLOBAIS_DE_REDE = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({ name, message: SO_NO_MODULO_DE_REDE }));
 
 /**
@@ -108,7 +110,7 @@ export default tseslint.config(
   {
     // Só os módulos de arquivos, de dados e de log (grava mimic.log) importam fs (D-050); testes e scripts ficam de fora.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/log/**', MODULO_DE_REDE, 'src/**/*.test.ts'],
+    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/log/**', LEITURA_DO_SERVIDOR_DE_GRAPHQL, MODULO_DE_REDE, 'src/**/*.test.ts'],
     rules: { 'no-restricted-imports': ['error', { paths: [NET_DO_ELECTRON], patterns: [PADRAO_DE_FS, PADRAO_DE_REDE] }] },
   },
   {

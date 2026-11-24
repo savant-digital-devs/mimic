@@ -267,7 +267,8 @@ const PYTHON: DefinicaoDeServidor = {
       args: [
         '--permission',
         `--allow-fs-read=${arquivos.pasta}\\*`,
-        ...(raizDoProjeto === null ? [] : [`--allow-fs-read=${raizDoProjeto}`, `--allow-fs-read=${raizDoProjeto}\\*`]),
+        // As duas grafias da letra da unidade, como os servidores de D-265.
+        ...leituraDaPasta(raizDoProjeto),
         '--allow-worker',
         ...(pythonLiberado(contexto) === null ? [] : ['--allow-child-process']),
         join(arquivos.terceiros.python ?? '', 'servidor', 'langserver.index.js'),
@@ -340,8 +341,143 @@ const TAILWIND: DefinicaoDeServidor = {
 };
 
 /**
+ * A pasta do projeto liberada para leitura sob o modelo de permissões do Node, nas duas grafias da letra da unidade (D-265): o
+ * endereço do protocolo traz a letra minúscula (`file:///c%3A/...`), então o servidor lê por `c:\...`, e o modelo de permissões
+ * diferencia `C:` de `c:`. Sem as duas, a primeira leitura da pasta do projeto é negada.
+ */
+function leituraDaPasta(raiz: string | null): string[] {
+  if (raiz === null) return [];
+  const outra = raiz.replace(/^([A-Za-z]):/, (_, letra: string) => `${letra === letra.toLowerCase() ? letra.toUpperCase() : letra.toLowerCase()}:`);
+  return [...new Set([raiz, outra])].flatMap((pasta) => [`--allow-fs-read=${pasta}`, `--allow-fs-read=${pasta}\\*`]);
+}
+
+/** Validador do Dockerfile com as gravidades padrão da extensão do Docker: aviso para o que o pacote não deixa em "ignorar". */
+const DIAGNOSTICOS_DO_DOCKERFILE = {
+  deprecatedMaintainer: 'warning',
+  directiveCasing: 'warning',
+  emptyContinuationLine: 'warning',
+  instructionCasing: 'warning',
+  instructionCmdMultiple: 'warning',
+  instructionEntrypointMultiple: 'warning',
+  instructionHealthcheckMultiple: 'warning',
+  instructionJSONInSingleQuotes: 'warning',
+  instructionWorkdirRelative: 'warning',
+};
+
+/**
+ * Dockerfile (R-15.3, R-15.8, D-265): o `dockerfile-language-server-nodejs` 0.15.0 montado num arquivo só
+ * (`src/servidores/dockerfile`), num processo compartilhado entre os projetos, sob o modelo de permissões do Node como o "web" e
+ * o "yaml": sem escrita, sem processo filho, lendo só a pasta `linguagem/`. Arquivos `Dockerfile`, `Dockerfile.<ambiente>`,
+ * `<nome>.dockerfile` e `Containerfile`. Pico medido sem janela: 43 MiB com um arquivo; teto provisório de 448 MiB (o do "web")
+ * até a medição do fim.
+ */
+const DOCKERFILE: DefinicaoDeServidor = {
+  id: 'dockerfile',
+  nome: 'Dockerfile',
+  origem: 'dockerfile',
+  linguagens: ['dockerfile'],
+  escopo: 'compartilhado',
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['=', ' ', '$', '-'],
+  tetoDeMemoriaBytes: 448 * MIB,
+  comando: ({ arquivos }) => ({
+    executavel: arquivos.node,
+    args: ['--max-old-space-size=256', '--permission', `--allow-fs-read=${arquivos.pasta}\\*`, arquivos.servidores.dockerfile ?? '', '--stdio'],
+  }),
+  configuracao: (secao) => {
+    if (secao === 'docker.languageserver.diagnostics') return DIAGNOSTICOS_DO_DOCKERFILE;
+    if (secao === 'docker.languageserver.formatter') return { ignoreMultilineInstructions: false };
+    return null;
+  },
+};
+
+/**
+ * Prisma (R-15.3, R-15.8, D-265): o `@prisma/language-server` 31.13.0 (Apache-2.0) montado num arquivo só
+ * (`src/servidores/prisma`), com o `.wasm` do validador dentro dele, um processo por projeto. O pacote carregaria o
+ * `prisma.config.ts` do projeto (código) pelo `jiti`: o build troca o `@prisma/config` por um arquivo que sempre diz "sem
+ * configuração", então nada da pasta é executado e o modo é o mesmo com ou sem confiança. Modelo de permissões do Node: lê só
+ * `linguagem/` e a pasta do projeto (esquema em várias pastas, `prismaSchemaFolder`), sem escrita nem processo filho. Pico
+ * medido sem janela: 62 MiB; teto provisório de 512 MiB.
+ */
+const PRISMA: DefinicaoDeServidor = {
+  id: 'prisma',
+  nome: 'Prisma',
+  origem: 'prisma',
+  linguagens: ['prisma'],
+  escopo: 'projeto',
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['@', '"', '.'],
+  tetoDeMemoriaBytes: 512 * MIB,
+  comando: ({ arquivos, raizDoProjeto }) => ({
+    executavel: arquivos.node,
+    args: ['--max-old-space-size=256', '--permission', `--allow-fs-read=${arquivos.pasta}\\*`, ...leituraDaPasta(raizDoProjeto), arquivos.servidores.prisma ?? '', '--stdio'],
+  }),
+  configuracao: (secao) => (secao === 'prisma' ? { enableDiagnostics: true } : null),
+};
+
+/**
+ * GraphQL (R-15.3, R-15.8, D-265): servidor próprio do Mimic (`src/servidores/graphql`) sobre o `graphql-language-service` 6.0.1
+ * e o `graphql` 16.15.0, um processo por projeto. O esquema vem dos `.graphql`, `.gql` e `.graphqls` da pasta do projeto, lidos
+ * ao iniciar, e dos documentos abertos; sem esquema só a sintaxe é conferida. Não lê `graphql.config.*` nem executa nada da
+ * pasta. Modelo de permissões do Node: lê só `linguagem/` e a pasta do projeto. Pico medido sem janela: 47 MiB; teto provisório
+ * de 768 MiB.
+ */
+const GRAPHQL: DefinicaoDeServidor = {
+  id: 'graphql',
+  nome: 'GraphQL',
+  origem: 'graphql',
+  linguagens: ['graphql'],
+  escopo: 'projeto',
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['{', '(', ':', '@', '$', ' ', '&', '|', '!', '['],
+  tetoDeMemoriaBytes: 768 * MIB,
+  comando: ({ arquivos, raizDoProjeto }) => ({
+    executavel: arquivos.node,
+    args: ['--max-old-space-size=512', '--permission', `--allow-fs-read=${arquivos.pasta}\\*`, ...leituraDaPasta(raizDoProjeto), arquivos.servidores.graphql ?? '', '--stdio'],
+  }),
+  configuracao: () => null,
+};
+
+/**
+ * Configuração do `bash-language-server` pela lista fechada do Mimic (R-15.8): sem ShellCheck e sem shfmt (executáveis da
+ * máquina, que o modo restrito não executa), sem consulta ao explainshell (rede) e com a análise do projeto limitada.
+ */
+const CONFIGURACAO_DO_SHELL = {
+  shellcheckPath: '',
+  shfmt: { path: '' },
+  explainshellEndpoint: '',
+  backgroundAnalysisMaxFiles: 200,
+  enableSourceErrorDiagnostics: false,
+  includeAllWorkspaceSymbols: false,
+  logLevel: 'error',
+};
+
+/**
+ * Shell (R-15.3, R-15.8, D-265): o `bash-language-server` 5.8.1 montado num arquivo só (`src/servidores/bash`), com os dois
+ * `.wasm` do analisador dentro dele, um processo por projeto. Sem processo filho: o ShellCheck (problemas), o shfmt (formatar) e
+ * a consulta ao `man` (documentação de comandos) não rodam. Ficam sugestões de variáveis, funções e comandos, ir para a
+ * definição, referências, renomear e símbolos do documento. `--liftoff-only`: o compilador completo do WebAssembly levava o
+ * processo a 573 MiB só para abrir o analisador (1,4 MB); com ele, 65 MiB. Teto provisório de 512 MiB.
+ */
+const BASH: DefinicaoDeServidor = {
+  id: 'bash',
+  nome: 'Shell',
+  origem: 'bash',
+  linguagens: ['shellscript'],
+  escopo: 'projeto',
+  exigeConfianca: false,
+  gatilhosDeSugestao: ['$', '{', '-'],
+  tetoDeMemoriaBytes: 512 * MIB,
+  comando: ({ arquivos, raizDoProjeto }) => ({
+    executavel: arquivos.node,
+    args: ['--max-old-space-size=256', '--liftoff-only', '--permission', `--allow-fs-read=${arquivos.pasta}\\*`, ...leituraDaPasta(raizDoProjeto), arquivos.servidores.bash ?? '', '--stdio'],
+  }),
+  configuracao: (secao) => (secao === 'bashIde' ? CONFIGURACAO_DO_SHELL : null),
+};
+
+/**
  * PowerShell fica só com realce (D-242, D-247): o PowerShellEditorServices roda no `pwsh` da máquina, que executa os perfis e
  * os módulos que o usuário tiver, e as decisões não dizem onde guardar o pacote baixado; a matriz de canários ainda não mostrou
  * que pode mais.
  */
-export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS, YAML, PYTHON, ESLINT, TAILWIND];
+export const SERVIDORES: readonly DefinicaoDeServidor[] = [WEB, TS, YAML, PYTHON, ESLINT, TAILWIND, DOCKERFILE, PRISMA, GRAPHQL, BASH];

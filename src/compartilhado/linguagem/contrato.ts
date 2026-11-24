@@ -103,9 +103,9 @@ export function lerEnderecoDoDocumento(endereco: unknown): { projetoId: string; 
 
 /**
  * O id de linguagem do protocolo para o arquivo, pela extensão; `null` quando não há inteligência para ele nesta entrega
- * (R-15.3). É o que decide quais servidores atendem a aba. YAML e Python entraram na fatia 15; PowerShell não tem. Os ids de
- * TypeScript e JavaScript são os do protocolo (`typescriptreact` para TSX, `javascriptreact` para JSX): é por eles que o
- * servidor escolhe como ler o arquivo.
+ * (R-15.3). É o que decide quais servidores atendem a aba. YAML e Python entraram na fatia 15; Dockerfile, Prisma, GraphQL,
+ * Markdown e shell, depois dela (D-265); PowerShell não tem. Os ids de TypeScript e JavaScript são os do protocolo
+ * (`typescriptreact` para TSX, `javascriptreact` para JSX): é por eles que o servidor escolhe como ler o arquivo.
  */
 const POR_EXTENSAO: Readonly<Record<string, string>> = {
   ts: 'typescript',
@@ -128,9 +128,25 @@ const POR_EXTENSAO: Readonly<Record<string, string>> = {
   yml: 'yaml',
   py: 'python',
   pyi: 'python',
+  // D-265.
+  dockerfile: 'dockerfile',
+  prisma: 'prisma',
+  graphql: 'graphql',
+  gql: 'graphql',
+  graphqls: 'graphql',
+  md: 'markdown',
+  markdown: 'markdown',
+  sh: 'shellscript',
+  bash: 'shellscript',
 };
 
+/** `Dockerfile`, `Containerfile` e `Dockerfile.<ambiente>` (um trecho só depois do ponto); `<nome>.dockerfile` vale pela extensão. */
+const NOME_DE_DOCKERFILE = /^(dockerfile(.[^.]+)?|containerfile)$/i;
+
+export const ehNomeDeDockerfile = (nomeDoArquivo: string): boolean => NOME_DE_DOCKERFILE.test(nomeDoArquivo);
+
 export function linguagemDoProtocolo(nomeDoArquivo: string): string | null {
+  if (ehNomeDeDockerfile(nomeDoArquivo)) return 'dockerfile';
   const ponto = nomeDoArquivo.lastIndexOf('.');
   if (ponto < 0) return null;
   return POR_EXTENSAO[nomeDoArquivo.slice(ponto + 1).toLowerCase()] ?? null;

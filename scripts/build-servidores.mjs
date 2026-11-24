@@ -13,12 +13,57 @@ import { pathToFileURL } from 'node:url';
  * Servidores próprios: o arquivo de entrada e o nome do arquivo gerado. Servidor novo escrito pelo Mimic entra aqui.
  * `apelidos` troca um pacote por um arquivo do Mimic dentro do arquivo gerado: o de YAML leva `sem-rede.ts` no lugar do
  * cliente HTTP do `yaml-language-server` (D-239), então não há rede nem que a configuração pedisse.
+ * `embutir` troca um trecho de código de um arquivo de dependência pelo conteúdo de um arquivo binário (`@@BYTES@@`, os bytes em
+ * base64 dentro do arquivo gerado): os `.wasm` que o pacote lê do disco vão dentro do arquivo do servidor, com o hash conferido
+ * junto dele (D-265). Trecho que não existe mais (pacote atualizado) faz o build falhar. `licenca` é só informativa (padrão MIT).
  */
 export const SERVIDORES_PROPRIOS = [
   { id: 'web', entrada: 'src/servidores/web/index.ts', arquivo: 'web.cjs' },
   { id: 'yaml', entrada: 'src/servidores/yaml/index.ts', arquivo: 'yaml.cjs', apelidos: { 'request-light': 'src/servidores/yaml/sem-rede.ts' } },
   // ESLint (D-245): só o protocolo; o `eslint` é o do projeto confiável, carregado em tempo de execução, nunca embutido.
   { id: 'eslint', entrada: 'src/servidores/eslint/index.ts', arquivo: 'eslint.cjs' },
+  // D-265: Dockerfile, Prisma, GraphQL e shell.
+  { id: 'dockerfile', entrada: 'src/servidores/dockerfile/index.ts', arquivo: 'dockerfile.cjs' },
+  {
+    id: 'prisma',
+    entrada: 'src/servidores/prisma/index.ts',
+    arquivo: 'prisma.cjs',
+    licenca: 'Apache-2.0',
+    apelidos: { '@prisma/config': 'src/servidores/prisma/sem-configuracao.ts' },
+    embutir: [
+      {
+        arquivo: 'node_modules/@prisma/prisma-schema-wasm/src/prisma_schema_build.js',
+        trocas: [
+          {
+            de: /const wasmPath = [^\n]*\nconst wasmBytes = [^\n]*;/,
+            por: 'const wasmBytes = @@BYTES@@;',
+            binario: 'node_modules/@prisma/prisma-schema-wasm/src/prisma_schema_build_bg.wasm',
+          },
+        ],
+      },
+    ],
+  },
+  // `graphql` tem a forma de módulo e a de CommonJS: com as duas no arquivo seriam duas cópias, e ele recusa o esquema da outra.
+  { id: 'graphql', entrada: 'src/servidores/graphql/index.ts', arquivo: 'graphql.cjs', apelidos: { graphql: 'node_modules/graphql/index.js' } },
+  {
+    id: 'bash',
+    entrada: 'src/servidores/bash/index.ts',
+    arquivo: 'bash.cjs',
+    apelidos: { zod: 'node_modules/zod/v3/index.js', editorconfig: 'src/servidores/bash/sem-editorconfig.ts' },
+    embutir: [
+      {
+        arquivo: 'node_modules/bash-language-server/out/parser.js',
+        trocas: [
+          { de: 'yield web_tree_sitter_1.Parser.init();', por: 'yield web_tree_sitter_1.Parser.init({ wasmBinary: @@BYTES@@ });', binario: 'node_modules/web-tree-sitter/web-tree-sitter.wasm' },
+          {
+            de: 'yield (0, promises_1.readFile)(`${__dirname}/../tree-sitter-bash.wasm`)',
+            por: '@@BYTES@@',
+            binario: 'node_modules/bash-language-server/tree-sitter-bash.wasm',
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /** O Node embutido: o `node.exe` oficial, do pacote `node-win-x64` na versão fixada no package.json (os mesmos bytes do instalador). */
@@ -37,10 +82,27 @@ const sha256 = (arquivo) => createHash('sha256').update(readFileSync(arquivo)).d
  * Os pacotes que vão dentro dos servidores próprios: as licenças deles (MIT, que exige o aviso junto das cópias) vão para
  * `linguagem/licencas/`, com as das dependências. Servidor novo acrescenta aqui os pacotes que embute.
  */
-const EMBUTIDOS = ['vscode-css-languageservice', 'vscode-html-languageservice', 'vscode-json-languageservice', 'vscode-languageserver', 'vscode-languageserver-textdocument', 'yaml-language-server'];
+const EMBUTIDOS = [
+  '@prisma/language-server',
+  'bash-language-server',
+  'dockerfile-language-server-nodejs',
+  'graphql',
+  'graphql-language-service',
+  'vscode-css-languageservice',
+  'vscode-html-languageservice',
+  'vscode-json-languageservice',
+  'vscode-languageserver',
+  'vscode-languageserver-textdocument',
+  'yaml-language-server',
+];
 
-/** Pacotes que um apelido tira de dentro dos servidores próprios: não vão no arquivo gerado, então a licença também não. */
-const SUBSTITUIDOS = new Set(SERVIDORES_PROPRIOS.flatMap((servidor) => Object.keys(servidor.apelidos ?? {})));
+/**
+ * Pacotes que um apelido tira de dentro dos servidores próprios por um arquivo do Mimic: não vão no arquivo gerado, então a
+ * licença também não. Apelido para outro arquivo de `node_modules` (o `zod/v3` no lugar do `zod`) leva o pacote junto.
+ */
+const SUBSTITUIDOS = new Set(
+  SERVIDORES_PROPRIOS.flatMap((servidor) => Object.entries(servidor.apelidos ?? {}).filter(([, arquivo]) => !arquivo.startsWith('node_modules/')).map(([pacote]) => pacote)),
+);
 
 /**
  * A pasta de um pacote como o Node a acharia a partir de quem depende dele: primeiro o `node_modules` dentro do pacote que
@@ -214,6 +276,28 @@ function copiarTerceiro(destino, servidor) {
   return { pasta: servidor.pasta, pacotes, arquivos };
 }
 
+/** O plugin do vite que troca o trecho de cada arquivo de `embutir` pelos bytes do binário, em base64. */
+function embutirBinarios(embutir) {
+  const alvos = embutir.map((item) => ({ ...item, arquivo: resolve(item.arquivo).replaceAll('\\', '/') }));
+  return {
+    name: 'mimic-embutir-binarios',
+    enforce: 'pre',
+    transform(codigo, id) {
+      const caminho = id.split('?')[0].replaceAll('\\', '/');
+      const alvo = alvos.find((item) => item.arquivo === caminho);
+      if (!alvo) return null;
+      let novo = codigo;
+      for (const troca of alvo.trocas) {
+        const encontrado = typeof troca.de === 'string' ? novo.includes(troca.de) : troca.de.test(novo);
+        if (!encontrado) throw new Error(`${alvo.arquivo}: o trecho a trocar não existe mais; nada foi gerado.`);
+        const bytes = `Buffer.from("${readFileSync(troca.binario).toString('base64')}", "base64")`;
+        novo = novo.replace(troca.de, () => troca.por.replace('@@BYTES@@', bytes));
+      }
+      return { code: novo, map: null };
+    },
+  };
+}
+
 export async function construirServidores(pastaDoBuild) {
   const destino = join(resolve(pastaDoBuild), 'linguagem');
   rmSync(destino, { recursive: true, force: true });
@@ -228,6 +312,7 @@ export async function construirServidores(pastaDoBuild) {
       // Tudo dentro do arquivo: no pacote não há `node_modules` ao lado do servidor.
       ssr: { noExternal: true },
       resolve: { alias: Object.fromEntries(Object.entries(servidor.apelidos ?? {}).map(([pacote, arquivo]) => [pacote, resolve(arquivo)])) },
+      plugins: servidor.embutir ? [embutirBinarios(servidor.embutir)] : [],
       build: {
         ssr: resolve(servidor.entrada),
         outDir: destino,
@@ -245,7 +330,7 @@ export async function construirServidores(pastaDoBuild) {
   const versaoDoNode = JSON.parse(readFileSync(join('node_modules', 'node-win-x64', 'package.json'), 'utf8')).version;
   const inventario = {
     node: { arquivo: 'node.exe', versao: versaoDoNode, origem: 'npm:node-win-x64', licenca: 'MIT', sha256: sha256(join(destino, 'node.exe')) },
-    servidores: Object.fromEntries(SERVIDORES_PROPRIOS.map((s) => [s.id, { arquivo: s.arquivo, origem: s.entrada, licenca: 'MIT', sha256: sha256(join(destino, s.arquivo)) }])),
+    servidores: Object.fromEntries(SERVIDORES_PROPRIOS.map((s) => [s.id, { arquivo: s.arquivo, origem: s.entrada, licenca: s.licenca ?? 'MIT', sha256: sha256(join(destino, s.arquivo)) }])),
     terceiros: Object.fromEntries(SERVIDORES_DE_TERCEIROS.map((s) => [s.id, copiarTerceiro(destino, s)])),
     // Só informativo: o principal não lê este campo. O texto da licença do próprio Node ainda falta (D-221).
     embutidos: copiarLicencas(destino),

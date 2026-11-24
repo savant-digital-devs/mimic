@@ -135,7 +135,7 @@ Ctrl+P lista os arquivos do projeto conforme você digita.
 - **Git:** branch do projeto na barra de status.
 - **Abrir pelo nome** e **preview de Markdown**.
 - **Painel de contexto:** task do ClickUp e PR do GitHub ligadas à branch.
-- **Inteligência de linguagem:** CSS, HTML, JSON, TypeScript, JavaScript, YAML, Python e PowerShell, com ESLint e Tailwind em pastas confiáveis.
+- **Inteligência de linguagem:** CSS, HTML, JSON, TypeScript, JavaScript, YAML, Python, Dockerfile, Prisma, GraphQL e shell, mais PowerShell só com realce, com ESLint e Tailwind em pastas confiáveis.
 - **Segurança:** interface isolada do sistema, política de conteúdo sem `eval`, nenhuma requisição externa que não tenha sido pedida, modo restrito por padrão.
 
 ## Estado da v1
@@ -156,7 +156,7 @@ A v1 é construída em fatias (checkpoints C1 a C15). **Todas as funcionalidades
 - Alteração externa com aviso de conflito, salvamento automático e recuperação depois de uma queda.
 - Abrir arquivo pelo nome (`Ctrl+P`) e preview de Markdown.
 - Painel de contexto com a task do ClickUp e a PR do GitHub ligadas à branch.
-- Inteligência de linguagem: CSS, HTML, JSON, TypeScript, JavaScript, YAML e Python, com ESLint e Tailwind em pastas confiáveis, e modo restrito por padrão.
+- Inteligência de linguagem: CSS, HTML, JSON, TypeScript, JavaScript, YAML, Python, Dockerfile, Prisma, GraphQL e shell, com ESLint e Tailwind em pastas confiáveis, e modo restrito por padrão.
 
 **Falta**
 

@@ -49,12 +49,17 @@
     "@codemirror/view": "6.43.15",
     "@lezer/highlight": "1.2.5",
     "@parcel/watcher": "2.6.0",
+    "@prisma/language-server": "31.13.0",
     "@tailwindcss/language-server": "0.16.0",
     "@typescript/typescript-win32-x64": "7.0.2",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-webgl": "0.19.0",
     "@xterm/xterm": "6.0.0",
     "basedpyright": "1.40.2",
+    "bash-language-server": "5.8.1",
+    "dockerfile-language-server-nodejs": "0.15.0",
+    "graphql": "16.15.0",
+    "graphql-language-service": "6.0.1",
     "node-pty": "1.1.0",
     "node-win-x64": "24.22.1",
     "react": "19.3.1",
@@ -88,5 +93,14 @@
     "typescript-eslint": "8.72.1",
     "vite": "8.3.5",
     "vitest": "5.1.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5",
+      "deepmerge-ts": "8.0.2"
+    },
+    "bash-language-server": {
+      "zod": "$zod"
+    }
   }
 }

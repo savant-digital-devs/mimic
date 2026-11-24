@@ -10,9 +10,11 @@ import { python } from '@codemirror/lang-python';
 import { sql } from '@codemirror/lang-sql';
 import { yaml } from '@codemirror/lang-yaml';
 import { StreamLanguage, type Language, type LanguageSupport } from '@codemirror/language';
+import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile';
 import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import { tags as t } from '@lezer/highlight';
+import { graphqlEmFluxo, prismaEmFluxo } from './gramaticas-de-esquema';
 import type { IdDeLinguagem } from './linguagens';
 
 /** A extensão de linguagem do CodeMirror para cada linguagem da spec; `null` em "Texto simples". */
@@ -44,6 +46,12 @@ export function suporteDaLinguagem(id: IdDeLinguagem): LanguageSupport | Languag
       return StreamLanguage.define(shell);
     case 'powershell':
       return StreamLanguage.define(powerShell);
+    case 'dockerfile':
+      return StreamLanguage.define(dockerFile);
+    case 'prisma':
+      return StreamLanguage.define(prismaEmFluxo);
+    case 'graphql':
+      return StreamLanguage.define(graphqlEmFluxo);
     case 'texto':
       return null;
   }
