@@ -53,11 +53,14 @@ export const INTEGRACOES: readonly Integracao[] = [
   { id: 'ollama', nome: 'Ollama', sigla: 'Ol', matiz: 'cinza', tipo: 'nativa', categoria: 'ia', estado: 'disponivel', descricao: 'Modelos locais para perguntas rápidas sem gastar limite.', detalhe: 'localhost · sem rede externa' },
 
   // Código e revisão
+  { id: 'git', nome: 'Git', sigla: 'Gt', matiz: 'ambar', tipo: 'nativa', categoria: 'codigo', estado: 'conectada', descricao: 'Branch, alterações, commit, pull e push direto da barra de status.', detalhe: 'git do sistema · sem shell', destaque: true },
   { id: 'github', nome: 'GitHub', sigla: 'GH', matiz: 'lilas', tipo: 'nativa', categoria: 'codigo', estado: 'conectada', descricao: 'PRs, checks e reviews pela CLI gh, sem o Mimic guardar token.', detalhe: 'gh · conta pessoal e da empresa', destaque: true },
   { id: 'github-actions', nome: 'GitHub Actions', sigla: 'GA', matiz: 'lilas', tipo: 'nativa', categoria: 'codigo', estado: 'conectada', descricao: 'Execuções da branch atual, logs do job que falhou e rodar de novo.', detalhe: 'gh · só leitura' },
   { id: 'coderabbit', nome: 'CodeRabbit', sigla: 'CR', matiz: 'ambar', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Segunda opinião automática nas PRs, ao lado do revisor do Kaiser.', detalhe: 'Conta da organização' },
   { id: 'sonar', nome: 'SonarQube', sigla: 'Sq', matiz: 'ceu', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Qualidade e cobertura da branch no painel de Code review.', detalhe: 'Token do projeto' },
   { id: 'semgrep', nome: 'Semgrep', sigla: 'Sg', matiz: 'menta', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Varredura de segurança local antes de abrir a PR.', detalhe: 'CLI local' },
+  { id: 'bitbucket', nome: 'Bitbucket', sigla: 'Bb', matiz: 'ceu', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Pull requests e pipelines do Bitbucket Cloud.', detalhe: 'Token de app' },
+  { id: 'vercel', nome: 'Vercel', sigla: 'Vc', matiz: 'cinza', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Links de prévia por PR, que viram link efêmero para testar fluxo.', detalhe: 'vercel CLI' },
   { id: 'gitlab', nome: 'GitLab', sigla: 'GL', matiz: 'kaiser', tipo: 'nativa', categoria: 'codigo', estado: 'disponivel', descricao: 'Merge requests e pipelines para repositórios fora do GitHub.', detalhe: 'glab CLI' },
 
   // Nuvem
@@ -75,6 +78,9 @@ export const INTEGRACOES: readonly Integracao[] = [
   // Bancos e dados
   { id: 'postgres', nome: 'PostgreSQL', sigla: 'Pg', matiz: 'ceu', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Conexão direta a bancos locais e de homologação, só leitura por padrão.', detalhe: 'Usuário com SELECT' },
   { id: 'bigquery', nome: 'BigQuery', sigla: 'BQ', matiz: 'ceu', tipo: 'nativa', categoria: 'dados', estado: 'requer', descricao: 'Consultas com teto de bytes e estimativa antes de rodar.', detalhe: 'Depende de Google Cloud' },
+  { id: 'mysql', nome: 'MySQL', sigla: 'My', matiz: 'turquesa', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Conexão local ou externa e consultas direto da IDE.', detalhe: 'Liga o módulo Banco de dados' },
+  { id: 'mongodb', nome: 'MongoDB', sigla: 'Mg', matiz: 'menta', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Coleções, documentos e agregações, com o Kaiser escrevendo a consulta.', detalhe: 'Liga o módulo Banco de dados' },
+  { id: 'supabase', nome: 'Supabase', sigla: 'Sb', matiz: 'menta', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Postgres gerenciado, auth e storage do projeto.', detalhe: 'URL e chave do projeto' },
   { id: 'redis', nome: 'Redis', sigla: 'Rd', matiz: 'rosa', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Chaves, TTL e filas de um Redis local ou de homologação.', detalhe: 'Conexão local' },
   { id: 'metabase', nome: 'Metabase', sigla: 'Mb', matiz: 'ceu', tipo: 'nativa', categoria: 'dados', estado: 'disponivel', descricao: 'Abre perguntas salvas do Metabase ligadas ao projeto.', detalhe: 'Link e token' },
 
@@ -91,6 +97,9 @@ export const INTEGRACOES: readonly Integracao[] = [
   { id: 'gmail', nome: 'Gmail', sigla: 'Gm', matiz: 'kaiser', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Resumo dos e-mails de deploy e alertas no módulo de automações.', detalhe: 'Conta Google' },
   { id: 'notion', nome: 'Notion', sigla: 'N', matiz: 'cinza', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Documentação do time ligada à task e à PR.', detalhe: 'Integração interna' },
   { id: 'drive', nome: 'Google Drive', sigla: 'Dr', matiz: 'menta', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Specs e planilhas ligadas ao projeto.', detalhe: 'Conta Google' },
+  { id: 'jira', nome: 'Jira', sigla: 'Ji', matiz: 'ceu', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Issues ligadas à branch, como as tasks do ClickUp.', detalhe: 'Token de API' },
+  { id: 'linear', nome: 'Linear', sigla: 'Li', matiz: 'lilas', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Issues e ciclos, com o Kaiser abrindo a branch certa.', detalhe: 'Token de API' },
+  { id: 'teams', nome: 'Microsoft Teams', sigla: 'Tm', matiz: 'lilas', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Avisa no canal quando uma automação termina ou precisa de você.', detalhe: 'Webhook do canal' },
   { id: 'figma', nome: 'Figma', sigla: 'Fg', matiz: 'rosa', tipo: 'nativa', categoria: 'trabalho', estado: 'disponivel', descricao: 'Telas da task abertas ao lado do código.', detalhe: 'Token pessoal' },
 
   // Ferramentas para agentes (servidores MCP)
@@ -105,6 +114,7 @@ export const INTEGRACOES: readonly Integracao[] = [
   { id: 'mcp-gcp', nome: 'Google Cloud MCP', sigla: 'GC', matiz: 'ceu', tipo: 'mcp', categoria: 'ferramentas', estado: 'requer', descricao: 'Logs, Cloud Run e banco para o agente, com as permissões do gcloud.', detalhe: 'Requer Google Cloud CLI' },
   { id: 'mcp-aws', nome: 'AWS MCP', sigla: 'AW', matiz: 'ambar', tipo: 'mcp', categoria: 'ferramentas', estado: 'requer', descricao: 'CloudWatch e documentação da AWS para o agente.', detalhe: 'Requer AWS CLI' },
   { id: 'mcp-docker', nome: 'Docker', sigla: 'Dk', matiz: 'ceu', tipo: 'mcp', categoria: 'ferramentas', estado: 'disponivel', descricao: 'Contêineres locais: subir, ver logs e parar.', detalhe: 'stdio · Docker Desktop' },
+  { id: 'playwright', nome: 'Playwright', sigla: 'Pw', matiz: 'menta', tipo: 'nativa', categoria: 'ferramentas', estado: 'conectada', descricao: 'Testa fluxos de front pela skill testar-fluxo: local ou num link efêmero.', detalhe: 'Usado por Floki e pelo Kaiser', destaque: true },
   { id: 'mcp-filesystem', nome: 'Arquivos fora do projeto', sigla: 'Fs', matiz: 'cinza', tipo: 'mcp', categoria: 'ferramentas', estado: 'disponivel', descricao: 'Pastas extras liberadas para o agente ler, uma por uma.', detalhe: 'stdio · lista de pastas' },
 ];
 

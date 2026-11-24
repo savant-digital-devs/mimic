@@ -48,13 +48,3 @@ export function ExtrasDeExemplo() {
     </div>
   );
 }
-
-/** Sino de notificações, no fim da barra. */
-export function NotificacoesDeExemplo() {
-  return (
-    <Item modulo="agentes" rotulo="3 notificações">
-      <Svg d={['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.9 1.9 0 0 0 3.4 0']} />
-      <span className="status-extra__selo">3</span>
-    </Item>
-  );
-}

@@ -27,7 +27,7 @@ import { EstadoDaInteligencia } from '../linguagem/EstadoDaInteligencia';
 import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
 import { PainelDoGit } from '../git/PainelDoGit';
-import { ExtrasDeExemplo, NotificacoesDeExemplo } from '../modulos/ExtrasDaBarraDeStatus';
+import { ExtrasDeExemplo } from '../modulos/ExtrasDaBarraDeStatus';
 import { useItemAtivo } from './item-ativo';
 
 /**
@@ -202,10 +202,9 @@ export function BarraDeStatus({ ativo, seletor }: { ativo: ProjetoNaBarra; selet
           )}
         </div>
       )}
-      {/* D-254: o seletor de visão no fim da barra, e o sino de notificações (exemplo, só em dev). */}
-      {(seletor || __MIMIC_DEV__) && (
+      {/* D-254: o seletor de visão no fim da barra (o sino foi para a barra de título, D-266). */}
+      {seletor && (
         <div className="barra-de-status__fim">
-          {__MIMIC_DEV__ && <NotificacoesDeExemplo />}
           {seletor}
         </div>
       )}

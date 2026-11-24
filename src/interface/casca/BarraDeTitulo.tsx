@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
 import { painelDoKaiser } from '../kaiser/conversas';
+import { moduloAtivo } from '../modulos/modulos';
+import { SeletorDeContas } from '../modulos/SeletorDeContas';
+import { SinoDeNotificacoes } from '../modulos/SinoDeNotificacoes';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
 import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
@@ -146,10 +149,14 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
             Kaiser
           </button>
         )}
+        {/* D-266: troca rápida de conta (Claude, Codex, Grok...) e o consumo (protótipo, só em dev). */}
+        {__MIMIC_DEV__ && comChip && <SeletorDeContas aoVerConsumo={() => moduloAtivo.definir('consumo')} aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
         {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
         {comChip && chip && (
           <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
         )}
+        {/* D-266: o sino de notificações (protótipo, só em dev). */}
+        {__MIMIC_DEV__ && <SinoDeNotificacoes />}
       </div>
     </header>
   );

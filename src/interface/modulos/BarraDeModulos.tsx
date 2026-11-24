@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Tooltip } from '../comum/Tooltip';
 import { IconeDoModulo } from './IconeDoModulo';
-import { MODULOS, moduloAtivo } from './modulos';
+import { configurados, MODULOS, moduloAtivo } from './modulos';
 import './modulos.css';
 import './kaiser-modulo.css';
 
@@ -11,9 +11,11 @@ import './kaiser-modulo.css';
  */
 export function BarraDeModulos() {
   const ativo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
+  const prontos = useSyncExternalStore(configurados.assinar, configurados.obter);
+  const visiveis = MODULOS.filter((m) => !m.oculto && (!m.requer || prontos.has(m.requer)));
   return (
     <div className="barra-de-modulos" role="toolbar" aria-orientation="vertical" aria-label="Módulos">
-      {MODULOS.map((modulo) => (
+      {visiveis.map((modulo) => (
         <Tooltip key={modulo.id} texto={modulo.rotulo} detalhes={[modulo.detalhe]} lado="direita" fixa>
           <button
             type="button"

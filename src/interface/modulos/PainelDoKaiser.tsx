@@ -1,4 +1,7 @@
+import { useState, useSyncExternalStore } from 'react';
+import { abrirSessaoDoKaiser, conversasDoKaiser, type Conversa } from '../kaiser/conversas';
 import { perguntaAoKaiser, sugestoesDoKaiser } from '../kaiser/kaiser';
+import { useLoja } from '../estado/usar-loja';
 import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
 import { moduloAtivo, type IdDoModulo } from './modulos';
 
@@ -26,11 +29,101 @@ const SUGESTOES: readonly Sugestao[] = [
   { tom: 'erro', titulo: 'Alarme 5xx em api-prod', detalhe: 'CloudWatch · 37 erros nos últimos 15 min', acao: 'Investigar', pergunta: 'Investigue o pico de 5xx em api-prod nos últimos 15 minutos e proponha a correção', modulo: 'aws' },
 ];
 
-const SESSOES = [
-  { titulo: 'Refatorar o módulo de auth', detalhe: 'há 12 min · rodando', tom: 'pc' as Tom },
-  { titulo: 'Testes do extrato', detalhe: 'há 1 h · 14 arquivos', tom: 'ok' as Tom },
-  { titulo: 'Refinamento TASK-2231', detalhe: 'ontem', tom: 'ok' as Tom },
-];
+function quando(ms: number): string {
+  const minutos = Math.round((Date.now() - ms) / 60_000);
+  if (minutos < 1) return 'agora';
+  if (minutos < 60) return `há ${minutos} min`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.round(horas / 24);
+  return dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+
+function estadoDaSessao(c: Conversa): { tom: Tom; rotulo: string } {
+  if (c.rodando) return { tom: 'pc', rotulo: 'trabalhando' };
+  const ultima = c.mensagens.at(-1);
+  if (ultima?.estado === 'erro') return { tom: 'erro', rotulo: 'com erro' };
+  if (ultima?.estado === 'interrompida') return { tom: 'aviso', rotulo: 'interrompida' };
+  if (c.finalizada) return { tom: 'ok', rotulo: 'finalizada' };
+  return { tom: 'ok', rotulo: 'aberta' };
+}
+
+/**
+ * D-267: as sessões do Kaiser, de verdade. Mostra as que não foram apagadas nem finalizadas (guardadas no disco: continuam
+ * depois de desligar o computador), deste projeto ou de todos os workspaces.
+ */
+function Sessoes({ projetoId }: { projetoId: string }) {
+  const loja = useLoja();
+  const conversas = conversasDoKaiser();
+  const lista = useSyncExternalStore(conversas.assinar, conversas.lista);
+  const projetos = useSyncExternalStore(loja.assinar, () => loja.obter().projetos.projetos);
+  const [todos, setTodos] = useState(false);
+  const [verFinalizadas, setVerFinalizadas] = useState(false);
+  const nomeDe = (id: string) => projetos.find((p) => p.id === id)?.nome ?? 'projeto fechado';
+  const doEscopo = lista.filter((c) => todos || c.projetoId === projetoId);
+  const abertas = doEscopo.filter((c) => !c.finalizada);
+  const finalizadas = doEscopo.filter((c) => c.finalizada);
+  const mostradas = verFinalizadas ? finalizadas : abertas;
+
+  const abrir = (c: Conversa) => {
+    if (c.projetoId !== projetoId) void loja.ativar(c.projetoId);
+    abrirSessaoDoKaiser(c.id);
+  };
+
+  return (
+    <>
+      <div className="kaiser-painel__titulo kaiser-sessoes__topo">
+        <span>
+          Sessões <span className="kaiser-painel__contagem">{abertas.length}</span>
+        </span>
+        <span className="kaiser-escopo" role="group" aria-label="Quais sessões mostrar">
+          <button type="button" aria-pressed={!todos} onClick={() => setTodos(false)}>
+            Este projeto
+          </button>
+          <button type="button" aria-pressed={todos} onClick={() => setTodos(true)}>
+            Todos os workspaces
+          </button>
+        </span>
+      </div>
+      {mostradas.length === 0 ? (
+        <p className="kaiser-sessoes__vazio">{verFinalizadas ? 'Nenhuma sessão finalizada.' : 'Nenhuma sessão aberta. Pergunte algo ao Kaiser para começar.'}</p>
+      ) : (
+        <ul className="kaiser-sessoes">
+          {mostradas.map((c) => {
+            const estado = estadoDaSessao(c);
+            return (
+              <li key={c.id} className="kaiser-sessao-linha">
+                <button type="button" className="kaiser-sessao" onClick={() => abrir(c)} title={c.titulo}>
+                  <span className="kaiser-sessao__ponto" data-tom={estado.tom} aria-hidden="true" />
+                  <span className="kaiser-sessao__textos">
+                    <span className="kaiser-sessao__titulo">{c.titulo || 'Sessão sem título'}</span>
+                    <span className="kaiser-sessao__detalhe">
+                      {todos && `${nomeDe(c.projetoId)} · `}
+                      {estado.rotulo} · {quando(c.atualizadaEm)} · {Math.ceil(c.mensagens.length / 2)} perguntas
+                    </span>
+                  </span>
+                </button>
+                <span className="kaiser-sessao__acoes">
+                  <button type="button" className="kaiser-sessao__acao" title={c.finalizada ? 'Reabrir' : 'Dar como finalizada'} aria-label={c.finalizada ? 'Reabrir sessão' : 'Dar a sessão como finalizada'} onClick={() => conversas.finalizar(c.id, !c.finalizada)}>
+                    {c.finalizada ? '↺' : '✓'}
+                  </button>
+                  <button type="button" className="kaiser-sessao__acao kaiser-sessao__acao--apagar" title="Apagar" aria-label="Apagar sessão" onClick={() => conversas.apagar(c.id)}>
+                    ×
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(finalizadas.length > 0 || verFinalizadas) && (
+        <button type="button" className="kaiser-sessoes__alternar" onClick={() => setVerFinalizadas(!verFinalizadas)}>
+          {verFinalizadas ? 'Ver as abertas' : `Ver finalizadas (${finalizadas.length})`}
+        </button>
+      )}
+    </>
+  );
+}
 
 export function PainelDoKaiser({ projetoId }: { projetoId: string }) {
   const perguntar = (pergunta?: string, relativo?: string) => perguntaAoKaiser.abrir({ projetoId, relativo, pergunta });
@@ -53,6 +146,8 @@ export function PainelDoKaiser({ projetoId }: { projetoId: string }) {
         <span className="kaiser-campo__texto">Peça qualquer coisa ao Kaiser…</span>
         <kbd className="kaiser-campo__atalho">Ctrl I</kbd>
       </button>
+
+      <Sessoes projetoId={projetoId} />
 
       <h3 className="kaiser-painel__titulo">
         O Kaiser sugere <span className="kaiser-painel__contagem">{SUGESTOES.length}</span>
@@ -87,18 +182,6 @@ export function PainelDoKaiser({ projetoId }: { projetoId: string }) {
         ))}
       </div>
 
-      <h3 className="kaiser-painel__titulo">Sessões recentes</h3>
-      <ul className="kaiser-sessoes">
-        {SESSOES.map((s) => (
-          <li key={s.titulo}>
-            <button type="button" className="kaiser-sessao" onClick={() => moduloAtivo.definir('agentes')}>
-              <span className="kaiser-sessao__ponto" data-tom={s.tom} aria-hidden="true" />
-              <span className="kaiser-sessao__titulo">{s.titulo}</span>
-              <span className="kaiser-sessao__detalhe">{s.detalhe}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

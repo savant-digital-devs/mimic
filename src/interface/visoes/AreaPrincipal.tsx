@@ -2,11 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { falhaAoCriarTerminal, REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
-import { moduloAtivo } from '../modulos/modulos';
+import { moduloAtivo, MODULOS_EM_TELA_CHEIA } from '../modulos/modulos';
 import { PainelDoModulo } from '../modulos/PainelDoModulo';
 import { ConversaDoKaiser } from '../kaiser/ConversaDoKaiser';
 import { painelDoKaiser } from '../kaiser/conversas';
-import { TelaDeCodeReview } from '../modulos/TelaDeCodeReview';
+import { TelaDoModulo } from '../modulos/TelaDoModulo';
 import { TelaDeIntegracoes } from '../modulos/TelaDeIntegracoes';
 import { MenuDaArvore } from '../arvore/MenuDaArvore';
 import { DivisoriaDoPainel } from '../contexto/DivisoriaDoPainel';
@@ -318,7 +318,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   const modulo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
   const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
-  const revisaoEmTelaCheia = __MIMIC_DEV__ && modulo === 'revisao';
+  const revisaoEmTelaCheia = __MIMIC_DEV__ && MODULOS_EM_TELA_CHEIA.has(modulo);
 
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
@@ -358,7 +358,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
         {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}
         {/* Protótipo de interface (D-253): a tela de integrações por cima do editor e do terminal (que seguem montados). */}
         {__MIMIC_DEV__ && modulo === 'integracoes' && <TelaDeIntegracoes />}
-        {revisaoEmTelaCheia && <TelaDeCodeReview />}
+        {revisaoEmTelaCheia && <TelaDoModulo id={modulo} />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
           <AreaDoEditor projeto={ativo} visivel={editorVisivel} />
         </section>

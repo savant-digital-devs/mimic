@@ -1,5 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { CATEGORIAS, filtroDeIntegracoes, INTEGRACOES, passaNoFiltro, type EstadoDaIntegracao, type Integracao, type TipoDeIntegracao } from './integracoes';
+import { configurados, CONFIGURACAO_DA_INTEGRACAO } from './modulos';
 import './integracoes.css';
 
 // Protótipo de interface (D-253): a tela de integrações na área principal, com dados de exemplo. Os botões não conectam nada.
@@ -25,7 +26,11 @@ const ABAS: ReadonlyArray<{ id: 'todas' | TipoDeIntegracao; rotulo: string }> = 
   { id: 'kaiser', rotulo: 'Kaiser' },
 ];
 
-function Cartao({ item }: { item: Integracao }) {
+function Cartao({ item: original }: { item: Integracao }) {
+  // Banco e CloudWatch: "Conectar" liga o módulo na barra lateral (protótipo, lembrado nesta máquina).
+  const prontos = useSyncExternalStore(configurados.assinar, configurados.obter);
+  const liga = CONFIGURACAO_DA_INTEGRACAO[original.id];
+  const item: Integracao = liga ? { ...original, estado: prontos.has(liga) ? 'conectada' : 'disponivel' } : original;
   return (
     <article className="cartao-integracao" data-estado={item.estado}>
       <header className="cartao-integracao__topo">
@@ -49,8 +54,12 @@ function Cartao({ item }: { item: Integracao }) {
           {item.detalhe}
           {item.usadoPor && <span className="cartao-integracao__usado"> · {item.usadoPor.join(', ')}</span>}
         </span>
-        <button type="button" className={item.estado === 'disponivel' ? 'botao botao--primario cartao-integracao__acao' : 'botao cartao-integracao__acao'}>
-          {ACAO_DO_ESTADO[item.estado]}
+        <button
+          type="button"
+          className={item.estado === 'disponivel' ? 'botao botao--primario cartao-integracao__acao' : 'botao cartao-integracao__acao'}
+          onClick={liga ? () => configurados.alternar(liga) : undefined}
+        >
+          {liga && item.estado === 'conectada' ? 'Desconectar' : ACAO_DO_ESTADO[item.estado]}
         </button>
       </footer>
     </article>
