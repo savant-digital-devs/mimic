@@ -2394,3 +2394,81 @@ Alternativas descartadas: API da Anthropic direto (exigiria chave e quebraria RG
 Não coberto: conversa por projeto só na memória (fecha o Mimic, a conversa some da tela, a sessão continua no Claude Code); pedido de permissão interativo para comandos não liberados; teste de ponta a ponta com o `claude` de verdade (feito ao vivo: "Explique esta pasta" em `bin/`, resposta em 17,5 s).
 Custo de reverter: médio.
 Status: vigente (substitui a parte de D-259 que abria o terminal)
+
+## D-265 — Inteligência de Dockerfile, Prisma, GraphQL e shell; Markdown e SQL de fora
+Data: 2026-11-24
+Decidido por: Eduardo (pedido: ampliar o IntelliSense para a stack dele, "NestJS, React, Prisma, Docker, GraphQL, Postgres"); a forma, Claude (R-15.3, R-15.8, R-15.9, D-085, D-226, D-239, D-240)
+Contexto: o inventário tinha web, ts, yaml, python, eslint e tailwind. Para cada candidato foram conferidos: licença (a lista permitida de `scripts/licencas-permitidas.mjs`: MIT, Apache-2.0, BSD, ISC, 0BSD, CC0, BlueOak), manutenção, se roda em Node puro sem binário nativo, tamanho e `npm audit` (o gate de `verificar:entrega` reprova alto e crítico). Versões exatas, a estável mais recente com pelo menos duas semanas de publicada (corte de hoje: 2026-11-10), como na D-141 em diante.
+Decisão:
+(1) Entram quatro servidores, todos sem exigir confiança, cada um num arquivo só de `linguagem/` com o hash conferido, no `node.exe` embutido sob o modelo de permissões do Node (sem escrita, sem processo filho, sem rede), nenhum executando código da pasta do projeto:
+- Dockerfile: `dockerfile-language-server-nodejs` 0.15.0 (MIT, publicado em 2025-10-15, 1,6 MB, JavaScript puro). Compartilhado entre projetos, lê só `linguagem/`. Arquivos `Dockerfile`, `Dockerfile.<ambiente>`, `<nome>.dockerfile` e `Containerfile`. Validador com as gravidades padrão da extensão do Docker. Pico medido sem janela: 43 MiB.
+- Prisma: `@prisma/language-server` 31.13.0 (Apache-2.0, 2026-10-15, 1,1 MB mais 2,9 MB de `.wasm`). Um processo por projeto, lê `linguagem/` e a pasta do projeto (esquema em várias pastas). O pacote chama `loadConfigFromFile` do `@prisma/config`, que carrega o `prisma.config.ts` do projeto pelo `jiti` (executaria código da pasta): o build troca o `@prisma/config` por `src/servidores/prisma/sem-configuracao.ts`, que sempre responde "arquivo não encontrado", e embute o `.wasm` no arquivo gerado. `console.debug`, `console.info` e `console.warn` viram nada (o pacote os escreveria na saída padrão, que é o protocolo). Pico: 62 MiB.
+- GraphQL: servidor próprio (`src/servidores/graphql`) sobre `graphql-language-service` 6.0.1 (MIT, 2026-11-02) e `graphql` 16.15.0 (MIT, 2026-11-04; a 16 e não a 17.1.0, a linha que NestJS e Apollo usam; a biblioteca aceita as duas). Diagnósticos (sintaxe sempre; consulta contra o esquema), sugestões, informação ao passar o mouse e símbolos do documento. O esquema é montado das definições de tipo dos `.graphql`, `.gql` e `.graphqls` da pasta (lidos uma vez ao iniciar: até 300 arquivos, 1 MiB cada, 16 MiB no total, sem `node_modules`, `.git`, `dist` e semelhantes) e dos documentos abertos, que vencem o disco; sem nenhuma definição de tipo, ou com tipo que ninguém define, só a sintaxe é conferida. O `schema.gql` que o NestJS gera no modo code-first entra sozinho. A leitura do disco fica num arquivo só (`leitura-do-projeto.ts`), liberado da regra de `fs` em `eslint.config.js`. Pico: 47 MiB.
+- Shell: `bash-language-server` 5.8.1 (MIT, 2026-09-19, 2,3 MB). Um processo por projeto. O build embute os dois `.wasm` (o do analisador `tree-sitter-bash` e o do `web-tree-sitter`), troca o `zod` 3 pelo `zod/v3` do `zod` 4.6.7 que o Mimic já tem (o 3 tem aviso de segurança alto sem correção) e o `editorconfig` (que só serve ao shfmt e carregaria um `.wasm` do disco) por `sem-editorconfig.ts`. Sem processo filho, o ShellCheck, o shfmt e a consulta ao `man` não rodam; ficam sugestões de variáveis, funções e comandos, ir para a definição, referências, renomear e símbolos. `--liftoff-only` no `node`: o compilador completo do WebAssembly levava o processo de 65 MiB a 573 MiB só para abrir o analisador. Configuração fechada: sem ShellCheck, sem shfmt, sem explainshell (rede).
+(2) Linguagens: `linguagemDoProtocolo` passa a reconhecer `Dockerfile` pelo nome (com sufixo ou extensão), `.prisma`, `.graphql`, `.gql` e `.graphqls`, `.md` e `.markdown` (ainda sem servidor, só o id) e `.sh` e `.bash` (id `shellscript` do protocolo). No editor, Dockerfile usa o modo de Dockerfile dos `legacy-modes` que já estão no projeto; Prisma e GraphQL ganham um analisador de fluxo pequeno cada (`gramaticas-de-esquema.ts`), porque nenhum pacote do projeto tem a gramática delas.
+(3) Leitura da pasta do projeto: o endereço do protocolo traz a letra da unidade minúscula (`file:///c%3A/...`) e o modelo de permissões do Node diferencia `C:` de `c:`; sem liberar as duas grafias, a primeira leitura da pasta era negada (provado: `ERR_ACCESS_DENIED` no `readdir` do Prisma). Os três servidores de projeto recebem `--allow-fs-read` nas duas.
+(4) Dependências: as cinco novas (versão exata) em `dependencies`; `overrides` no `package.json` para o `npm audit` continuar sem alto: o `effect` 3.22.5 e o `deepmerge-ts` 8.0.2 dentro do `@prisma/config` (que o build nunca embute, então nunca roda), e o `zod` do `bash-language-server` apontando para o do projeto (4.6.7), que o build usa pelo `zod/v3`. `vitest.config.ts` fixa `graphql` na forma CommonJS nos testes (a biblioteca de GraphQL carrega essa por dentro, e o `graphql` recusa esquema de outra cópia).
+(5) Tetos de memória provisórios até a medição do fim: Dockerfile 448 MiB, Prisma 512 MiB, GraphQL 768 MiB (`--max-old-space-size=512`), shell 512 MiB.
+Alternativas descartadas:
+- `graphql-language-service-cli` e `graphql-language-service-server`: mantidos (MIT, publicados em 2026-11), mas carregam a configuração do projeto (`graphql.config.*` e `.graphqlrc`, por `cosmiconfig` e `jiti`, ou seja, código da pasta) e trazem Vue, Svelte, Astro, Babel e um TypeScript próprio (dezenas de pacotes, vários MB), sem ganho para o que o Mimic mostra. O servidor próprio sobre `graphql-language-service` cobre diagnóstico, sugestão, informação e símbolos.
+- Markdown: o servidor do VS Code (`vscode-markdown-languageserver` 0.5.0, MIT, 2026-07-16, JavaScript puro) não roda sozinho: é um worker que pede ao cliente 13 requisições próprias do VS Code (`markdown/parse`, que devolve os tokens do `markdown-it`; `markdown/fs/readFile`, `stat` e `readDirectory`, vigias de arquivo, `findMarkdownFilesInWorkspace` e outras). O caminho viável é um servidor próprio sobre `vscode-markdown-languageservice` 0.5.0 mais o `markdown-it` (dependência nova, MIT), com a ponte de arquivos feita pelo próprio servidor; fica para depois, porque Markdown já abre editável com visualização (R-11) e o ganho é validação de links, símbolos e sugestões de títulos e caminhos.
+- SQL: `sql-language-server` 1.7.1 descartado. Última publicação em 2024-11-14 (mais de dois anos), 7 MB, e dependências de produção com binário nativo (`sqlite3`) e clientes de banco e de nuvem (`pg`, `mysql2`, `@google-cloud/bigquery`, `node-ssh-forward`), além de `jest` e `log4js`: o servidor abre conexão com o banco da configuração e por SSH, o que quebra o modo restrito e a regra de rede (R-16.8, D-086). O realce de SQL (`@codemirror/lang-sql`) continua.
+- Carregar o `@prisma/config` com a configuração do projeto só em pasta confiável: ganharia o campo `schema` do `prisma.config.ts`, mas exigiria `--allow-child-process` e executar código da pasta por um servidor de esquema; o Mimic acha os esquemas pelo arquivo aberto e pelos vizinhos.
+- ShellCheck e shfmt como terceiros baixados: são executáveis fora do npm, sem decisão de onde guardar e com que hash (a mesma razão da D-247); o servidor deixa de fora problemas, formatar e documentação de comandos.
+Não coberto:
+- Teste de ponta a ponta na janela do Mimic: esta decisão foi provada com o build dos servidores numa pasta temporária, falando o protocolo por pipe, sob as mesmas permissões do inventário. A matriz de canários (fatia 16) não ganhou linhas dos quatro servidores novos.
+- GraphQL: arquivo `.graphql` novo ou apagado na pasta só entra depois de "Reiniciar"; sem "ir para a definição", sem formatar e sem esquema vindo de introspecção por URL (rede) ou de `graphql.config.*`. Consultas dentro de `gql` em arquivos TypeScript não são lidas.
+- Prisma: sem a opção `schema` do `prisma.config.ts`; o pacote avisa que `url` no `datasource` não é mais suportado por ser do Prisma 7 (correto para esquema do Prisma 7, ruído em projeto do Prisma 6 ou anterior).
+- Shell: sem problemas (só o ShellCheck os dá), sem formatar, sem documentação de comandos externos. O ícone de arquivo de Dockerfile, Prisma e GraphQL não foi feito.
+- O `@prisma/prisma-schema-wasm` não traz arquivo de licença no pacote; o texto Apache-2.0 vai com o `@prisma/language-server` em `linguagem/licencas/`.
+- O Python (D-240) libera a leitura do projeto em uma grafia só da letra da unidade; se o `basedpyright` ler por `c:\`, vale a mesma negativa. Não foi mexido nem medido aqui.
+- O build dos servidores avisa "uso de `eval` direto" no `web-tree-sitter` (carregamento dinâmico de módulos WebAssembly); roda só dentro do servidor de shell, sem permissão de escrita nem de processo.
+Custo de reverter: baixo (tirar a definição do inventário, a entrada do build e as dependências).
+Status: vigente; os tetos de memória a confirmar pela medição do fim
+
+## D-266 — Módulos reorganizados: Kaiser, personas, skills, automações, contas e workspaces num modelo só
+Data: 2026-11-24
+Decidido por: Eduardo (ordem dos ícones, banco e AWS só se configurados, sino na barra de título, telas pedidas); o modelo por Claude
+Contexto: agentes, automações, skills e personas estavam "juntos e separados ao mesmo tempo" (palavras do Eduardo).
+Decisão (o modelo):
+- Workspace = projeto aberto no Mimic. O Kaiser trabalha em modo Foco (um workspace: a raiz do projeto) ou Compartilhado (vários workspaces numa tarefa, como "code review às 8h" em todos os repositórios); a sessão mostra o modo e os workspaces.
+- Kaiser = o agente master: conversa com a pessoa, orquestra e distribui. Persona = um agente do time (Ragnar, Lagertha, Rollo, Floki, Bjorn, Ivar...) com papel, modelo, conta, o que pode fazer (ferramentas) e o que tem de contexto (instruções, arquivos, skills, workspaces); vira um arquivo `.claude/agents/<nome>.md`, global ou do projeto. Skill = receita reutilizável (`SKILL.md`) que o Kaiser e as personas usam (ex.: testar-fluxo com Playwright, que sempre pergunta "local ou link efêmero?"). Automação = gatilho (horário, evento, manual) + escopo (workspaces) + passos atribuídos a personas + saída (aprovação, comentário, aviso). Conta = a conta de IA (Claude 1, Claude 2, Codex, Grok...) que cada persona usa; troca rápida e consumo na barra de título.
+- Barra lateral, nesta ordem: Arquivos, Kaiser, Agentes e personas, Automações, Code review, Skills, Banco de dados e AWS CloudWatch (só depois de conectados em Integrações), Integrações. Banco virou ícone de banco de dados de verdade (conexão local ou externa e consultas na IDE), não mais "Google Cloud". O sino de notificações foi para a barra de título; a resposta a uma revisão sua toca um aviso e pergunta "ver respostas" ou "seguir no automático". Integrações ganhou Git, Bitbucket, Vercel, MySQL, MongoDB, Supabase, Jira, Linear, Teams e Playwright (Figma e ClickUp já estavam).
+- Telas novas (protótipo com dados de exemplo, só em `npm run dev`): Agentes e personas, Automações, Skills, Consumo, Banco de dados, CloudWatch, seletor de contas e notificação de code review.
+Alternativas descartadas: personas e skills num formato próprio do Mimic (os arquivos do Claude Code já são o padrão e funcionam fora do Mimic).
+Não coberto: gravar personas e skills de verdade em `.claude/`, rodar automações (agendador no principal), conexões reais de banco e CloudWatch, troca real de conta (CLAUDE_CONFIG_DIR por conta) e consumo real (lido dos registros do Claude Code). Cada um vira fatia própria com spec.
+Custo de reverter: baixo (protótipo).
+Status: vigente
+
+## D-267 — Sessões do Kaiser guardadas no disco
+Data: 2026-11-24
+Decidido por: Eduardo ("se eu desligar o computador, tem que estar salvo e mostrar"); detalhes por Claude
+Decisão: cada projeto tem quantas sessões quiser; a lista (no painel do Kaiser na barra lateral) mostra as abertas, deste projeto ou de todos os workspaces, com dar como finalizada, reabrir e apagar. As conversas ficam no armazenamento local do Mimic (disco, até 60 sessões) e o principal guarda em `kaiser-sessoes.json` (pasta de dados) qual sessão do Claude Code continua cada conversa, então a pergunta seguinte retoma o contexto mesmo depois de reiniciar. O que estava respondendo quando o Mimic fechou volta como "interrompido".
+Alternativas descartadas: ler o histórico direto de `~/.claude/projects` (formato interno do Claude Code, muda sem aviso).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-268 — Ctrl apertado sublinha o nome que o Ctrl+clique abre
+Data: 2026-11-24
+Decidido por: Claude (pedido do Eduardo: "Ctrl+clique para ir até um arquivo, uma tipagem")
+Contexto: o Ctrl+clique para a definição já existia (R-15.2) e foi conferido ao vivo (`ApiEndpoint` → `scheduling.service.ts:24`), mas nada mostrava que o nome era clicável.
+Decisão: com Ctrl apertado, a palavra sob o mouse fica sublinhada na cor do projeto e o cursor vira mão, como no VS Code.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-269 — Erros de tipagem traduzidos, com "Explicar e corrigir com o Kaiser"
+Data: 2026-11-24
+Decidido por: Eduardo ("se der erro de tipagem quero que ele já traduza o erro"); a forma por Claude
+Decisão: uma tabela local traduz na hora os erros mais comuns do TypeScript e do ESLint (cerca de 50 padrões), preservando nomes e tipos; o balão do erro mostra a tradução, o original menor e o botão "Explicar e corrigir com o Kaiser", que manda o erro com a linha para a conversa. A lista Problemas também mostra a tradução. Sem IA na tradução: instantâneo e sem gastar limite.
+Alternativas descartadas: traduzir cada erro com o Kaiser (lento e caro; erros mudam a cada tecla).
+Não coberto: erros fora da tabela ficam em inglês (o botão do Kaiser explica).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-270 — O Kaiser sugere melhorias no arquivo aberto (Ctrl+Shift+A)
+Data: 2026-11-24
+Decidido por: Eduardo ("se eu tiver codando quero sugestões para deixar meu código mais performático"); a forma por Claude
+Decisão: Ctrl+Shift+A pede ao Kaiser uma análise do arquivo da aba (desempenho, tipagem, clareza, bugs, segurança), numa conversa própria que não entra na lista de sessões; ele responde só JSON e não edita nada. As sugestões aparecem nas linhas, como um "💡" no fim da linha com o tipo e o texto; clicar manda o Kaiser aplicar na conversa à direita, mostrando antes o que muda. Somem quando o texto muda (a análise envelheceu). Conferido ao vivo (duas sugestões em `.releaserc.json`).
+Alternativas descartadas: análise automática a cada pausa na digitação (gastaria o limite da pessoa sem ela pedir; pode virar opção "ao salvar" depois, com o custo explícito).
+Custo de reverter: baixo.
+Status: vigente
