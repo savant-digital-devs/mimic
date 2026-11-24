@@ -10,7 +10,11 @@ import { registrar } from '../log/log';
 import { criarLeitorDeLinhas, interpretarLinha } from './interpretar';
 
 /** Quantas sessões (conversa → sessão do Claude Code) ficam lembradas; as mais antigas saem primeiro. */
-export const SESSOES_LEMBRADAS = 100;
+export const SESSOES_LEMBRADAS = 300;
+
+/** O id de sessão que o Claude Code dá (um UUID): começa por letra ou dígito, então nunca vira opção. */
+const ID_DA_SESSAO = /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/;
+const ID_DA_CONVERSA = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 
 export type SubirClaude = (arquivo: string, args: string[], opcoes: { cwd: string; env: NodeJS.ProcessEnv }) => ChildProcessWithoutNullStreams;
 
@@ -21,6 +25,13 @@ export interface OpcoesDoKaiser {
   ambiente?: () => NodeJS.ProcessEnv;
   subir?: SubirClaude;
   matar?: (filho: ChildProcessWithoutNullStreams) => void;
+  /** D-267: onde as sessões (conversa → sessão do Claude Code) ficam guardadas, para continuar depois de reiniciar. */
+  memoria?: MemoriaDeSessoes;
+}
+
+export interface MemoriaDeSessoes {
+  ler(): Record<string, string>;
+  gravar(sessoes: Record<string, string>): void;
 }
 
 export type ResultadoDoEnvio = 'iniciado' | 'claude-nao-encontrado' | 'ocupado';
@@ -34,7 +45,7 @@ export interface Kaiser {
 /** Os argumentos do `claude`: fixos, mais a sessão a continuar (um id que o próprio Claude Code deu). */
 export function argumentosDoClaude(sessao: string | undefined): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'acceptEdits', '--append-system-prompt', INSTRUCAO_DO_KAISER];
-  if (sessao && /^[A-Za-z0-9-]{1,100}$/.test(sessao)) args.push('--resume', sessao);
+  if (sessao && ID_DA_SESSAO.test(sessao)) args.push('--resume', sessao);
   return args;
 }
 
@@ -73,12 +84,16 @@ export function criarKaiser(opcoes: OpcoesDoKaiser): Kaiser {
   const subir = opcoes.subir ?? subirDeVerdade;
   const matar = opcoes.matar ?? matarDeVerdade;
   const sessoes = new Map<string, string>();
+  for (const [conversa, sessao] of Object.entries(opcoes.memoria?.ler() ?? {})) {
+    if (ID_DA_CONVERSA.test(conversa) && ID_DA_SESSAO.test(sessao)) sessoes.set(conversa, sessao);
+  }
   const rodando = new Map<string, { filho: ChildProcessWithoutNullStreams; parado: boolean }>();
 
   const lembrar = (conversaId: string, sessao: string): void => {
     sessoes.delete(conversaId);
     sessoes.set(conversaId, sessao);
     while (sessoes.size > SESSOES_LEMBRADAS) sessoes.delete(sessoes.keys().next().value as string);
+    opcoes.memoria?.gravar(Object.fromEntries(sessoes));
   };
 
   return {

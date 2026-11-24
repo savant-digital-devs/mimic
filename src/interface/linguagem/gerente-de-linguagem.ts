@@ -24,6 +24,9 @@ import { criarLojaDaLinguagem, servidoresDaLinguagem, type LojaDaLinguagem, type
 import { htmlSeguro } from './html-seguro';
 import { sugestoesComImportacao } from './importacao-automatica';
 import { teclasDaInteligencia } from './teclas-da-inteligencia';
+import { traduzirMensagem } from './traducao-de-erros';
+import { mandarAoKaiser } from '../kaiser/conversas';
+import { sugestoesNoEditor } from '../kaiser/analise-do-arquivo';
 
 /** R-15.18: a informação ao passar o mouse abre depois de 400 ms. */
 const ESPERA_DA_INFORMACAO_MS = 400;
@@ -53,6 +56,32 @@ function deslocamento(texto: Text, posicao: Posicao): number {
 
 const GRAVIDADES = { 1: 'error', 2: 'warning', 3: 'info', 4: 'hint' } as const;
 
+/** D-269: o corpo do balão do problema: a tradução, o original (menor) e o botão do Kaiser. Só texto, nunca HTML. */
+function mensagemDoProblema(traduzida: string | null, original: string, explicar: (() => void) | null): Node {
+  const caixa = document.createElement('div');
+  caixa.className = 'cm-problema';
+  const principal = document.createElement('div');
+  principal.className = 'cm-problema__texto';
+  principal.textContent = traduzida ?? original;
+  caixa.append(principal);
+  if (traduzida) {
+    const ingles = document.createElement('div');
+    ingles.className = 'cm-problema__original';
+    ingles.textContent = original;
+    caixa.append(ingles);
+  }
+  if (explicar) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'cm-problema__kaiser';
+    botao.textContent = 'Explicar e corrigir com o Kaiser';
+    botao.addEventListener('mousedown', (e) => e.preventDefault());
+    botao.addEventListener('click', explicar);
+    caixa.append(botao);
+  }
+  return caixa;
+}
+
 export interface GerenteDeLinguagem {
   readonly loja: LojaDaLinguagem;
   /** A extensão do `EditorState` de uma aba (chamada pela fábrica do armazém); vazia sem inteligência. */
@@ -80,7 +109,7 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
   const loja = criarLojaDaLinguagem();
   const clientes = new Map<string, ClienteDoProjeto>();
   /** As abas abertas no intermediário: o endereço, o projeto e o id de linguagem de cada uma. */
-  const abertas = new Map<string, { uri: string; projetoId: string; linguagem: string }>();
+  const abertas = new Map<string, { uri: string; projetoId: string; linguagem: string; relativo: string }>();
   let armazem: EstadoDoEditor | null = null;
   let relogio: ReturnType<typeof setTimeout> | undefined;
   /** O editor único da área (D-175), enquanto ele mostra uma aba com inteligência; quem anota é `marcarVista`. */
@@ -121,6 +150,7 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
       return true;
     }
     const problemas: Diagnostic[] = [];
+    const dono = abertas.get(documento.abaId);
     let erros = 0;
     let avisos = 0;
     for (const item of (params.diagnostics as ProblemaDoProtocolo[]).slice(0, MAXIMO_DE_PROBLEMAS_POR_ABA)) {
@@ -134,7 +164,17 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
         ate = diferenca.mudancas.mapPos(ate, -1);
       }
       // O texto da mensagem é texto: o pacote de problemas o põe na tela como texto, nunca como HTML (R-15.10).
-      problemas.push({ from: Math.min(de, ate), to: Math.max(de, ate), severity: gravidade, message: item.message, ...(item.source ? { source: item.source } : {}) });
+      // D-269: a mensagem traduzida (quando a tabela conhece), com o original embaixo e "Explicar com o Kaiser".
+      const traduzida = traduzirMensagem(item.message);
+      const linhaDoProblema = documento.doc.lineAt(Math.min(Math.min(de, ate), documento.doc.length)).number;
+      problemas.push({
+        from: Math.min(de, ate),
+        to: Math.max(de, ate),
+        severity: gravidade,
+        message: traduzida ?? item.message,
+        ...(item.source ? { source: item.source } : {}),
+        renderMessage: () => mensagemDoProblema(traduzida, item.message, dono ? () => mandarAoKaiser(dono.projetoId, `Explique este erro da linha ${linhaDoProblema} e diga como corrigir: "${item.message.split('\n')[0]!.slice(0, 300)}"`, { relativo: dono.relativo, selecao: { inicio: linhaDoProblema, fim: linhaDoProblema } }) : null),
+      });
     }
     const aba = abertas.get(documento.abaId);
     armazem.transacionar(documento.abaId, (estado) => setDiagnostics(estado, problemas));
@@ -228,7 +268,7 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
         vistas.add(aba.id);
         if (abertas.has(aba.id)) continue;
         const uri = enderecoDoDocumento(aba.projetoId, aba.pastaId, aba.relativo);
-        abertas.set(aba.id, { uri, projetoId: aba.projetoId, linguagem });
+        abertas.set(aba.id, { uri, projetoId: aba.projetoId, linguagem, relativo: aba.relativo });
         clienteDoProjeto(aba.projetoId).abrir({ uri, languageId: linguagem, abaId: aba.id, doc: estado.doc });
         loja.definirAba(aba.id, aba.projetoId, linguagem, { erros: 0, avisos: 0 });
       }
@@ -269,7 +309,8 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
     extensao({ arquivo, nome, somenteLeitura }) {
       const linguagem = linguagemDaAba(nome, somenteLeitura);
       if (linguagem === null) return [];
-      return clienteDoProjeto(arquivo.projetoId).extensao(enderecoDoDocumento(arquivo.projetoId, arquivo.pastaId, arquivo.relativo), linguagem);
+      // D-270: as sugestões do Kaiser (Ctrl+Shift+A) desenhadas nas linhas da aba.
+      return [clienteDoProjeto(arquivo.projetoId).extensao(enderecoDoDocumento(arquivo.projetoId, arquivo.pastaId, arquivo.relativo), linguagem), sugestoesNoEditor];
     },
 
     ligar(novo) {

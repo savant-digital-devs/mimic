@@ -505,3 +505,51 @@
     transition: none;
   }
 }
+
+/* D-270: as sugestões do Kaiser nas linhas do editor. */
+.cm-linha-com-sugestao {
+  background: color-mix(in srgb, var(--pc) 7%, transparent);
+}
+.cm-sugestao-kaiser {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 520px;
+  margin-left: 16px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--pc) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 12%, var(--fundo));
+  font-family: var(--fonte-interface);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--esmaecido);
+  vertical-align: middle;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cm-sugestao-kaiser:hover {
+  border-color: var(--pc);
+  color: var(--texto);
+}
+.cm-sugestao-kaiser__tipo {
+  flex: none;
+  font-weight: var(--peso-forte);
+  color: var(--pc);
+}
+.cm-sugestao-kaiser[data-tipo='bug'] .cm-sugestao-kaiser__tipo,
+.cm-sugestao-kaiser[data-tipo='seguranca'] .cm-sugestao-kaiser__tipo {
+  color: var(--erro);
+}
+.cm-sugestao-kaiser[data-tipo='desempenho'] .cm-sugestao-kaiser__tipo {
+  color: var(--aviso);
+}
+.cm-sugestao-kaiser__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-sugestao-kaiser--analisando {
+  cursor: default;
+  font-style: italic;
+}

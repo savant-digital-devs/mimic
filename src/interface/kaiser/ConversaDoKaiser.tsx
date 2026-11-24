@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
+import { analisarArquivo, EVENTO_DE_ANALISE, mudarAnalise } from './analise-do-arquivo';
+import { useLoja } from '../estado/usar-loja';
 import { conversasDoKaiser, LARGURA_MAXIMA_DO_KAISER, LARGURA_MINIMA_DO_KAISER, larguraNaFaixa, painelDoKaiser, type Bloco, type Mensagem } from './conversas';
 import { CoroaDoKaiser } from './CoroaDoKaiser';
 import { ehPasta, perguntaAoKaiser, sugestoesDoKaiser, type PedidoAoKaiser } from './kaiser';
@@ -20,6 +22,27 @@ function pedidoDoEditor(projetoId: string): PedidoAoKaiser {
   const selecao = estado?.selection.main;
   if (!estado || !selecao || selecao.empty) return { projetoId, relativo: aba.relativo };
   return { projetoId, relativo: aba.relativo, selecao: { inicio: estado.doc.lineAt(selecao.from).number, fim: estado.doc.lineAt(selecao.to).number } };
+}
+
+/** D-270: pede ao Kaiser a análise da aba de texto ativa do projeto. */
+export function analisarAbaAtiva(projetoId: string, avisar: (texto: string) => void): void {
+  const armazem = estadoDoEditor();
+  const { abas, ativaId } = armazem.obter().porProjeto.get(projetoId) ?? { abas: [], ativaId: null };
+  const aba = abas.find((a) => a.id === ativaId);
+  if (!aba || aba.tipo !== 'texto') {
+    avisar('Abra um arquivo para o Kaiser analisar.');
+    return;
+  }
+  void analisarArquivo(
+    {
+      enviar: (e) => window.mimic.kaiser.enviar(e),
+      aoEvento: (ouvinte) => window.mimic.aoEvento.kaiser.evento(ouvinte),
+      mudar: (abaId, analise) => armazem.transacionar(abaId, () => ({ effects: mudarAnalise.of(analise) })),
+      totalDeLinhas: (abaId) => armazem.estadoDe(abaId)?.doc.lines ?? 0,
+      avisar,
+    },
+    { projetoId, abaId: aba.id, relativo: aba.relativo },
+  );
 }
 
 const VERBOS: Record<string, string> = {
@@ -212,10 +235,21 @@ function DivisoriaDoKaiser({ largura }: { largura: number }) {
 
 /** O atalho Ctrl+I: abre o painel com o arquivo ativo (e a seleção) como alvo. Fica montado com o projeto ativo. */
 export function AtalhoDoKaiser({ projetoId }: { projetoId: string | null }) {
+  const loja = useLoja();
   useEffect(() => {
     if (projetoId === null) return;
-    return registrarAtalho({ codigo: 'KeyI', ctrl: true, contexto: 'global', acao: () => perguntaAoKaiser.abrir(pedidoDoEditor(projetoId)) });
-  }, [projetoId]);
+    const desfazer = [
+      registrarAtalho({ codigo: 'KeyI', ctrl: true, contexto: 'global', acao: () => perguntaAoKaiser.abrir(pedidoDoEditor(projetoId)) }),
+      // D-270: Ctrl+Shift+A, o Kaiser analisa o arquivo aberto e deixa as sugestões nas linhas.
+      registrarAtalho({ codigo: 'KeyA', ctrl: true, shift: true, contexto: 'global', acao: () => analisarAbaAtiva(projetoId, (t) => loja.avisar(t)) }),
+    ];
+    const doEditor = () => analisarAbaAtiva(projetoId, (t) => loja.avisar(t));
+    window.addEventListener(EVENTO_DE_ANALISE, doEditor);
+    return () => {
+      desfazer.forEach((d) => d());
+      window.removeEventListener(EVENTO_DE_ANALISE, doEditor);
+    };
+  }, [projetoId, loja]);
   useEffect(() => {
     const parar = perguntaAoKaiser.assinar(() => {
       if (perguntaAoKaiser.obter()) painelDoKaiser.abrir();

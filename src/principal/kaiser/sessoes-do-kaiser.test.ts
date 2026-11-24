@@ -117,3 +117,26 @@ describe('criarKaiser', () => {
     expect(subir).not.toHaveBeenCalled();
   });
 });
+
+describe('memória das sessões (D-267)', () => {
+  it('lê as sessões guardadas, ignora as mal formadas e grava a cada sessão nova', async () => {
+    const gravadas: Record<string, string>[] = [];
+    const memoria = { ler: () => ({ c1: 'sess-antiga', 'c 2': 'x', c3: '--pior' }), gravar: (s: Record<string, string>) => gravadas.push(s) };
+    let args: string[] = [];
+    const filho = processoDeMentira().filho;
+    const kaiser = criarKaiser({
+      localizar: () => Promise.resolve('claude.exe'),
+      emitir: () => undefined,
+      memoria,
+      subir: (_a, a) => {
+        args = a;
+        return filho as unknown as ChildProcessWithoutNullStreams;
+      },
+    });
+    await kaiser.enviar('c1', 'C:\\proj', 'continua');
+    expect(args.slice(-2)).toEqual(['--resume', 'sess-antiga']);
+    filho.stdout.write(`${JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sess-nova' })}\n`);
+    await esperar();
+    expect(gravadas.at(-1)).toEqual({ c1: 'sess-nova' });
+  });
+});

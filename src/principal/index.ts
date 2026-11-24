@@ -55,6 +55,7 @@ import { criarPastasDosTerminais } from './terminais/pastas';
 import { Supervisor } from './terminais/supervisor';
 import { localizarClaude } from './kaiser/localizar-claude';
 import { criarKaiser } from './kaiser/sessoes-do-kaiser';
+import { criarMemoriaDeSessoes } from './dados/sessoes-do-kaiser';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
@@ -331,6 +332,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       criar: (emitir) => {
         const novo = criarKaiser({
           emitir,
+          memoria: criarMemoriaDeSessoes(app.getPath('userData')),
           localizar: () => {
             const pastas = servico.visao().projetos.map((p) => servico.raizDe(p.id, p.pastaId)).filter((r): r is string => r !== null);
             return localizarClaude(process.env.PATH ?? process.env.Path ?? '', pastas, process.env.USERPROFILE);

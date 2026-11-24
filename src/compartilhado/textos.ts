@@ -66,6 +66,7 @@ export const DIVISORIA_DA_ARVORE = 'Divisória entre a árvore e a área princip
  */
 export const DICAS_DO_EDITOR: ReadonlyArray<{ acao: string; atalho: string }> = [
   { acao: 'Perguntar ao Kaiser', atalho: 'Ctrl I' },
+  { acao: 'Kaiser sugere melhorias no arquivo', atalho: 'Ctrl Shift A' },
   { acao: 'Abrir arquivo pelo nome', atalho: 'Ctrl P' },
   { acao: 'Abrir projeto', atalho: 'Ctrl O' },
   { acao: 'Novo terminal', atalho: "Ctrl Shift '" },
@@ -308,6 +309,9 @@ export const NOMES_DAS_LINGUAGENS = {
   python: 'Python',
   shell: 'Shell',
   powershell: 'PowerShell',
+  dockerfile: 'Dockerfile',
+  prisma: 'Prisma',
+  graphql: 'GraphQL',
   texto: TEXTO_SIMPLES,
 } as const;
 /** Nome do editor de texto de uma aba para o leitor de tela. */

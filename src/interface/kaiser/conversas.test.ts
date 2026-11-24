@@ -82,3 +82,50 @@ describe('larguraNaFaixa', () => {
     expect(larguraNaFaixa(500, 400)).toBe(400);
   });
 });
+
+describe('sessões guardadas (D-267)', () => {
+  const guardada = (extra: Partial<import('./conversas').Conversa> = {}) => ({
+    id: 'sessao-1',
+    projetoId: 'proj',
+    titulo: 'Explique a pasta bin',
+    criadaEm: 1,
+    atualizadaEm: 2,
+    mensagens: [
+      { id: 7, autor: 'voce' as const, blocos: [{ tipo: 'texto' as const, texto: 'oi' }], estado: 'pronta' as const },
+      { id: 8, autor: 'kaiser' as const, blocos: [], estado: 'escrevendo' as const },
+    ],
+    rodando: true,
+    finalizada: false,
+    ...extra,
+  });
+
+  it('volta do disco como a conversa ativa do projeto, e o que respondia fica interrompido', () => {
+    const { p } = porta({ ok: true, valor: { estado: 'iniciado' } });
+    const conversas = criarConversas(p, { ler: () => [guardada()], gravar: () => undefined });
+    const ativa = conversas.de('proj');
+    expect(ativa.id).toBe('sessao-1');
+    expect(ativa.rodando).toBe(false);
+    expect(ativa.mensagens[1]!.estado).toBe('interrompida');
+  });
+
+  it('a finalizada sai da ativa, mas continua na lista; apagar tira da lista e grava', () => {
+    const { p } = porta({ ok: true, valor: { estado: 'iniciado' } });
+    const gravadas: unknown[][] = [];
+    const conversas = criarConversas(p, { ler: () => [guardada({ finalizada: true, rodando: false })], gravar: (c) => gravadas.push(c) });
+    expect(conversas.de('proj').id).not.toBe('sessao-1');
+    expect(conversas.lista().map((c) => c.id)).toEqual(['sessao-1']);
+    conversas.apagar('sessao-1');
+    expect(conversas.lista()).toEqual([]);
+    expect(gravadas.at(-1)).toEqual([]);
+  });
+
+  it('a primeira pergunta vira o título; conversa nova deixa a antiga na lista', async () => {
+    const { p } = porta({ ok: true, valor: { estado: 'iniciado' } });
+    const conversas = criarConversas(p, { ler: () => [], gravar: () => undefined });
+    await conversas.enviar('proj', 'Explique', { projetoId: 'proj', relativo: 'bin' });
+    expect(conversas.lista()[0]!.titulo).toBe('bin: Explique');
+    conversas.nova('proj');
+    expect(conversas.lista()).toHaveLength(1);
+    expect(conversas.de('proj').mensagens).toEqual([]);
+  });
+});

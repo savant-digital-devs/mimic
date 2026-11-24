@@ -7,6 +7,7 @@
 // O que vem do servidor já chega conferido pelo principal: destinos traduzidos (`mimic-doc://`, `mimic-lib://`, `mimic-fora:`)
 // e edições pelo aplicador do principal. Texto de servidor (títulos de correção, trechos) entra na tela só como texto.
 import { forEachDiagnostic } from '@codemirror/lint';
+import { realceDoCtrl } from './realce-do-ctrl';
 import { Prec, RangeSet, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
 import { EditorView, gutter, GutterMarker, keymap, showTooltip, type Tooltip } from '@codemirror/view';
 import {
@@ -581,7 +582,9 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
         },
       ]),
     ),
-    // Ctrl+clique vai para a definição (R-15.2, CA-D.12), no lugar do cursor a mais do CodeMirror.
+    // Ctrl+clique vai para a definição (R-15.2, CA-D.12), no lugar do cursor a mais do CodeMirror; com Ctrl apertado a
+    // palavra sob o mouse fica sublinhada (D-268).
+    realceDoCtrl,
     EditorView.domEventHandlers({
       mousedown(evento, view) {
         if (!evento.ctrlKey || evento.altKey || evento.shiftKey || evento.metaKey || evento.button !== 0) return false;
