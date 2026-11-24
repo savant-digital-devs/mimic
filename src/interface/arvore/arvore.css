@@ -40,52 +40,111 @@
   height: var(--arvore-depois, 0px);
 }
 
-/* Linha (.nd do mockup): 24 px, gap de 7 px, padding de 8 px mais 14 px por nível, ícone de 16 px. */
+/*
+ * Linha no estilo do Explorer do VS Code: 22 px (ALTURA_DA_LINHA de virtualizacao.ts), seta da pasta de 16 px, recuo de
+ * 12 px por nível e uma guia vertical fina em cada nível acima (o ::before cobre só a área do recuo).
+ */
 .nd {
+  --nivel: 0;
+  --recuo: 12px;
   position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 24px;
-  padding: 0 8px;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px 0 calc(4px + var(--nivel) * var(--recuo));
   overflow: hidden;
   white-space: nowrap;
-  border-radius: var(--raio);
-  color: var(--esmaecido);
-  cursor: default;
+  border-radius: var(--raio-pequeno);
+  color: color-mix(in srgb, var(--texto) 82%, var(--esmaecido));
+  cursor: pointer;
 }
-/* A linha com foco fora da janela desenhada fica na posição dela, por cima do espaço reservado (--arvore-y pelo CSSOM). */
-.nd--fora {
+.nd[data-nivel='1'] { --nivel: 1; }
+.nd[data-nivel='2'] { --nivel: 2; }
+.nd[data-nivel='3'] { --nivel: 3; }
+.nd[data-nivel='4'] { --nivel: 4; }
+.nd[data-nivel='5'] { --nivel: 5; }
+.nd[data-nivel='6'] { --nivel: 6; }
+.nd[data-nivel='7'] { --nivel: 7; }
+.nd[data-nivel='8'] { --nivel: 8; }
+.nd[data-nivel='9'] { --nivel: 9; }
+.nd[data-nivel='10'] { --nivel: 10; }
+.nd[data-nivel='11'] { --nivel: 11; }
+.nd[data-nivel='12'] { --nivel: 12; }
+.nd[data-nivel='13'] { --nivel: 13; }
+.nd[data-nivel='14'] { --nivel: 14; }
+.nd[data-nivel='15'] { --nivel: 15; }
+.nd[data-nivel='16'] { --nivel: 16; }
+.nd[data-nivel='17'] { --nivel: 17; }
+.nd[data-nivel='18'] { --nivel: 18; }
+.nd[data-nivel='19'] { --nivel: 19; }
+.nd[data-nivel='20'] { --nivel: 20; }
+.nd[data-nivel='21'] { --nivel: 21; }
+.nd[data-nivel='22'] { --nivel: 22; }
+.nd[data-nivel='23'] { --nivel: 23; }
+.nd[data-nivel='24'] { --nivel: 24; }
+.nd::before {
+  content: '';
   position: absolute;
-  top: var(--arvore-y, 0px);
-  left: 0;
-  right: 0;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: calc(var(--nivel) * var(--recuo));
+  background: repeating-linear-gradient(to right, var(--arvore-guia) 0 1px, transparent 1px var(--recuo));
+  pointer-events: none;
 }
-.nd[data-nivel='1'] { padding-left: 22px; }
-.nd[data-nivel='2'] { padding-left: 36px; }
-.nd[data-nivel='3'] { padding-left: 50px; }
-.nd[data-nivel='4'] { padding-left: 64px; }
-.nd[data-nivel='5'] { padding-left: 78px; }
-.nd[data-nivel='6'] { padding-left: 92px; }
-.nd[data-nivel='7'] { padding-left: 106px; }
-.nd[data-nivel='8'] { padding-left: 120px; }
-.nd[data-nivel='9'] { padding-left: 134px; }
-.nd[data-nivel='10'] { padding-left: 148px; }
-.nd[data-nivel='11'] { padding-left: 162px; }
-.nd[data-nivel='12'] { padding-left: 176px; }
-.nd[data-nivel='13'] { padding-left: 190px; }
-.nd[data-nivel='14'] { padding-left: 204px; }
-.nd[data-nivel='15'] { padding-left: 218px; }
-.nd[data-nivel='16'] { padding-left: 232px; }
-.nd[data-nivel='17'] { padding-left: 246px; }
-.nd[data-nivel='18'] { padding-left: 260px; }
-.nd[data-nivel='19'] { padding-left: 274px; }
-.nd[data-nivel='20'] { padding-left: 288px; }
-.nd[data-nivel='21'] { padding-left: 302px; }
-.nd[data-nivel='22'] { padding-left: 316px; }
-.nd[data-nivel='23'] { padding-left: 330px; }
-.nd[data-nivel='24'] { padding-left: 344px; }
+.arvore__lista {
+  --arvore-guia: color-mix(in srgb, var(--texto) 9%, transparent);
+}
+.arvore__lista:hover {
+  --arvore-guia: color-mix(in srgb, var(--texto) 18%, transparent);
+}
+.nd__seta {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -3px;
+  color: var(--esmaecido);
+  transition: transform 120ms ease;
+}
+.nd__seta--aberta {
+  transform: rotate(90deg);
+}
+.nd:hover .nd__seta,
+.nd[aria-selected='true'] .nd__seta {
+  color: var(--texto);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd__seta {
+    transition: none;
+  }
+}
+
+/* Barra de rolagem fina, sem setas, que só aparece com o mouse sobre a lista (como no VS Code). */
+.arvore__lista::-webkit-scrollbar {
+  width: 10px;
+}
+.arvore__lista::-webkit-scrollbar-button {
+  display: none;
+}
+.arvore__lista::-webkit-scrollbar-track {
+  background: transparent;
+}
+.arvore__lista::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: padding-box;
+}
+.arvore__lista:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--texto) 22%, transparent);
+}
+.arvore__lista::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--texto) 38%, transparent);
+}
 
 .nd:not(.nd--estado):not([aria-selected='true']):hover {
   color: var(--texto);

@@ -10,6 +10,7 @@ import { instalarIpcDoEditor, type DependenciasDosCanaisDoEditor } from './edito
 import { instalarIpcDoFechamento, type DependenciasDosCanaisDoFechamento } from './fechamento';
 import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDoIndice, type DependenciasDosCanaisDoIndice } from './indice';
+import { instalarIpcDoKaiser, type DependenciasDosCanaisDoKaiser } from './kaiser';
 import { instalarIpcDaLinguagem, type DependenciasDosCanaisDaLinguagem } from './linguagem';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -43,6 +44,8 @@ export interface DependenciasDoPrincipal {
   contexto: DependenciasDosCanaisDoContexto;
   /** Inteligência de linguagem: o canal do protocolo, o estado dos servidores e "Reiniciar" (F-15; fatia 13). */
   linguagem: DependenciasDosCanaisDaLinguagem;
+  /** A conversa com o Kaiser no painel à direita (D-264). */
+  kaiser: DependenciasDosCanaisDoKaiser;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -63,6 +66,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDoIndice(registro, dependencias.indice);
   instalarIpcDoContexto(registro, dependencias.contexto);
   instalarIpcDaLinguagem(registro, dependencias.linguagem);
+  instalarIpcDoKaiser(registro, dependencias.kaiser);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

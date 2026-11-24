@@ -91,7 +91,7 @@ export interface ContextoDasAcoes {
   /** A aba da tela, se tem inteligência. */
   abaNaTela(): AbaComInteligencia | null;
   cliente(projetoId: string): ClienteDoProjeto | undefined;
-  /** O pior estado dos servidores da linguagem no projeto; `null` se não chegou. */
+  /** O estado dos servidores da linguagem no projeto para os pedidos (`estadoParaPedidos`, D-257); `null` se não chegou. */
   estado(projetoId: string, linguagem: string): EstadoDoServidor | null;
   loja: LojaDaLinguagem;
   ponte(): PonteDaInterface | null;

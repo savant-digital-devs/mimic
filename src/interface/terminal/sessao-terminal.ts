@@ -4,10 +4,12 @@
 // para a regra ser testada sem Electron. Todo texto vindo do programa é texto puro (D-051).
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
+import { ACRESCIMO_DA_FONTE_DO_TERMINAL, ALTURA_DA_LINHA_DO_TERMINAL, corrigirFonteDoCanvas } from './fonte-do-terminal';
 import { Terminal, type IDisposable, type ILink, type ITheme } from '@xterm/xterm';
 import type { EstadoDaAba } from '../../compartilhado/terminais/aba';
 import { NEUTRO, TIPOGRAFIA, TOKENS } from '../estilo/tokens';
 import { planejarColagem } from './colagem';
+import { tomarComandoPendente } from './comandos-pendentes';
 import { linksDaLinha } from './links-na-saida';
 import type { PortaDoTerminal } from './porta-terminais';
 import { acaoDaTecla } from './teclas-do-mimic';
@@ -143,12 +145,14 @@ export class SessaoDeTerminal {
     /** R-03.4: o tamanho da fonte em vigor (o mesmo do editor); sem ele, o padrão do token. */
     tamanhoDaFonte: number = Number.parseFloat(tipografia('--tamanho-codigo')),
   ) {
+    corrigirFonteDoCanvas();
     this.terminal = new Terminal({
       cols: COLUNAS_INICIAIS,
       rows: LINHAS_INICIAIS,
       scrollback: LINHAS_DE_ROLAGEM,
       fontFamily: tipografia('--fonte-codigo'),
-      fontSize: tamanhoDaFonte,
+      fontSize: tamanhoDaFonte + ACRESCIMO_DA_FONTE_DO_TERMINAL,
+      lineHeight: ALTURA_DA_LINHA_DO_TERMINAL,
       cursorBlink: false,
       // R-06.3: cursor vazado quando o terminal não tem o foco.
       cursorInactiveStyle: 'outline',
@@ -240,6 +244,10 @@ export class SessaoDeTerminal {
     this.ultimoEnviado = undefined;
     porta.anexar();
     if (this.visivel) this.ajustar(true);
+    // D-258: terminal criado para rodar um comando (git, Kaiser): o shell recebe o comando como se a pessoa o digitasse. O
+    // PowerShell guarda o que chega antes do prompt e executa quando ele aparece.
+    const comando = tomarComandoPendente(this.terminalId);
+    if (comando !== undefined) porta.escrever(`${comando}\r`);
   }
 
   definirVisivel(visivel: boolean): void {
@@ -297,8 +305,9 @@ export class SessaoDeTerminal {
    * e o programa é avisado; o terminal escondido só é ajustado quando voltar à tela (R-06.13).
    */
   definirTamanhoDaFonte(px: number): void {
-    if (this.terminal.options.fontSize === px) return;
-    this.terminal.options.fontSize = px;
+    const doTerminal = px + ACRESCIMO_DA_FONTE_DO_TERMINAL;
+    if (this.terminal.options.fontSize === doTerminal) return;
+    this.terminal.options.fontSize = doTerminal;
     this.ajustar(false);
   }
 

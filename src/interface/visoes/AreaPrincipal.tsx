@@ -1,7 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { falhaAoCriarTerminal, REGIAO_AREA_PRINCIPAL, REGIAO_ARVORE, VISAO_EDITOR, VISAO_TERMINAL } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ArvoreDeArquivos } from '../arvore/ArvoreDeArquivos';
+import { moduloAtivo } from '../modulos/modulos';
+import { PainelDoModulo } from '../modulos/PainelDoModulo';
+import { ConversaDoKaiser } from '../kaiser/ConversaDoKaiser';
+import { painelDoKaiser } from '../kaiser/conversas';
+import { TelaDeCodeReview } from '../modulos/TelaDeCodeReview';
+import { TelaDeIntegracoes } from '../modulos/TelaDeIntegracoes';
 import { MenuDaArvore } from '../arvore/MenuDaArvore';
 import { DivisoriaDoPainel } from '../contexto/DivisoriaDoPainel';
 import { alternarPainel } from '../contexto/painel';
@@ -310,6 +316,10 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     return () => cancelAnimationFrame(quadro);
   }, [pronto]);
 
+  const modulo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
+  const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
+  const revisaoEmTelaCheia = __MIMIC_DEV__ && modulo === 'revisao';
+
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
     if (projeto?.interface.visao === 'editor') trocarVisao('terminal', false);
@@ -317,8 +327,11 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   return (
     <>
-      {arvoreNaTela && (
+      {arvoreNaTela && !revisaoEmTelaCheia && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
+          {/* Protótipo de interface (D-251): com outro módulo escolhido, o painel dele fica no lugar da árvore. */}
+          {__MIMIC_DEV__ && modulo !== 'arquivos' && <PainelDoModulo id={modulo} projetoId={ativo.id} />}
+          <div className="arvore__envolto" hidden={__MIMIC_DEV__ && modulo !== 'arquivos'}>
           <ArvoreDeArquivos
             projeto={ativo}
             lembrado={memoria?.porRegiao.arvore ?? null}
@@ -327,9 +340,10 @@ export function AreaPrincipal({ ativo }: Propriedades) {
             aoAbrirArquivo={(relativo) => void abrirArquivo(loja, ativo, relativo)}
             menu={(pedido, fechar) => <MenuDaArvore projeto={ativo} pedido={pedido} aoFechar={fechar} />}
           />
+          </div>
         </aside>
       )}
-      {larguraDaArvore !== null && (
+      {larguraDaArvore !== null && !revisaoEmTelaCheia && (
         <DivisoriaDaArvore
           largura={larguraDaArvore}
           maximo={maximoDaArvore(largura, 1, visao)}
@@ -342,6 +356,9 @@ export function AreaPrincipal({ ativo }: Propriedades) {
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
         {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}
+        {/* Protótipo de interface (D-253): a tela de integrações por cima do editor e do terminal (que seguem montados). */}
+        {__MIMIC_DEV__ && modulo === 'integracoes' && <TelaDeIntegracoes />}
+        {revisaoEmTelaCheia && <TelaDeCodeReview />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
           <AreaDoEditor projeto={ativo} visivel={editorVisivel} />
         </section>
@@ -376,6 +393,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           <PainelDeContexto projeto={ativo} sobreposto={painelSobreposto} />
         </>
       )}
+      {/* D-264: a conversa com o Kaiser, à direita de tudo, com a largura na divisória dela. */}
+      {kaiserAberto && !indisponivel && <ConversaDoKaiser key={ativo.id} projetoId={ativo.id} />}
     </>
   );
 }

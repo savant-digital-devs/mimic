@@ -122,3 +122,30 @@
   font-weight: var(--peso-medio);
   color: var(--texto);
 }
+
+/* D-254: barra de status mais alta e mais rica; o seletor de visão no fim. */
+.barra-de-status {
+  height: 32px;
+  gap: var(--espaco-6);
+  padding: 0 var(--espaco-4) 0 var(--espaco-5);
+}
+.barra-de-status__fim {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding-left: var(--espaco-4);
+  border-left: 1px solid var(--linha);
+}
+.barra-de-status__direita + .barra-de-status__fim {
+  margin-left: 0;
+}
+.barra-de-status__fim:first-child,
+.barra-de-status > :not(.barra-de-status__direita) + .barra-de-status__fim {
+  margin-left: auto;
+}
+.barra-de-status .seletor-de-visao__opcao {
+  height: 22px;
+  padding: 0 10px;
+  font-size: var(--tamanho-pequeno);
+}

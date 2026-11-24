@@ -30,6 +30,7 @@ import { BarraDeStatus } from './BarraDeStatus';
 import { BarraDeTitulo } from './BarraDeTitulo';
 import { TelaInicial } from './TelaInicial';
 import { FaixaDoModoRestrito } from '../linguagem/Confianca';
+import { AtalhoDoKaiser } from '../kaiser/ConversaDoKaiser';
 import './casca.css';
 
 interface Propriedades {
@@ -172,7 +173,6 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       <BarraDeTitulo
         ativo={ativo}
         administrador={estado.administrador}
-        seletor={ativo ? (compacto) => <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={compacto} /> : undefined}
         chip={ativo ? (corte) => <ChipDeContexto projeto={ativo} corte={corte} /> : undefined}
         chaveDoChip={chaveDoChip}
       />
@@ -197,7 +197,13 @@ export function Casca({ caixaDeTeste }: Propriedades) {
           estado.carregado && <TelaInicial />
         )}
       </div>
-      {ativo && <BarraDeStatus ativo={ativo} />}
+      {ativo && (
+        <BarraDeStatus
+          ativo={ativo}
+          // D-254: o seletor de visão (Editor, Terminal, Dividir) fica no fim da barra de status.
+          seletor={ativo.estado === 'disponivel' ? <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={false} /> : undefined}
+        />
+      )}
       {caixaDeTeste}
       <Avisos />
       {/* O campo de "abrir arquivo pelo nome" (F-12), sobre a janela. */}
@@ -207,6 +213,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       <DialogoDeRecuperacao />
       {/* O diálogo do token do ClickUp (R-16.6): só abre por gesto da pessoa, no painel ou nas configurações. */}
       <DialogoDoToken />
+      {/* D-259: "Perguntar ao Kaiser", aberto pela árvore, por Ctrl+I e pelo botão do Kaiser na barra de título. */}
+      <AtalhoDoKaiser projetoId={ativo?.estado === 'disponivel' ? ativo.id : null} />
     </div>
   );
 }

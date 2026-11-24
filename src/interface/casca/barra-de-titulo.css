@@ -115,3 +115,63 @@
   display: flex;
   align-items: center;
 }
+
+/*
+ * D-254: três colunas, com o projeto no centro de verdade (as laterais têm a mesma fração). A marca do Mimic ganha
+ * destaque (ícone de 24 px, nome maior); o ponto na cor do projeto marca o projeto ativo no centro.
+ */
+.barra-de-titulo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  gap: var(--espaco-5);
+}
+.barra-de-titulo__identidade {
+  gap: 9px;
+}
+.barra-de-titulo__icone {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pc) 35%, transparent));
+}
+.barra-de-titulo__marca {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--texto);
+}
+.barra-de-titulo__centro {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-3);
+  padding: 3px 12px;
+  border-radius: var(--raio);
+  font-size: 13px;
+}
+.barra-de-titulo__centro:not(:empty) {
+  background: color-mix(in srgb, var(--texto) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.barra-de-titulo__centro > .tooltip-ancora {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.barra-de-titulo__ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent);
+}
+.barra-de-titulo__centro .barra-de-titulo__projeto {
+  font-weight: var(--peso-forte);
+}
+.barra-de-titulo__direita {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espaco-4);
+}

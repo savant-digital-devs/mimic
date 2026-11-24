@@ -11,7 +11,7 @@ import { registrar } from '../log/log';
  * Os subcomandos que o executor aceita: todos só leem referências e configuração. `config` (fatia 11, o remoto da PR) só
  * passa na forma `config --get remote.<nome>.url`, conferida no executor: nenhuma outra chave e nenhuma forma que escreva.
  */
-export const SUBCOMANDOS_DO_GIT = ['rev-parse', 'symbolic-ref', 'for-each-ref', 'config'] as const;
+export const SUBCOMANDOS_DO_GIT = ['rev-parse', 'symbolic-ref', 'for-each-ref', 'config', 'status'] as const;
 export type SubcomandoDoGit = (typeof SUBCOMANDOS_DO_GIT)[number];
 
 export const LIMITE_DO_GIT_MS = 3_000;
@@ -121,8 +121,15 @@ export interface OpcoesDoExecutor {
 const CHAVE_DO_REMOTO = /^remote\.[A-Za-z0-9_][A-Za-z0-9._-]{0,63}\.url$/;
 
 /** O subcomando é da lista e, sendo `config`, tem exatamente a forma de leitura do endereço de um remoto. */
+/**
+ * `status` (D-258, a lista de arquivos alterados) só na forma de leitura por máquina: com `--no-optional-locks` (nos fixos)
+ * ele não regrava o índice, e com o monitor de arquivos desligado não sobe processo nenhum.
+ */
+export const FORMA_DO_STATUS: readonly string[] = ['status', '--porcelain=v1', '-z', '--untracked-files=all'];
 const ehSubcomando = (valor: unknown, args: readonly string[] = []): valor is SubcomandoDoGit =>
-  (SUBCOMANDOS_DO_GIT as readonly unknown[]).includes(valor) && (valor !== 'config' || (args.length === 3 && args[1] === '--get' && CHAVE_DO_REMOTO.test(args[2] ?? '')));
+  (SUBCOMANDOS_DO_GIT as readonly unknown[]).includes(valor) &&
+  (valor !== 'config' || (args.length === 3 && args[1] === '--get' && CHAVE_DO_REMOTO.test(args[2] ?? ''))) &&
+  (valor !== 'status' || (args.length === FORMA_DO_STATUS.length && args.every((a, i) => a === FORMA_DO_STATUS[i])));
 
 export function criarExecutorDoGit(opcoes: OpcoesDoExecutor = {}): ExecutorDoGit {
   const limiteMs = opcoes.limiteMs ?? LIMITE_DO_GIT_MS;

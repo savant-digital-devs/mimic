@@ -63,7 +63,7 @@ describe('paleta (D-071)', () => {
   it('tem as 8 cores, na ordem de atribuição, com os valores da decisão', () => {
     expect(CHAVES_DA_PALETA).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']);
     expect(CHAVES_DA_PALETA.map((c) => [PALETA[c].nome, PALETA[c].hex.toUpperCase()])).toEqual([
-      ['Coral', '#E58F6A'],
+      ['Índigo', '#8F9BFF'],
       ['Céu', '#6FB7D9'],
       ['Lilás', '#B9A3EE'],
       ['Menta', '#6FCFA5'],

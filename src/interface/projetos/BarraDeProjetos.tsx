@@ -8,6 +8,7 @@ import { estadoDoEditor } from '../editor/fonte-do-editor';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { reservaDaBarra } from '../foco/precedencia';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
+import { BarraDeModulos } from '../modulos/BarraDeModulos';
 import { useAcoesDoProjeto } from './acoes-do-projeto';
 import { registrarAtalhosDosProjetos } from './atalhos-dos-projetos';
 import { descreverIcone, indiceDaTecla, indiceTabulavel } from './barra';
@@ -137,6 +138,8 @@ export function BarraDeProjetos() {
           </li>
         ))}
       </ul>
+      {/* Protótipo de interface (D-251): os módulos, só em `npm run dev`. */}
+      {__MIMIC_DEV__ && <BarraDeModulos />}
       <div className="barra-de-projetos__pe">
         <BotaoAbrirProjeto variante="icone" />
         <BotaoConfiguracoes />

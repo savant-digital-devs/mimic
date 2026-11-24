@@ -105,6 +105,16 @@ function agendar(documento: TextDocument): void {
 
 conexao.onInitialize((parametros): InitializeResult => {
   raiz = parametros.rootUri ? fileURLToPath(parametros.rootUri) : null;
+  // O processo roda na raiz do projeto, como a linha de comando do ESLint: configurações que resolvem caminho pelo diretório
+  // atual (o `parserOptions.project: 'tsconfig.json'` do @typescript-eslint, sem `tsconfigRootDir`) acham os arquivos do
+  // projeto, e não os da pasta `linguagem` do Mimic. Um processo por projeto: mudar o diretório não afeta outro.
+  if (raiz !== null) {
+    try {
+      process.chdir(raiz);
+    } catch (erro) {
+      process.stderr.write(`raiz inacessível: ${erro instanceof Error ? erro.message : String(erro)}\n`);
+    }
+  }
   return { capabilities: { textDocumentSync: TextDocumentSyncKind.Incremental }, serverInfo: { name: 'eslint-do-mimic' } };
 });
 

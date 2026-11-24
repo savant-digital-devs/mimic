@@ -8,8 +8,8 @@ import { useLoja } from '../estado/usar-loja';
 import { gerenteDeLinguagem } from './fonte-da-linguagem';
 import { problemasDoProjeto, servidoresDaLinguagem } from './estado-da-linguagem';
 
-/** Estados que a barra mostra ao lado da linguagem: os de fora de "pronto" que a spec nomeia (R-15.6). */
-const VISIVEIS: ReadonlySet<EstadoDoServidor> = new Set(['iniciando', 'reiniciando', 'erro', 'parado-por-memoria', 'indisponivel']);
+/** Estados que a barra mostra ao lado da linguagem: os de fora de "pronto" que a spec nomeia (R-15.6), e "carregando" (D-256). */
+const VISIVEIS: ReadonlySet<EstadoDoServidor> = new Set(['iniciando', 'carregando', 'reiniciando', 'erro', 'parado-por-memoria', 'indisponivel']);
 
 export interface InteligenciaNaBarra {
   /** "N erros, M avisos" ou "—"; `null` sem aba com inteligência no projeto. */

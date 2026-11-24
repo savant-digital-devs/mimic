@@ -13,7 +13,7 @@ import {
   MOSTRAR_NO_EXPLORER,
 } from '../../compartilhado/textos';
 import { acoesDoPrincipal, type AcoesDaArvore } from './acoes-da-arvore';
-import { escolherNoMenu, itensDoMenu, rotuloDoMenu } from './menu-da-arvore';
+import { escolherNoMenu, itensDoMenu, PERGUNTAR_AO_KAISER, rotuloDoMenu } from './menu-da-arvore';
 import type { PedidoDeMenu } from './pedido-de-menu';
 
 // Plano 04, tarefa 9 (dívida D-143): o que o menu da árvore oferece e o que cada escolha manda ao principal, com ações falsas.
@@ -33,14 +33,15 @@ function acoesFalsas() {
 afterEach(() => vi.restoreAllMocks());
 
 describe('CA-02.9: menu da árvore', () => {
-  it('o pedido de item mostra Copiar caminho, Copiar caminho relativo, Mostrar no Explorer e Atualizar, nessa ordem', () => {
+  it('o pedido de item mostra Perguntar ao Kaiser (D-259), Copiar caminho, Copiar caminho relativo, Mostrar no Explorer e Atualizar, nessa ordem', () => {
     expect(itensDoMenu(ITEM)).toEqual([
+      { id: 'kaiser', rotulo: PERGUNTAR_AO_KAISER },
       { id: 'copiar', rotulo: COPIAR_CAMINHO },
       { id: 'copiar-relativo', rotulo: COPIAR_CAMINHO_RELATIVO },
       { id: 'explorer', rotulo: MOSTRAR_NO_EXPLORER },
       { id: 'atualizar', rotulo: ATUALIZAR },
     ]);
-    expect(itensDoMenu(ITEM).map((i) => i.rotulo)).toEqual(['Copiar caminho', 'Copiar caminho relativo', 'Mostrar no Explorer', 'Atualizar']);
+    expect(itensDoMenu(ITEM).map((i) => i.rotulo)).toEqual(['Perguntar ao Kaiser…', 'Copiar caminho', 'Copiar caminho relativo', 'Mostrar no Explorer', 'Atualizar']);
     expect(rotuloDoMenu(ITEM)).toBe(MENU_DO_ITEM);
   });
 

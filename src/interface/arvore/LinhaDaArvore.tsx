@@ -98,6 +98,14 @@ export const LinhaDaArvore = memo(function LinhaDaArvore({ linha, indice, atual,
       data-tipo={linha.tipo}
       data-foco={`${PREFIXO_DO_ITEM}${linha.chave}`}
     >
+      {/* Seta da pasta (como no VS Code); no arquivo, o mesmo espaço vazio para os nomes alinharem. */}
+      <span className={ehPasta ? `nd__seta${linha.aberta ? ' nd__seta--aberta' : ''}` : 'nd__seta nd__seta--vazia'} aria-hidden="true">
+        {ehPasta && (
+          <svg width="16" height="16" viewBox="0 0 16 16" focusable="false">
+            <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </span>
       {ehPasta && mostrarIndicador ? (
         <span className="indicador nd__indicador" aria-hidden="true" />
       ) : (

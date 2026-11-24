@@ -1531,7 +1531,7 @@ Data: 2026-11-14
 Decidido por: sessão, pela recomendação de cada pergunta; o Eduardo não estava disponível e pediu para ser avisado no fim. Pendente de confirmação dele.
 Decisão: (1) "Copiar caminho relativo" usa `\`. (2) "Atualizar" é o último item do menu de cada arquivo e pasta. (3) Pasta só com o ícone de aberta e fechada, sem a seta. (4) Teto de 50.000 itens por pasta, com a linha "e mais <n> itens". (5) Pastas abertas não voltam depois de fechar e reabrir o Mimic nesta fatia.
 Custo de reverter: baixo — cada item é um texto, um estilo ou uma constante.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-158 — Desenvolver tudo até a v1 e rodar só os testes mínimos no fim
 Data: 2026-11-14
@@ -1562,7 +1562,7 @@ Data: 2026-11-14
 Decidido por: sessão, no desenvolvimento do C5; os textos fora da spec são provisórios, a confirmar pelo Eduardo (como na D-130)
 Decisão: (1) Com qualquer das duas contagens acima de zero, as duas aparecem (`main ↑2 ↓0`, como no mockup); em dia, só o nome. (2) Explicações da dica fora do modelo de R-10.4: "em dia com o remoto, segundo o último fetch"; "sem upstream configurado ou sem remoto"; "a branch do remoto não existe mais, segundo o último fetch"; "nenhuma branch selecionada"; "a branch ainda não tem commits"; "a pasta do projeto não é um repositório git"; "o git não foi encontrado no PATH do sistema"; e os motivos do indisponível: "o git não respondeu em 3 segundos", "a pasta do repositório pertence a outro usuário (safe.directory)", "o repositório não pôde ser lido", "erro inesperado (detalhe no log)". (3) O leitor de tela ouve "Git: <nome>, <explicação>", sem as setas, no nome do item e na região `aria-live="polite"`. (4) O caminho da pasta, que a fatia 02 pôs na barra de status, continua lá, depois da branch, até o editor ocupar a barra (testes e2e existentes dependem dele).
 Custo de reverter: baixo — cada item é um texto.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-162 — Item da branch recebe foco: a barra de status entra no ciclo do F6
 Data: 2026-11-14
@@ -1603,7 +1603,7 @@ Data: 2026-11-14
 Decidido por: sessão, no desenvolvimento do C6; provisórios, a confirmar pelo Eduardo (como na D-130 e na D-161)
 Decisão: nome da lista de abas "Terminais"; botão "+" com a dica "Novo terminal" e o atalho; "Fechar <nome>" (só na marca de fechar); marcas da aba, lidas junto do nome: "em execução", "encerrado", "iniciando"; botões do diálogo de R-05.10: "Encerrar" e "Cancelar"; código de saída na linha do encerrado: "Código de saída: N"; confirmação da colagem: título "Colar várias linhas no terminal?", explicação "O programa pode executar cada linha assim que ela chegar.", rótulo "Texto a colar", botões "Colar" e "Cancelar"; dica do link "Ctrl+clique para abrir"; avisos de falha "Não foi possível criar o terminal: <motivo>", "Não foi possível copiar: <motivo>", "Não foi possível colar: <motivo>", "Não foi possível abrir o link: <motivo>". O `<motivo>` da falha ao iniciar o shell sai da lista da spec: shell não encontrado → "arquivo não encontrado"; pasta do projeto indisponível → "unidade indisponível"; não iniciou em 30 s → "tempo esgotado"; o resto → "erro inesperado (detalhe no log)".
 Custo de reverter: baixo — cada item é um texto.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-167 — Abas de terminal são dado do principal; reiniciar troca o terminal no mesmo lugar
 Data: 2026-11-14
@@ -1699,7 +1699,7 @@ Data: 2026-11-14
 Decidido por: sessão, no desenvolvimento do C7 parte B (fatia 06); provisórios, a confirmar pelo Eduardo
 Decisão: (1) nomes para leitor de tela: "Abas do editor", "Ações da aba", "Ações do editor", "Editor de <arquivo>", "Localizar", "Ir para a linha"; (2) marcas da aba no nome falado: "falha ao salvar" e "mudou no disco"; selo do ícone do projeto: "arquivo com falha ao salvar ou alterado no disco"; anúncio de salvo: "<arquivo> salvo"; (3) diálogo de fechar aba suja: "Salvar as alterações em <arquivo> antes de fechar?", com o foco inicial em "Salvar"; (4) menu do editor: "Recortar", "Copiar", "Colar", "Selecionar tudo"; (5) barra de status: "Espaços: N" e "Tabulação"; linguagens "TypeScript", "TypeScript JSX", "JavaScript", "JavaScript JSX", "JSON", "HTML", "CSS", "Markdown", "SQL", "YAML", "Python", "Shell", "PowerShell"; arquivo só com `\r` mostra "CR"; aba de codificação não suportada não mostra item de codificação (a faixa já diz); (6) aba de nome repetido: a pasta do arquivo como sufixo em tom esmaecido, o caminho inteiro da pasta se os nomes das pastas também empatam, e "." para a pasta do projeto; (7) a dica da aba mostra o caminho relativo ao projeto (a interface não tem o absoluto, D-050) e o atalho Ctrl+W; (8) tabulação desenhada com 4 colunas em arquivo indentado por tabulação; `.scss` é realçado como CSS; (9) dicas dos botões de localizar: Enter, Shift+Enter, Esc e Alt+C; a alternância mostra "Aa"; (10) Ctrl+= vale também com Shift e no teclado numérico.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-179 — Atalhos do editor no registro da janela e teclas do CodeMirror que ficam de fora
 Data: 2026-11-14
@@ -1759,7 +1759,7 @@ Data: 2026-11-15
 Decidido por: sessão, no desenvolvimento do C8 (fatia 07); provisórios, a confirmar pelo Eduardo
 Decisão: (1) botão que confirma o recriar: "Recriar"; (2) marca falada da aba apagada: "apagado no disco"; (3) aviso de "Fechar projeto" recusado: "<projeto> tem N arquivos não salvos. Salve ou feche as abas antes de fechar o projeto"; (4) avisos das ações em massa: "Todos os tipos passaram a usar os ícones Symbols" e "... Material", com "Desfazer"; (5) "Nenhum tipo encontrado" no filtro; "<família> não tem ícone para este tipo" na opção desabilitada; (6) "Versão <n>", "Licenças de terceiros", "Não foi possível abrir a pasta de logs: <motivo>" e os nomes das quatro licenças; (7) nomes das linhas de ícones: "React (.jsx)", "React (.tsx)", "TypeScript", "JavaScript", "JSON", "HTML", "CSS", "Markdown", "SQL", "YAML", "Python", "Shell", "PowerShell", "npm (package.json)", "Vite", "tsconfig", "Git", "Ambiente (.env)", "Docker", "Leia-me (README)", "Imagem", "Genérico", "Pasta fechada" e "Pasta aberta"; (8) a dica do botão do pé mostra "Ctrl+,".
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-187 — Ícones por tipo: o mapa gravado, a família em uso e as ações em massa
 Data: 2026-11-15
@@ -1815,7 +1815,7 @@ Data: 2026-11-15
 Decidido por: sessão, no desenvolvimento do C9 (fatia 08); provisórios, a confirmar pelo Eduardo
 Decisão: (1) títulos do diálogo de fechamento de projeto: "Fechar <projeto>?" e "Remover <projeto> da lista?" ("Fechar o Mimic?" é do mockup); (2) motivos na lista além dos do mockup ("não salvo", "mudou no disco, não salvo"): "apagado no disco, não salvo", "alteração externa desfeita, não salvo", "texto recuperado, não salvo", "gravação em andamento" e "não foi possível salvar: <motivo>"; (3) "Nem tudo foi salvo, e nada foi fechado" e "Salvando…"; (4) a forma curta ganhou a linha "<arquivo> — <motivo>" sob a pergunta; (5) faixa da aba recuperada: "Texto recuperado de antes de o Mimic fechar. Ctrl+S grava no arquivo"; (6) "Não foi possível recuperar <arquivo>: <motivo>" e "Não foi possível guardar a cópia de recuperação: <motivo>"; (7) apoio da tela de erro: "A interface encontrou um erro inesperado. Os terminais continuam abertos, e o texto não salvo é oferecido de volta depois de recarregar."; (8) no diálogo de recuperação cada linha mostra o caminho relativo ao projeto, sob o nome do projeto.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-194 — Abrir pelo nome: a lista de arquivos e a busca ficam no principal
 Data: 2026-11-15
@@ -1838,7 +1838,7 @@ Data: 2026-11-15
 Decidido por: sessão, no desenvolvimento do C10 (fatia 09, F-12); textos provisórios, a confirmar pelo Eduardo
 Decisão: (1) o campo é um `<dialog>` modal sem véu (o `.pal2` do mockup), com o foco sempre na entrada e a lista como `listbox` (`aria-activedescendant`); setas dão a volta, PageUp e PageDown andam dez, Enter abre, Esc e o clique fora fecham, Tab não sai do campo, Ctrl+P de novo seleciona o texto. Ao fechar, o foco volta à origem; ao abrir um arquivo, vai ao editor (`abrir-arquivo.ts`). (2) Ctrl+P só abre com projeto ativo e disponível; se o projeto deixa de ser o ativo ou fica indisponível, o campo fecha. (3) Campo vazio: as abas de arquivo do projeto, da que esteve ativa por último para a mais antiga (o armazém do editor passou a guardar essa ordem); a aba de configurações não entra; sem aba aberta, a lista fica vazia, sem mensagem. (4) A pasta de cada arquivo aparece à direita com `/`, como no mockup. (5) Textos: "Abrir arquivo pelo nome" (nome e dica do campo), "N resultados" (contador, do mockup; conta todos os que casam, não só os 50 mostrados), "Arquivos encontrados" e "Arquivos abertos" (nomes da lista para leitor de tela), "Listando os arquivos do projeto…" (primeira montagem) e "pasta do projeto" (lido no lugar da pasta de arquivo que está na raiz).
 Custo de reverter: baixo.
-Status: vigente, com os textos a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-197 — Preview de Markdown: a árvore do `@lezer/markdown` vira elementos da interface
 Data: 2026-11-15
@@ -1863,7 +1863,7 @@ Data: 2026-11-15
 Decidido por: sessão, no desenvolvimento do C10 (fatia 09, F-11); provisórios, a confirmar pelo Eduardo
 Decisão: (1) o botão à direita da barra de abas diz para onde leva: "Ver visualização" no código e "Ver código" na visualização (este é do mockup), com "Ctrl+Shift+M" ao lado; só aparece na aba de `.md` ou `.markdown` aberta como texto. (2) Nome da área para leitor de tela: "Visualização de <arquivo>". (3) Documento acima de 5 MiB (R-11.6): a aba abre somente leitura e não tem o botão; se o texto passar disso com a aba já na visualização, ela mostra "Documento grande demais para a visualização". (4) Caixa de tarefa: "☑" e "☐", lidas como "Tarefa feita" e "Tarefa pendente". (5) Depois de alternar, o foco vai para o que apareceu (o texto ou a visualização). (6) A rolagem do preview é lembrada por aba enquanto a aba existe. (7) No preview a barra de status também não mostra "Somente leitura" (R-11.2 pede só a linguagem).
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-200 — Largura da árvore: por projeto, em px, no formato 3 de `projetos.json`
 Data: 2026-11-15
@@ -1970,7 +1970,7 @@ Data: 2026-11-15
 Decidido por: sessão, no desenvolvimento do C13; provisórios, a confirmar pelo Eduardo
 Decisão: (1) região e controles: "Painel de contexto", "Fechar painel", "Divisória entre a área principal e o painel de contexto", "Task e PR" (dica do chip e nome do grupo de abas), "Contexto: <texto>" (nome falado do chip), "carregando"; "atualizado agora" quando o tempo relativo é "agora". (2) Vínculo: "Vincular", "Endereço ou identificador da task", "Cole o endereço da task no ClickUp (app.clickup.com) ou o identificador dela", "Não foi possível vincular a task: <motivo>". (3) Token: "O token não tem o formato esperado (começa com pk_)", "O ClickUp recusou este token", "Não foi possível guardar o token", "A proteção de dados do Windows não está disponível; o token não foi guardado", "Limite de pedidos atingido. Tente de novo em N s", "Nenhum token informado", "Conectado" (sem nome de conta). (4) PR: "Sem conexão com o GitHub", "O GitHub CLI demorou demais para responder", "Resposta inesperada do GitHub CLI", "A PR desta branch ainda não foi procurada", "Nenhuma branch selecionada: não há PR a procurar", "não existe na pasta do projeto", "fica fora da pasta do projeto", "A lista de arquivos está incompleta. Abra a PR no GitHub para ver todos". (5) Seções e rótulos: "Descrição", "Listas de verificação", "Subtarefas", "Campos personalizados", "Anexos", "Comentários", "Verificações", "Arquivos", "Conversa", "Comentários de revisão", "Responsáveis", "Prioridade", "Criada", "Atualizada", "Início", "Prazo", "Fechada", "Branch", "Workspace", "Lista", "Sprint", "Autor", "Revisão", "Revisores", "Alterações", "ninguém", "Sem descrição", "Há comentários mais antigos. Abra a task no ClickUp para ver todos". (6) Valores: prioridades "Urgente", "Alta", "Normal", "Baixa"; marcas "aberto", "em andamento", "concluído", "fechado" (usadas quando o estado vem sem nome); PR "aberta", "rascunho", "mesclada", "fechada" — aberta com a marca de em andamento, rascunho com a de aberto, mesclada com a de concluído; revisão "aprovou", "pediu mudanças", "comentou", "pendente", "dispensada"; decisão "aprovada", "mudanças pedidas", "revisão pendente"; verificação "passou", "falhou", "em andamento", "pendente", "pulada", "neutra"; tamanhos em "B", "KB" e "MB".
 Custo de reverter: baixo — cada item é um texto.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-214 — Runtime dos servidores de linguagem: `node.exe` oficial pelo npm, pasta `linguagem/` com inventário e hash, processo sem shell
 Data: 2026-11-15
@@ -2011,7 +2011,7 @@ Decisão: (1) D-083 e D-085 confirmadas para esta parte: CodeMirror 6 com `@code
 Alternativas descartadas: subir o teto do V8 do servidor para aceitar CSS maior → mais memória por um caso raro; deixar o CSS grande derrubar o processo → um arquivo de um projeto apagaria a inteligência de todos.
 Lacunas: as medições não incluem a passagem pelo IPC do Electron nem a interface desenhando (D-158: nada com janela); o projeto real do Eduardo não foi usado (não há TypeScript nesta parte); a execução sob o Smart App Control foi a do `node.exe` iniciado por Node comum, sem registro de bloqueio conferido no log de integridade de código.
 Custo de reverter: baixo.
-Status: vigente; o limite de 1 MiB do CSS e o teto são mudança de critério a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-219 — Cliente no editor: espaço de trabalho próprio, uma conexão por projeto, problemas em toda aba aberta
 Data: 2026-11-15
@@ -2074,7 +2074,7 @@ Decidido por: Eduardo autorizou instalar o que a inteligência precisar (2026-11
 Decisão: (1) Pacotes: `typescript-language-server` 6.0.3 (Apache-2.0, sem dependências, um arquivo `lib/cli.mjs`, sem script de instalação: só `prepare`, que o npm não roda em pacote do registro), publicado em 2026-11-02, 13 dias antes da instalação, abaixo das duas semanas da regra; mantido por ser a versão que a D-085 e o plano 02 fixam, como o vitest e o playwright na D-095 (a 6.0.2, de 2026-10-09, é a alternativa dentro da regra). O `typescript` 6.0.3 (Apache-2.0, de 2026-04-16) passa de desenvolvimento a produção, na mesma versão que o lint e os tipos usam. (2) O build copia para `linguagem/ts/`: `servidor/` (o `cli.mjs`, o `package.json` e a licença), `typescript/` (só o que o tsserver carrega: `tsserver.js`, `_tsserver.js`, `typescript.js`, `watchGuard.js`, as 108 declarações `lib*.d.ts`, o `package.json`, a licença e os avisos de terceiros; sem `tsc`, sem o instalador de tipos e sem traduções) e `restrito/` (o tsserver do Mimic, `src/servidores/ts/tsserver.cjs`, e um `package.json` com a versão do `typescript`): 120 arquivos, 14 MB. O inventário ganha `terceiros`, com o hash de cada arquivo pelo caminho relativo; o principal confere todos antes da sessão, e servidor cuja pasta falta fica "indisponível: arquivos do servidor não encontrados" (`terceiro` na definição). (3) Um processo por projeto (escopo `projeto`), no `node.exe` embutido. O servidor cria o tsserver com `fork` sem `execPath`, então o tsserver roda no mesmo `node.exe` (conferido na árvore de processos da prova), com o ambiente limpo que o supervisor montou mais o `NODE_PATH` que o servidor põe, apontando para `linguagem/ts`. Sem o modelo de permissões do Node: o tsserver lê a pasta do projeto e as de cima (tipos), roda o vigia de pastas como processo filho no Windows, e o `fork` recebe `execArgv` próprio, por onde as permissões não passariam. (4) Modo restrito, opção por opção (o que cada uma faz está na definição em `inventario.ts`): `tsserver.path` absoluto para o tsserver do Mimic (com ele válido, o servidor nunca procura o `typescript` da pasta); o tsserver do Mimic tira do TypeScript a função de carregar módulo antes de ele começar, e nenhuma extensão carrega, do `tsconfig`, global ou pedida pelo servidor; `plugins` vazio (sem `--globalPlugins` nem `--pluginProbeLocations`); sem `--allowLocalPluginLoads` (o servidor não tem como pedir); `disableAutomaticTypingAcquisition` (sem instalador de tipos e sem `npm`); sem `npmLocation`, sem registro e sem `TSS_DEBUG`; `workspace/configuration` vazio. (5) Um tsserver por projeto (`useSyntaxServer: never`) e o teto de 3 GiB do V8 no tsserver (`maxTsServerMemory`, o padrão do VS Code).
 Alternativas descartadas: (b) da D-222, servidor próprio sobre a API do `typescript` → código a manter e muda a D-083; o tsserver original do `typescript` → a prova mostrou extensão do `tsconfig` carregada de um `node_modules` numa pasta acima do Mimic (a resolução de módulos sobe até a raiz do disco e nenhuma opção desliga isso); dois tsservers por projeto (o padrão do servidor) → cerca de 140 MiB a mais por projeto sem ganho medido.
 Custo de reverter: médio.
-Status: vigente; a idade da versão (13 dias) a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-227 — Importação automática: `completionItem/resolve` pela ficha do intermediário
 Data: 2026-11-15
@@ -2093,7 +2093,7 @@ Medido: (1) Partida (iniciando até pronto) de 0,5 a 1,4 s; primeiro problema (o
 Decisão: (1) D-083 e D-085 confirmadas para TypeScript e JavaScript nesta parte. (2) Teto do servidor de TypeScript: 2.930 MiB (pico de 1.953 MiB × 1,5), por processo de projeto. (3) Cinco projetos como os medidos (o repositório e quatro pequenos) ficam em cerca de 3,2 GB, dentro dos 4 GB do plano 02.
 Lacunas: nada passou pelo IPC do Electron nem pela interface desenhando (D-158); o projeto real do Eduardo não foi usado; o log de integridade de código não foi conferido (CA-15.23); a lista global grande passa perto de 1 s.
 Custo de reverter: baixo.
-Status: vigente; o teto é mudança de critério a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-229 — TypeScript 7 nativo fica para a fatia 14
 Data: 2026-11-15
@@ -2130,7 +2130,7 @@ Data: 2026-11-15
 Decidido por: sessão, no C14 parte D (R-15.2, R-15.19, R-15.20, CA-15.5, CA-D.9, CA-D.14)
 Decisão: (1) `codeAction` só com `only` da lista fechada (`quickfix`, `source.organizeImports`); os problemas do contexto são os que o próprio servidor publicou, guardados no intermediário (o código numérico fica número); só correções que trazem a edição chegam (refatoração por comando precisaria de `applyEdit`, que é recusado). Ctrl+ponto abre o menu das correções no cursor (a preferida primeiro; vazio, "Nenhuma correção disponível aqui"); a lâmpada aparece na margem da linha do cursor quando a linha tem problema. Organizar importações aplica a primeira correção desse tipo; tecla Shift+Alt+O (a spec não fixa). (2) Formatar (`formatting`, 5 s): projeto com Prettier (arquivo de configuração na raiz ou `prettier` no `package.json` da raiz) responde o erro -32901 e a mensagem da spec; sem formatador, "Não há formatador para <linguagem>"; a resposta descartada se o texto mudou; aplicada numa transação só (um Ctrl+Z).
 Custo de reverter: baixo.
-Status: vigente; a tecla de organizar e a regra do Prettier a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-234 — Servidor "web" na fatia 14
 Data: 2026-11-15
@@ -2145,14 +2145,14 @@ Decidido por: sessão, no C14 parte D (R-15.2, R-15.12, CA-15.4)
 Contexto: com o padrão do servidor, renomear um símbolo importado criava apelido só no arquivo (`soma as somar`).
 Decisão: `preferences` do servidor com `providePrefixAndSuffixTextForRename: false` (o nome muda em todos os arquivos, inclusive em propriedade abreviada) e `allowRenameOfImportPath: false` (seria renomear arquivo).
 Custo de reverter: baixo.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-236 — Textos da fatia 14 que a spec não fixa
 Data: 2026-11-15
 Decidido por: sessão, no C14 parte D; provisórios, a confirmar pelo Eduardo
 Decisão: os da seção "C14 parte D" de `textos.ts`: motivos de item desabilitado ("Sem inteligência para este arquivo", "Aba somente leitura"), "Buscando referências…", "Renomeando…", "Nenhuma importação a organizar", "A inteligência não respondeu a tempo", "Não foi possível abrir o arquivo de biblioteca", "Aplicar "<correção>" em N arquivos?", "N arquivos sem aba serão abertos e alterados.", a mensagem acima de 100 arquivos, "Nada foi alterado. <arquivo>: <motivo>" e "Gravados: …. Não gravados: …".
 Custo de reverter: baixo.
-Status: vigente, a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-237 — Prova sem janela da fatia 14
 Data: 2026-11-15
@@ -2184,7 +2184,7 @@ Decidido por: sessão, no C14 parte E (fatia 15; R-15.8, R-15.9, CA-15.6)
 Decisão: (1) Servidor de terceiros `python` (`linguagem/python/servidor/`): `langserver.index.js`, `dist/pyright-langserver.js` e a biblioteca padrão do typeshed (753 arquivos); sem os tipos de terceiros do typeshed (`stubs/`, cerca de 4.600 arquivos, acima do teto de 1.000 por servidor conferido) e sem a linha de comando. (2) Um processo por projeto no `node.exe` embutido, com `--permission`: leitura de `linguagem/` e da pasta do projeto, `--allow-worker` (a análise usa linhas de execução), sem escrita e sem processo filho, então o `basedpyright` não consegue executar o `python` para achar os pacotes do ambiente; o PATH limpo também não tem `python`. (3) Configuração por lista fechada: sem `pythonPath` nem `venvPath`, só arquivos abertos, modo `standard` (o `recommended` do `basedpyright` marca muito mais), mensagens de registro só de erro. Extensões `.py` e `.pyi`. (4) Teto provisório de 1.536 MiB até a medição.
 Limite: o `pyrightconfig.json` ou o `pyproject.toml` do projeto continuam valendo; com `venv` ou `extraPaths` apontando para dentro da pasta, os pacotes desse ambiente são lidos (nunca executados). Ignorar o arquivo do projeto perderia as regras dele; volta ao Eduardo.
 Custo de reverter: baixo.
-Status: vigente; o modo `standard`, a falta dos `stubs/` e o limite do arquivo de configuração a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-241 — TypeScript 7 pelo `tsc.exe` nativo, escolhido pela versão do projeto
 Data: 2026-11-15
@@ -2238,11 +2238,159 @@ Data: 2026-11-15
 Decidido por: sessão, no C14 parte F (R-15.8, CA-15.6, D-085 item 5, D-242)
 Decisão: nada foi baixado. A D-085 diz "PowerShellEditorServices baixado no preparo, com endereço fixo e hash", mas nenhuma decisão fixa a versão, o endereço, a licença conferida nem onde o pacote fica (no repositório, em `node_modules`, na pasta de dados ou só no build); sem isso a regra do dono manda não baixar e registrar. Continua só realce em todo projeto, sem definição, sem o motivo "PowerShell 7 não encontrado" e sem linha na matriz. As cláusulas de PowerShell de CA-15.6 seguem abertas.
 Custo de reverter: baixo.
-Status: vigente; onde guardar o pacote, a versão e se ele vale o `pwsh` com perfis do usuário voltam ao Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
 
 ## D-248 — Textos da fatia 16 que a spec não fixa
 Data: 2026-11-15
 Decidido por: sessão, no C14 parte F
 Decisão: título do diálogo "Confiar nesta pasta?", botão "Confiar"; na barra, "Pasta confiável" com "Revogar confiança" e o menu "Confiança na pasta"; os nomes dos itens da faixa "ESLint", "Tailwind", "TypeScript do projeto" e "ambiente do Python", juntos por vírgula e "e"; "Iniciado como administrador: todo projeto fica em modo restrito"; "A pasta precisa estar disponível". Todos em `textos.ts`.
 Custo de reverter: baixo.
-Status: vigente; a confirmar pelo Eduardo
+Status: vigente; respondida pelo Eduardo em 2026-11-21 (D-249)
+
+## D-249 — Respostas do Eduardo às decisões pendentes das fatias 03 a 16
+Data: 2026-11-21
+Decidido por: Eduardo, uma decisão por vez, com as opções e o impacto explicados
+Decisão:
+(1) D-218: mantido o limite de 1 MiB para CSS, SCSS e LESS irem ao servidor e o teto de 448 MiB do servidor "web".
+(2) D-228: teto do servidor de TypeScript sobe de 2.930 MiB para 4 GB (4.096 MiB) por processo de projeto. Conferir se o `maxTsServerMemory` (3 GiB do V8, D-226 item 5) também precisa subir para o teto novo valer.
+(3) D-240: (a) confirmado o modelo da D-244: só em pasta confiável o Python usa a `.venv` ou `venv` da raiz e acha as bibliotecas instaladas; pasta não confiável continua sem executar nada. Já feito, sem trabalho novo. (b) modo `standard` confirmado. (c) os `stubs/` do typeshed continuam de fora.
+(4) D-247: PowerShell fica só com realce na v1; o PowerShellEditorServices fica para depois da v1. As cláusulas de PowerShell de CA-15.6 saem da v1.
+(5) D-226: a idade da versão do `typescript-language-server` 6.0.3 deixou de ser questão: em 2026-11-21 ela tem 19 dias, acima das duas semanas da regra.
+(6) D-233: em pasta confiável, formatar usa o Prettier do projeto (trabalho novo); em pasta não confiável, segue a recusa com a mensagem da spec. Tecla de organizar importações: Shift+Alt+O, confirmada.
+(7) D-235: confirmada (renomear troca em todos os arquivos, sem apelido).
+(8) D-157: (1) "Copiar caminho relativo" passa a usar `/` (muda o que está); (2) "Atualizar" como último item, mantido; (3) só ícone de pasta aberta e fechada, sem seta, confirmado; (4) teto de 50.000 itens por pasta, confirmado; (5) as pastas abertas voltam depois de fechar e reabrir o Mimic (trabalho novo).
+(9) D-161: as duas contagens aparecem quando uma passa de zero, confirmado; textos da dica aprovados; o caminho da pasta sai da barra de status (ajustar os testes e2e que dependem dele).
+(10) D-166, D-178, D-186, D-193, D-196, D-199, D-213, D-236 e D-248: textos aprovados como estão. Confirmados também: foco inicial em "Salvar" no diálogo de fechar aba suja (D-178); Ctrl+P vazio lista as abas abertas da mais recente para a mais antiga (D-196); confirmação ao colar várias linhas no terminal, sempre (D-166).
+(11) D-199 e R-11.6 / R-03.5: Markdown (`.md`, `.markdown`) abre editável e com visualização em qualquer tamanho, sem o somente leitura de 5 MiB, sem o "Documento grande demais para a visualização" e sem o teto de 50 MiB de abertura. O Eduardo foi avisado de que um documento muito grande pode congelar a interface (e os terminais na tela) ao desenhar a visualização e aceitou o risco. Os outros tipos de arquivo seguem a R-03.5. Muda a spec (R-03.5, R-11.6) e os critérios ligados (CA-03.14 para Markdown).
+Custo de reverter: baixo, exceto os itens de trabalho novo (Prettier em pasta confiável, pastas abertas lembradas, Markdown sem limite), médio.
+Status: vigente
+
+## D-250 — Árvore no estilo do Explorer do VS Code
+Data: 2026-11-23
+Decidido por: Eduardo ("coloca isso aí", sobre a proposta de seta, guias de recuo, barra de rolagem fina e linhas mais densas)
+Contexto: ele não gostava da árvore e citou o VS Code como referência.
+Decisão: a pasta passa a ter a seta (`›`, gira ao abrir) antes do ícone, o que troca o item (8)(3) da D-249 ("sem seta"); o arquivo reserva o mesmo espaço para os nomes alinharem. Linhas de 22 px (era 24; `ALTURA_DA_LINHA` acompanha), recuo de 12 px por nível com guia vertical fina em cada nível, texto mais claro que `--esmaecido`, barra de rolagem fina sem setas que só aparece com o mouse sobre a lista.
+Alternativas descartadas: tirar o ícone de pasta como no tema padrão do VS Code → o Mimic tem família de ícones configurável (F-09).
+Custo de reverter: baixo (CSS e um elemento na `LinhaDaArvore`). Testes e2e que medem posição de linha ou contam elementos da linha podem precisar de ajuste na rodada de testes.
+Status: vigente
+
+## D-251 — Barra lateral como hub de módulos: só a interface, com dados de exemplo
+Data: 2026-11-23
+Decidido por: Eduardo ("não se preocupe com funcionalidade, só foca em fazer a parte do front")
+Contexto: ele quer a barra de projetos com módulos (automações, agentes, code review, GCP com consultas ao banco e links efêmeros, AWS CloudWatch), pensando no Kaiser, e quer ver as mudanças ao vivo.
+Decisão: nesta etapa só as telas, com dados de exemplo, visíveis só com `__MIMIC_DEV__` (nunca no build). Nenhuma integração, credencial ou chamada de rede. As funcionalidades não são chamadas de prontas; a spec delas passa pelas fases 1 a 3 quando ele pedir.
+Custo de reverter: baixo (atrás da constante de dev).
+Status: vigente
+
+## D-252 — Barra de título no tom do painel
+Data: 2026-11-23
+Decidido por: Eduardo ("a barra superior tenta melhorar, ela tá desconexa com o resto da plataforma")
+Decisão: `--titulo-fundo` passa de `--pc` a 13% sobre `--fundo` para `--pc` a 4% sobre `--painel` (mesmo tom da barra de projetos e da árvore, com um resto da cor do projeto). Vale na interface e nos controles da janela (`corDaBarraDeTitulo`); sem projeto, `#141417`. Os pares de contraste da barra só ganham (fundo mais escuro); testes unitários verdes (1122).
+Custo de reverter: baixo (`DERIVADOS` em `src/compartilhado/estilo/tokens.ts` e a linha de `tokens.css`).
+Status: vigente
+
+## D-253 — Tela de integrações (protótipo de interface)
+Data: 2026-11-23
+Decidido por: Eduardo ("crie uma tela de integrações nativas, MCPs, pode sugerir o máximo de coisas pensando nas coisas do Kaiser"); a lista é sugestão da sessão
+Decisão: módulo "Integrações" na barra; o painel lateral filtra (estado, categoria) e lista os servidores MCP; a área principal mostra a galeria por categoria com destaque "Recomendadas para o Kaiser", abas Todas / Nativas / Servidores MCP / Kaiser e busca. 55 itens de exemplo (`src/interface/modulos/integracoes.ts`), monogramas no lugar de logotipos. Mesmas regras da D-251: só em `npm run dev`, nenhum botão conecta nada. Também na mesma rodada: botões de módulo de 44 px com ícone de 24 px e textos dos painéis maiores.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-254 — Barra de título com o projeto no centro; seletor de visão e mais itens na barra de status
+Data: 2026-11-23
+Decidido por: Eduardo ("o nome e o ícone com pouco destaque, o nome da pasta podia estar centralizado, editor/terminal/dividir podia ficar na parte de baixo, quero mais coisas na parte de baixo")
+Decisão: barra de título em três colunas (marca à esquerda com ícone de 24 px e nome em 14 px negrito; projeto e item ativo no centro, numa cápsula com o ponto na cor do projeto; chip de contexto à direita). O seletor de visão sai da barra de título e vai para o fim da barra de status (muda R-06.5, que o punha na barra de título). Barra de status de 32 px (era 26). Em `npm run dev`, itens de exemplo na barra de status: sincronia com o remoto, agentes, conta e limite do Kaiser, última automação, alarmes e notificações; cada um abre o módulo dele.
+Consequências: os níveis de corte por largura da barra de título deixam de esconder o item ativo (o centro encolhe com reticências); testes e2e que procuram o seletor na barra de título, a faixa `data-parte="arrasto"` ou a altura de 26 px precisam de ajuste na rodada de testes. A barra de status ainda não mede o bloco do fim para tirar itens em janela estreita.
+Custo de reverter: baixo a médio.
+Status: vigente
+
+## D-255 — Cor padrão do primeiro projeto: Índigo no lugar de Coral
+Data: 2026-11-23
+Decidido por: Eduardo ("essa cor laranja padrão não gostei"); a cor escolhida (#8f9bff, Índigo) é sugestão da sessão
+Decisão: a primeira cor da paleta (c1) passa de Coral #e58f6a para Índigo #8f9bff. Projetos que já tinham c1 mudam junto. Os pares de contraste da paleta continuam passando (testes unitários verdes).
+Custo de reverter: baixo (uma linha em `tokens.ts` e uma em `tokens.css`); o e2e CA-01.12 cita #e58f6a e precisa de ajuste.
+Status: vigente
+
+## D-256 — Estado "carregando o projeto" do servidor de TypeScript e sugestões retomadas quando ele fica pronto
+Data: 2026-11-23
+Decidido por: Claude
+Contexto: num projeto NestJS real (pasta confiável, TypeScript 6.0.3 do projeto), o supervisor marcava o servidor "pronto" uns 50 ms depois de iniciar, mas o tsserver levava de 10 a 15 s carregando o projeto. Medido com a sonda e com o supervisor e o intermediário de verdade contra o projeto: o primeiro `textDocument/completion` fica 11 s na fila do tsserver; o intermediário responde vazio no prazo de 5 s (R-15.7) e, como o texto muda enquanto isso, o pedido é cancelado antes. O pacote de sugestões do CodeMirror, com o pedido voltando vazio no meio da digitação, fica "pendente" sem pedir de novo até a próxima tecla: nada aparece, e quando o projeto termina de carregar ninguém pede. A barra mostrava "pronto" (nada) o tempo todo. O `typescript-language-server` (e o `tsc.exe --lsp` do TypeScript 7) avisa o carregamento por `$/progress` (`begin` "Initializing JS/TS language features…" cerca de 1 s depois do primeiro documento, `end` quando termina), mas só para cliente que declara `window.workDoneProgress`, e o Mimic declarava `false`. Os problemas chegam sozinhos uns 100 ms depois do `end`, sem precisar digitar.
+Decisão: (1) estado novo `carregando` em `ESTADOS_DO_SERVIDOR`, entre `parado` e `iniciando` na gravidade, com o nome "carregando o projeto" (a confirmar pelo Eduardo), marca de meio anel e visível na barra ao lado da linguagem; a contagem de problemas mostra "—" nele, como em todo estado fora de "pronto". (2) A definição ganha `avisaCarregamento` (só o TypeScript): o cliente declara `workDoneProgress` só a esse servidor; o supervisor guarda os tokens de `begin` sem `end` (até 32, token texto de até 200 caracteres ou número) e o `$/progress` nem chega ao intermediário. Título e mensagem do progresso são texto do servidor e não atravessam: para a interface vai só o estado. (3) Por dentro a instância continua `pronto` (os pedidos seguem e são respondidos quando a carga termina); só `paraAInterface` mostra `carregando`. (4) Do `pronto` até o primeiro sinal (progresso, problemas publicados ou resposta a um pedido), com documento aberto, também é `carregando`; sem sinal nenhum em 30 s, volta a `pronto` sozinho. Com documento à espera, o servidor sai de `iniciando` direto para `carregando`, sem um `pronto` de passagem. Um carregamento novo depois de pronto (outro `tsconfig`) volta a `carregando`. Processo que sai zera tudo. (5) Na interface, `RetomadaDeSugestoes` (em `teclas-da-inteligencia.ts`): quem editou ou apertou Ctrl+Espaço com o servidor fora de "pronto" fica esperando; mover o cursor sem editar desiste; quando o estado passa a "pronto", se o editor tem o foco, a lista não está aberta e o cursor está logo depois de um gatilho (os caracteres de gatilho do intermediário, sem o espaço) ou de um identificador sendo digitado, as sugestões são pedidas de novo (`startCompletion`). Ctrl+Espaço durante a carga mostra "Carregando sugestões…" (R-15.17) e a lista vem sozinha depois.
+Alternativas descartadas: marcar "pronto" só depois do primeiro problema publicado → servidor que não publica nada ficaria preso, e os pedidos seriam recusados na interface durante a carga; responder vazio na hora a todo pedido feito durante a carga → a resposta que o tsserver daria logo depois do `end` se perderia, e a retomada já cobre o caso; repassar o título do progresso para a barra → texto livre do servidor na interface, contra a regra do intermediário; retomar as sugestões sempre que o servidor fica pronto → abriria a lista sozinha ao abrir um arquivo com o cursor depois de um nome.
+Consequências: R-15.6 passa a ter o estado "carregando o projeto" além dos que lista; `docs/produto/canais.md` ganha o valor no enum dos dois canais de estado (editado à mão nas duas linhas: o gerador traria junto o canal `git.detalhes`, que é de outra frente em andamento). As ações da fatia 14 (F12, F2, correções) avisam "A inteligência de TypeScript não está pronta" durante a carga, em vez de esperar 5 s e voltar vazias. O estado vem do processo principal, que precisa ser reiniciado para valer; os servidores em `saida/build-teste/linguagem` não mudam.
+Custo de reverter: baixo (o campo na definição, o estado no contrato e o plugin da interface).
+Status: vigente
+
+## D-257 — Ações da inteligência decididas pelos servidores de pé, não pelo pior de todos
+Data: 2026-11-23
+Decidido por: Claude
+Contexto: conferindo o caminho de cada recurso (D-256): sugestões por Ctrl+Espaço, ir para definição, renomear, correções, organizar e formatar decidiam "pronto ou não" pelo pior estado entre todos os servidores da linguagem do arquivo (`piorEstado`). Num `.ts` de projeto com ESLint, o servidor do ESLint em modo restrito ("indisponível"), parado por memória ou em erro deixava as ações do TypeScript bloqueadas com "A inteligência de TypeScript não está pronta", com o TypeScript pronto e respondendo. O intermediário já só pede a quem está pronto e tem a capacidade.
+Decisão: `estadoParaPedidos` no contrato: o pior estado entre os servidores de pé ou a caminho (tudo menos erro, parado por memória e indisponível); sem nenhum de pé, o pior de todos. Vale para as ações (`acoes-da-inteligencia.ts`), Ctrl+Espaço e a retomada das sugestões. A barra de status continua com o pior de todos (R-15.6 mostra o problema do ESLint) e a contagem com "—".
+Alternativas descartadas: decidir pelo servidor que tem a capacidade de cada ação → a interface não conhece as capacidades de cada servidor (o intermediário junta tudo numa fachada só) e passaria a precisar; o melhor estado entre todos → com o TypeScript iniciando e o ESLint pronto, F12 iria só ao ESLint e voltaria "Nenhuma definição encontrada", que engana.
+Custo de reverter: baixo (uma função e duas chamadas no gerente).
+Status: vigente
+
+## D-258 — Controle de código pela branch na barra de status
+Data: 2026-11-23
+Decidido por: Eduardo ("quando clico no nome da branch ou nas setinhas, quero poder baixar ou subir alterações, ou mudar de branch como no VS Code, quero poder ver os arquivos também"); a forma técnica é da sessão
+Decisão: clicar na branch (ou Enter/Espaço) abre um painel com três abas: Sincronizar (Sincronizar, Puxar, Enviar, Buscar, commit de tudo com mensagem, "Commit e enviar", "Kaiser faz o commit"), Branches (busca, trocar, criar; branch do remoto vira local acompanhando) e Alterações (o `git status`, clique abre o arquivo). A leitura vem de um canal novo, `git.detalhes`, só com subcomandos de leitura: `for-each-ref`, `symbolic-ref` e `status` numa única forma aceita (`--porcelain=v1 -z --untracked-files=all`, conferida no executor; com `--no-optional-locks` não regrava o índice). Tudo o que escreve ou usa rede roda à vista num terminal novo do projeto, como se a pessoa tivesse digitado (`comando-no-terminal.ts`): o Mimic não ganha rede própria (RG-1), os ganchos do repositório e o login são os da pessoa. Texto que vai ao shell fica entre aspas simples do PowerShell, com as aspas tipográficas dobradas (o PowerShell as lê como aspa simples) e recusa de quebra de linha e caractere de controle.
+Alternativas descartadas: rodar `pull`/`push` pelo executor do principal → rede e ganchos dentro do Mimic, contra a RG-1 e D-051; mostrar o progresso num painel próprio → duplicaria o terminal.
+Limites: projeto em subpasta de repositório mostra caminhos relativos à raiz do repositório (abrir pode falhar); a barra de status ainda não tira itens do fim em janela estreita.
+Custo de reverter: médio.
+Status: vigente
+
+## D-259 — O Kaiser em toda a IDE: "Perguntar ao Kaiser"
+Data: 2026-11-23
+Decidido por: Eduardo ("o Kaiser é real, é o agente master do Mimic, tá em todo lugar sugerindo coisas; ao clicar com o botão direito num arquivo, fazer uma pergunta tipo Ask Kaiser; ele deve ser sempre submisso e muito mais eficiente")
+Decisão: "Perguntar ao Kaiser…" é o primeiro item do menu de arquivo e pasta da árvore; Ctrl+I pergunta sobre o arquivo ativo e a seleção; o botão "Kaiser" na barra de título pergunta sobre o projeto; "Corrigir" com o Kaiser em cada item da lista Problemas; "Kaiser faz o commit" no painel do git; "Perguntar ao Kaiser — Ctrl I" nas dicas do editor vazio. O diálogo traz sugestões conforme o alvo. A pergunta roda `claude --append-system-prompt <instrução do Kaiser> <pergunta>` num terminal do projeto, com o Kaiser carregado pelos ganchos dele e a conta da pessoa. A instrução fixa (`INSTRUCAO_DO_KAISER`): fazer exatamente o pedido sem discutir nem ampliar o escopo, ser direto, em português, citando arquivo:linha, avisar risco real em uma linha e seguir a decisão do usuário, mostrar antes o que vai editar. Isso atualiza a D-018 (Ask Kaiser, que estava fora da v1).
+Alternativas descartadas: chamar a API da Anthropic do Mimic → rede própria (RG-1), credencial no Mimic e sem o Kaiser (que vive no Claude Code); `claude -p` sem terminal → a pessoa não vê nem conversa.
+Não verificado: nenhuma pergunta real foi disparada na sessão (gastaria o limite da conta); o caminho até o terminal foi provado com o `git fetch` do painel do git.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-260 — Code review em tela cheia (protótipo de interface)
+Data: 2026-11-23
+Decidido por: Eduardo ("code review deveria ter uma aba separada e que ocupasse a tela inteira")
+Decisão: o módulo Code review some com o painel lateral e ocupa a área toda: coluna recolhível de PRs (Aguardando você, Suas PRs, Revisadas recentemente) e a PR com abas Conversa, Arquivos (diff unificado ou lado a lado, comentário na linha, "visto"), Commits, Checks e Revisão do Kaiser (achados com gravidade, arquivo:linha e "Aplicar sugestão"). Dados de exemplo, só em `npm run dev` (D-251).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-261 — O servidor de ESLint roda na raiz do projeto
+Data: 2026-11-23
+Decidido por: Claude (correção de defeito achado no projeto Api)
+Contexto: todo `.ts` mostrava "Parsing error: Cannot read file '…\saida\build-teste\linguagem\tsconfig.json'": o processo do servidor rodava na pasta `linguagem` do Mimic, e o `@typescript-eslint` resolve `parserOptions.project` pelo diretório do processo.
+Decisão: no `initialize`, o servidor faz `process.chdir` para a raiz do projeto (um processo por projeto; só sobe em pasta confiável).
+Alternativas descartadas: injetar `tsconfigRootDir` na configuração → mexeria na configuração do projeto.
+Não coberto: teste automático (exige projeto de exemplo com `@typescript-eslint` instalado); fica para a rodada de testes.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-262 — O Kaiser na barra lateral, com a coroa como marca
+Data: 2026-11-23
+Decidido por: Claude (pedido do Eduardo: "um ícone na barra lateral que represente o Kaiser, pense em algo legal")
+Contexto: o Kaiser é o agente principal do Mimic e não tinha lugar fixo na barra de módulos; a marca dele era só um "K".
+Decisão: o Kaiser é o primeiro módulo da barra, separado dos outros por um traço. O ícone é uma coroa (Kaiser = imperador) com traço em degradê da cor do projeto para o magenta, joias nas pontas, uma faísca que brilha de tempos em tempos e um halo que respira devagar; o selo mostra quantas sugestões há. A coroa substitui o "K" no diálogo "Perguntar ao Kaiser" e no botão da barra de título. O painel do Kaiser tem o campo para perguntar (Ctrl I), "O Kaiser sugere" (cartões com ação que abrem o diálogo com a pergunta já escrita e editável), atalhos do projeto e sessões recentes. As sugestões e sessões são dados de exemplo (protótipo, só em `npm run dev`); perguntar é real.
+Alternativas descartadas: robô ou cérebro (genéricos, confundem com o módulo Agentes); manter o "K" (pouca presença).
+Não coberto: sugestões reais (precisam de fonte: problemas do LSP, git, PRs e alarmes); animações respeitam `prefers-reduced-motion`.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-263 — Fonte do terminal: correção do canvas e 1 px a mais
+Data: 2026-11-24
+Decidido por: Claude (defeito apontado pelo Eduardo: "a fonte do terminal está ilegível, muito pequena")
+Contexto: o renderizador WebGL do xterm monta a fonte do atlas como `${itálico} ${peso} ${tamanho}px ${família}`; sem itálico o texto começa com espaço, e o Chromium do Electron recusa a atribuição de `ctx.font` com espaço na frente (conferido no console: `" 14px 'JetBrains Mono'"` fica em `10px serif`). As letras saíam em 10px sans-serif dentro da célula medida com a JetBrains Mono: miúdas e espaçadas.
+Decisão: `corrigirFonteDoCanvas` (terminal/fonte-do-terminal.ts) envolve o setter de `font` do CanvasRenderingContext2D e tira os espaços das pontas, uma vez por página, antes do primeiro terminal. O terminal passa a usar o tamanho do editor + 1 px e altura de linha 1,2.
+Alternativas descartadas: desligar o WebGL (perde desempenho em saída longa); esperar correção do xterm (sem prazo).
+Não coberto: teste de ponta a ponta do desenho (conferido ao vivo, print antes e depois).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-264 — Conversa com o Kaiser no painel à direita, sem terminal
+Data: 2026-11-24
+Decidido por: Eduardo (pedido: "não precisa abrir em um terminal… uma interface à direita, como as janelas do VS Code, definindo o tamanho… uma conversa com balões"); detalhes técnicos por Claude
+Contexto: "Perguntar ao Kaiser" abria o `claude` num terminal (D-259).
+Decisão: o principal roda o `claude.exe` da pessoa em segundo plano (`-p --output-format stream-json --include-partial-messages`), sem shell, na raiz do projeto, com a pergunta pela entrada padrão e a instrução do Kaiser em `--append-system-prompt`; a conversa continua pela sessão do Claude Code (`--resume`). Canais `kaiser.enviar` e `kaiser.parar` e o evento `kaiser.evento` (texto em pedaços, ferramentas usadas com resumo relativo ao projeto, fim, erro). Só em pasta confiável. Permissão `acceptEdits`: o Kaiser edita arquivos sem perguntar; comandos de terminal só os que a pessoa já liberou no Claude Code dela. A interface mostra um painel à direita com largura ajustável (320 a 760 px, lembrada na máquina), balões, Markdown lido como dados (nunca HTML), passos ("Leu", "Editou", "Rodou"), Parar e Nova conversa. Botão direito → "Perguntar ao Kaiser…", Ctrl+I, a coroa da barra de título, "Corrigir" em Problemas e "Kaiser faz o commit" passam a usar o painel. O `claude.exe` é procurado como o shell do terminal (PATH sem pastas de projeto, pasta do npm e `%USERPROFILE%\.local\bin`).
+Alternativas descartadas: API da Anthropic direto (exigiria chave e quebraria RG-1; o Claude Code usa a conta e o limite da pessoa); `bypassPermissions` (perigoso); manter o terminal.
+Não coberto: conversa por projeto só na memória (fecha o Mimic, a conversa some da tela, a sessão continua no Claude Code); pedido de permissão interativo para comandos não liberados; teste de ponta a ponta com o `claude` de verdade (feito ao vivo: "Explique esta pasta" em `bin/`, resposta em 17,5 s).
+Custo de reverter: médio.
+Status: vigente (substitui a parte de D-259 que abria o terminal)

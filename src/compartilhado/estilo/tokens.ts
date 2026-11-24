@@ -13,7 +13,7 @@ export type ChaveDaCor = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'c7' | 'c8';
 
 /** Paleta de 8 cores de projeto, na ordem de atribuição (D-071). Gravada como chave, nunca como valor. */
 export const PALETA: Record<ChaveDaCor, { nome: string; hex: string }> = {
-  c1: { nome: 'Coral', hex: '#e58f6a' },
+  c1: { nome: 'Índigo', hex: '#8f9bff' },
   c2: { nome: 'Céu', hex: '#6fb7d9' },
   c3: { nome: 'Lilás', hex: '#b9a3ee' },
   c4: { nome: 'Menta', hex: '#6fcfa5' },
@@ -94,7 +94,7 @@ export interface Derivado {
 }
 
 export const DERIVADOS: Record<string, Derivado> = {
-  '--titulo-fundo': { base: '--fundo', proporcao: 0.13 },
+  '--titulo-fundo': { base: '--painel', proporcao: 0.04 },
   '--aba-ativa-fundo': { base: '--fundo', proporcao: 0.08 },
   '--arvore-selecao-fundo': { base: '--painel', proporcao: 0.18 },
   '--item-escolhido-fundo': { base: '--fundo', proporcao: 0.2 },

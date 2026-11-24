@@ -1,0 +1,106 @@
+/* D-259: o Kaiser, agente principal do Mimic. */
+.kaiser-marca {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--raio-medio);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--sobre-cor);
+  background: linear-gradient(135deg, var(--pc), color-mix(in srgb, var(--pc) 55%, var(--texto)));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 45%, transparent);
+}
+.sugestao-kaiser {
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--pc) 25%, var(--linha));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 7%, transparent);
+  font: inherit;
+  font-size: 12px;
+  color: var(--texto);
+  cursor: pointer;
+}
+.sugestao-kaiser:hover {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+}
+/* O botão do Kaiser na barra de título. */
+.botao-kaiser {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px 0 4px;
+  border: 1px solid color-mix(in srgb, var(--pc) 40%, var(--linha));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 10%, transparent);
+  font: inherit;
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+  cursor: pointer;
+}
+.botao-kaiser:hover {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 18%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pc) 30%, transparent);
+}
+.botao-kaiser__k {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+
+/* D-262: a coroa do Kaiser, em degradê da cor do projeto para o magenta, com a faísca que brilha de tempos em tempos. */
+.coroa-kaiser__cor-a {
+  stop-color: var(--pc);
+}
+.coroa-kaiser__cor-b {
+  stop-color: var(--terminal-ansi-magenta-brilhante);
+}
+.coroa-kaiser__joia {
+  fill: var(--terminal-ansi-magenta-brilhante);
+}
+.coroa-kaiser__joia:first-of-type {
+  fill: var(--pc);
+}
+.coroa-kaiser__faisca {
+  fill: var(--texto);
+  stroke: none;
+  transform-origin: 12px 14.3px;
+  animation: faisca-kaiser 3.2s ease-in-out infinite;
+}
+@keyframes faisca-kaiser {
+  0%,
+  70%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coroa-kaiser__faisca {
+    animation: none;
+  }
+}
+
+/* A marca do Kaiser com a coroa: fundo escuro para o degradê aparecer. */
+.kaiser-marca--coroa {
+  background: color-mix(in srgb, var(--fundo) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 40%, transparent), 0 0 18px color-mix(in srgb, var(--pc) 30%, transparent);
+}
+.botao-kaiser__coroa {
+  display: grid;
+  place-items: center;
+}

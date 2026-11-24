@@ -75,6 +75,20 @@ const CAPACIDADES_DO_CLIENTE = {
   window: { workDoneProgress: false, showDocument: { support: false } },
 };
 
+/**
+ * Para o servidor que avisa quando carrega o projeto (D-256): o mesmo cliente, declarando o progresso de trabalho. Só ele
+ * recebe a declaração; os outros nem mandariam o progresso que o Mimic não usa.
+ */
+const CAPACIDADES_COM_PROGRESSO = { ...CAPACIDADES_DO_CLIENTE, window: { ...CAPACIDADES_DO_CLIENTE.window, workDoneProgress: true } };
+
+/**
+ * Sem nenhum sinal do servidor (progresso, problemas ou resposta) por este tempo depois do primeiro documento, o estado
+ * "carregando" acaba sozinho (D-256): um servidor que não avisa não fica preso nele.
+ */
+export const ESPERA_MAXIMA_DO_CARREGAMENTO_MS = 30_000;
+/** Trabalhos de progresso em andamento guardados por instância: um servidor que só começa e nunca termina não cresce a lista. */
+const MAXIMO_DE_TRABALHOS = 32;
+
 export interface InstanciaDeServidor {
   /** O id do servidor, mais o projeto quando o escopo é `projeto`. */
   readonly chave: string;
@@ -169,6 +183,15 @@ class Instancia implements InstanciaDeServidor {
   private quedas: number[] = [];
   private reiniciadoPorMemoria = false;
   private reinicio: NodeJS.Timeout | undefined;
+  /**
+   * O projeto ainda está carregando no servidor (D-256), para os servidores com `avisaCarregamento`: os trabalhos de
+   * progresso começados e não terminados, e se ainda não veio nenhum sinal depois do primeiro documento. Só o estado
+   * atravessa para a interface; título e mensagem do progresso são texto do servidor e ficam aqui.
+   */
+  private trabalhos = new Set<string | number>();
+  private semSinal = false;
+  private abriuDocumento = false;
+  private esperaDoCarregamento: NodeJS.Timeout | undefined;
   /** Cresce a cada início e a cada parada: o que é de uma geração antiga é ignorado. */
   private geracao = 0;
   ocioso: NodeJS.Timeout | undefined;
@@ -201,7 +224,77 @@ class Instancia implements InstanciaDeServidor {
 
   paraAInterface(): ServidorDeLinguagem {
     const { id, nome, linguagens } = this.definicao;
-    return { id, nome, linguagens: [...linguagens], estado: this.atual, motivo: this.motivo, reiniciadoPorMemoria: this.reiniciadoPorMemoria };
+    const estado = this.atual === 'pronto' && this.carregando() ? 'carregando' : this.atual;
+    return { id, nome, linguagens: [...linguagens], estado, motivo: this.motivo, reiniciadoPorMemoria: this.reiniciadoPorMemoria };
+  }
+
+  /** Pronto para pedidos, mas ainda carregando o projeto (D-256): é o que a barra mostra como "carregando". */
+  carregando(): boolean {
+    return this.trabalhos.size > 0 || (this.semSinal && this.abriuDocumento);
+  }
+
+  /** Começa a contar o carregamento de um processo (`semSinal`: no `pronto`, à espera do primeiro sinal) ou o esquece. */
+  private zerarCarregamento(semSinal: boolean): void {
+    clearTimeout(this.esperaDoCarregamento);
+    this.esperaDoCarregamento = undefined;
+    this.trabalhos.clear();
+    this.abriuDocumento = false;
+    this.semSinal = semSinal && this.definicao.avisaCarregamento === true;
+  }
+
+  /** Muda o que conta para o carregamento e avisa a interface só quando o "carregando" liga ou desliga. */
+  private mudarCarregamento(mudanca: () => void): void {
+    const antes = this.carregando();
+    mudanca();
+    if (!this.semSinal) {
+      clearTimeout(this.esperaDoCarregamento);
+      this.esperaDoCarregamento = undefined;
+    }
+    if (antes !== this.carregando() && this.atual === 'pronto') this.dono.ouvintes()?.aoMudarEstado(this);
+  }
+
+  /**
+   * O servidor recebeu (ou vai receber, no `aoPronto`) o primeiro documento: liga o "carregando" até o primeiro sinal, com
+   * prazo. Sem documento nenhum (reiniciado à mão, sem aba), o servidor não tem o que carregar e fica "pronto".
+   */
+  private esperarCarregamento(): void {
+    if (!this.semSinal || this.abriuDocumento || !this.processo) return;
+    const processo = this.processo;
+    this.mudarCarregamento(() => (this.abriuDocumento = true));
+    this.esperaDoCarregamento = setTimeout(() => {
+      this.esperaDoCarregamento = undefined;
+      if (this.processo === processo) this.sinal();
+    }, ESPERA_MAXIMA_DO_CARREGAMENTO_MS);
+    this.esperaDoCarregamento.unref?.();
+  }
+
+  /** Um sinal de que o servidor já atende: progresso, problemas publicados ou resposta a um pedido. */
+  private sinal(): void {
+    if (this.semSinal) this.mudarCarregamento(() => (this.semSinal = false));
+  }
+
+  /**
+   * O que o servidor avisa e conta para o carregamento (D-256): `$/progress` com `begin` e `end` (o `report` não muda nada),
+   * pelo token, que só é guardado. Os problemas publicados encerram a espera pelo primeiro sinal.
+   */
+  private acompanharCarregamento(metodo: string, params: unknown): void {
+    if (this.definicao.avisaCarregamento !== true) return;
+    if (metodo === 'textDocument/publishDiagnostics') return this.sinal();
+    if (metodo !== '$/progress' || params === null || typeof params !== 'object') return;
+    const { token, value } = params as { token?: unknown; value?: unknown };
+    const tipo = value !== null && typeof value === 'object' ? (value as { kind?: unknown }).kind : undefined;
+    if ((typeof token !== 'string' && typeof token !== 'number') || (typeof token === 'string' && token.length > 200)) return;
+    if (tipo === 'begin' && this.trabalhos.size < MAXIMO_DE_TRABALHOS) {
+      this.mudarCarregamento(() => {
+        this.trabalhos.add(token);
+        this.semSinal = false;
+      });
+    } else if (tipo === 'end') {
+      this.mudarCarregamento(() => {
+        this.trabalhos.delete(token);
+        this.semSinal = false;
+      });
+    }
   }
 
   private mudar(estado: EstadoDoServidor, motivo: MotivoDeIndisponivel | null = null): void {
@@ -246,12 +339,16 @@ class Instancia implements InstanciaDeServidor {
     // A confiança pode ter mudado durante as leituras: quem liga avisa e o servidor é reiniciado, mas o comando já sai certo.
     const contexto: ContextoDoComando = { arquivos: verificacao.arquivos, raizDoProjeto: raiz, typescriptDoProjeto, confiavel: confiavel && this.dono.confiavel(this.projetoId), programas };
     this.contexto = contexto;
+    this.zerarCarregamento(false);
     const { executavel, args, ambiente } = this.definicao.comando(contexto);
     const processo = iniciarProcesso(
       { executavel, args, pasta: verificacao.arquivos.pasta, ambiente: ambienteDoServidor((this.dono.opcoes.ambienteBase ?? (() => process.env))(), ambiente) },
       {
         aoAviso: (metodo, params) => {
-          if (this.processo === processo) ouvintes.aoAviso(this, metodo, params);
+          if (this.processo !== processo) return;
+          this.acompanharCarregamento(metodo, params);
+          // O progresso fica no supervisor (D-256): o intermediário não tem o que fazer com ele.
+          if (metodo !== '$/progress') ouvintes.aoAviso(this, metodo, params);
         },
         aoPedido: (metodo, params) => ouvintes.aoPedido(this, metodo, params),
         aoSair: () => this.saiu(processo),
@@ -268,7 +365,7 @@ class Instancia implements InstanciaDeServidor {
           clientInfo: { name: 'Mimic', version: this.dono.opcoes.versao },
           rootUri: raiz === null ? null : caminhoParaEndereco(raiz),
           workspaceFolders: null,
-          capabilities: CAPACIDADES_DO_CLIENTE,
+          capabilities: this.definicao.avisaCarregamento === true ? CAPACIDADES_COM_PROGRESSO : CAPACIDADES_DO_CLIENTE,
           initializationOptions: this.definicao.opcoesDeInicio?.(contexto),
         },
         { prazoMs: PRAZO_DE_INICIO_MS },
@@ -277,6 +374,12 @@ class Instancia implements InstanciaDeServidor {
       const capacidades = resposta?.capabilities;
       this.declaradas = capacidades !== null && typeof capacidades === 'object' ? (capacidades as Record<string, unknown>) : {};
       processo.avisar('initialized', {});
+      // O progresso começado antes do `pronto` continua valendo; a espera pelo primeiro sinal começa agora (D-256).
+      // Com documento à espera, a interface já recebe "carregando" no lugar de "pronto": sem um "pronto" de passagem.
+      const trabalhos = [...this.trabalhos];
+      this.zerarCarregamento(trabalhos.length === 0);
+      for (const token of trabalhos) this.trabalhos.add(token);
+      if (ouvintes.documentosDe(this) > 0) this.esperarCarregamento();
       this.mudar('pronto');
       ouvintes.aoPronto(this);
     } catch {
@@ -290,6 +393,7 @@ class Instancia implements InstanciaDeServidor {
     if (this.processo !== processo) return;
     this.processo = undefined;
     this.declaradas = null;
+    this.zerarCarregamento(false);
     const agora = Date.now();
     const { janelaDeQuedasMs, esperasDeReinicioMs } = this.dono.tempos;
     const ultima = this.quedas[this.quedas.length - 1];
@@ -313,6 +417,7 @@ class Instancia implements InstanciaDeServidor {
     const processo = this.processo;
     this.processo = undefined;
     this.declaradas = null;
+    this.zerarCarregamento(false);
     this.mudar(estado, motivo);
     if (!processo) return;
     if (aForca) processo.matar();
@@ -342,11 +447,24 @@ class Instancia implements InstanciaDeServidor {
 
   pedir(metodo: string, params: unknown, opcoes: { prazoMs: number; sinal?: AbortSignal }): Promise<unknown> {
     if (this.atual !== 'pronto' || !this.processo) return Promise.reject(new FalhaDoPedido('encerrado'));
-    return this.processo.pedir(metodo, params, opcoes);
+    const processo = this.processo;
+    const resposta = processo.pedir(metodo, params, opcoes);
+    // Respondeu: o servidor já atende (D-256). Só vale a resposta do processo de agora.
+    if (this.semSinal) {
+      resposta.then(
+        () => {
+          if (this.processo === processo) this.sinal();
+        },
+        () => undefined,
+      );
+    }
+    return resposta;
   }
 
   avisar(metodo: string, params: unknown): void {
-    if (this.atual === 'pronto') this.processo?.avisar(metodo, params);
+    if (this.atual !== 'pronto' || !this.processo) return;
+    this.processo.avisar(metodo, params);
+    if (metodo === 'textDocument/didOpen') this.esperarCarregamento();
   }
 
   /** Parado por modo restrito: só a confiança concedida (`confiancaMudou`) o devolve a "parado". */

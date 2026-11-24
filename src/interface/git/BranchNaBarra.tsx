@@ -12,7 +12,7 @@ import './branch-na-barra.css';
  * Para o leitor de tela, o item tem um nome falado (sem as setas) e a região `aria-live` — sempre no DOM, vazia antes da
  * primeira leitura — anuncia cada mudança (R-10.3), inclusive a troca de projeto.
  */
-export function BranchNaBarra({ projetoId }: { projetoId: string }) {
+export function BranchNaBarra({ projetoId, aoAbrir }: { projetoId: string; /** D-258: clique, Enter ou Espaço abrem o painel do git. */ aoAbrir?: () => void }) {
   const armazem = estadoDoGit();
   const estado = useSyncExternalStore(armazem.assinar, () => armazem.retrato(projetoId));
 
@@ -26,7 +26,22 @@ export function BranchNaBarra({ projetoId }: { projetoId: string }) {
       {estado && partes && (
         // `descricao=""`: o nome falado do item já traz a explicação; a dica não é lida de novo como descrição.
         <Tooltip texto={tituloDaDicaDoGit(estado)} detalhes={[explicacaoDoGit(estado)]} lado="acima" descricao="">
-          <span className="branch-na-barra" role="group" aria-label={falado} tabIndex={0} data-foco="branch" data-foco-inicial data-estado-do-git={estado.tipo}>
+          <span
+            className={aoAbrir ? 'branch-na-barra branch-na-barra--clicavel' : 'branch-na-barra'}
+            role={aoAbrir ? 'button' : 'group'}
+            aria-label={falado}
+            aria-haspopup={aoAbrir ? 'dialog' : undefined}
+            tabIndex={0}
+            data-foco="branch"
+            data-foco-inicial
+            data-estado-do-git={estado.tipo}
+            onClick={aoAbrir}
+            onKeyDown={(evento) => {
+              if (!aoAbrir || (evento.key !== 'Enter' && evento.key !== ' ')) return;
+              evento.preventDefault();
+              aoAbrir();
+            }}
+          >
             {partes.nome !== null && (
               <b className="branch-na-barra__nome" aria-hidden="true">
                 {partes.nome}

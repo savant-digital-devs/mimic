@@ -7,6 +7,7 @@ import {
   problemaFalado,
 } from '../../compartilhado/textos';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
+import { mandarAoKaiser } from '../kaiser/conversas';
 import { pedirFoco } from '../foco/foco-pendente';
 import { listaDeProblemas, type ItemDaLista } from './estado-da-linguagem';
 import { gerenteDeLinguagem } from './fonte-da-linguagem';
@@ -31,6 +32,12 @@ export function ListaDeProblemas({ projetoId }: { projetoId: string }) {
     [linguagem, editor, projetoId],
   );
 
+  // D-259, D-264: o Kaiser corrige o problema na conversa à direita. A mensagem é texto do servidor, numa linha e cortada.
+  const pedirAoKaiser = (item: ItemDaLista) => {
+    const mensagem = item.mensagem.replace(/\s+/g, ' ').slice(0, 300);
+    mandarAoKaiser(projetoId, `Corrija este problema da linha ${item.linha}: "${mensagem}"`, { relativo: item.arquivo, selecao: { inicio: item.linha, fim: item.linha } });
+  };
+
   const ir = (item: ItemDaLista) => {
     gerente.irPara(projetoId, item.abaId, item.linha, item.coluna);
     pedirFoco({ regiao: 'editor', elemento: 'codigo' });
@@ -38,7 +45,7 @@ export function ListaDeProblemas({ projetoId }: { projetoId: string }) {
 
   // Setas andam entre os itens, Home e End vão às pontas: a lista inteira é uma parada só de Tab.
   const aoTeclar = (evento: KeyboardEvent<HTMLUListElement>) => {
-    const botoes = [...evento.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+    const botoes = [...evento.currentTarget.querySelectorAll<HTMLButtonElement>('.lista-de-problemas__botao')];
     const atual = botoes.indexOf(document.activeElement as HTMLButtonElement);
     const destino =
       evento.key === 'ArrowDown' ? Math.min(atual + 1, botoes.length - 1) : evento.key === 'ArrowUp' ? Math.max(atual - 1, 0) : evento.key === 'Home' ? 0 : evento.key === 'End' ? botoes.length - 1 : null;
@@ -71,6 +78,9 @@ export function ListaDeProblemas({ projetoId }: { projetoId: string }) {
                 <span className="lista-de-problemas__mensagem">{item.mensagem}</span>
                 {item.origem !== null && <span className="lista-de-problemas__origem">{item.origem}</span>}
                 <span className="lista-de-problemas__lugar">{arquivoELinha(item.arquivo, item.linha)}</span>
+              </button>
+              <button type="button" className="lista-de-problemas__kaiser" tabIndex={-1} title="Pedir ao Kaiser para corrigir" aria-label={`Pedir ao Kaiser para corrigir: ${item.mensagem}`} onClick={() => pedirAoKaiser(item)}>
+                <span aria-hidden="true">K</span> Corrigir
               </button>
             </li>
           ))}

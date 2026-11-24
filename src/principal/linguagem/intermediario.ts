@@ -399,7 +399,8 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       }
     },
     aoAviso: (instancia, metodo, params) => {
-      // Dos avisos de servidor, só os problemas chegam à interface. Log, progresso, telemetria e mensagem são descartados.
+      // Dos avisos de servidor, só os problemas chegam à interface. Log, telemetria e mensagem são descartados; o progresso
+      // fica no supervisor, que só tira dele o estado "carregando" (D-256), sem nenhum texto do servidor.
       if (metodo !== 'textDocument/publishDiagnostics' || !ehObjeto(params) || typeof params.uri !== 'string' || !Array.isArray(params.diagnostics)) return;
       const documento = abertos.get(chaveDeAberto(instancia, params.uri));
       if (!documento || !documento.abertoEm.has(instancia.chave)) return;

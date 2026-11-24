@@ -1,0 +1,299 @@
+/* D-258: o painel do controle de código, aberto pela branch na barra de status, para cima dela. */
+.painel-git {
+  position: fixed;
+  left: 10px;
+  bottom: 38px;
+  z-index: 50;
+  width: min(420px, calc(100vw - 20px));
+  max-height: min(560px, calc(100vh - 100px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-grande);
+  background: var(--dialogo);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--fundo) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--fundo) 40%, transparent);
+  color: var(--texto);
+  font-size: 12.5px;
+  white-space: normal;
+  overflow: hidden;
+  animation: painel-git-entra 140ms ease-out;
+}
+@keyframes painel-git-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.painel-git__topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 8px;
+}
+.painel-git__branch {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pc);
+}
+.painel-git__branch b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  color: var(--texto);
+}
+.painel-git__contagens {
+  display: flex;
+  gap: 8px;
+  font-family: var(--fonte-codigo);
+  font-size: 12px;
+  color: var(--texto);
+}
+.painel-git__contagens [data-zero='true'] {
+  color: var(--fraco);
+}
+.painel-git__abas {
+  display: flex;
+  gap: 2px;
+  margin: 0 10px;
+  padding: 3px;
+  border-radius: var(--raio-medio);
+  background: var(--painel);
+}
+.painel-git__aba {
+  flex: 1;
+  height: 26px;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  font: inherit;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.painel-git__aba:hover {
+  color: var(--texto);
+}
+.painel-git__aba[aria-selected='true'] {
+  color: var(--texto);
+  background: var(--elevado);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.painel-git__corpo {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  overflow: hidden;
+}
+.painel-git__grade {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.botao-git {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-medio);
+  background: var(--painel);
+  font: inherit;
+  text-align: left;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.botao-git:hover:not(:disabled) {
+  color: var(--texto);
+  border-color: var(--borda-controle);
+  background: var(--elevado);
+}
+.botao-git:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.botao-git span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.botao-git b {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+.botao-git small {
+  font-size: 11px;
+  color: var(--fraco);
+}
+.botao-git--destaque {
+  grid-column: 1 / -1;
+  color: var(--pc);
+  border-color: color-mix(in srgb, var(--pc) 35%, var(--linha));
+  background: color-mix(in srgb, var(--pc) 9%, var(--painel));
+}
+.painel-git__rotulo {
+  margin-top: 4px;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+}
+.painel-git__linha {
+  display: flex;
+  gap: 6px;
+}
+.painel-git__linha .painel-git__campo {
+  flex: 1;
+  min-width: 0;
+}
+.painel-git__campo {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--campo);
+  font: inherit;
+  color: var(--texto);
+}
+.painel-git__campo:focus {
+  border-color: var(--pc);
+  outline: none;
+}
+.painel-git__nota {
+  margin: 0;
+  font-size: 11px;
+  color: var(--fraco);
+}
+.painel-git__lista {
+  min-height: 0;
+  max-height: 340px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  margin: 0 -6px;
+}
+.painel-git__secao {
+  margin: 8px 8px 4px;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fraco);
+}
+.item-git {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: color-mix(in srgb, var(--texto) 85%, var(--esmaecido));
+  cursor: pointer;
+}
+.item-git:hover:not(:disabled) {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.item-git:disabled {
+  cursor: default;
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.item-git svg {
+  flex: none;
+  color: var(--fraco);
+}
+.item-git--criar {
+  color: var(--pc);
+}
+.item-git__marca {
+  width: 15px;
+  text-align: center;
+  font-weight: var(--peso-forte);
+}
+.item-git__nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-git__nome small {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--fraco);
+}
+.item-git__preparado {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--ok);
+}
+.item-git__letra {
+  flex: none;
+  width: 14px;
+  font-family: var(--fonte-codigo);
+  font-weight: var(--peso-forte);
+  text-align: center;
+  color: var(--aviso);
+}
+.item-git__letra[data-estado='adicionado'],
+.item-git__letra[data-estado='nao-rastreado'] {
+  color: var(--ok);
+}
+.item-git__letra[data-estado='apagado'],
+.item-git__letra[data-estado='conflito'] {
+  color: var(--erro);
+}
+.painel-git__vazio {
+  margin: 8px;
+  color: var(--fraco);
+}
+.painel-git__aviso {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--linha);
+  color: var(--aviso);
+}
+@media (prefers-reduced-motion: reduce) {
+  .painel-git {
+    animation: none;
+  }
+}
+.painel-git__lista::-webkit-scrollbar {
+  width: 10px;
+}
+.painel-git__lista::-webkit-scrollbar-button {
+  display: none;
+}
+.painel-git__lista::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--texto) 20%, transparent);
+  background-clip: padding-box;
+}
+.botao-git--kaiser {
+  border-color: color-mix(in srgb, var(--pc) 30%, var(--linha));
+}
+.botao-git .botao-git__k {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sobre-cor);
+  background: var(--pc);
+}

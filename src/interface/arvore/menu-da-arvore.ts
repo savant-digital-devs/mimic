@@ -15,7 +15,10 @@ import {
 import type { AcoesDaArvore } from './acoes-da-arvore';
 import type { PedidoDeMenu } from './pedido-de-menu';
 
-export type AcaoDoMenuDaArvore = 'copiar' | 'copiar-relativo' | 'explorer' | 'atualizar';
+export type AcaoDoMenuDaArvore = 'kaiser' | 'copiar' | 'copiar-relativo' | 'explorer' | 'atualizar';
+
+/** D-259: o primeiro item do menu de um arquivo ou pasta. */
+export const PERGUNTAR_AO_KAISER = 'Perguntar ao Kaiser…';
 
 export interface ItemDoMenuDaArvore {
   id: AcaoDoMenuDaArvore;
@@ -29,6 +32,7 @@ export function itensDoMenu(alvo: Alvo): ItemDoMenuDaArvore[] {
   const atualizar = { id: 'atualizar' as const, rotulo: ATUALIZAR };
   if (alvo.tipo === 'vazio') return [atualizar];
   return [
+    { id: 'kaiser', rotulo: PERGUNTAR_AO_KAISER },
     { id: 'copiar', rotulo: COPIAR_CAMINHO },
     { id: 'copiar-relativo', rotulo: COPIAR_CAMINHO_RELATIVO },
     { id: 'explorer', rotulo: MOSTRAR_NO_EXPLORER },

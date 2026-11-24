@@ -168,3 +168,18 @@ HIPÓTESE: rodar os servidores com o Node do próprio Electron; o comando do ser
 ## Não verificado
 
 Windsurf/Devin Desktop; elegibilidade do Artifact Signing no Brasil; integração GitHub do ClickUp; termos da OpenAI sobre login ChatGPT em app de terceiros; desempenho de xterm.js e Monaco dentro do WebView2 (Tauri); como o Orca persiste estado.
+
+## Barra lateral como hub de módulos (pesquisa de 2026-11-23, fase 1, D-251)
+
+Pesquisa do produto-analista, só leitura; o protótipo de interface está em `src/interface/modulos/` (só em `npm run dev`). Resumo do que pesa nas decisões:
+
+- FATO: nenhuma IDE de referência mistura projetos e módulos num trilho só (VS Code e JetBrains: uma janela por projeto; Cursor 3 e Orca: agentes ou worktrees dentro do painel; Zed: três docks configuráveis). O trilho do Mimic é o modelo Slack/Discord (espaços à esquerda).
+- FATO (cálculo dos tokens): na janela mínima de 800×500, com 6 módulos de 40 px e o pé, sobra altura para cerca de um projeto visível. Precisa de regra de altura (recolher módulos num botão abaixo de certa altura).
+- FATO: a RG-1 (`spec.md:525`) proíbe hoje rede além do ClickUp e do `gh`; GCP, AWS e o painel do Kaiser em `localhost:7799` esbarram nela. A D-055 já prevê painel lateral como lista de vistas e abas de outros tipos.
+- FATO: nesta máquina não há `gcloud`, AWS CLI nem a pasta do Kaiser; o `gh` existe.
+- GCP banco: o Cloud SQL Studio e a API `executeSql` aceitam DML e DDL (não são só leitura); resposta limitada a 10 MB e 5 min; token IAM de 1 h. Só um usuário de banco com SELECT ou réplica garante leitura.
+- "Links efêmeros" tem pelo menos dez sentidos possíveis: Signed URL do Cloud Storage (até 7 dias, sem revogação individual), tag de revisão do Cloud Run (sem prazo nativo), `gcloud run services proxy`, túnel IAP, Auth Proxy, preview do Firebase, token curto, link do console já preenchido, função do sistema da empresa, pre-signed URL do S3. Pergunta aberta para o grill.
+- AWS CloudWatch: o AWS Toolkit faz busca por padrão, Live Tail (cobrado por minuto após 1.800 min/mês) e grupos; o Logs Insights cobra por GB varrido (US$ 0,005/GB em us-east-1, fonte secundária) e tem `estimate` gratuito; consulta não cancelada continua rodando.
+- Autenticação recomendada (HIPÓTESE de desenho): delegar a `gcloud` e `aws` como já se faz com o `gh` (R-16.7), sem o Mimic guardar credencial.
+- Riscos: consulta destrutiva, ambiente errado (produção por homologação), dado pessoal na tela e enviado a agente (LGPD art. 6º e 46; sigilo bancário a confirmar), custo de consulta paga e do limite semanal do Claude.
+- Perguntas para o grill (25, com recomendação), guardadas para quando ele quiser a funcionalidade de verdade: trilho único ou separado; módulo por projeto ou por janela; detalhes em aba; esconder e reordenar; atalhos; o que acende o selo; relação de Code review com o painel de contexto (F-16); quais módulos primeiro (recomendação: Agentes e Code review); escopo de Automações (D-039 primeiro); quem revisa (Kaiser); banco só homolog/réplica; sentido de "links efêmeros"; escopo AWS; exceções da RG-1; mascarar dados e nada em disco; política da empresa para dados de clientes; modos Profissional/Pessoal; tetos de custo; reusar scripts do Kaiser; onde ficam os hooks; ordem em relação à rodada de testes e à aba de git.

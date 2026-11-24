@@ -12,6 +12,7 @@ import {
   type EstadoDoGit,
   type MudancaDoGit,
 } from './git/estado';
+import { ESTADOS_DA_ALTERACAO, LIMITE_DE_ALTERACOES, LIMITE_DE_BRANCHES, LIMITE_DO_CAMINHO, type DetalhesDoGit } from './git/detalhes';
 
 const identificador = z.string().min(1).max(128);
 const nome = z.string().min(1).max(LIMITE_DO_NOME_DE_BRANCH);
@@ -44,7 +45,29 @@ export const gitEstado = definirCanal('git.estado', z.strictObject({ projetoId: 
   },
 });
 
-export const CANAIS_DO_GIT = [gitEstado] as const;
+const caminho = z.string().min(1).max(LIMITE_DO_CAMINHO);
+
+export const EsquemaDetalhesDoGit = z.strictObject({
+  atual: nome.nullable(),
+  locais: z.array(nome).max(LIMITE_DE_BRANCHES),
+  remotas: z.array(nome).max(LIMITE_DE_BRANCHES),
+  alteracoes: z.array(z.strictObject({ caminho, estado: z.enum(ESTADOS_DA_ALTERACAO), preparado: z.boolean() })).max(LIMITE_DE_ALTERACOES),
+  alem: z.number().int().min(0),
+}) satisfies z.ZodType<DetalhesDoGit>;
+
+/**
+ * D-258: as branches e os arquivos alterados do projeto, para o menu da branch na barra de status. Só leitura; `detalhes`
+ * nulo quando não há git ou repositório. Puxar, enviar e trocar de branch não passam por aqui: rodam num terminal do projeto.
+ */
+export const gitDetalhes = definirCanal('git.detalhes', z.strictObject({ projetoId: identificador }), z.strictObject({ detalhes: EsquemaDetalhesDoGit.nullable() }), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'projeto-inexistente'],
+  naoSeAplica: {
+    'fora-do-projeto': 'não recebe caminho',
+    'recurso-inexistente': 'o único recurso é o projeto (caso projeto-inexistente)',
+  },
+});
+
+export const CANAIS_DO_GIT = [gitEstado, gitDetalhes] as const;
 
 /** O estado git de um projeto aberto mudou (R-10.3), ou deixou de ser lido (`estado` nulo). */
 export const gitMudou = definirEvento('git.mudou', EsquemaMudancaDoGit);

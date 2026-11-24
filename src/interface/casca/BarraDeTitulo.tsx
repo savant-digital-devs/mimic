@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
+import { painelDoKaiser } from '../kaiser/conversas';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
 import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
@@ -61,12 +63,15 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
     document.title = tituloDaJanela(nome, item);
   }, [nome, item]);
 
+  // D-254: o seletor de visão foi para a barra de status; o chip continua aqui, com projeto disponível.
   const comSeletor = ativo !== null && ativo.estado === 'disponivel' && seletor !== undefined;
+  const comChip = ativo !== null && ativo.estado === 'disponivel';
 
   // A largura da barra e o que ela mostra decidem o nível: a cada mudança, a conta recomeça do zero (o mesmo método da
   // barra de status, D-180). Não coube quando o último elemento da identidade passa da caixa dela: os nomes já estão no
   // mínimo e não há mais o que encolher. Mede o elemento, e não a rolagem da caixa: a dica aberta de um nome cortado fica
   // para fora dela e não pode contar como falta de espaço.
+  const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
   const [nivel, setNivel] = useState(0);
   const [largura, setLargura] = useState(0);
   useLayoutEffect(() => {
@@ -110,12 +115,15 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   return (
     <header ref={barra} className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo" data-nivel={nivel}>
       <div ref={identidade} className="barra-de-titulo__identidade" data-parte="identidade">
-        <img className="barra-de-titulo__icone sem-arrasto" src={iconeDoMimic} alt="" width={20} height={20} />
+        <img className="barra-de-titulo__icone sem-arrasto" src={iconeDoMimic} alt="" width={24} height={24} />
         <span className="barra-de-titulo__marca sem-arrasto">{NOME_DO_APLICATIVO}</span>
         {administrador && <span className="barra-de-titulo__administrador sem-arrasto">{ADMINISTRADOR}</span>}
+      </div>
+      {/* D-254: o projeto (e o arquivo ou terminal ativo) no centro da barra. */}
+      <div className="barra-de-titulo__centro" data-parte="centro">
         {ativo && (
           <>
-            <span className="barra-de-titulo__separador" aria-hidden="true" />
+            <span className="barra-de-titulo__ponto" aria-hidden="true" />
             <NomeCortavel nome={ativo.nome} parte="projeto" longo={[...ativo.nome].length > CARACTERES_MINIMOS_DO_NOME} />
             {mostrarItem && (
               <>
@@ -128,11 +136,21 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
           </>
         )}
       </div>
-      <div className="barra-de-titulo__arrasto" data-parte="arrasto" aria-hidden="true" />
-      {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
-      {comSeletor && chip && (
-        <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
-      )}
+      <div className="barra-de-titulo__direita" data-parte="arrasto">
+        {/* D-259: o Kaiser, agente principal do Mimic, sempre à mão: abre "Perguntar ao Kaiser" sobre o projeto. */}
+        {comChip && ativo && (
+          <button type="button" className="botao-kaiser sem-arrasto" onClick={() => painelDoKaiser.alternar()} aria-pressed={kaiserAberto} aria-label="Conversa com o Kaiser (Ctrl+I)" title="Conversa com o Kaiser (Ctrl+I)">
+            <span className="botao-kaiser__coroa" aria-hidden="true">
+              <CoroaDoKaiser tamanho={18} />
+            </span>
+            Kaiser
+          </button>
+        )}
+        {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
+        {comChip && chip && (
+          <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
+        )}
+      </div>
     </header>
   );
 }

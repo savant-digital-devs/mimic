@@ -358,6 +358,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
 
+### `git.detalhes`
+
+- API: `window.mimic.git.detalhes(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
+- Saída: `{ detalhes: { atual: texto (1 a 1024 caracteres) | nulo, locais: lista de texto (1 a 1024 caracteres) (até 500 itens), remotas: lista de texto (1 a 1024 caracteres) (até 500 itens), alteracoes: lista de { caminho: texto (1 a 1024 caracteres), estado: "modificado" | "adicionado" | "apagado" | "renomeado" | "nao-rastreado" | "conflito", preparado: verdadeiro ou falso } (até 1000 itens), alem: inteiro (a partir de 0) } | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
 ### `git.estado`
 
 - API: `window.mimic.git.estado(entrada)`
@@ -368,6 +379,29 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Casos que não se aplicam:
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
+### `kaiser.enviar`
+
+- API: `window.mimic.kaiser.enviar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), conversaId: texto (1 a 64 caracteres), texto: texto (1 a 8000 caracteres) }`
+- Saída: `{ estado: "iniciado" | "claude-nao-encontrado" }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho: o Kaiser roda na raiz do projeto
+  - recurso-inexistente: a conversa nova é criada pela primeira pergunta
+
+### `kaiser.parar`
+
+- API: `window.mimic.kaiser.parar(entrada)`
+- Entrada: `{ conversaId: texto (1 a 64 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: parar conversa sem resposta em andamento não faz nada
 
 ### `linguagem.enviar`
 
@@ -383,7 +417,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.linguagem.estado(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
-- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }` (dentro de `Resultado`)
+- Saída: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "carregando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:
@@ -715,9 +749,14 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Dados: `{ projetoId: texto (1 a 128 caracteres), estado: { tipo: "branch", nome: texto (1 a 1024 caracteres), aEnviar: inteiro (0 a 9999999), aPuxar: inteiro (0 a 9999999) } | { tipo: "so-local", nome: texto (1 a 1024 caracteres) } | { tipo: "remoto-apagado", nome: texto (1 a 1024 caracteres) } | { tipo: "head-destacado", hash: texto (7 a 64 caracteres) } | { tipo: "sem-commits", nome: texto (1 a 1024 caracteres) } | { tipo: "rebase", nome: texto (1 a 1024 caracteres) } | { tipo: "merge", nome: texto (1 a 1024 caracteres) } | { tipo: "sem-git" } | { tipo: "git-nao-encontrado" } | { tipo: "indisponivel", motivo: "tempo-esgotado" | "dono-duvidoso" | "corrompido" | "inesperado" } | nulo }`
 - Entrega: `window.mimic.aoEvento.git.mudou(ouvinte)`
 
+### `kaiser.evento`
+
+- Dados: `{ conversaId: texto (1 a 64 caracteres), tipo: "inicio" } | { conversaId: texto (1 a 64 caracteres), tipo: "texto", texto: texto (1 a 16000 caracteres) } | { conversaId: texto (1 a 64 caracteres), tipo: "ferramenta", nome: texto (1 a 64 caracteres), resumo: texto (até 200 caracteres) } | { conversaId: texto (1 a 64 caracteres), tipo: "fim", duracaoMs: inteiro (a partir de 0) } | { conversaId: texto (1 a 64 caracteres), tipo: "erro", motivo: "claude-nao-encontrado" | "falhou" | "interrompido", detalhe: texto (até 200 caracteres) }`
+- Entrega: `window.mimic.aoEvento.kaiser.evento(ouvinte)`
+
 ### `linguagem.estadoMudou`
 
-- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }`
+- Dados: `{ projetoId: texto (1 a 128 caracteres), servidores: lista de { id: texto (1 a 64 caracteres), nome: texto (1 a 120 caracteres), linguagens: lista de texto (1 a 64 caracteres) (até 32 itens), estado: "parado" | "iniciando" | "carregando" | "pronto" | "reiniciando" | "erro" | "parado-por-memoria" | "indisponivel", motivo: "ausente" | "integridade" | "modo-restrito" | nulo, reiniciadoPorMemoria: verdadeiro ou falso } (até 32 itens), restrito: verdadeiro ou falso, pedemConfianca?: lista de "eslint" | "tailwind" | "typescript" | "python" (até 4 itens) }`
 - Entrega: `window.mimic.aoEvento.linguagem.estadoMudou(ouvinte)`
 
 ### `linguagem.mensagem`

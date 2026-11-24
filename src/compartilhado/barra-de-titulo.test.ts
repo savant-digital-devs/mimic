@@ -20,9 +20,9 @@ describe('corDaBarraDeTitulo', () => {
     describe(nome, () => {
       const { fundo, simbolo } = corDaBarraDeTitulo(cor);
 
-      it('fundo é --pc a 13 % sobre --fundo, em #rrggbb, igual ao derivado --titulo-fundo', () => {
+      it('fundo é --pc a 4 % sobre --painel, em #rrggbb, igual ao derivado --titulo-fundo', () => {
         expect(fundo).toMatch(HEX);
-        expect(fundo).toBe(misturar(pc, TOKENS['--fundo']!, 0.13));
+        expect(fundo).toBe(misturar(pc, TOKENS['--painel']!, 0.04));
         expect(fundo).toBe(resolverCor('--titulo-fundo', pc));
       });
 
@@ -42,8 +42,8 @@ describe('corDaBarraDeTitulo', () => {
     });
   }
 
-  it('sem projeto é o neutro de tokens.md (#202023)', () => {
-    expect(corDaBarraDeTitulo(null).fundo).toBe('#202023');
+  it('sem projeto é o neutro de tokens.md (#141417)', () => {
+    expect(corDaBarraDeTitulo(null).fundo).toBe('#141417');
   });
 
   it('cada cor da paleta dá um fundo próprio, diferente do neutro', () => {

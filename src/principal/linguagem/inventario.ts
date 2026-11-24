@@ -59,6 +59,11 @@ export interface DefinicaoDeServidor {
   terceiro?: string;
   /** O supervisor lê a versão do TypeScript do projeto antes de montar o comando (R-15.9, D-241). */
   usaVersaoDoTypeScript?: boolean;
+  /**
+   * O servidor leva segundos carregando o projeto depois de pronto e avisa pelo progresso de trabalho (D-256): o cliente
+   * declara `window.workDoneProgress` só para ele, e a interface vê "carregando" até o projeto carregar.
+   */
+  avisaCarregamento?: boolean;
   /** A linha de comando. Sempre caminho absoluto de arquivo do Mimic; nunca nada da pasta do projeto em modo restrito. */
   comando(contexto: ContextoDoComando): { executavel: string; args: string[]; ambiente?: Record<string, string> };
   /** `initializationOptions` do protocolo, montadas como o comando: só com caminhos de arquivos do Mimic. */
@@ -150,6 +155,8 @@ const TS: DefinicaoDeServidor = {
   escopo: 'projeto',
   terceiro: 'ts',
   usaVersaoDoTypeScript: true,
+  // D-256: o `typescript-language-server` e o `tsc.exe --lsp` avisam o carregamento do projeto (`$/progress`, begin e end).
+  avisaCarregamento: true,
   // Sem confiança o TypeScript que roda é sempre o do Mimic: nada da pasta é executado. Com ela, o do projeto (D-244).
   exigeConfianca: false,
   mudaComConfianca: true,

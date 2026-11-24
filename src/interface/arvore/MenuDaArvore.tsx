@@ -1,6 +1,7 @@
 import type { ProjetoNaBarra } from '../../compartilhado/projetos/visao';
 import { Menu } from '../comum/Menu';
 import { useLoja } from '../estado/usar-loja';
+import { perguntaAoKaiser } from '../kaiser/kaiser';
 import { acoesDoPrincipal, type AcoesDaArvore } from './acoes-da-arvore';
 import { escolherNoMenu, itensDoMenu, rotuloDoMenu } from './menu-da-arvore';
 import type { PedidoDeMenu } from './pedido-de-menu';
@@ -23,6 +24,11 @@ export function MenuDaArvore({ projeto, pedido, aoFechar, acoes = acoesDoPrincip
 
   const escolher = (id: string) => {
     aoFechar();
+    // D-259: "Perguntar ao Kaiser" abre o diálogo do Kaiser sobre o item.
+    if (id === 'kaiser' && pedido.alvo.tipo === 'item') {
+      perguntaAoKaiser.abrir({ projetoId: projeto.id, relativo: pedido.alvo.relativo });
+      return;
+    }
     void escolherNoMenu(id, pedido.alvo, base, acoes, (texto) => loja.avisarErro(texto));
   };
 

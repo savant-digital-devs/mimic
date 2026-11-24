@@ -155,7 +155,7 @@
 }
 
 /* A cor do projeto, pela chave da paleta (D-071): no <html> para o projeto ativo, em cada ícone da barra de projetos. */
-[data-cor='c1'] { --pc: #e58f6a; }
+[data-cor='c1'] { --pc: #8f9bff; }
 [data-cor='c2'] { --pc: #6fb7d9; }
 [data-cor='c3'] { --pc: #b9a3ee; }
 [data-cor='c4'] { --pc: #6fcfa5; }
@@ -170,7 +170,7 @@
  */
 :root,
 [data-cor] {
-  --titulo-fundo: color-mix(in srgb, var(--pc) 13%, var(--fundo));
+  --titulo-fundo: color-mix(in srgb, var(--pc) 4%, var(--painel));
   --aba-ativa-fundo: color-mix(in srgb, var(--pc) 8%, var(--fundo));
   --arvore-selecao-fundo: color-mix(in srgb, var(--pc) 18%, var(--painel));
   --item-escolhido-fundo: color-mix(in srgb, var(--pc) 20%, var(--fundo));

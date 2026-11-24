@@ -33,6 +33,12 @@
   border: 1.5px solid var(--esmaecido);
   border-radius: 50%;
 }
+/* D-256: carregando o projeto, um anel pela metade (já atende, ainda não terminou). */
+.estado-da-inteligencia[data-estado='carregando'] .estado-da-inteligencia__marca {
+  border: 1.5px solid var(--esmaecido);
+  border-top-color: transparent;
+  border-radius: 50%;
+}
 .estado-da-inteligencia[data-estado='erro'] .estado-da-inteligencia__marca {
   border-radius: 50%;
   background: var(--erro);

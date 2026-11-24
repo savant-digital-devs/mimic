@@ -14,6 +14,7 @@ import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
 import { arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
 import { criarLeitorDeRemoto } from './git/remoto';
+import { criarLeitorDeDetalhes } from './git/detalhes';
 import { resolverNoPath } from './git/resolver-git';
 import { criarExecutorDoGh } from './github/executor-do-gh';
 import { criarLeitorDePr } from './github/pr-do-github';
@@ -52,6 +53,8 @@ import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
 import { Supervisor } from './terminais/supervisor';
+import { localizarClaude } from './kaiser/localizar-claude';
+import { criarKaiser } from './kaiser/sessoes-do-kaiser';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
@@ -271,7 +274,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
       if (ativoVisto !== null) detectar(ativoVisto);
     }
   });
+  // D-264: as respostas do Kaiser em andamento são interrompidas ao fechar o Mimic.
+  let pararKaiser: () => void = () => undefined;
   encerrarObservacao = () => {
+    pararKaiser();
     vigia.encerrar();
     indice.encerrar();
     gerenteDeContexto.encerrar();
@@ -302,7 +308,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       },
     },
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
-    git: { servico, gerente: gerenteDeGit },
+    git: { servico, gerente: gerenteDeGit, detalhes: criarLeitorDeDetalhes() },
     // Editor (F-03): abre e grava os arquivos das abas; o tamanho da fonte fica nas configurações do Mimic (R-03.4).
     editor: { servico, editor, vigia, configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
     // Recuperação e fechamento (F-13, F-14) e o erro inesperado da interface (R-06.11): no log, só o nome da classe do erro.
@@ -317,6 +323,23 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     indice: { indice },
     contexto: { servico, gerente: gerenteDeContexto, cofre, clickup, sistema },
+    // D-264: a conversa com o Kaiser. Roda o `claude.exe` da pessoa na raiz do projeto, só em pasta confiável.
+    kaiser: {
+      raizDe: raizDoProjeto,
+      existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
+      confiavel,
+      criar: (emitir) => {
+        const novo = criarKaiser({
+          emitir,
+          localizar: () => {
+            const pastas = servico.visao().projetos.map((p) => servico.raizDe(p.id, p.pastaId)).filter((r): r is string => r !== null);
+            return localizarClaude(process.env.PATH ?? process.env.Path ?? '', pastas, process.env.USERPROFILE);
+          },
+        });
+        pararKaiser = () => novo.pararTodas();
+        return novo;
+      },
+    },
     linguagem: {
       servico,
       criar: (saidas) => {

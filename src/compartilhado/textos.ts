@@ -65,6 +65,7 @@ export const DIVISORIA_DA_ARVORE = 'Divisória entre a árvore e a área princip
  * O atalho vai como no `kbd` do mockup e da tela inicial ("Ctrl O").
  */
 export const DICAS_DO_EDITOR: ReadonlyArray<{ acao: string; atalho: string }> = [
+  { acao: 'Perguntar ao Kaiser', atalho: 'Ctrl I' },
   { acao: 'Abrir arquivo pelo nome', atalho: 'Ctrl P' },
   { acao: 'Abrir projeto', atalho: 'Ctrl O' },
   { acao: 'Novo terminal', atalho: "Ctrl Shift '" },
@@ -623,6 +624,8 @@ export const CONTAGEM_INDISPONIVEL_FALADA = 'Contagem de problemas indisponível
 export const NOMES_DOS_ESTADOS_DO_SERVIDOR = {
   parado: 'parado',
   iniciando: 'iniciando',
+  // D-256: o servidor já atende, mas ainda carrega o projeto (a confirmar pelo Eduardo).
+  carregando: 'carregando o projeto',
   pronto: 'pronto',
   reiniciando: 'reiniciando',
   erro: 'erro',

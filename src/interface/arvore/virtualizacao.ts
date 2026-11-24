@@ -5,7 +5,7 @@
  * Altura fixa de cada linha, em px: `--tamanho-interface` 12,5 × 1,5 mais 3 px em cima e embaixo, arredondado. O CSS da
  * linha (`.nd` em `arvore.css`) fixa a mesma altura.
  */
-export const ALTURA_DA_LINHA = 24;
+export const ALTURA_DA_LINHA = 22;
 
 export interface Janela {
   /** Primeira linha desenhada. */

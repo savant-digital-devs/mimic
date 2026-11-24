@@ -1,0 +1,542 @@
+/* Protótipo de interface (D-251): barra de módulos e painéis, no estilo da Activity Bar e da Side Bar do VS Code. */
+
+/* Barra de módulos: abaixo dos projetos, separada por um traço. */
+.barra-de-modulos {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  margin: 0 var(--espaco-3);
+  padding: var(--espaco-4) 0;
+  border-top: 1px solid var(--linha);
+}
+.botao-de-modulo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--fraco);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.botao-de-modulo:hover {
+  color: var(--texto);
+}
+.botao-de-modulo[aria-pressed='true'] {
+  color: var(--texto);
+  background: var(--sobre);
+}
+/* A barra de 2 px à esquerda do ativo, colada na borda da barra lateral. */
+.botao-de-modulo[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--espaco-3));
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--pc);
+}
+.botao-de-modulo:focus-visible {
+  outline-offset: -2px;
+}
+.botao-de-modulo__selo {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: var(--peso-forte);
+  line-height: 1;
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+.botao-de-modulo__ponto {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--painel);
+}
+
+/* Painel do módulo, no lugar da árvore. */
+.painel-modulo {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.painel-modulo__topo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-4) var(--espaco-4);
+}
+.painel-modulo__titulo {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-normal);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+}
+.painel-modulo__exemplo {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--raio-pequeno);
+  font-size: var(--tamanho-rotulo);
+  color: var(--fraco);
+}
+.painel-modulo__rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.painel-modulo__rolagem::-webkit-scrollbar {
+  width: 10px;
+}
+.painel-modulo__rolagem::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: padding-box;
+}
+.painel-modulo__rolagem:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--texto) 22%, transparent);
+}
+.painel-modulo__barra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: 0 var(--espaco-2) var(--espaco-4);
+}
+.painel-modulo__barra--dupla {
+  flex-direction: row;
+}
+.painel-modulo__barra--dupla > * {
+  flex: 1;
+  min-width: 0;
+}
+.painel-modulo__principal {
+  width: 100%;
+  justify-content: center;
+}
+.painel-modulo__acao {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.painel-modulo__acao:hover {
+  color: var(--texto);
+  background: var(--elevado);
+}
+
+/* Seção que abre e fecha (como as views do VS Code). */
+.secao-modulo + .secao-modulo {
+  margin-top: var(--espaco-2);
+}
+.secao-modulo__topo {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding-right: var(--espaco-2);
+}
+.secao-modulo__alternar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 var(--espaco-2);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.secao-modulo__alternar:hover {
+  color: var(--texto);
+}
+.secao-modulo__seta {
+  display: grid;
+  transition: transform 120ms ease;
+}
+.secao-modulo[data-aberta='true'] .secao-modulo__seta {
+  transform: rotate(90deg);
+}
+.secao-modulo__titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.secao-modulo__contagem {
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 10px;
+  letter-spacing: 0;
+  color: var(--texto);
+  background: var(--elevado);
+}
+.secao-modulo__acoes {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.secao-modulo:hover .secao-modulo__acoes,
+.secao-modulo__acoes:focus-within {
+  opacity: 1;
+}
+.secao-modulo__corpo {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 var(--espaco-2);
+}
+
+/* Linha de item: ponto de estado, título, detalhe e o que vai no fim (pílula ou ação). */
+.item-modulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px var(--espaco-2) 4px 22px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: color-mix(in srgb, var(--texto) 82%, var(--esmaecido));
+  cursor: pointer;
+}
+.item-modulo:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.item-modulo__textos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.item-modulo__titulo,
+.item-modulo__detalhe {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-modulo__detalhe {
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.item-modulo__fim {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.item-modulo .painel-modulo__acao {
+  opacity: 0;
+}
+.item-modulo:hover .painel-modulo__acao {
+  opacity: 1;
+}
+
+.estado-modulo {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background: var(--fraco);
+}
+.estado-modulo[data-tom='ok'] {
+  background: var(--ok);
+}
+.estado-modulo[data-tom='aviso'] {
+  background: var(--aviso);
+}
+.estado-modulo[data-tom='erro'] {
+  background: var(--erro);
+}
+.estado-modulo[data-tom='rodando'] {
+  background: var(--pc);
+  animation: pulsar-modulo 1.4s ease-in-out infinite;
+}
+@keyframes pulsar-modulo {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pilula-modulo {
+  padding: 1px 6px;
+  border-radius: var(--raio-pequeno);
+  font-size: 10.5px;
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+  color: var(--esmaecido);
+  background: var(--elevado);
+}
+.pilula-modulo[data-tom='ok'] {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.pilula-modulo[data-tom='aviso'] {
+  color: var(--aviso);
+  background: color-mix(in srgb, var(--aviso) 14%, transparent);
+}
+.pilula-modulo[data-tom='erro'] {
+  color: var(--erro);
+  background: color-mix(in srgb, var(--erro) 16%, transparent);
+}
+
+.seletor-modulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--campo);
+  font: inherit;
+  color: var(--texto);
+  cursor: pointer;
+}
+.seletor-modulo:hover {
+  border-color: var(--borda-controle);
+}
+.seletor-modulo__rotulo {
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.seletor-modulo__valor {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.seletor-modulo__seta {
+  color: var(--fraco);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botao-de-modulo,
+  .secao-modulo__seta,
+  .secao-modulo__acoes {
+    transition: none;
+  }
+  .estado-modulo[data-tom='rodando'] {
+    animation: none;
+  }
+}
+
+/* A árvore fica montada (guarda rolagem e pastas abertas) enquanto outro módulo está na tela. */
+.arvore__envolto {
+  height: 100%;
+}
+.arvore__envolto[hidden] {
+  display: none;
+}
+
+/* O Tooltip envolve cada botão num span: ele e o botão ocupam a largura inteira da barra. */
+.barra-de-modulos > * {
+  display: block;
+  width: 100%;
+}
+.botao-de-modulo {
+  width: 100%;
+}
+
+/* Filtros do painel de integrações. */
+.filtro-modulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 var(--espaco-3) 0 22px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: color-mix(in srgb, var(--texto) 82%, var(--esmaecido));
+  cursor: pointer;
+}
+.filtro-modulo:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.filtro-modulo[aria-pressed='true'] {
+  color: var(--texto);
+  background: var(--arvore-selecao-fundo);
+  box-shadow: inset 2px 0 0 var(--pc);
+}
+.filtro-modulo__rotulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filtro-modulo__contagem {
+  font-size: var(--tamanho-rotulo);
+  color: var(--fraco);
+}
+
+/* HUD maior (pedido de 2026-11-23): botões de módulo, títulos e itens um pouco maiores. */
+.botao-de-modulo {
+  height: 44px;
+}
+.botao-de-modulo svg {
+  width: 24px;
+  height: 24px;
+}
+.painel-modulo__titulo {
+  font-size: 11.5px;
+}
+.secao-modulo__topo {
+  height: 28px;
+}
+.secao-modulo__alternar {
+  font-size: 11px;
+}
+.item-modulo {
+  min-height: 46px;
+  font-size: 13px;
+}
+.item-modulo__detalhe {
+  font-size: 12px;
+}
+.pilula-modulo {
+  font-size: 11px;
+  padding: 2px 7px;
+}
+
+/* Itens de exemplo da barra de status (D-254). */
+.status-extras {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  overflow: hidden;
+}
+.status-extra {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  color: var(--esmaecido);
+  cursor: pointer;
+  position: relative;
+}
+.status-extra:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.status-extra[data-tom='ok'] svg {
+  color: var(--ok);
+}
+.status-extra[data-tom='erro'] {
+  color: var(--erro);
+}
+.status-extra[data-tom='aviso'] {
+  color: var(--aviso);
+}
+.status-extra__ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.status-extra__ponto--rodando {
+  background: var(--aviso);
+  animation: pulsar-modulo 1.4s ease-in-out infinite;
+}
+.status-extra__k {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: var(--peso-forte);
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+.status-extra__medidor {
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--elevado);
+  overflow: hidden;
+}
+.status-extra__medidor-cheio {
+  display: block;
+  width: 62%;
+  height: 100%;
+  background: var(--pc);
+}
+.status-extra__selo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-extra__ponto--rodando {
+    animation: none;
+  }
+}

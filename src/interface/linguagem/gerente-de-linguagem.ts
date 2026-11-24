@@ -15,7 +15,7 @@ import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { Prec, type Extension, type Text } from '@codemirror/state';
 import { EditorView, keymap, ViewPlugin } from '@codemirror/view';
 import type { ApiMimic } from '../../compartilhado/canais';
-import { enderecoDoDocumento, linguagemDoProtocolo, piorEstado } from '../../compartilhado/linguagem/contrato';
+import { enderecoDoDocumento, estadoParaPedidos, linguagemDoProtocolo } from '../../compartilhado/linguagem/contrato';
 import type { EstadoDoEditor } from '../editor/estado-do-editor';
 import { criarAcoesDaInteligencia, type AcoesDaInteligencia, type PonteDaInterface } from './acoes-da-inteligencia';
 import { aparenciaDaInteligencia } from './aparencia';
@@ -150,12 +150,15 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
     return true;
   };
 
-  /** O pior estado dos servidores da aba que o editor mostra agora: é o que decide "Carregando sugestões…" (R-15.17). */
+  /**
+   * O estado dos servidores da aba que o editor mostra agora para os pedidos (D-257): é o que decide "Carregando sugestões…"
+   * (R-15.17) e a retomada das sugestões (D-256).
+   */
   const estadoDaAbaNaTela = () => {
     const abaId = armazem?.abaNaTela();
     const aba = abaId === null || abaId === undefined ? undefined : abertas.get(abaId);
     if (!aba) return null;
-    return piorEstado(servidoresDaLinguagem(loja.obter(), aba.projetoId, aba.linguagem).map((s) => s.estado));
+    return estadoParaPedidos(servidoresDaLinguagem(loja.obter(), aba.projetoId, aba.linguagem).map((s) => s.estado));
   };
 
   let ponte: PonteDaInterface | null = null;
@@ -167,7 +170,7 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
       return aba && abaId ? { abaId, uri: aba.uri, projetoId: aba.projetoId, linguagem: aba.linguagem } : null;
     },
     cliente: (projetoId) => clientes.get(projetoId),
-    estado: (projetoId, linguagem) => piorEstado(servidoresDaLinguagem(loja.obter(), projetoId, linguagem).map((s) => s.estado)),
+    estado: (projetoId, linguagem) => estadoParaPedidos(servidoresDaLinguagem(loja.obter(), projetoId, linguagem).map((s) => s.estado)),
     loja,
     ponte: () => ponte,
   });
@@ -178,7 +181,8 @@ export function criarGerenteDeLinguagem(api: ApiMimic): GerenteDeLinguagem {
     [
       // Primeiro: Ctrl+Espaço desta camada vence o do pacote de sugestões, na mesma precedência (R-15.17). Traz também o Esc
       // em ordem, Ctrl+K Ctrl+I, F8 e a ajuda de parâmetros com as teclas de R-06.8 e R-15.18.
-      teclasDaInteligencia({ estadoDoServidor: estadoDaAbaNaTela }),
+      // D-256: com `assinarEstado`, as sugestões pedidas com o servidor carregando voltam sozinhas quando ele fica pronto.
+      teclasDaInteligencia({ estadoDoServidor: estadoDaAbaNaTela, assinarEstado: (ouvinte) => loja.assinar(ouvinte) }),
       // A fonte de sugestões do pacote, com a importação automática ao aceitar (D-227).
       sugestoesComImportacao(),
       // R-15.17: no máximo 10 itens visíveis (o resto rola, `aparencia.ts`); Enter aceita, Esc fecha só a lista.

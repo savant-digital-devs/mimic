@@ -9,7 +9,7 @@ import type { CorDeProjeto } from './projetos/cores';
 export const ALTURA_DA_BARRA_DE_TITULO = 38;
 
 export interface CoresDaBarraDeTitulo {
-  /** `--pc` a 13 % sobre `--fundo` (o derivado `--titulo-fundo`), em #rrggbb. */
+  /** `--pc` a 4 % sobre `--painel` (o derivado `--titulo-fundo`), em #rrggbb. */
   fundo: string;
   /** Símbolo dos controles (minimizar, maximizar, fechar): `--esmaecido`, como no mockup, com 4,5:1 sobre o fundo. */
   simbolo: string;

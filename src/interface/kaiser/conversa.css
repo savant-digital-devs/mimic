@@ -1,0 +1,507 @@
+/* D-264: a conversa com o Kaiser à direita da tela (como o chat do VS Code), com balões e a largura na divisória. */
+
+.divisoria--do-kaiser {
+  width: 0;
+  background: none;
+}
+.divisoria--do-kaiser::before {
+  inset: 0 -3px 0 -5px;
+}
+.divisoria--do-kaiser .divisoria__alca {
+  left: -1px;
+}
+
+.kaiser-lado {
+  flex: none;
+  width: var(--largura-kaiser, 420px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--linha);
+  background: var(--painel);
+  color: var(--texto);
+}
+
+/* Topo: coroa, nome, estado e ações. */
+.kaiser-lado__topo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--linha);
+}
+.kaiser-lado__marca {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fundo) 60%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--pc) 40%, transparent),
+    0 0 14px color-mix(in srgb, var(--pc) 28%, transparent);
+}
+.kaiser-lado__titulos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.kaiser-lado__nome {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.kaiser-lado__estado {
+  font-size: 11.5px;
+  color: var(--fraco);
+}
+.kaiser-lado__estado[data-rodando='true'] {
+  color: var(--pc);
+}
+.kaiser-lado__acao {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.kaiser-lado__acao:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+
+/* Mensagens. */
+.kaiser-lado__mensagens {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px 20px;
+  scrollbar-width: thin;
+}
+
+.kaiser-msg {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+}
+.kaiser-msg--voce {
+  justify-content: flex-end;
+}
+.kaiser-msg__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fundo) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 30%, transparent);
+}
+
+.balao {
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.balao--voce {
+  max-width: 85%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom-right-radius: 4px;
+  background: color-mix(in srgb, var(--pc) 22%, var(--sobre));
+  border: 1px solid color-mix(in srgb, var(--pc) 35%, transparent);
+}
+.balao__texto {
+  white-space: pre-wrap;
+}
+.balao__anexo {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-family: var(--fonte-codigo);
+  font-size: 11.5px;
+  color: var(--texto);
+  background: color-mix(in srgb, var(--fundo) 45%, transparent);
+}
+.balao--kaiser {
+  flex: 1;
+  border-top-left-radius: 4px;
+  background: var(--sobre);
+  border: 1px solid var(--linha);
+}
+.balao__erro {
+  margin: 6px 0 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: var(--erro);
+  background: color-mix(in srgb, var(--erro) 12%, transparent);
+}
+.balao__nota {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--fraco);
+}
+
+/* Os passos (ferramentas que o Kaiser usou). */
+.kaiser-passo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 3px 0;
+  font-size: 12px;
+  color: var(--esmaecido);
+  min-width: 0;
+}
+.kaiser-passo__ponto {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pc);
+  transform: translateY(-1px);
+}
+.kaiser-passo[data-ferramenta='Edit'] .kaiser-passo__ponto,
+.kaiser-passo[data-ferramenta='MultiEdit'] .kaiser-passo__ponto,
+.kaiser-passo[data-ferramenta='Write'] .kaiser-passo__ponto {
+  background: var(--aviso);
+}
+.kaiser-passo[data-ferramenta='Bash'] .kaiser-passo__ponto {
+  background: var(--ok);
+}
+.kaiser-passo__verbo {
+  flex: none;
+  font-weight: 600;
+  color: var(--texto);
+}
+.kaiser-passo__alvo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--fonte-codigo);
+  font-size: 11.5px;
+}
+
+/* Pensando (três pontos) e o cursor enquanto a resposta chega. */
+.kaiser-pensando {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+.kaiser-pensando span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pc);
+  animation: pensando-kaiser 1.2s ease-in-out infinite;
+}
+.kaiser-pensando span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.kaiser-pensando span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes pensando-kaiser {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.kaiser-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--pc);
+  animation: cursor-kaiser 1s steps(2, start) infinite;
+}
+@keyframes cursor-kaiser {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Markdown da resposta. */
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md p,
+.md ul,
+.md ol {
+  margin: 0 0 8px;
+}
+.md ul,
+.md ol {
+  padding-left: 20px;
+}
+.md li + li {
+  margin-top: 2px;
+}
+.md code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: var(--fonte-codigo);
+  font-size: 0.92em;
+  background: color-mix(in srgb, var(--fundo) 55%, transparent);
+}
+.md strong {
+  font-weight: 700;
+}
+.md__titulo {
+  font-weight: 700;
+  font-size: 14px;
+}
+.md__titulo[data-nivel='1'] {
+  font-size: 15.5px;
+}
+.md__codigo {
+  margin: 8px 0;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fundo);
+}
+.md__codigo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--linha);
+  font-size: 11px;
+  color: var(--fraco);
+}
+.md__copiar {
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font: inherit;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.md__copiar:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.md__codigo pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--fonte-codigo);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.md__codigo pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* Conversa vazia. */
+.kaiser-vazio {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  text-align: center;
+}
+.kaiser-vazio__marca {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--fundo) 60%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--pc) 35%, transparent),
+    0 0 32px color-mix(in srgb, var(--pc) 30%, transparent);
+}
+.kaiser-vazio__titulo {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.kaiser-vazio__texto {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--esmaecido);
+}
+.kaiser-vazio__sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Compositor: alvo, campo que cresce e enviar/parar. */
+.kaiser-compositor {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 10px 10px 8px 12px;
+  border: 1px solid var(--borda-controle);
+  border-radius: 14px;
+  background: var(--campo);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.kaiser-compositor:focus-within {
+  border-color: var(--pc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 16%, transparent);
+}
+.kaiser-compositor__alvos,
+.kaiser-compositor__sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kaiser-alvo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border-radius: 7px;
+  font-family: var(--fonte-codigo);
+  font-size: 11.5px;
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc) 35%, transparent);
+}
+.kaiser-alvo__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kaiser-alvo__tirar {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.kaiser-alvo__tirar:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.kaiser-compositor__campo {
+  width: 100%;
+  min-height: 22px;
+  max-height: 200px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--texto);
+}
+.kaiser-compositor__campo::placeholder {
+  color: var(--fraco);
+}
+.kaiser-compositor__pe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kaiser-compositor__nota {
+  flex: 1;
+  font-size: 11px;
+  color: var(--fraco);
+}
+.kaiser-compositor__enviar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  color: var(--sobre-cor);
+  background: var(--pc);
+  cursor: pointer;
+}
+.kaiser-compositor__enviar:disabled {
+  color: var(--fraco);
+  background: var(--elevado);
+  cursor: default;
+}
+.kaiser-compositor__parar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--borda-controle);
+  border-radius: 9px;
+  background: var(--sobre);
+  font: inherit;
+  font-size: 12px;
+  color: var(--texto);
+  cursor: pointer;
+}
+.kaiser-compositor__parar:hover {
+  border-color: var(--erro);
+}
+.kaiser-compositor__quadrado {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--erro);
+}
+.sugestao-kaiser--pequena {
+  font-size: 11.5px;
+  padding: 3px 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kaiser-pensando span,
+  .kaiser-cursor {
+    animation: none;
+  }
+  .kaiser-compositor {
+    transition: none;
+  }
+}

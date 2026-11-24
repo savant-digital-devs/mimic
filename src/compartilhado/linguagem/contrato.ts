@@ -5,8 +5,12 @@
 // A interface nunca manda nem recebe caminho absoluto (R-15.15, D-050): todo documento é nomeado por um endereço
 // `mimic-doc://<projeto>/<pasta>/<relativo>`, e só o principal o traduz para o `file://` que os servidores entendem.
 
-/** Os estados de um servidor de linguagem (R-15.5, R-15.6). `parado` é o servidor que ainda não foi preciso ou encerrou por ociosidade. */
-export const ESTADOS_DO_SERVIDOR = ['parado', 'iniciando', 'pronto', 'reiniciando', 'erro', 'parado-por-memoria', 'indisponivel'] as const;
+/**
+ * Os estados de um servidor de linguagem (R-15.5, R-15.6). `parado` é o servidor que ainda não foi preciso ou encerrou por
+ * ociosidade. `carregando` (D-256) é o servidor que já atende pedidos mas ainda carrega o projeto (o TypeScript leva de 10
+ * a 15 s num projeto grande): as respostas esperam o fim da carga, e a barra mostra o estado.
+ */
+export const ESTADOS_DO_SERVIDOR = ['parado', 'iniciando', 'carregando', 'pronto', 'reiniciando', 'erro', 'parado-por-memoria', 'indisponivel'] as const;
 export type EstadoDoServidor = (typeof ESTADOS_DO_SERVIDOR)[number];
 
 /**
@@ -227,8 +231,10 @@ const GRAVIDADE: Readonly<Record<EstadoDoServidor, number>> = {
   erro: 6,
   'parado-por-memoria': 5,
   indisponivel: 4,
-  reiniciando: 3,
-  iniciando: 2,
+  reiniciando: 4,
+  iniciando: 3,
+  // Acima de `parado`: um servidor parado ao lado (o ESLint que ainda não subiu) não esconde o carregamento do TypeScript.
+  carregando: 2,
   parado: 1,
   pronto: 0,
 };
@@ -238,4 +244,18 @@ export function piorEstado(estados: readonly EstadoDoServidor[]): EstadoDoServid
   let pior: EstadoDoServidor | null = null;
   for (const estado of estados) if (pior === null || GRAVIDADE[estado] > GRAVIDADE[pior]) pior = estado;
   return pior;
+}
+
+/** Estados de onde o servidor não volta sozinho (só por "Reiniciar" ou pela confiança). */
+const FORA_DE_CENA: ReadonlySet<EstadoDoServidor> = new Set(['erro', 'parado-por-memoria', 'indisponivel']);
+
+/**
+ * O estado que decide os pedidos da pessoa no arquivo (D-257): sugestões, ir para definição, renomear, correções. É o pior
+ * entre os servidores que estão de pé ou a caminho; um servidor fora de cena (o ESLint em modo restrito ou parado com erro)
+ * não segura o que os outros atendem, porque o intermediário só pede a quem está pronto. Sem nenhum de pé, o pior de todos.
+ * A barra de status continua mostrando o pior de todos (`piorEstado`, R-15.6).
+ */
+export function estadoParaPedidos(estados: readonly EstadoDoServidor[]): EstadoDoServidor | null {
+  const dePe = estados.filter((estado) => !FORA_DE_CENA.has(estado));
+  return piorEstado(dePe.length > 0 ? dePe : estados);
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { EditorState } from '@codemirror/state';
 import {
   abrirListaDeProblemas,
@@ -26,6 +26,8 @@ import { ConfiancaNaBarra } from '../linguagem/Confianca';
 import { EstadoDaInteligencia } from '../linguagem/EstadoDaInteligencia';
 import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
+import { PainelDoGit } from '../git/PainelDoGit';
+import { ExtrasDeExemplo, NotificacoesDeExemplo } from '../modulos/ExtrasDaBarraDeStatus';
 import { useItemAtivo } from './item-ativo';
 
 /**
@@ -63,7 +65,7 @@ export function posicaoDoCursor(estado: EditorState): { linha: number; coluna: n
  * servidores do arquivo ao lado da linguagem: é o único item com ação (abre a lista de servidores, R-15.6). Só existe com
  * projeto ativo: na tela inicial a casca não a monta.
  */
-export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
+export function BarraDeStatus({ ativo, seletor }: { ativo: ProjetoNaBarra; seletor?: ReactNode }) {
   const loja = useLoja();
   const armazem = estadoDoEditor();
   const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
@@ -81,6 +83,8 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
   const inteligencia = useInteligencia(ativo.id, aba?.nome ?? null, aba?.somenteLeitura !== null);
 
   const barra = useRef<HTMLElement>(null);
+  const [painelDoGit, setPainelDoGit] = useState(false);
+  const fecharPainelDoGit = useCallback(() => setPainelDoGit(false), []);
   const [nivel, setNivel] = useState(0);
   const [largura, setLargura] = useState(0);
 
@@ -117,7 +121,8 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
 
   return (
     <footer ref={barra} className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status" data-nivel={nivel}>
-      <BranchNaBarra projetoId={ativo.id} />
+      <BranchNaBarra projetoId={ativo.id} aoAbrir={ativo.estado === 'disponivel' ? () => setPainelDoGit((aberto) => !aberto) : undefined} />
+      {painelDoGit && <PainelDoGit projeto={ativo} aoFechar={fecharPainelDoGit} />}
       {naoSalvos > 0 && (
         <span className="barra-de-status__item" data-item="nao-salvos">
           {arquivosNaoSalvos(naoSalvos)}
@@ -143,6 +148,7 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
         "Confiar nesta pasta", ou "Pasta confiável" com "Revogar confiança" (D-243).
       */}
       <ConfiancaNaBarra projeto={ativo} restrito={inteligencia.restrito} />
+      {__MIMIC_DEV__ && <ExtrasDeExemplo />}
       {terminal && (
         <div className="barra-de-status__direita">
           {!some('linguagem') && (
@@ -194,6 +200,13 @@ export function BarraDeStatus({ ativo }: { ativo: ProjetoNaBarra }) {
               {SOMENTE_LEITURA}
             </span>
           )}
+        </div>
+      )}
+      {/* D-254: o seletor de visão no fim da barra, e o sino de notificações (exemplo, só em dev). */}
+      {(seletor || __MIMIC_DEV__) && (
+        <div className="barra-de-status__fim">
+          {__MIMIC_DEV__ && <NotificacoesDeExemplo />}
+          {seletor}
         </div>
       )}
     </footer>

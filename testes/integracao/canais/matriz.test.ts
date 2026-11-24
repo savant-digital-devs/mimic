@@ -707,6 +707,62 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // D-258: branches e arquivos alterados do menu da branch. Fora de repositório, `detalhes` nulo; nunca caminho absoluto.
+    describe('git.detalhes', () => {
+      it('git.detalhes: sucesso', async () => {
+        const resposta = await chamar('git', 'detalhes', { projetoId });
+        expect((resposta as { ok: boolean }).ok).toBe(true);
+        expect((resposta as { valor?: { detalhes: unknown } }).valor?.detalhes).toBeNull();
+        semVazamento(resposta);
+      });
+      it('git.detalhes: entrada-invalida', async () => {
+        falhou(await chamar('git', 'detalhes', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('git', 'detalhes', {}), 'ENTRADA_INVALIDA');
+      });
+      it('git.detalhes: campo-desconhecido', async () => {
+        const resposta = await chamar('git', 'detalhes', { projetoId, args: ['push'], [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('git.detalhes: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('git', 'detalhes', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    // D-264: a conversa com o Kaiser. O projeto de teste não é pasta confiável: `enviar` responde ACESSO_NEGADO sem subir o
+    // `claude` (nenhuma pergunta sai da máquina no teste). A interface manda só ids e o texto, nunca caminho nem argumento.
+    describe('kaiser', () => {
+      it('kaiser.enviar: sucesso', async () => {
+        const resposta = await chamar('kaiser', 'enviar', { projetoId, conversaId: 'conversa-1', texto: 'oi' });
+        falhou(resposta, 'ACESSO_NEGADO');
+        semVazamento(resposta);
+      });
+      it('kaiser.enviar: entrada-invalida', async () => {
+        falhou(await chamar('kaiser', 'enviar', { projetoId, conversaId: 'conversa-1', texto: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('kaiser', 'enviar', { projetoId, conversaId: '../x', texto: 'oi' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('kaiser', 'enviar', { projetoId, conversaId: 'c', texto: 'x'.repeat(8_001) }), 'ENTRADA_INVALIDA');
+      });
+      it('kaiser.enviar: campo-desconhecido', async () => {
+        const resposta = await chamar('kaiser', 'enviar', { projetoId, conversaId: 'c', texto: 'oi', args: ['--dangerously-skip-permissions'], [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('kaiser.enviar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('kaiser', 'enviar', (id) => ({ projetoId: id, conversaId: 'c', texto: 'oi' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('kaiser.parar: sucesso', async () => {
+        const resposta = await chamar('kaiser', 'parar', { conversaId: 'conversa-sem-resposta' });
+        expect(resposta.ok).toBe(true);
+      });
+      it('kaiser.parar: entrada-invalida', async () => {
+        falhou(await chamar('kaiser', 'parar', { conversaId: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('kaiser', 'parar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('kaiser.parar: campo-desconhecido', async () => {
+        falhou(await chamar('kaiser', 'parar', { conversaId: 'c', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+    });
+
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
     // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,
