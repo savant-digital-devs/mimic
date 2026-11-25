@@ -332,7 +332,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   const modulo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
   const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
-  const revisaoEmTelaCheia = __MIMIC_DEV__ && MODULOS_EM_TELA_CHEIA.has(modulo);
+  // D-277: Contas e consumo é real e abre também no executável (pelo seletor de contas); os outros módulos seguem protótipo.
+  const revisaoEmTelaCheia = (__MIMIC_DEV__ || modulo === 'consumo') && MODULOS_EM_TELA_CHEIA.has(modulo);
   const pesquisa = pesquisaGlobal();
   const pesquisaAberta = useSyncExternalStore(pesquisa.assinar, () => pesquisa.obter().aberta && pesquisa.obter().projeto?.id === ativo.id);
   useEffect(() => {

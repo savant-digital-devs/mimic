@@ -43,6 +43,40 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.17.0-alpha.2] — 2026-11-25
+
+Contas de IA de verdade (D-277).
+
+### Adicionado
+
+- **Contas do Claude e do Codex:** a conta que o Claude Code e o Codex já usam no computador aparece sozinha; "Conectar conta" cria uma pasta só para a conta nova e abre o login do programa no navegador. Renomear, remover, entrar de novo e escolher a conta que o Kaiser usa.
+- **Plano e limites:** o plano e o e-mail de cada conta, a sessão atual (5 h), o limite semanal e o semanal do modelo, com "reinicia em" e "lido há". Os mesmos números do `/usage` do Claude Code e do `/status` do Codex, lidos no máximo uma vez por minuto.
+- **Seletor de contas na barra de título**, também no executável, com a conta em uso e o quanto da sessão já foi gasto.
+
+### Corrigido
+
+- Pesquisa global: o nome do arquivo casa sem pontuação ("oktxt" acha "ok.txt").
+
+### Verificação
+
+- 1.564 testes unitários, tipos e lint limpos; testes de integração dos canais de contas passando no artefato de teste.
+- **Pendente:** login e leitura dos limites não foram rodados de ponta a ponta contra os provedores; o Codex não foi testado numa máquina com ele instalado.
+
+## [0.17.0-alpha.1] — 2026-11-25
+
+Interface e Kaiser.
+
+### Adicionado
+
+- **Kaiser** na barra lateral e em conversa à direita, com as sessões salvas no disco, análise do arquivo aberto (`Ctrl+Shift+A`) e erros traduzidos.
+- **Pesquisa global** (`Ctrl+Shift+F`): pastas, arquivos e texto dentro dos arquivos, numa caixa sobre a janela com o fundo desfocado.
+- **Inteligência de linguagem** que indexa ao abrir o projeto; ir para a definição, renomear e as correções esperam a indexação e rodam sozinhos.
+- **Controle de código** pela branch na barra de status.
+
+### Verificação
+
+- **Pendente:** o teste de integração `linguagem.estado: sucesso` e os testes de matriz de `projetos.confiar`, `projetos.manterRestrito` e `projetos.revogarConfianca`.
+
 ## [0.2.0-alpha.1] — 2026-11-13
 
 Casca da janela e projetos. É a primeira versão em que o Mimic tem a cara do desenho aprovado e em que dá para abrir e organizar projetos.

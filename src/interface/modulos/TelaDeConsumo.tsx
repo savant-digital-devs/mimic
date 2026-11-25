@@ -17,6 +17,7 @@ import {
   type SituacaoDaConta,
 } from './contas-dados';
 import { Medidor } from './Medidor';
+import { moduloAtivo } from './modulos';
 import { usarAgora, usarContas, type FonteDasContas } from './usar-contas';
 import './contas.css';
 
@@ -166,9 +167,14 @@ export function TelaDeConsumo() {
             <h1 className="tela-consumo__titulo">Contas e consumo</h1>
             <p className="tela-consumo__subtitulo">O plano e os limites de uso de cada conta do Claude Code e do Codex, lidos do próprio provedor. O Kaiser usa a conta marcada como em uso.</p>
           </div>
-          <button type="button" className="botao" disabled={atualizando || carregando} onClick={() => void fonte.atualizar()}>
-            {atualizando ? 'Atualizando…' : 'Atualizar'}
-          </button>
+          <div className="tela-consumo__botoes">
+            <button type="button" className="botao" disabled={atualizando || carregando} onClick={() => void fonte.atualizar()}>
+              {atualizando ? 'Atualizando…' : 'Atualizar'}
+            </button>
+            <button type="button" className="botao" onClick={() => moduloAtivo.definir('arquivos')}>
+              Fechar
+            </button>
+          </div>
         </header>
 
         <div className="tela-consumo__ferramentas" role="group" aria-label="Conectar conta">

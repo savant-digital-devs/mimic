@@ -637,3 +637,8 @@
   font-size: var(--tamanho-pequeno);
   color: var(--fraco);
 }
+.tela-consumo__botoes {
+  flex: none;
+  display: flex;
+  gap: var(--espaco-4);
+}

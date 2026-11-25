@@ -158,6 +158,12 @@ A v1 é construída em fatias (checkpoints C1 a C15). **Todas as funcionalidades
 - Painel de contexto com a task do ClickUp e a PR do GitHub ligadas à branch.
 - Inteligência de linguagem: CSS, HTML, JSON, TypeScript, JavaScript, YAML, Python, Dockerfile, Prisma, GraphQL e shell, com ESLint e Tailwind em pastas confiáveis, e modo restrito por padrão.
 
+**Novo na 0.17**
+
+- Kaiser, o agente que conversa com você à direita e lê o projeto, com as conversas salvas.
+- Pesquisa global (`Ctrl+Shift+F`) de pastas, arquivos e texto.
+- Contas do Claude e do Codex: conectar várias, ver o plano e o uso da sessão atual e da semana, e escolher a conta do Kaiser.
+
 **Falta**
 
 - A rodada final de testes (o que testar em cada parte está em [`docs/produto/TESTES-DO-FIM.md`](docs/produto/TESTES-DO-FIM.md)) e o rastreador de telas.
