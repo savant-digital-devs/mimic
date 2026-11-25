@@ -878,6 +878,32 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // D-278: atualização automática. No artefato de teste ela fica desligada: nenhum `gh` roda e nada é baixado.
+    describe('atualizacao', () => {
+      it('atualizacao.estado: sucesso', async () => {
+        expect(await chamar('atualizacao', 'estado', {})).toEqual({ ok: true, valor: { fase: 'desligada', atual: null, nova: null, tamanho: null, mensagem: null } });
+      });
+      it('atualizacao.estado: entrada-invalida', async () => {
+        falhou(await chamar('atualizacao', 'estado', null), 'ENTRADA_INVALIDA');
+      });
+      it('atualizacao.estado: campo-desconhecido', async () => {
+        falhou(await chamar('atualizacao', 'estado', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('atualizacao.agir: sucesso', async () => {
+        for (const acao of ['verificar', 'baixar', 'reiniciar']) expect(await chamar('atualizacao', 'agir', { acao })).toEqual({ ok: true, valor: null });
+        expect(await chamar('atualizacao', 'estado', {})).toMatchObject({ ok: true, valor: { fase: 'desligada' } });
+      });
+      it('atualizacao.agir: entrada-invalida', async () => {
+        falhou(await chamar('atualizacao', 'agir', { acao: 'instalar' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('atualizacao', 'agir', {}), 'ENTRADA_INVALIDA');
+      });
+      it('atualizacao.agir: campo-desconhecido', async () => {
+        const resposta = await chamar('atualizacao', 'agir', { acao: 'baixar', etiqueta: 'v9.9.9', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+    });
+
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
     // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,

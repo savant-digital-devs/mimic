@@ -43,6 +43,18 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.1] — 2026-11-25
+
+Atualização automática (D-278).
+
+### Adicionado
+
+- **Atualização automática:** o Mimic confere os lançamentos pelo `gh` já logado ao abrir e a cada 4 h. Com versão nova, a barra de status mostra "Versão X disponível"; em "Baixar e instalar", baixa o zip, confere o SHA-256 publicado pelo GitHub, instala em `%LOCALAPPDATA%\Programs\Mimic` e aponta o atalho "Mimic" do Menu Iniciar para a versão nova. "Reiniciar" abre a versão nova.
+
+### Verificação
+
+- 1.582 testes unitários, tipos e lint limpos; testes de integração dos canais de atualização passando no artefato de teste.
+
 ## [0.17.0-alpha.2] — 2026-11-25
 
 Contas de IA de verdade (D-277).

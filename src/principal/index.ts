@@ -1,5 +1,5 @@
 import './seguranca/recusar-depuracao';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, BrowserWindow, safeStorage } from 'electron';
 import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
@@ -63,6 +63,9 @@ import { apagarPastaPropria, criarArquivoDasContas, criarPastaPropria, lerLogin,
 import { criarServicoDeContas } from './contas/servico-de-contas';
 import { localizarPrograma, subirLoginDeVerdade } from './contas/programas-das-contas';
 import { criarPedidoDeUso } from './rede/uso-das-contas';
+import { criarServicoDeAtualizacao } from './atualizacao/servico-de-atualizacao';
+import { criarGhDaAtualizacao } from './atualizacao/gh-da-atualizacao';
+import { apagarArquivo, apontarAtalho, executavelDaVersao, extrairVersao, limparVersoesAntigas, prepararPastaDeDownload, sha256DoArquivo } from './arquivos/instalar-versao';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
@@ -321,9 +324,43 @@ if (instanciaDona) void app.whenReady().then(async () => {
     localizar: (provedor) => (__MIMIC_TESTE__ ? Promise.resolve('programa-de-teste') : localizarPrograma(provedor, process.env.PATH ?? process.env.Path ?? '', pastasDosProjetos(), process.env.USERPROFILE)),
     subirLogin: __MIMIC_TESTE__ ? () => ({ aoTerminar: (retorno) => queueMicrotask(() => retorno(1)), parar: () => undefined }) : subirLoginDeVerdade,
   });
+  // D-278: a atualização automática, só na cópia de uso diário que saiu de um commit. Instala onde o `npm run instalar`
+  // instala (D-054) e aponta o atalho do Menu Iniciar para a versão nova.
+  const lugaresDaInstalacao = {
+    raiz: join(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), 'Programs', 'Mimic'),
+    pastaDoAtalho: join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    pastaDoWindows: process.env.SystemRoot ?? 'C:\\Windows',
+  };
+  const ghDaAtualizacao = criarGhDaAtualizacao(
+    criarExecutorDoGh(),
+    () => resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDosProjetos()),
+    join(dadosDoApp, 'atualizacao'),
+    prepararPastaDeDownload,
+  );
+  const atualizacao = criarServicoDeAtualizacao({
+    ligada: !__MIMIC_DEV__ && !__MIMIC_TESTE__ && __MIMIC_COMMIT__.length >= 7,
+    commit: __MIMIC_COMMIT__,
+    lancamentos: () => ghDaAtualizacao.lancamentos(),
+    baixar: (lancamento) => ghDaAtualizacao.baixar(lancamento),
+    sha256: sha256DoArquivo,
+    instalada: (nome) => executavelDaVersao(lugaresDaInstalacao.raiz, nome),
+    instalar: async (arquivo, nome) => {
+      const executavel = await extrairVersao(arquivo, nome, lugaresDaInstalacao);
+      await apontarAtalho(executavel, dirname(executavel), join(__dirname, '../recursos/mimic.ico'), lugaresDaInstalacao);
+      await limparVersoesAntigas(lugaresDaInstalacao.raiz, [nome, basename(dirname(process.execPath))]);
+      return executavel;
+    },
+    apagarDownload: apagarArquivo,
+    reiniciar: (executavel) => {
+      app.relaunch({ execPath: executavel, args: [] });
+      app.quit();
+    },
+  });
+  atualizacao.iniciar();
   encerrarObservacao = () => {
     pararKaiser();
     contas.pararTodos();
+    atualizacao.encerrar();
     vigia.encerrar();
     indice.encerrar();
     gerenteDeContexto.encerrar();
@@ -397,6 +434,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       confiavel,
     },
     contas: { servico: contas },
+    atualizacao: { servico: atualizacao },
     linguagem: {
       servico,
       criar: (saidas) => {

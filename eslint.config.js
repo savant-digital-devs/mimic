@@ -92,11 +92,11 @@ export default tseslint.config(
   },
   {
     files: ['src/principal/**', 'src/preload/**', 'src/sonda/**', '*.ts', 'testes/**'],
-    languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
+    languageOptions: { globals: { ...globals.node, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly', __MIMIC_COMMIT__: 'readonly' } },
   },
   {
     files: ['src/interface/**'],
-    languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly' } },
+    languageOptions: { globals: { ...globals.browser, __MIMIC_TESTE__: 'readonly', __MIMIC_DEV__: 'readonly', __MIMIC_COMMIT__: 'readonly' } },
   },
   {
     // Rede só no módulo de rede (R-16.8): vale para todo o src/, inclusive arquivos, dados e log, que o bloco do fs não cobre.

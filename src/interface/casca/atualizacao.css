@@ -1,0 +1,15 @@
+/* D-278: o aviso de atualização na barra de status. */
+.atualizacao-na-barra {
+  display: inline-flex;
+  align-items: center;
+}
+.atualizacao-na-barra__principal {
+  color: var(--pc);
+  font-weight: var(--peso-medio);
+}
+.atualizacao-na-barra__aviso {
+  color: var(--aviso);
+}
+.atualizacao-na-barra__progresso {
+  color: var(--esmaecido);
+}

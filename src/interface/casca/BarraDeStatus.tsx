@@ -28,6 +28,7 @@ import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
 import { PainelDoGit } from '../git/PainelDoGit';
 import { ExtrasDeExemplo } from '../modulos/ExtrasDaBarraDeStatus';
+import { AtualizacaoNaBarra } from './AtualizacaoNaBarra';
 import { useItemAtivo } from './item-ativo';
 
 /**
@@ -148,6 +149,7 @@ export function BarraDeStatus({ ativo, seletor }: { ativo: ProjetoNaBarra; selet
         "Confiar nesta pasta", ou "Pasta confiável" com "Revogar confiança" (D-243).
       */}
       <ConfiancaNaBarra projeto={ativo} restrito={inteligencia.restrito} />
+      <AtualizacaoNaBarra />
       {__MIMIC_DEV__ && <ExtrasDeExemplo />}
       {terminal && (
         <div className="barra-de-status__direita">

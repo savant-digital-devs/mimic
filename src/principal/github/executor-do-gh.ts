@@ -19,7 +19,18 @@ export type PedidoAoGh =
   | { operacao: 'listar-prs'; dono: string; nome: string; branch: string }
   | { operacao: 'ver-pr'; dono: string; nome: string; numero: number }
   /** As conversas de revisão (arquivo, linha, resolvida), que `gh pr view` não traz: uma consulta fixa de leitura. */
-  | { operacao: 'conversas'; dono: string; nome: string; numero: number };
+  | { operacao: 'conversas'; dono: string; nome: string; numero: number }
+  /** D-278: os lançamentos do próprio Mimic (repositório fixo), para a atualização automática. */
+  | { operacao: 'lancamentos-do-mimic' }
+  /** D-278: baixa um arquivo de um lançamento do Mimic para uma pasta dos dados do Mimic. */
+  | { operacao: 'baixar-do-mimic'; etiqueta: string; arquivo: string; pasta: string };
+
+/** D-278: o repositório dos lançamentos do Mimic. Fixo no código; não vem de dado nem de configuração. */
+export const REPOSITORIO_DO_MIMIC = 'savant-digital-devs/mimic';
+/** Baixar a versão (cerca de 200 MB) leva bem mais que uma leitura. */
+export const LIMITE_DO_DOWNLOAD_MS = 15 * 60_000;
+export const ETIQUETA_DE_VERSAO = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]{1,30})?$/;
+export const ARQUIVO_DA_VERSAO = /^Mimic-[0-9A-Za-z.]{1,30}-[0-9a-f]{7,40}-windows-x64\.zip$/;
 
 export type RespostaDoGh =
   | { tipo: 'saiu'; codigo: number; saida: string; erro: string }
@@ -42,6 +53,12 @@ const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
 
 /** Os argumentos da operação, ou `null` se algum valor não passa na lista fechada (nada é executado). */
 export function argumentosDoGh(pedido: PedidoAoGh): string[] | null {
+  if (pedido.operacao === 'lancamentos-do-mimic') return ['api', '--hostname', HOST, `repos/${REPOSITORIO_DO_MIMIC}/releases?per_page=20`];
+  if (pedido.operacao === 'baixar-do-mimic') {
+    // A pasta é absoluta (vem do principal, dentro dos dados do Mimic) e vai colada à opção, como a branch (CA-16.11).
+    if (!ETIQUETA_DE_VERSAO.test(pedido.etiqueta) || !ARQUIVO_DA_VERSAO.test(pedido.arquivo) || !/^[A-Za-z]:\\[^-]/.test(pedido.pasta)) return null;
+    return ['release', 'download', pedido.etiqueta, '--repo', `${HOST}/${REPOSITORIO_DO_MIMIC}`, `--pattern=${pedido.arquivo}`, `--dir=${pedido.pasta}`, '--clobber'];
+  }
   if (!DONO.test(pedido.dono) || !REPOSITORIO.test(pedido.nome)) return null;
   const repositorio = `${HOST}/${pedido.dono}/${pedido.nome}`;
   if (pedido.operacao === 'listar-prs') {
@@ -120,11 +137,12 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
       }
       let respondido = false;
       let filho: Pick<ChildProcess, 'pid' | 'kill'> | undefined;
+      const limite = pedido.operacao === 'baixar-do-mimic' ? Math.max(limiteMs, LIMITE_DO_DOWNLOAD_MS) : limiteMs;
       const relogio = setTimeout(() => {
-        registrar({ nivel: 'aviso', origem: 'gh', codigo: 'gh.tempo_esgotado', dados: { operacao: pedido.operacao, duracaoMs: limiteMs } });
+        registrar({ nivel: 'aviso', origem: 'gh', codigo: 'gh.tempo_esgotado', dados: { operacao: pedido.operacao, duracaoMs: limite } });
         responder({ tipo: 'tempo-esgotado' });
         if (filho) matar(filho);
-      }, limiteMs);
+      }, limite);
       function responder(resposta: RespostaDoGh): void {
         if (respondido) return;
         respondido = true;

@@ -149,6 +149,30 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, fora-do-projeto, recurso-inexistente
 
+### `atualizacao.agir`
+
+- API: `window.mimic.atualizacao.agir(entrada)`
+- Entrada: `{ acao: "verificar" | "baixar" | "reiniciar" }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: a atualização é do Mimic, não de um projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: não recebe id de recurso
+
+### `atualizacao.estado`
+
+- API: `window.mimic.atualizacao.estado(entrada)`
+- Entrada: `{}`
+- Saída: `{ fase: "desligada" | "verificando" | "em-dia" | "disponivel" | "baixando" | "instalando" | "pronta" | "sem-gh" | "sem-login" | "falhou", atual: texto (até 60 caracteres) | nulo, nova: texto (até 60 caracteres) | nulo, tamanho: inteiro (a partir de 0) | nulo, mensagem: texto (até 300 caracteres) | nulo }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: a atualização é do Mimic, não de um projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: não recebe id de recurso
+
 ### `avisos.dispensar`
 
 - API: `window.mimic.avisos.dispensar(entrada)`

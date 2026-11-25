@@ -8,7 +8,7 @@ const comum = {
 };
 
 export default defineConfig({
-  define: { __MIMIC_TESTE__: 'true', __MIMIC_DEV__: 'false' },
+  define: { __MIMIC_TESTE__: 'true', __MIMIC_DEV__: 'false', __MIMIC_COMMIT__: '""' },
   // Como no build da interface (electron.vite.config.ts): imagem importada é endereço de arquivo, nunca `data:` embutido.
   build: { assetsInlineLimit: 0 },
   // `graphql` tem duas formas (a de módulo `index.mjs` e a de CommonJS `index.js`) e a biblioteca de GraphQL do servidor (D-265) carrega a segunda por dentro: sem fixar a mesma nos testes, são duas cópias do pacote, e `graphql` recusa o esquema da outra.

@@ -13,6 +13,7 @@ import { instalarIpcDoIndice, type DependenciasDosCanaisDoIndice } from './indic
 import { instalarIpcDoKaiser, type DependenciasDosCanaisDoKaiser } from './kaiser';
 import { instalarIpcDoClaude, type DependenciasDosCanaisDoClaude } from './claude';
 import { instalarIpcDasContas, type DependenciasDosCanaisDasContas } from './contas';
+import { instalarIpcDaAtualizacao, type DependenciasDosCanaisDaAtualizacao } from './atualizacao';
 import { instalarIpcDaLinguagem, type DependenciasDosCanaisDaLinguagem } from './linguagem';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -52,6 +53,8 @@ export interface DependenciasDoPrincipal {
   claude: DependenciasDosCanaisDoClaude;
   /** As contas de IA, plano e limites (D-277). */
   contas: DependenciasDosCanaisDasContas;
+  /** A atualização automática (D-278). */
+  atualizacao: DependenciasDosCanaisDaAtualizacao;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -75,6 +78,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDoKaiser(registro, dependencias.kaiser);
   instalarIpcDoClaude(registro, dependencias.claude);
   instalarIpcDasContas(registro, dependencias.contas);
+  instalarIpcDaAtualizacao(registro, dependencias.atualizacao);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

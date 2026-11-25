@@ -2544,3 +2544,18 @@ Não coberto: o login e a leitura dos limites não foram rodados de ponta a pont
 - O seletor de contas na barra de título e a tela Contas e consumo valem também no executável (o resto da barra de módulos segue só em desenvolvimento); a tela ganhou "Fechar", já que no executável não há barra de módulos para sair dela.
 Custo de reverter: médio.
 Status: vigente
+
+## D-278 — Atualização automática pelos lançamentos do GitHub, sem instalador
+Data: 2026-11-25
+Decidido por: Eduardo (baixar pelo `gh` já logado; perguntar antes de baixar; receber também os alpha); a forma por Claude
+Contexto: cada versão nova era baixada e extraída à mão. O Smart App Control barra instalador sem assinatura (D-096, D-098), então o caminho comum (electron-updater com instalador NSIS) fica de fora.
+Decisão:
+- O build leva o commit (`__MIMIC_COMMIT__`). Na cópia de uso diário, o Mimic confere os lançamentos do repositório fixo `savant-digital-devs/mimic` pelo `gh` da pessoa, 15 s depois de abrir e a cada 4 h, com duas operações novas e fechadas no executor do `gh` (listar os lançamentos e baixar um zip `Mimic-<versão>-<commit>-windows-x64.zip` de uma etiqueta `v<semver>`). Nenhum token fica no Mimic; o repositório continua privado.
+- Só oferece o lançamento mais novo, e só se este Mimic é um lançamento mais antigo da lista; um build que não saiu de lançamento (desenvolvimento, commit sem lançamento) nunca é trocado. Os alpha contam.
+- A barra de status mostra "Versão X disponível"; só depois de "Baixar e instalar" o zip é baixado para os dados do Mimic, conferido contra o SHA-256 que o GitHub publica para o arquivo (diferente = nada é instalado), extraído com o tar do Windows numa pasta provisória e renomeado para `%LOCALAPPDATA%\Programs\Mimic\versoes\<versão>-<commit>` (o mesmo lugar do `npm run instalar`, D-054). O atalho "Mimic" do Menu Iniciar passa a apontar para ela; ficam a nova e as duas anteriores, nunca a que está aberta. "Reiniciar" fecha pelo caminho normal (pergunta texto não salvo) e abre a versão nova; sem reiniciar, ela vale na próxima abertura pelo atalho.
+- A versão nova é o mesmo `electron.exe` original renomeado (D-098), então o Smart App Control a trata como a anterior. Os dados (`%APPDATA%\Mimic`) são os mesmos para todas as versões.
+- Sem `gh`, sem login nele, ou com falha, a barra diz isso; nada trava. Desligada em `npm run dev` e no artefato de teste.
+Alternativas descartadas: electron-updater com instalador NSIS ou Squirrel (instalador sem assinatura é barrado pelo Smart App Control); lançamentos públicos (exporia o Mimic); token do GitHub guardado no Mimic (o `gh` já guarda no cofre do Windows).
+Não coberto: quem abre o zip antigo direto (fora do atalho) continua nele até reiniciar pela barra; a primeira versão com atualização automática tem de ser baixada à mão.
+Custo de reverter: baixo (desligar a verificação).
+Status: vigente

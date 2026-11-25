@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 
@@ -11,12 +12,22 @@ const saidaCjs = { format: 'cjs' as const, entryFileNames: 'index.cjs' };
 // Pedaços compartilhados entre as entradas (zod, por exemplo) também saem como .cjs: o empacotamento só varre .cjs.
 const saidaDoPrincipal = { format: 'cjs' as const, entryFileNames: '[name].cjs', chunkFileNames: '[name]-[hash].cjs' };
 
+function commitDoBuild(): string {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+
 export default defineConfig(({ command }) => {
 // __MIMIC_DEV__ é verdadeira só com `electron-vite dev` (comando serve); os builds nunca a têm.
 const desenvolvimento = command === 'serve';
 const define = {
   __MIMIC_TESTE__: JSON.stringify(!desenvolvimento && artefato === 'teste'),
   __MIMIC_DEV__: JSON.stringify(desenvolvimento),
+  // D-278: o commit do build, para a atualização automática saber qual lançamento é este. Vazio fora de um repositório git.
+  __MIMIC_COMMIT__: JSON.stringify(commitDoBuild()),
 };
 
 return {
