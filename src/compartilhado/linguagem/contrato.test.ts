@@ -5,7 +5,7 @@ import { ESTADOS_DO_SERVIDOR, estadoParaPedidos, linguagemDoProtocolo, piorEstad
 describe('estado dos servidores do arquivo (R-15.6, D-256, D-257)', () => {
   it('"carregando" tem nome na barra e fica entre "parado" e "iniciando"', () => {
     expect(ESTADOS_DO_SERVIDOR).toContain('carregando');
-    expect(NOMES_DOS_ESTADOS_DO_SERVIDOR.carregando).toBe('carregando o projeto');
+    expect(NOMES_DOS_ESTADOS_DO_SERVIDOR.carregando).toBe('indexando o projeto');
     expect(piorEstado(['pronto', 'carregando'])).toBe('carregando');
     // O ESLint ainda parado ao lado não esconde o carregamento do TypeScript.
     expect(piorEstado(['parado', 'carregando'])).toBe('carregando');

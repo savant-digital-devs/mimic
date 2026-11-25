@@ -628,8 +628,8 @@ export const CONTAGEM_INDISPONIVEL_FALADA = 'Contagem de problemas indisponível
 export const NOMES_DOS_ESTADOS_DO_SERVIDOR = {
   parado: 'parado',
   iniciando: 'iniciando',
-  // D-256: o servidor já atende, mas ainda carrega o projeto (a confirmar pelo Eduardo).
-  carregando: 'carregando o projeto',
+  // D-256/D-273: o servidor já atende, mas ainda indexa o projeto (nome pedido pelo Eduardo).
+  carregando: 'indexando o projeto',
   pronto: 'pronto',
   reiniciando: 'reiniciando',
   erro: 'erro',
@@ -714,6 +714,8 @@ export const FORMATAR_DOCUMENTO = 'Formatar documento';
 export const SEM_INTELIGENCIA_NO_ARQUIVO = 'Sem inteligência para este arquivo';
 export const ABA_SOMENTE_LEITURA = 'Aba somente leitura';
 export const inteligenciaNaoPronta = (linguagem: string): string => `A inteligência de ${linguagem} não está pronta`;
+/** D-273: a ação pedida durante a indexação espera e segue sozinha. */
+export const INDEXANDO_O_PROJETO = 'Indexando o projeto… segue sozinho assim que terminar (Esc cancela)';
 export const NENHUMA_DEFINICAO = 'Nenhuma definição encontrada';
 export const NENHUMA_REFERENCIA = 'Nenhuma referência encontrada';
 export const definicaoForaDoProjeto = (caminho: string): string => `A definição fica fora do projeto: ${caminho}`;

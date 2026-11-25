@@ -32,6 +32,7 @@ import {
   ELEMENTO_NAO_RENOMEAVEL,
   FALHA_AO_ABRIR_BIBLIOTECA,
   inteligenciaNaoPronta,
+  INDEXANDO_O_PROJETO,
   INTELIGENCIA_NAO_RESPONDEU,
   LAMPADA_DE_CORRECOES,
   nadaAlterado,
@@ -56,6 +57,7 @@ import { configuracoesDoMimic } from '../estado/configuracoes';
 import { aplicarPlano, destinosDoPlano, gravarAlteradas, MAXIMO_DE_ARQUIVOS_DO_APLICADOR, mudancasDe, recusasDoPlano, type DestinoDoPlano } from './aplicador-de-edicoes';
 import type { ClienteDoProjeto } from './cliente-do-projeto';
 import type { LojaDaLinguagem, ReferenciaListada } from './estado-da-linguagem';
+import { A_CAMINHO, esperarIndexacao, type Espera } from './esperar-indexacao';
 import { avisar } from './teclas-da-inteligencia';
 
 /** Um ponto para levar o cursor: linha e coluna a partir de 0, como o protocolo. */
@@ -242,17 +244,48 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
     const daTela = ctx.abaNaTela();
     if (edicao && aba?.somenteLeitura != null) return ABA_SOMENTE_LEITURA;
     if (!aba || !daTela || daTela.abaId !== abaId) return SEM_INTELIGENCIA_NO_ARQUIVO;
-    return ctx.estado(daTela.projetoId, daTela.linguagem) === 'pronto' ? null : inteligenciaNaoPronta(nomeDaLinguagem(aba.linguagem));
+    // D-273: indexando (ou a caminho) a ação vale: ela espera e roda sozinha.
+    const estado = ctx.estado(daTela.projetoId, daTela.linguagem);
+    return estado === 'pronto' || (estado !== null && A_CAMINHO.has(estado)) ? null : inteligenciaNaoPronta(nomeDaLinguagem(aba.linguagem));
+  };
+
+  /** A ação pedida com o servidor indexando (D-273): só uma por vez; Esc, outra ação ou mudar de lugar a cancela. */
+  let espera: Espera | null = null;
+
+  const esperarParaRepetir = (view: EditorView, aba: AbaComInteligencia, repetir: () => void): void => {
+    const { doc, selection } = view.state;
+    avisar(view, INDEXANDO_O_PROJETO);
+    const esta = esperarIndexacao({
+      estado: () => ctx.estado(aba.projetoId, aba.linguagem),
+      assinar: (ouvinte) => ctx.loja.assinar(ouvinte),
+      continuaValida: () => ctx.abaNaTela()?.abaId === aba.abaId && view.state.doc === doc && view.state.selection.eq(selection),
+      aoFicarPronto: () => {
+        if (espera === esta) espera = null;
+        avisar(view, null);
+        repetir();
+      },
+      aoDesistir: (motivo) => {
+        if (espera === esta) espera = null;
+        avisar(view, motivo === 'prazo' ? INTELIGENCIA_NAO_RESPONDEU : inteligenciaNaoPronta(nomeDaAba(aba.abaId)));
+      },
+    });
+    espera = esta;
   };
 
   /** A aba da tela pronta para um pedido; senão o aviso junto do cursor e `null`. */
-  const prontaPara = (view: EditorView, edicao: boolean): { aba: AbaComInteligencia; cliente: ClienteDoProjeto } | null => {
+  const prontaPara = (view: EditorView, edicao: boolean, repetir: () => void): { aba: AbaComInteligencia; cliente: ClienteDoProjeto } | null => {
     const aba = ctx.abaNaTela();
     const cliente = aba ? ctx.cliente(aba.projetoId) : undefined;
     const motivo = aba ? motivoDeIndisponivel(aba.abaId, edicao) : SEM_INTELIGENCIA_NO_ARQUIVO;
     if (edicao && view.state.readOnly) return null;
     if (!aba || !cliente || motivo !== null) {
       avisar(view, motivo ?? SEM_INTELIGENCIA_NO_ARQUIVO);
+      return null;
+    }
+    espera?.cancelar();
+    espera = null;
+    if (ctx.estado(aba.projetoId, aba.linguagem) !== 'pronto') {
+      esperarParaRepetir(view, aba, repetir);
       return null;
     }
     return { aba, cliente };
@@ -320,7 +353,7 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
   };
 
   const navegar = (view: EditorView, tipo: TipoDeNavegacao, pos = view.state.selection.main.head): boolean => {
-    const pronta = prontaPara(view, false);
+    const pronta = prontaPara(view, false, () => navegar(view, tipo, pos));
     if (!pronta) return true;
     const { aba, cliente } = pronta;
     const simbolo = palavraEm(view.state, pos);
@@ -342,7 +375,7 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
   };
 
   const referencias = (view: EditorView): boolean => {
-    const pronta = prontaPara(view, false);
+    const pronta = prontaPara(view, false, () => referencias(view));
     if (!pronta) return true;
     const { aba, cliente } = pronta;
     const pos = view.state.selection.main.head;
@@ -395,7 +428,7 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
 
   const renomear = (view: EditorView): boolean => {
     if (view.state.readOnly) return true;
-    const pronta = prontaPara(view, true);
+    const pronta = prontaPara(view, true, () => renomear(view));
     if (!pronta) return true;
     const { aba, cliente } = pronta;
     const pos = view.state.selection.main.head;
@@ -464,7 +497,7 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
 
   const corrigir = (view: EditorView, tipo: 'quickfix' | 'source.organizeImports', tela?: { x: number; y: number }): boolean => {
     if (view.state.readOnly) return true;
-    const pronta = prontaPara(view, true);
+    const pronta = prontaPara(view, true, () => corrigir(view, tipo, tela));
     if (!pronta) return true;
     const { aba, cliente } = pronta;
     const { from, to } = view.state.selection.main;
@@ -509,7 +542,7 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
       if (abaId !== null) avisar(view, semFormatador(nomeDaAba(abaId)));
       return true;
     }
-    const pronta = prontaPara(view, true);
+    const pronta = prontaPara(view, true, () => formatar(view));
     if (!pronta) return true;
     const { aba, cliente } = pronta;
     const indentacao = ctx.armazem()?.aba(aba.abaId)?.indentacao;
@@ -573,6 +606,12 @@ export function criarAcoesDaInteligencia(ctx: ContextoDasAcoes): AcoesDaIntelige
         {
           key: 'Escape',
           run: (view) => {
+            if (espera) {
+              espera.cancelar();
+              espera = null;
+              avisar(view, null);
+              return true;
+            }
             if (!pendente) return false;
             pendente.cancelar();
             pendente = null;

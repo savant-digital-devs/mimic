@@ -166,6 +166,8 @@ interface Documento {
   problemas: Map<string, unknown[]>;
   /** Pedidos em andamento sobre este documento: cancelados quando o texto muda (R-15.7). */
   pedidos: Set<AbortController>;
+  /** D-275: aberto por baixo para o TypeScript indexar ao abrir o projeto; os problemas dele não vão à interface. */
+  aquecimento?: true;
 }
 
 interface Sessao {
@@ -219,6 +221,11 @@ export interface Intermediario {
   confiancaMudou(projetoId: string): void;
   /** O que a pasta tem mudou (D-243): os servidores de cada documento e o estado são refeitos. */
   reavaliar(projetoId: string): void;
+  /**
+   * D-275: abre por baixo um arquivo do projeto nos servidores que indexam (o TypeScript), para a indexação começar ao abrir
+   * o projeto e não no primeiro arquivo. Sai sozinho quando a primeira aba de verdade da mesma linguagem abre.
+   */
+  aquecer(projetoId: string, pastaId: string, arquivo: { relativo: string; texto: string; linguagem: string }): void;
 }
 
 type Objeto = Record<string, unknown>;
@@ -300,6 +307,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
 
   /** Os problemas de todos os servidores do documento, com a origem de cada um, prontos para a interface. */
   const publicarProblemas = (documento: Documento): void => {
+    if (documento.aquecimento) return;
     const todos: unknown[] = [];
     for (const lista of documento.problemas.values()) todos.push(...lista);
     mandar(documento.projetoId, { method: 'textDocument/publishDiagnostics', params: { uri: documento.endereco, version: documento.texto.version, diagnostics: todos.slice(0, MAXIMO_DE_PROBLEMAS) } });
@@ -344,6 +352,19 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     documento.abertoEm.clear();
   };
 
+  /** D-275: o documento aberto por baixo em cada projeto, até a primeira aba de verdade que usa o mesmo servidor. */
+  const aquecidos = new Map<string, Documento>();
+
+  const esfriar = (projetoId: string): void => {
+    const documento = aquecidos.get(projetoId);
+    if (!documento) return;
+    aquecidos.delete(projetoId);
+    for (const instancia of documento.instancias) {
+      sairDaInstancia(documento, instancia);
+      supervisor.documentosMudaram(instancia);
+    }
+  };
+
   const encerrarSessao = (projetoId: string): void => {
     const sessao = sessoes.get(projetoId);
     if (!sessao) return;
@@ -378,6 +399,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
   const documentosDe = (instancia: InstanciaDeServidor): Documento[] => {
     const lista: Documento[] = [];
     for (const sessao of sessoes.values()) for (const documento of sessao.documentos.values()) if (documento.instancias.includes(instancia)) lista.push(documento);
+    for (const documento of aquecidos.values()) if (documento.instancias.includes(instancia)) lista.push(documento);
     return lista;
   };
 
@@ -481,10 +503,16 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
       pedidos: new Set(),
     };
     sessao.documentos.set(endereco, documento);
+    // D-275: a primeira aba que usa o servidor aquecido toma o lugar do documento de aquecimento (o mesmo arquivo sai antes,
+    // para não abrir duas vezes; outro arquivo sai depois, e o servidor nunca fica sem documento no meio).
+    const aquecido = aquecidos.get(sessao.projetoId);
+    const substitui = aquecido !== undefined && aquecido.instancias.some((instancia) => documento.instancias.includes(instancia));
+    if (substitui && chaveDoArquivo(aquecido.arquivo) === chaveDoArquivo(arquivo)) esfriar(sessao.projetoId);
     for (const instancia of documento.instancias) {
       abrirNaInstancia(documento, instancia);
       supervisor.documentosMudaram(instancia);
     }
+    if (substitui) esfriar(sessao.projetoId);
     return ok(null);
   };
 
@@ -937,6 +965,7 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     reiniciar: (projetoId, servidorId) => supervisor.reiniciar(projetoId, servidorId),
 
     projetoFechou(projetoId) {
+      esfriar(projetoId);
       encerrarSessao(projetoId);
       supervisor.projetoFechou(projetoId);
     },
@@ -949,6 +978,34 @@ export function criarIntermediario(opcoes: OpcoesDoIntermediario): Intermediario
     },
 
     reavaliar,
+
+    aquecer(projetoId, pastaId, entrada) {
+      if (aquecidos.has(projetoId) || (sessoes.get(projetoId)?.documentos.size ?? 0) > 0 || !opcoes.projetoAberto(projetoId)) return;
+      const raiz = opcoes.raizDe(projetoId, pastaId);
+      const relativo = validarRelativo(entrada.relativo);
+      if (raiz === null || !relativo.ok || relativo.valor === '' || entrada.texto.length > LIMITE_DO_DOCUMENTO) return;
+      const instancias = supervisor.instanciasPara(projetoId, entrada.linguagem).filter((instancia) => instancia.definicao.avisaCarregamento === true);
+      if (instancias.length === 0) return;
+      const arquivo = caminhoParaEndereco(`${raiz}\\${relativo.valor}`);
+      const documento: Documento = {
+        endereco: enderecoDoDocumento(projetoId, pastaId, relativo.valor),
+        arquivo,
+        projetoId,
+        pastaId,
+        raiz,
+        texto: TextDocument.create(arquivo, entrada.linguagem, 0, entrada.texto),
+        instancias,
+        abertoEm: new Set(),
+        problemas: new Map(),
+        pedidos: new Set(),
+        aquecimento: true,
+      };
+      aquecidos.set(projetoId, documento);
+      for (const instancia of instancias) {
+        abrirNaInstancia(documento, instancia);
+        supervisor.documentosMudaram(instancia);
+      }
+    },
 
     interfaceSaiu() {
       for (const projetoId of [...sessoes.keys()]) encerrarSessao(projetoId);

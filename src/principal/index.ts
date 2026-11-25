@@ -8,6 +8,7 @@ import { aoFalharDeDisco } from './arquivos/erro-de-disco';
 import { observadorDoArtefato } from './arquivos/observador';
 import { localizarArquivo } from './arquivos/arquivo-de-texto';
 import { pastaDaLinguagem, verificarArquivosDaLinguagem } from './arquivos/servidores-de-linguagem';
+import { arquivoDeAquecimento } from './arquivos/arquivo-de-aquecimento';
 import { itensQuePedemConfianca, lerBiblioteca, lerTrechos, programasDoProjeto, usaPrettier, versaoMaiorDoTypeScript } from './arquivos/apoio-da-linguagem';
 import type { ItemDeConfianca } from '../compartilhado/linguagem/contrato';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
@@ -261,8 +262,24 @@ if (instanciaDona) void app.whenReady().then(async () => {
     intermediario?.confiancaMudou(projetoId);
   };
   let ativoVisto: string | null = null;
+  // D-275: ao ativar um projeto TypeScript, um arquivo dele abre por baixo para a indexação começar antes da primeira aba.
+  // Uma tentativa por projeto enquanto ele estiver na barra.
+  const aquecimentoTentado = new Set<string>();
+  const aquecerAtivo = (): void => {
+    const visao = servico.visao();
+    const ativo = visao.projetos.find((p) => p.id === visao.ativoId);
+    if (!ativo || ativo.estado !== 'disponivel' || intermediario === null || aquecimentoTentado.has(ativo.id)) return;
+    const raiz = servico.raizDe(ativo.id, ativo.pastaId);
+    if (raiz === null) return;
+    aquecimentoTentado.add(ativo.id);
+    void arquivoDeAquecimento(raiz).then((achado) => {
+      if (achado.ok) intermediario?.aquecer(ativo.id, ativo.pastaId, achado.valor);
+    });
+  };
   servico.aoMudar((visao) => {
     for (const projeto of visao.projetos) {
+    for (const projetoId of [...aquecimentoTentado]) if (!visao.projetos.some((p) => p.id === projetoId)) aquecimentoTentado.delete(projetoId);
+    aquecerAtivo();
       if (projeto.estado === 'disponivel' && !detectados.has(projeto.id)) detectar(projeto.id);
       reavaliarConfianca(projeto.id);
     }
@@ -367,6 +384,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       raizDe: raizDoProjeto,
       existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
       confiavel,
+        aquecerAtivo();
     },
     },
     contagemDeBarradas: () => {

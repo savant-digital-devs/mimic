@@ -2472,6 +2472,25 @@ Decisão: Ctrl+Shift+A pede ao Kaiser uma análise do arquivo da aba (desempenho
 Alternativas descartadas: análise automática a cada pausa na digitação (gastaria o limite da pessoa sem ela pedir; pode virar opção "ao salvar" depois, com o custo explícito).
 Custo de reverter: baixo.
 Status: vigente
+## D-273 — Indexação: o nome é "indexando o projeto" e as ações esperam sozinhas
+Data: 2026-11-24
+Decidido por: Eduardo ("o nome disso não é indexação? eu não tenho que ficar esperando, melhore isso"); a forma técnica é da sessão
+Contexto: com o TypeScript ainda carregando o projeto (D-256, 10 a 15 s depois do primeiro arquivo), Ctrl+clique, F12, renomear, referências, correções e formatar respondiam "A inteligência de TypeScript não está pronta" e a pessoa tinha de repetir o gesto depois.
+Decisão: (1) o estado "carregando" passa a se chamar "indexando o projeto" na barra. (2) A ação pedida com o servidor a caminho (parado, iniciando, indexando, reiniciando) mostra "Indexando o projeto… segue sozinho assim que terminar (Esc cancela)" junto do cursor e roda sozinha quando o servidor fica pronto (`esperar-indexacao.ts`). Some sem barulho se a pessoa mudar de aba, editar ou mover o cursor; Esc ou outra ação cancela; servidor em erro ou indisponível avisa o motivo; desiste depois de 2 min com "A inteligência não respondeu a tempo". O menu de contexto deixa de desabilitar os itens durante a indexação.
+Alternativas descartadas: mandar o pedido direto ao servidor durante a carga → o intermediário responde vazio em 5 s (R-15.7) e a pessoa veria "Nenhuma definição encontrada", que engana; indexar ao abrir o projeto, antes do primeiro arquivo → um tsserver a mais por projeto ativado (centenas de MB), a decidir pelo Eduardo.
+Custo de reverter: baixo (um módulo e o `prontaPara` das ações).
+Status: vigente
+
+## D-275 — O TypeScript indexa ao abrir o projeto, antes da primeira aba
+Data: 2026-11-24
+Decidido por: Eduardo ("sim, indexa ao abrir o projeto", aceitando o custo de memória apresentado); a forma técnica é da sessão
+Contexto: mesmo com as ações esperando sozinhas (D-273), o primeiro Ctrl+clique depois de abrir o primeiro .ts ainda esperava os 10 a 15 s em que o tsserver carrega o projeto, porque o servidor só iniciava com a primeira aba.
+Decisão: ao ativar um projeto disponível com tsconfig.json ou jsconfig.json na raiz, o principal escolhe um .ts/.tsx do projeto (arquivos/arquivo-de-aquecimento.ts: em largura a partir de src/, depois a raiz; main/index/app/server primeiro; sem node_modules, .git e saídas de build; até 40 pastas e 4 níveis; texto até 512 KiB) e o intermediário o abre por baixo só nos servidores que avisam carregamento (o TypeScript). A barra mostra "indexando o projeto" enquanto isso. Os problemas desse documento não vão à interface. A primeira aba de verdade que usa o mesmo servidor toma o lugar dele (o mesmo arquivo sai antes; outro sai depois, sem o servidor ficar sem documento no meio). Uma tentativa por projeto enquanto ele estiver na barra; fechar o projeto tira o documento. O servidor de projeto inativo continua suspendendo pela regra de R-15.4, e volta ao reativar o projeto.
+Alternativas descartadas: subir o servidor sem abrir documento → o tsserver só carrega o projeto no primeiro arquivo aberto, nada se ganharia; usar a lista do índice de arquivos (Ctrl+P) → ela só é montada na primeira busca, e montá-la inteira para achar um arquivo custa mais que ler algumas pastas.
+Custo: um tsserver por projeto ativo (centenas de MB em projeto grande), que já existiria na primeira aba .ts.
+Custo de reverter: baixo (um módulo em arquivos/, o aquecer do intermediário e a ligação em index.ts).
+Status: vigente
+
 ## D-271 — Personas e skills são os arquivos do Claude Code, lidos e gravados pelo Mimic
 Data: 2026-11-24
 Decidido por: Eduardo (escolheu "Agentes + Skills reais" como primeira frente); a forma por Claude
