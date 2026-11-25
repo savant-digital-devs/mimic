@@ -14,10 +14,10 @@ const tecla = (code: string, modificadores: { ctrl?: boolean; shift?: boolean; a
 });
 
 describe('teclas que o Mimic toma do terminal (R-05.14)', () => {
-  it('F6, Shift+F6, Ctrl+Shift+E, B, J, Ctrl+\' e Ctrl+1 a 9 são do Mimic', () => {
+  it('F6, Shift+F6, Ctrl+Shift+E, B, J, F, Ctrl+\' e Ctrl+1 a 9 são do Mimic', () => {
     expect(teclaDoMimic(tecla('F6'))).toBe(true);
     expect(teclaDoMimic(tecla('F6', { shift: true }))).toBe(true);
-    for (const letra of ['KeyE', 'KeyB', 'KeyJ']) expect(teclaDoMimic(tecla(letra, { ctrl: true, shift: true })), letra).toBe(true);
+    for (const letra of ['KeyE', 'KeyB', 'KeyJ', 'KeyF']) expect(teclaDoMimic(tecla(letra, { ctrl: true, shift: true })), letra).toBe(true);
     expect(teclaDoMimic(tecla('Quote', { ctrl: true }))).toBe(true);
     for (let n = 1; n <= 9; n++) expect(teclaDoMimic(tecla(`Digit${n}`, { ctrl: true })), `Ctrl+${n}`).toBe(true);
   });
@@ -27,6 +27,8 @@ describe('teclas que o Mimic toma do terminal (R-05.14)', () => {
       ['KeyO', { ctrl: true }],
       ['KeyP', { ctrl: true }],
       ['KeyE', { ctrl: true }],
+      ['KeyF', { ctrl: true }],
+      ['KeyF', { shift: true }],
       ['Digit0', { ctrl: true }],
       ['KeyA', {}],
       ['Tab', { shift: true }],

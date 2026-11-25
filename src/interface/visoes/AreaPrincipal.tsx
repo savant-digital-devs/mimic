@@ -21,6 +21,8 @@ import { focarRegiao, regioesFocaveis } from '../foco/focar';
 import { cumprirFocoPendente, haFocoPendente, pedirFoco } from '../foco/foco-pendente';
 import { focoAoTrocarDeProjeto, focoQuandoSomeOElemento, reservaDaBarra } from '../foco/precedencia';
 import { aoAlternarDividir, aoAlternarEditorETerminal, ladoAoEntrarEm, ladoDaRegiao, proximaRegiao } from '../foco/regioes';
+import { pesquisaGlobal } from '../pesquisa/fonte-da-pesquisa';
+import { PainelDePesquisa } from '../pesquisa/PainelDePesquisa';
 import { useAcoesDoProjeto } from '../projetos/acoes-do-projeto';
 import { ProjetoIndisponivel } from '../projetos/ProjetoIndisponivel';
 import { AreaDeTerminais } from '../terminal/AreaDeTerminais';
@@ -294,6 +296,18 @@ export function AreaPrincipal({ ativo }: Propriedades) {
           pedirFoco({ regiao: lado, elemento: lembradoEm(lado) });
         },
       }),
+      registrarAtalho({
+        codigo: 'KeyF',
+        ctrl: true,
+        shift: true,
+        contexto: 'global',
+        acao: () => {
+          const projeto = projetoAtual();
+          if (!projeto || projeto.estado !== 'disponivel') return;
+          // D-276: a pesquisa abre sobre a janela inteira, com ou sem a árvore na tela.
+          pesquisaGlobal().abrir({ id: projeto.id, pastaId: projeto.pastaId });
+        },
+      }),
       // Ctrl+Shift+K abre e fecha o painel de contexto (R-06.8), de qualquer região: com o foco no editor o atalho é do
       // Mimic (o CodeMirror não o trata, D-179) e o texto não muda (CA-06.13).
       registrarAtalho({ codigo: 'KeyK', ctrl: true, shift: true, contexto: 'global', acao: () => alternarPainel(loja, ativo.id) }),
@@ -319,6 +333,15 @@ export function AreaPrincipal({ ativo }: Propriedades) {
   const modulo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
   const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
   const revisaoEmTelaCheia = __MIMIC_DEV__ && MODULOS_EM_TELA_CHEIA.has(modulo);
+  const pesquisa = pesquisaGlobal();
+  const pesquisaAberta = useSyncExternalStore(pesquisa.assinar, () => pesquisa.obter().aberta && pesquisa.obter().projeto?.id === ativo.id);
+  useEffect(() => {
+    const { aberta, projeto } = pesquisa.obter();
+    if (aberta && projeto?.id !== ativo.id) pesquisa.fechar();
+  }, [pesquisa, ativo.id]);
+  useEffect(() => {
+    if (ativo.estado !== 'disponivel' && pesquisaAberta) pesquisa.fechar();
+  }, [pesquisa, ativo.estado, pesquisaAberta]);
 
   const aoPedirTerminal = useCallback(() => {
     const projeto = loja.obter().projetos.projetos.find((p) => p.id === ativo.id);
@@ -327,6 +350,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   return (
     <>
+      {pesquisaAberta && <PainelDePesquisa projeto={ativo} />}
       {arvoreNaTela && !revisaoEmTelaCheia && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
           {/* Protótipo de interface (D-251): com outro módulo escolhido, o painel dele fica no lugar da árvore. */}
@@ -336,6 +360,7 @@ export function AreaPrincipal({ ativo }: Propriedades) {
             projeto={ativo}
             lembrado={memoria?.porRegiao.arvore ?? null}
             aoTerminarLeitura={() => setArvoreLidaDe(ativo.id)}
+            aoPesquisar={() => pesquisa.abrir({ id: ativo.id, pastaId: ativo.pastaId })}
             // R-02.3: clique ou Enter num arquivo abre a aba (ou ativa a que já existe) e leva o foco ao editor.
             aoAbrirArquivo={(relativo) => void abrirArquivo(loja, ativo, relativo)}
             menu={(pedido, fechar) => <MenuDaArvore projeto={ativo} pedido={pedido} aoFechar={fechar} />}

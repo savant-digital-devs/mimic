@@ -26,6 +26,7 @@ import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
 import { criarLeitorDeGit } from './git/leitor';
 import { criarIndiceDeArquivos } from './indice/indice-de-arquivos';
+import { criarPesquisaDeArquivos } from './indice/pesquisa-de-arquivos';
 import { criarIntermediario, type Intermediario } from './linguagem/intermediario';
 import { SERVIDORES } from './linguagem/inventario';
 import { criarSupervisorDeServidores } from './linguagem/supervisor';
@@ -261,7 +262,6 @@ if (instanciaDona) void app.whenReady().then(async () => {
     confiancaVista.set(projetoId, agora);
     intermediario?.confiancaMudou(projetoId);
   };
-  let ativoVisto: string | null = null;
   // D-275: ao ativar um projeto TypeScript, um arquivo dele abre por baixo para a indexação começar antes da primeira aba.
   // Uma tentativa por projeto enquanto ele estiver na barra.
   const aquecimentoTentado = new Set<string>();
@@ -276,10 +276,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
       if (achado.ok) intermediario?.aquecer(ativo.id, ativo.pastaId, achado.valor);
     });
   };
+  let ativoVisto: string | null = null;
   servico.aoMudar((visao) => {
-    for (const projeto of visao.projetos) {
     for (const projetoId of [...aquecimentoTentado]) if (!visao.projetos.some((p) => p.id === projetoId)) aquecimentoTentado.delete(projetoId);
     aquecerAtivo();
+    for (const projeto of visao.projetos) {
       if (projeto.estado === 'disponivel' && !detectados.has(projeto.id)) detectar(projeto.id);
       reavaliarConfianca(projeto.id);
     }
@@ -340,7 +341,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       },
       registrarErroDaInterface: (nome) => registrar({ nivel: 'erro', origem: 'interface', codigo: 'interface.erro_inesperado', dados: { estado: nome } }),
     },
-    indice: { indice },
+    indice: { indice, pesquisa: criarPesquisaDeArquivos({ indice, raizDe: (projetoId, pastaId) => servico.raizDe(projetoId, pastaId) }) },
     contexto: { servico, gerente: gerenteDeContexto, cofre, clickup, sistema },
     // D-264: a conversa com o Kaiser. Roda o `claude.exe` da pessoa na raiz do projeto, só em pasta confiável.
     kaiser: {
@@ -360,6 +361,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
         return novo;
       },
     },
+    // D-271: personas e skills são os arquivos .claude do Claude Code. No artefato de teste, a pasta global é uma pasta própria.
+    claude: {
+      pastaGlobal: () => (__MIMIC_TESTE__ ? join(app.getPath('userData'), 'claude-de-teste') : join(app.getPath('home'), '.claude')),
+      raizDe: raizDoProjeto,
+      existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
+      confiavel,
+    },
     linguagem: {
       servico,
       criar: (saidas) => {
@@ -376,16 +384,9 @@ if (instanciaDona) void app.whenReady().then(async () => {
           ...saidas,
         });
         intermediario = novo;
+        aquecerAtivo();
         return novo;
       },
-    // D-271: personas e skills são os arquivos .claude do Claude Code. No artefato de teste, a pasta global é uma pasta própria.
-    claude: {
-      pastaGlobal: () => (__MIMIC_TESTE__ ? join(app.getPath('userData'), 'claude-de-teste') : join(app.getPath('home'), '.claude')),
-      raizDe: raizDoProjeto,
-      existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
-      confiavel,
-        aquecerAtivo();
-    },
     },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();

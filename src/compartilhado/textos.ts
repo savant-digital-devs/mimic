@@ -466,6 +466,31 @@ export const LISTANDO_ARQUIVOS = 'Listando os arquivos do projeto…';
 /** A pasta de um arquivo que está direto na pasta do projeto, para o leitor de tela. */
 export const NA_PASTA_DO_PROJETO = 'pasta do projeto';
 
+export const PESQUISAR_NOS_ARQUIVOS = 'Pesquisar nos arquivos';
+export const CAMPO_DA_PESQUISA = 'Pastas, arquivos e texto';
+/** D-276: a pesquisa global sobre a janela (Spotlight). */
+export const FECHAR_PESQUISA = 'Fechar a pesquisa';
+export const RODAPE_DA_PESQUISA: ReadonlyArray<readonly [string, string]> = [
+  ['↑↓', 'navegar'],
+  ['Enter', 'abrir'],
+  ['Esc', 'fechar'],
+];
+export const VOLTAR_PARA_OS_ARQUIVOS = 'Voltar para os arquivos';
+export const PALAVRA_INTEIRA = 'Palavra inteira';
+export const RESULTADOS_DA_PESQUISA = 'Resultados da pesquisa';
+export const SECAO_PASTAS = 'Pastas';
+export const SECAO_NO_TEXTO = 'No texto';
+export const DICA_DA_PESQUISA = 'Digite para procurar pastas, arquivos e palavras dentro dos arquivos do projeto.';
+export const TECLAS_DA_PESQUISA = 'Setas escolhem, Enter abre em uma aba, Esc volta para os arquivos.';
+export const PESQUISANDO = 'Pesquisando…';
+export const PESQUISA_SEM_RESULTADO = 'Nenhum resultado para esta pesquisa.';
+export const PESQUISA_COM_FALHA = 'Não foi possível pesquisar agora. Tente de novo.';
+export const limiteDaPesquisa = (ocorrencias: number): string => `Mostrando só as primeiras ${NUMERO_PT_BR.format(ocorrencias)} ocorrências. Refine a pesquisa para ver o resto.`;
+export const ocorrenciasNoTexto = (ocorrencias: number, arquivos: number): string =>
+  `${ocorrencias === 1 ? '1 ocorrência' : `${NUMERO_PT_BR.format(ocorrencias)} ocorrências`} em ${arquivos === 1 ? '1 arquivo' : `${NUMERO_PT_BR.format(arquivos)} arquivos`}`;
+export const secaoDaPesquisa = (titulo: string, total: number): string => `${titulo}, ${resultadosDaBusca(total)}`;
+export const ocorrenciaDaPesquisa = (linha: number, trecho: string, arquivo: string): string => `Linha ${linha}: ${trecho}, em ${arquivo}`;
+
 // Preview de Markdown (F-11; fatia 09). Da spec (R-11.5): "Imagem não carregada"; do mockup: "Ver código" e o atalho.
 export const IMAGEM_NAO_CARREGADA = 'Imagem não carregada';
 export const VER_CODIGO = 'Ver código';

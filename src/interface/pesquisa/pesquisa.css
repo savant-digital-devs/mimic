@@ -1,0 +1,523 @@
+/*
+ * D-276: a pesquisa global abre sobre a janela inteira, como o Spotlight. O <dialog> ocupa a janela e é transparente; o resto
+ * da janela fica bem desfocado atrás dele (::backdrop) e a caixa flutua no centro, um pouco acima do meio. Só tokens de cor;
+ * as medidas da caixa flutuante (880 px, 10vh, 76vh, os raios grandes) não têm token e ficam aqui.
+ */
+.arvore__topo {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+}
+.arvore__topo .arvore__rotulo {
+  flex: 1;
+  min-width: 0;
+}
+.arvore__pesquisar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.arvore__pesquisar:hover {
+  color: var(--texto);
+  background: var(--sobre);
+}
+
+/* A camada: transparente, ocupa a janela; o clique fora da caixa cai nela e fecha. */
+.pesquisa {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 10vh var(--espaco-7) var(--espaco-7);
+  color: var(--texto);
+  font: inherit;
+  background: transparent;
+  border: none;
+}
+.pesquisa:not([open]) {
+  display: none;
+}
+.pesquisa:focus {
+  outline: none;
+}
+/* O desfoque forte e um véu leve: escuro demais esconde o desfoque. */
+.pesquisa::backdrop {
+  background: color-mix(in srgb, var(--fundo) 28%, transparent);
+  backdrop-filter: blur(22px) saturate(140%) brightness(0.8);
+  animation: pesquisa-veu 160ms ease-out;
+}
+@keyframes pesquisa-veu {
+  from {
+    backdrop-filter: blur(0) saturate(100%) brightness(1);
+    background: transparent;
+  }
+}
+
+/* A caixa: vidro escuro, borda fina com brilho no topo, sombra funda e um halo da cor do projeto. */
+.pesquisa__caixa {
+  position: relative;
+  box-sizing: border-box;
+  width: 880px;
+  max-width: 100%;
+  max-height: 76vh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--elevado) 92%, var(--pc)) 0%, color-mix(in srgb, var(--dialogo) 88%, transparent) 120px);
+  backdrop-filter: blur(30px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--texto) 12%, transparent);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--texto) 10%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--fundo) 60%, transparent),
+    0 40px 120px color-mix(in srgb, var(--fundo) 80%, transparent),
+    0 0 80px color-mix(in srgb, var(--pc) 12%, transparent);
+  animation: pesquisa-entra 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes pesquisa-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pesquisa::backdrop,
+  .pesquisa__caixa {
+    animation: none;
+  }
+}
+/* O título é só para o leitor de tela: a caixa fala por si. */
+.pesquisa__titulo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* O campo: grande, sem moldura própria, separado dos resultados por uma linha. */
+.pesquisa__campo {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--texto) 8%, transparent);
+}
+.pesquisa__lupa {
+  position: absolute;
+  left: 22px;
+  color: var(--pc);
+  pointer-events: none;
+  transition: transform 160ms ease;
+}
+.pesquisa__lupa--ocupada {
+  animation: pesquisa-pulsa 900ms ease-in-out infinite;
+}
+@keyframes pesquisa-pulsa {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+.pesquisa__entrada {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  padding: 0 190px 0 62px;
+  font: inherit;
+  font-size: calc(var(--tamanho-destaque) * 1.3);
+  font-weight: var(--peso-normal);
+  letter-spacing: -0.01em;
+  color: var(--texto);
+  caret-color: var(--pc);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.pesquisa__entrada::placeholder {
+  color: var(--fraco);
+}
+.pesquisa__entrada::selection {
+  background: var(--selecao-texto);
+}
+.pesquisa__opcoes {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+.pesquisa__opcao {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 var(--espaco-3);
+  border: 1px solid color-mix(in srgb, var(--texto) 10%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--texto) 4%, transparent);
+  font: inherit;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+.pesquisa__opcao:hover {
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 9%, transparent);
+}
+.pesquisa__opcao[aria-pressed='true'] {
+  color: var(--sobre-cor);
+  background: var(--pc);
+  border-color: var(--pc);
+}
+.pesquisa__palavra {
+  padding: 0 1px;
+  border: 1px solid currentColor;
+  border-top-color: transparent;
+  line-height: 1;
+}
+.pesquisa__esc {
+  height: 28px;
+  margin-left: var(--espaco-2);
+  padding: 0 var(--espaco-4);
+  border: 1px solid color-mix(in srgb, var(--texto) 14%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: var(--tamanho-rotulo);
+  letter-spacing: 0.04em;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.pesquisa__esc:hover {
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+}
+
+/* Sem texto: a dica e os três tipos do que se acha. */
+.pesquisa__vazio {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-6);
+  padding: 34px var(--espaco-7) 38px;
+}
+.pesquisa__vazio[hidden] {
+  display: none;
+}
+.pesquisa__dica {
+  margin: 0;
+  max-width: 520px;
+  text-align: center;
+  font-size: var(--tamanho-interface);
+  line-height: var(--altura-linha-interface);
+  color: var(--esmaecido);
+}
+.pesquisa__tipos {
+  display: flex;
+  gap: var(--espaco-7);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pesquisa__tipo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  width: 96px;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.pesquisa__tipo .pesquisa__azulejo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.pesquisa__tipo .pesquisa__azulejo svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Sem resultado: o ícone grande e a frase. */
+.pesquisa__nada {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: 44px var(--espaco-7);
+  color: var(--fraco);
+}
+.pesquisa__nada-texto {
+  margin: 0;
+  font-size: var(--tamanho-titulo);
+  color: var(--esmaecido);
+}
+
+/* O ícone de cada resultado, num azulejo arredondado com um toque de cor por tipo. */
+.pesquisa__azulejo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--esmaecido);
+  background: color-mix(in srgb, var(--texto) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--texto) 7%, transparent);
+}
+.pesquisa__azulejo--pasta {
+  color: var(--aviso);
+  background: color-mix(in srgb, var(--aviso) 13%, transparent);
+  border-color: color-mix(in srgb, var(--aviso) 22%, transparent);
+}
+.pesquisa__azulejo--arquivo {
+  color: var(--sintaxe-palavra);
+  background: color-mix(in srgb, var(--sintaxe-palavra) 13%, transparent);
+  border-color: color-mix(in srgb, var(--sintaxe-palavra) 22%, transparent);
+}
+.pesquisa__azulejo--texto {
+  color: var(--sintaxe-tipo);
+  background: color-mix(in srgb, var(--sintaxe-tipo) 13%, transparent);
+  border-color: color-mix(in srgb, var(--sintaxe-tipo) 22%, transparent);
+}
+.pesquisa__azulejo--pequeno {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+/* Os resultados. */
+.pesquisa__resultados {
+  flex: 1;
+  min-height: 0;
+  padding: var(--espaco-3) var(--espaco-5) var(--espaco-5);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+}
+.pesquisa__secao + .pesquisa__secao {
+  margin-top: var(--espaco-5);
+}
+.pesquisa__secao-titulo {
+  position: sticky;
+  top: calc(-1 * var(--espaco-3));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) var(--espaco-4) var(--espaco-3);
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-medio);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+  background: color-mix(in srgb, var(--dialogo) 96%, transparent);
+  backdrop-filter: blur(12px);
+}
+.pesquisa__secao-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.pesquisa__contagem {
+  flex: none;
+  min-width: 20px;
+  padding: 1px var(--espaco-3);
+  border-radius: 999px;
+  text-align: center;
+  font-size: var(--tamanho-rotulo);
+  letter-spacing: 0;
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+}
+
+.pesquisa__item,
+.pesquisa__arquivo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+  padding: 0 var(--espaco-4);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.pesquisa__item {
+  min-height: 46px;
+  color: color-mix(in srgb, var(--texto) 85%, var(--esmaecido));
+  cursor: pointer;
+  transition: background 90ms ease;
+}
+.pesquisa__item:hover {
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 5%, transparent);
+}
+.pesquisa__item[aria-selected='true'] {
+  color: var(--texto);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 24%, transparent), color-mix(in srgb, var(--pc) 10%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 35%, transparent);
+}
+.pesquisa__textos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pesquisa__nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--tamanho-titulo);
+  font-weight: var(--peso-medio);
+}
+.pesquisa__pasta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.pesquisa__item[aria-selected='true'] .pesquisa__pasta {
+  color: var(--esmaecido);
+}
+.pesquisa__enter {
+  flex: none;
+  padding: 3px;
+  border-radius: 6px;
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 10%, transparent);
+  opacity: 0;
+  transition: opacity 90ms ease;
+}
+.pesquisa__item[aria-selected='true'] .pesquisa__enter {
+  opacity: 1;
+}
+
+/* No texto: o arquivo como cabeçalho, e cada ocorrência numa linha de código. */
+.pesquisa__arquivo {
+  min-height: 34px;
+  margin-top: var(--espaco-3);
+  gap: var(--espaco-4);
+  color: var(--texto);
+}
+.pesquisa__arquivo .pesquisa__nome {
+  flex: 0 1 auto;
+}
+.pesquisa__arquivo .pesquisa__pasta {
+  flex: 1 1 0;
+}
+.pesquisa__arquivo .pesquisa__contagem {
+  margin-left: auto;
+}
+.pesquisa__item--ocorrencia {
+  min-height: 32px;
+  margin-left: 30px;
+  gap: var(--espaco-5);
+  font-family: var(--fonte-codigo);
+  font-size: var(--tamanho-pequeno);
+}
+.pesquisa__linha {
+  flex: none;
+  min-width: 4ch;
+  padding: 1px var(--espaco-2);
+  border-radius: 6px;
+  text-align: right;
+  color: var(--fraco);
+  background: color-mix(in srgb, var(--texto) 5%, transparent);
+}
+.pesquisa__item[aria-selected='true'] .pesquisa__linha {
+  color: var(--texto);
+}
+.pesquisa__trecho {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pesquisa__achado {
+  padding: 0 1px;
+  border-radius: 4px;
+  color: var(--texto);
+  background: color-mix(in srgb, var(--aviso) 32%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--aviso) 50%, transparent);
+}
+
+/* O rodapé: as teclas à esquerda, o que a pesquisa achou à direita. */
+.pesquisa__rodape {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-5);
+  padding: var(--espaco-4) var(--espaco-6);
+  border-top: 1px solid color-mix(in srgb, var(--texto) 8%, transparent);
+  background: color-mix(in srgb, var(--fundo) 35%, transparent);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.pesquisa__atalhos {
+  display: inline-flex;
+  gap: var(--espaco-6);
+}
+.pesquisa__atalho {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.pesquisa__tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 var(--espaco-2);
+  border: 1px solid color-mix(in srgb, var(--texto) 14%, transparent);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--tamanho-rotulo);
+  color: var(--texto);
+  background: color-mix(in srgb, var(--texto) 5%, transparent);
+}
+.pesquisa__estado {
+  min-width: 0;
+  text-align: right;
+}
+.pesquisa__estado:empty {
+  display: none;
+}
+.pesquisa__mensagem {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.pesquisa__mensagem--erro {
+  color: var(--erro);
+}

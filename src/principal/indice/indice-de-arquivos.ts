@@ -7,7 +7,15 @@
 // a lista para em 50.000 arquivos (R-12.2); a montagem inteira tem prazo; links não são seguidos (nada de fora do projeto é
 // listado); `.git`, `node_modules` e o temporário de gravação ficam de fora. A busca é feita aqui, sobre a lista em memória: a
 // interface só manda o texto digitado e recebe os 50 melhores caminhos relativos (D-050). Nada de nome ou caminho vai ao log.
-import { caminhoIgnoradoNoIndice, ignoradoNoIndice, LIMITE_DE_RESULTADOS, LIMITE_DO_INDICE, type MudancaDoIndice, type ResultadoDaBusca } from '../../compartilhado/indice/contrato';
+import {
+  caminhoIgnoradoNoIndice,
+  ignoradoNoIndice,
+  LIMITE_DE_RESULTADOS,
+  LIMITE_DO_INDICE,
+  type EstadoDoIndice,
+  type MudancaDoIndice,
+  type ResultadoDaBusca,
+} from '../../compartilhado/indice/contrato';
 import { melhores, prepararCandidato, type Candidato } from '../../compartilhado/indice/casar';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
 import { lerPastaParaIndice, type ConteudoDaPasta } from '../arquivos/pasta-para-indice';
@@ -49,9 +57,17 @@ export interface DependenciasDoIndice {
   prazoDaMontagemMs?: number;
 }
 
+export interface ListaDoIndice {
+  estado: EstadoDoIndice;
+  arquivos: readonly Candidato[];
+  pastas: readonly Candidato[];
+  limitado: boolean;
+}
+
 export interface IndiceDeArquivos {
   /** Os melhores arquivos do projeto para o texto digitado. A primeira chamada de um projeto começa a montar a lista dele. */
   buscar(projetoId: string, pastaId: string, consulta: string): Resultado<ResultadoDaBusca>;
+  listar(projetoId: string, pastaId: string): Resultado<ListaDoIndice>;
   /** Avisado quando a lista de um projeto fica pronta ou muda. */
   aoMudar(ouvinte: (mudanca: MudancaDoIndice) => void): () => void;
   encerrar(): void;
@@ -357,42 +373,58 @@ export function criarIndiceDeArquivos(deps: DependenciasDoIndice): IndiceDeArqui
     for (const indice of [...indices.values()]) if (servico.raizDe(indice.projetoId, indice.pastaId) !== indice.raiz) descartar(indice);
   });
 
+  const indiceDoProjeto = (projetoId: string, pastaId: string): Resultado<Indice> => {
+    if (encerrado) return falha('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
+    const raiz = servico.raizDe(projetoId, pastaId);
+    if (raiz === null) return falha('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
+    let indice = indices.get(projetoId);
+    if (indice && (indice.raiz !== raiz || indice.pastaId !== pastaId)) {
+      descartar(indice);
+      indice = undefined;
+    }
+    if (!indice) {
+      indice = {
+        projetoId,
+        pastaId,
+        raiz,
+        estado: 'indexando',
+        lista: novaLista(),
+        candidatos: null,
+        sujas: new Set(),
+        relogioDasSujas: null,
+        aplicando: false,
+        montando: false,
+        refazer: false,
+        relogioDaMontagem: null,
+        inicioDaMontagem: null,
+        montadoEm: 0,
+      };
+      indices.set(projetoId, indice);
+      void montar(indice);
+    } else if (indice.estado === 'pronto' && gerente.estado(projetoId) !== 'ativa' && agora() - indice.montadoEm > VALIDADE_SEM_OBSERVACAO_MS) {
+      // Sem eventos de disco para este projeto: quem busca recebe a lista que há e ela é refeita por trás.
+      pedirMontagem(indice);
+    }
+    return ok(indice);
+  };
+
   return {
     buscar(projetoId, pastaId, consulta) {
-      if (encerrado) return falha('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
-      const raiz = servico.raizDe(projetoId, pastaId);
-      if (raiz === null) return falha('NAO_ENCONTRADO', 'Projeto ou pasta não encontrado.');
-      let indice = indices.get(projetoId);
-      if (indice && (indice.raiz !== raiz || indice.pastaId !== pastaId)) {
-        descartar(indice);
-        indice = undefined;
-      }
-      if (!indice) {
-        indice = {
-          projetoId,
-          pastaId,
-          raiz,
-          estado: 'indexando',
-          lista: novaLista(),
-          candidatos: null,
-          sujas: new Set(),
-          relogioDasSujas: null,
-          aplicando: false,
-          montando: false,
-          refazer: false,
-          relogioDaMontagem: null,
-          inicioDaMontagem: null,
-          montadoEm: 0,
-        };
-        indices.set(projetoId, indice);
-        void montar(indice);
-      } else if (indice.estado === 'pronto' && gerente.estado(projetoId) !== 'ativa' && agora() - indice.montadoEm > VALIDADE_SEM_OBSERVACAO_MS) {
-        // Sem eventos de disco para este projeto: quem busca recebe a lista que há e ela é refeita por trás.
-        pedirMontagem(indice);
-      }
+      const obtido = indiceDoProjeto(projetoId, pastaId);
+      if (!obtido.ok) return obtido;
+      const indice = obtido.valor;
       if (indice.estado === 'indexando') return ok({ estado: 'indexando', resultados: [], total: 0, limitado: false });
       const { total, resultados } = melhores(consulta, candidatosDe(indice), LIMITE_DE_RESULTADOS);
       return ok({ estado: 'pronto', resultados, total, limitado: indice.lista.limitado });
+    },
+
+    listar(projetoId, pastaId) {
+      const obtido = indiceDoProjeto(projetoId, pastaId);
+      if (!obtido.ok) return obtido;
+      const indice = obtido.valor;
+      if (indice.estado === 'indexando') return ok({ estado: 'indexando', arquivos: [], pastas: [], limitado: false });
+      const pastas = [...indice.lista.porPasta.keys()].filter((pasta) => pasta !== '').map(prepararCandidato);
+      return ok({ estado: 'pronto', arquivos: candidatosDe(indice), pastas, limitado: indice.lista.limitado });
     },
 
     aoMudar(ouvinte) {

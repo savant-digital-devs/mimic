@@ -13,7 +13,8 @@ import {
   type ReactNode,
 } from 'react';
 import { motivoDe } from '../../compartilhado/erros';
-import { ACESSO_NEGADO_NA_ARVORE, PASTA_VAZIA, semLeitura } from '../../compartilhado/textos';
+import { ACESSO_NEGADO_NA_ARVORE, PASTA_VAZIA, PESQUISAR_NOS_ARQUIVOS, semLeitura } from '../../compartilhado/textos';
+import { Tooltip } from '../comum/Tooltip';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { aoRevelarNaArvore, pastasMae } from '../editor/revelar-na-arvore';
 import type { ProjetoNaBarra } from '../estado/contrato';
@@ -45,6 +46,7 @@ interface Propriedades {
   aoTerminarLeitura?: () => void;
   /** Clique ou Enter num arquivo (R-02.3): quem recebe abre a aba, ou ativa a que já existe, e leva o foco ao editor. */
   aoAbrirArquivo?: (relativo: string) => void;
+  aoPesquisar?: () => void;
   /** O menu de contexto (tarefa 9): o que devolve é desenhado enquanto o pedido está aberto; `fechar` o fecha. */
   menu?: (pedido: PedidoDeMenu, fechar: () => void) => ReactNode;
 }
@@ -80,7 +82,7 @@ interface Dica {
   alvo: HTMLElement;
 }
 
-function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, aoAbrirArquivo, menu }: Propriedades) {
+function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, aoAbrirArquivo, aoPesquisar, menu }: Propriedades) {
   const estado = estadoDaArvore();
   const rotuloId = useId();
   const { id: projetoId, pastaId } = projeto;
@@ -451,9 +453,21 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, aoAbrirArquivo
 
   return (
     <div ref={conteudo} className="arvore__conteudo">
-      <p className="arvore__rotulo" id={rotuloId}>
-        {projeto.nome}
-      </p>
+      <div className="arvore__topo">
+        <p className="arvore__rotulo" id={rotuloId}>
+          {projeto.nome}
+        </p>
+        {aoPesquisar && (
+          <Tooltip texto={PESQUISAR_NOS_ARQUIVOS} atalho="Ctrl+Shift+F" lado="abaixo-fim">
+            <button type="button" className="arvore__pesquisar" aria-label={PESQUISAR_NOS_ARQUIVOS} onClick={aoPesquisar}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6" />
+                <path d="M20 20l-4.2-4.2" />
+              </svg>
+            </button>
+          </Tooltip>
+        )}
+      </div>
       <FaixaDaObservacao projeto={projeto} />
       {corpo}
       {dica && (

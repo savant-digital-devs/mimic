@@ -92,6 +92,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho: o texto é só comparado com a lista de arquivos do projeto
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `arquivos.pesquisar`
+
+- API: `window.mimic.arquivos.pesquisar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), pastaId: texto (1 a 128 caracteres), consulta: texto (até 256 caracteres), maiusculas: verdadeiro ou falso, palavraInteira: verdadeiro ou falso }`
+- Saída: `{ estado: "indexando" | "pronto", pastas: lista de texto (1 a 4096 caracteres) (até 50 itens), totalDePastas: inteiro (a partir de 0), arquivos: lista de texto (1 a 4096 caracteres) (até 50 itens), totalDeArquivos: inteiro (a partir de 0), texto: lista de { relativo: texto (1 a 4096 caracteres), total: inteiro (a partir de 0), ocorrencias: lista de { linha: inteiro (a partir de 1), coluna: inteiro (a partir de 0), trecho: texto (até 200 caracteres), inicio: inteiro (a partir de 0), fim: inteiro (a partir de 0) } (até 100 itens) } (até 200 itens), totalDeOcorrencias: inteiro (0 a 2000), limitado: verdadeiro ou falso }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho: o texto só é comparado com a lista de arquivos do projeto, que não segue links nem junções
+  - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
+
 ### `arvore.atualizar`
 
 - API: `window.mimic.arvore.atualizar(entrada)`
@@ -160,6 +171,38 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - projeto-inexistente: não recebe projeto
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
+
+### `claude.apagar`
+
+- API: `window.mimic.claude.apagar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) | nulo, tipo: "agente" | "skill", escopo: "global" | "projeto", nome: texto (1 a 64 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, recurso-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: o nome não é caminho; .claude que aponta para fora é recusada (teste de unidade)
+
+### `claude.gravar`
+
+- API: `window.mimic.claude.gravar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) | nulo, tipo: "agente" | "skill", escopo: "global" | "projeto", nome: texto (1 a 64 caracteres), texto: texto (1 a 100000 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: o nome não é caminho; .claude que aponta para fora é recusada (teste de unidade)
+  - recurso-inexistente: gravar cria o arquivo
+
+### `claude.listar`
+
+- API: `window.mimic.claude.listar(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres) | nulo, tipo: "agente" | "skill" }`
+- Saída: `{ itens: lista de { escopo: "global" | "projeto", nome: texto (1 a 64 caracteres), texto: texto (até 100000 caracteres) } }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho; .claude do projeto que aponta para fora é ignorada (teste de unidade)
+  - recurso-inexistente: pasta sem arquivos é lista vazia
 
 ### `clickup.estado`
 

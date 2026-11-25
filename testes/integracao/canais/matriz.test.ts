@@ -1736,6 +1736,54 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(await chamar('arquivos', 'buscar', { projetoId, pastaId: 'pasta-que-nao-existe', consulta: 'ok' }), 'NAO_ENCONTRADO');
       });
     });
+
+    describe('pesquisa global', () => {
+      let pastaId = '';
+      const pesquisar = (consulta: unknown, extra: Record<string, unknown> = {}) =>
+        chamar('arquivos', 'pesquisar', { projetoId, pastaId, consulta, maiusculas: false, palavraInteira: false, ...extra });
+
+      beforeAll(async () => {
+        pastaId = (await doProjeto(projetoId))!.pastaId;
+      });
+
+      it('arquivos.pesquisar: sucesso', async () => {
+        await expect
+          .poll(async () => ((await pesquisar('conteudo')) as { valor: { estado: string } }).valor.estado, { timeout: 30_000 })
+          .toBe('pronto');
+        const resposta = await pesquisar('conteudo do arquivo');
+        expect(resposta).toMatchObject({
+          ok: true,
+          valor: {
+            estado: 'pronto',
+            texto: [{ relativo: 'ok.txt', total: 1, ocorrencias: [{ linha: 1, coluna: 0, trecho: 'conteudo do arquivo', inicio: 0, fim: 19 }] }],
+            totalDeOcorrencias: 1,
+            limitado: false,
+          },
+        });
+        semVazamento(resposta, SEGREDO, 'segredo.txt');
+        const porNome = (await pesquisar('oktxt')) as { valor: { arquivos: string[]; texto: unknown[] } };
+        expect(porNome.valor.arquivos[0]).toBe('ok.txt');
+        expect(porNome.valor.texto).toEqual([]);
+        expect(await pesquisar('CONTEUDO', { maiusculas: true })).toMatchObject({ ok: true, valor: { texto: [], totalDeOcorrencias: 0 } });
+        expect(await pesquisar('conteudo', { palavraInteira: true })).toMatchObject({ ok: true, valor: { totalDeOcorrencias: 1 } });
+        expect(await pesquisar('')).toMatchObject({ ok: true, valor: { pastas: [], arquivos: [], texto: [], totalDeOcorrencias: 0 } });
+        expect(await pesquisar(SEGREDO)).toMatchObject({ ok: true, valor: { texto: [], totalDeOcorrencias: 0 } });
+      });
+      it('arquivos.pesquisar: entrada-invalida', async () => {
+        falhou(await pesquisar(42), 'ENTRADA_INVALIDA');
+        falhou(await pesquisar('x'.repeat(257)), 'ENTRADA_INVALIDA');
+        falhou(await pesquisar('ok', { maiusculas: 'sim' }), 'ENTRADA_INVALIDA');
+      });
+      it('arquivos.pesquisar: campo-desconhecido', async () => {
+        const resposta = await pesquisar('ok', { [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('arquivos.pesquisar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('arquivos', 'pesquisar', (id) => ({ projetoId: id, pastaId, consulta: 'ok', maiusculas: false, palavraInteira: false }))) falhou(resposta, 'NAO_ENCONTRADO');
+        falhou(await chamar('arquivos', 'pesquisar', { projetoId, pastaId: 'pasta-que-nao-existe', consulta: 'ok', maiusculas: false, palavraInteira: false }), 'NAO_ENCONTRADO');
+      });
+    });
   });
 
   describe('a API da interface', () => {

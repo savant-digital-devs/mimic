@@ -2472,24 +2472,6 @@ Decisão: Ctrl+Shift+A pede ao Kaiser uma análise do arquivo da aba (desempenho
 Alternativas descartadas: análise automática a cada pausa na digitação (gastaria o limite da pessoa sem ela pedir; pode virar opção "ao salvar" depois, com o custo explícito).
 Custo de reverter: baixo.
 Status: vigente
-## D-273 — Indexação: o nome é "indexando o projeto" e as ações esperam sozinhas
-Data: 2026-11-24
-Decidido por: Eduardo ("o nome disso não é indexação? eu não tenho que ficar esperando, melhore isso"); a forma técnica é da sessão
-Contexto: com o TypeScript ainda carregando o projeto (D-256, 10 a 15 s depois do primeiro arquivo), Ctrl+clique, F12, renomear, referências, correções e formatar respondiam "A inteligência de TypeScript não está pronta" e a pessoa tinha de repetir o gesto depois.
-Decisão: (1) o estado "carregando" passa a se chamar "indexando o projeto" na barra. (2) A ação pedida com o servidor a caminho (parado, iniciando, indexando, reiniciando) mostra "Indexando o projeto… segue sozinho assim que terminar (Esc cancela)" junto do cursor e roda sozinha quando o servidor fica pronto (`esperar-indexacao.ts`). Some sem barulho se a pessoa mudar de aba, editar ou mover o cursor; Esc ou outra ação cancela; servidor em erro ou indisponível avisa o motivo; desiste depois de 2 min com "A inteligência não respondeu a tempo". O menu de contexto deixa de desabilitar os itens durante a indexação.
-Alternativas descartadas: mandar o pedido direto ao servidor durante a carga → o intermediário responde vazio em 5 s (R-15.7) e a pessoa veria "Nenhuma definição encontrada", que engana; indexar ao abrir o projeto, antes do primeiro arquivo → um tsserver a mais por projeto ativado (centenas de MB), a decidir pelo Eduardo.
-Custo de reverter: baixo (um módulo e o `prontaPara` das ações).
-Status: vigente
-
-## D-275 — O TypeScript indexa ao abrir o projeto, antes da primeira aba
-Data: 2026-11-24
-Decidido por: Eduardo ("sim, indexa ao abrir o projeto", aceitando o custo de memória apresentado); a forma técnica é da sessão
-Contexto: mesmo com as ações esperando sozinhas (D-273), o primeiro Ctrl+clique depois de abrir o primeiro .ts ainda esperava os 10 a 15 s em que o tsserver carrega o projeto, porque o servidor só iniciava com a primeira aba.
-Decisão: ao ativar um projeto disponível com tsconfig.json ou jsconfig.json na raiz, o principal escolhe um .ts/.tsx do projeto (arquivos/arquivo-de-aquecimento.ts: em largura a partir de src/, depois a raiz; main/index/app/server primeiro; sem node_modules, .git e saídas de build; até 40 pastas e 4 níveis; texto até 512 KiB) e o intermediário o abre por baixo só nos servidores que avisam carregamento (o TypeScript). A barra mostra "indexando o projeto" enquanto isso. Os problemas desse documento não vão à interface. A primeira aba de verdade que usa o mesmo servidor toma o lugar dele (o mesmo arquivo sai antes; outro sai depois, sem o servidor ficar sem documento no meio). Uma tentativa por projeto enquanto ele estiver na barra; fechar o projeto tira o documento. O servidor de projeto inativo continua suspendendo pela regra de R-15.4, e volta ao reativar o projeto.
-Alternativas descartadas: subir o servidor sem abrir documento → o tsserver só carrega o projeto no primeiro arquivo aberto, nada se ganharia; usar a lista do índice de arquivos (Ctrl+P) → ela só é montada na primeira busca, e montá-la inteira para achar um arquivo custa mais que ler algumas pastas.
-Custo: um tsserver por projeto ativo (centenas de MB em projeto grande), que já existiria na primeira aba .ts.
-Custo de reverter: baixo (um módulo em arquivos/, o aquecer do intermediário e a ligação em index.ts).
-Status: vigente
 
 ## D-271 — Personas e skills são os arquivos do Claude Code, lidos e gravados pelo Mimic
 Data: 2026-11-24
@@ -2508,3 +2490,39 @@ Decisão: o Mimic pode abrir conexão de rede para banco de dados e AWS CloudWat
 Custo de reverter: baixo (nenhum código depende ainda).
 Status: vigente
 
+## D-273 — Indexação: o nome é "indexando o projeto" e as ações esperam sozinhas
+Data: 2026-11-24
+Decidido por: Eduardo ("o nome disso não é indexação? eu não tenho que ficar esperando, melhore isso"); a forma técnica é da sessão
+Contexto: com o TypeScript ainda carregando o projeto (D-256, 10 a 15 s depois do primeiro arquivo), Ctrl+clique, F12, renomear, referências, correções e formatar respondiam "A inteligência de TypeScript não está pronta" e a pessoa tinha de repetir o gesto depois.
+Decisão: (1) o estado "carregando" passa a se chamar "indexando o projeto" na barra. (2) A ação pedida com o servidor a caminho (parado, iniciando, indexando, reiniciando) mostra "Indexando o projeto… segue sozinho assim que terminar (Esc cancela)" junto do cursor e roda sozinha quando o servidor fica pronto (`esperar-indexacao.ts`). Some sem barulho se a pessoa mudar de aba, editar ou mover o cursor; Esc ou outra ação cancela; servidor em erro ou indisponível avisa o motivo; desiste depois de 2 min com "A inteligência não respondeu a tempo". O menu de contexto deixa de desabilitar os itens durante a indexação.
+Alternativas descartadas: mandar o pedido direto ao servidor durante a carga → o intermediário responde vazio em 5 s (R-15.7) e a pessoa veria "Nenhuma definição encontrada", que engana; indexar ao abrir o projeto, antes do primeiro arquivo → um tsserver a mais por projeto ativado (centenas de MB), a decidir pelo Eduardo.
+Custo de reverter: baixo (um módulo e o `prontaPara` das ações).
+Status: vigente
+
+## D-274 — Pesquisa global na barra de arquivos (Ctrl+Shift+F)
+Data: 2026-11-24
+Decidido por: Eduardo (pedido: "cria um atalho pra fazer uma busca de arquivos e pastas, ou palavras, daí mostra uma pesquisa diferenciada, essa pesquisa é global na aba de arquivos, sempre que clicar, ele abre uma aba nova"); a forma técnica é da sessão
+Decisão: (1) Ctrl+Shift+F, ou a lupa no topo da barra de arquivos, troca a árvore pelo painel de pesquisa do projeto ativo (a árvore continua montada por baixo, escondida e `inert`, com a rolagem e as pastas abertas); o campo recebe o foco. Esc com texto limpa o campo; Esc com o campo vazio, ou o botão "Voltar para os arquivos", devolve a árvore. O atalho é do Mimic também com o foco no terminal (entra na lista de `teclas-do-mimic.ts`) e o CodeMirror não usa essa tecla. (2) Os resultados vêm em três seções com contagem: Pastas e Arquivos (a mesma correspondência aproximada de Ctrl+P, até 50 de cada, sobre a lista do índice de arquivos que já existe: nenhuma varredura nova para nome) e No texto (as ocorrências do que foi digitado, agrupadas por arquivo, cada uma com o número da linha e o trecho com o achado destacado). "Aa" diferencia maiúsculas e "ab" exige palavra inteira; os dois valem só para o texto (o nome continua sem diferenciar maiúsculas nem acento). Pesquisa 250 ms depois da última tecla; o texto digitado é sempre literal (nunca expressão regular). (3) Clique ou Enter em um arquivo abre a aba dele no editor (o editor não tem aba de prévia: toda aba aberta é fixa; se o arquivo já tem aba, ela é ativada, porque o editor não duplica aba do mesmo arquivo) e a ocorrência abre já na linha e coluna (o mesmo "abrir no ponto" das referências); o painel continua aberto para o próximo resultado. Clique ou Enter em uma pasta abre as pastas-mãe e ela na árvore, seleciona e devolve a árvore. Setas, PageUp e PageDown escolhem sem tirar o foco do campo. (4) Canal `arquivos.pesquisar` (`projetoId`, `pastaId`, `consulta`, `maiusculas`, `palavraInteira`): o principal procura o texto nos arquivos da lista do índice (sem `node_modules`, `.git` nem link ou junção), lendo só pelo confinamento por caminho real de `arquivos/`; pula arquivo acima de 1 MiB e binário (byte nulo nos primeiros 8 KiB, o que inclui UTF-16). Tetos: 200 arquivos com ocorrência, 2.000 ocorrências ao todo, 100 por arquivo (o total do arquivo vem inteiro), trecho de até 200 caracteres e prazo de 10 s; passou de qualquer um, a resposta vale com o que achou e vem `limitado`, e a tela diz "Mostrando só as primeiras N ocorrências". Uma pesquisa nova do mesmo projeto cancela a que ainda corre. Lista de arquivos ainda sendo montada: responde `indexando` e a tela refaz sozinha quando `arquivos.indiceMudou` chega. Só caminhos relativos atravessam o IPC (D-050); nem o texto digitado nem conteúdo de arquivo vão ao log. (5) Escopo: o projeto ativo, na pasta que ele tem (a v1 tem uma pasta por projeto).
+Alternativas descartadas: expressão regular (a pessoa não pediu; abriria a busca a expressão que trava o principal); varrer o disco de novo a cada pesquisa para achar os arquivos (o índice já os tem e já é mantido pelos eventos de disco); refazer a pesquisa a cada mudança de disco com o painel aberto (cada salvamento custaria até 10 s de leitura); abrir o painel como janela por cima de tudo, como Ctrl+P (o pedido é "na aba de arquivos"); aba de prévia que a próxima substitui (o pedido é uma aba nova a cada clique).
+Não coberto: substituir texto; incluir e excluir pastas por padrão (glob); pesquisa em `node_modules`; arquivo em UTF-16; textos da interface ainda sem conferência da UX/UI.
+Custo de reverter: baixo (um canal, um painel e uma tecla).
+Status: vigente
+
+## D-275 — O TypeScript indexa ao abrir o projeto, antes da primeira aba
+Data: 2026-11-24
+Decidido por: Eduardo ("sim, indexa ao abrir o projeto", aceitando o custo de memória apresentado); a forma técnica é da sessão
+Contexto: mesmo com as ações esperando sozinhas (D-273), o primeiro Ctrl+clique depois de abrir o primeiro .ts ainda esperava os 10 a 15 s em que o tsserver carrega o projeto, porque o servidor só iniciava com a primeira aba.
+Decisão: ao ativar um projeto disponível com tsconfig.json ou jsconfig.json na raiz, o principal escolhe um .ts/.tsx do projeto (arquivos/arquivo-de-aquecimento.ts: em largura a partir de src/, depois a raiz; main/index/app/server primeiro; sem node_modules, .git e saídas de build; até 40 pastas e 4 níveis; texto até 512 KiB) e o intermediário o abre por baixo só nos servidores que avisam carregamento (o TypeScript). A barra mostra "indexando o projeto" enquanto isso. Os problemas desse documento não vão à interface. A primeira aba de verdade que usa o mesmo servidor toma o lugar dele (o mesmo arquivo sai antes; outro sai depois, sem o servidor ficar sem documento no meio). Uma tentativa por projeto enquanto ele estiver na barra; fechar o projeto tira o documento. O servidor de projeto inativo continua suspendendo pela regra de R-15.4, e volta ao reativar o projeto.
+Alternativas descartadas: subir o servidor sem abrir documento → o tsserver só carrega o projeto no primeiro arquivo aberto, nada se ganharia; usar a lista do índice de arquivos (Ctrl+P) → ela só é montada na primeira busca, e montá-la inteira para achar um arquivo custa mais que ler algumas pastas.
+Custo: um tsserver por projeto ativo (centenas de MB em projeto grande), que já existiria na primeira aba .ts.
+Custo de reverter: baixo (um módulo em arquivos/, o aquecer do intermediário e a ligação em index.ts).
+Status: vigente
+
+## D-276 — A pesquisa global abre sobre a janela inteira, como o Spotlight
+Data: 2026-11-24
+Decidido por: Eduardo ("essa pesquisa tem que parecer com a pesquisa do Claude e do Mac, aquela barra que abre em cima de tudo; pode aplicar um blur no resto da janela"); a forma técnica é da sessão
+Contexto: na D-274 a pesquisa global trocava a árvore de arquivos pelo painel de pesquisa, dentro da barra lateral.
+Decisão: a pesquisa vira um <dialog> modal no centro da janela, 760 px de largura, a 12vh do topo, até 72vh de altura, com o resto da janela desfocado e escurecido atrás (::backdrop com blur). Campo grande com lupa, Aa, ab e Esc na mesma linha; os grupos Pastas, Arquivos e No texto embaixo; rodapé com as teclas (setas, Enter, Esc). Escolher um arquivo ou ocorrência fecha a pesquisa e abre a aba (na linha); pasta fecha e mostra a pasta na árvore. Esc limpa o texto e, vazio, fecha; o clique fora fecha; o foco volta para onde estava. Ctrl+Shift+F abre com ou sem a árvore na tela e em qualquer módulo. A árvore não é mais escondida pela pesquisa. Depois do primeiro retorno do Eduardo ("faz ela maior, coloca ícones, deixa mais bonita e faz o bendito blur"): caixa de 880 px com campo de 76 px, lupa na cor do projeto, ícone em azulejo colorido por tipo (pasta, arquivo, texto), estado vazio com os três tipos, linha escolhida com a cor do projeto e a tecla Enter, rodapé com as teclas e o total; desfoque forte (22 px) com véu leve; só as 4 melhores pastas e os 6 melhores arquivos na tela, com o total na contagem.
+Alternativas descartadas: manter na barra lateral → pedido explícito de barra flutuante; janela à parte do sistema → o Mimic não abre janela fora da dele.
+Custo de reverter: baixo (o componente e o CSS da pesquisa; o canal e a lógica não mudam).
+Status: vigente (substitui a parte de interface da D-274)
