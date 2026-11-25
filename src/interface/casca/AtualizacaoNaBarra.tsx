@@ -86,6 +86,12 @@ export function AtualizacaoNaBarra() {
           Atualização falhou · Tentar de novo
         </button>
       );
+    case 'sem-acesso':
+      return (
+        <span className="barra-de-status__item" data-item="atualizacao" title="Nenhuma conta logada no gh enxerga o repositório do Mimic. Entre no gh com a conta que tem acesso (em Contas) para receber atualizações.">
+          Atualizações: sem acesso
+        </span>
+      );
     case 'sem-login':
       return (
         <span className="barra-de-status__item" data-item="atualizacao" title="O Mimic baixa as versões novas pelo gh. Rode gh auth login num terminal para receber atualizações.">

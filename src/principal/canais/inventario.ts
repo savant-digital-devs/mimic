@@ -18,6 +18,7 @@ import type { DependenciasDosCanaisDoKaiser } from './kaiser';
 import type { DependenciasDosCanaisDoClaude } from './claude';
 import type { DependenciasDosCanaisDasContas } from './contas';
 import type { DependenciasDosCanaisDaAtualizacao } from './atualizacao';
+import type { DependenciasDosCanaisDoGithub } from './github';
 import type { DependenciasDosCanaisDaLinguagem } from './linguagem';
 import type { DependenciasDosCanaisDeProjetos } from './projetos';
 import type { DependenciasDosCanaisDoSistema } from './sistema';
@@ -178,6 +179,7 @@ const CLAUDE_DE_MENTIRA: DependenciasDosCanaisDoClaude = { pastaGlobal: () => ''
 
 const CONTAS_DE_MENTIRA = { servico: {} } as unknown as DependenciasDosCanaisDasContas;
 const ATUALIZACAO_DE_MENTIRA = { servico: {} } as unknown as DependenciasDosCanaisDaAtualizacao;
+const GITHUB_DE_MENTIRA = { servico: {}, existe: () => false } as unknown as DependenciasDosCanaisDoGithub;
 
 const LINGUAGEM_DE_MENTIRA = { servico: { visao: () => ({ projetos: [], ativoId: null }), aoMudar: () => () => undefined }, criar: () => ({}) } as unknown as DependenciasDosCanaisDaLinguagem;
 
@@ -189,7 +191,7 @@ export function montarInventario(): Inventario {
     registrarLog: () => undefined,
     alvosDeEvento: () => [],
   });
-  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, fechamento: FECHAMENTO_DE_MENTIRA, indice: INDICE_DE_MENTIRA, contexto: CONTEXTO_DE_MENTIRA, linguagem: LINGUAGEM_DE_MENTIRA, kaiser: KAISER_DE_MENTIRA, claude: CLAUDE_DE_MENTIRA, contas: CONTAS_DE_MENTIRA, atualizacao: ATUALIZACAO_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
+  instalarCanais(registro, { versao: () => '', abrirPastaDeLogs: () => Promise.resolve({ ok: true, valor: null }), supervisor: SUPERVISOR_DE_MENTIRA, terminais: TERMINAIS_DE_MENTIRA, sistema: SISTEMA_DE_MENTIRA, projetos: PROJETOS_DE_MENTIRA, arvore: ARVORE_DE_MENTIRA, git: GIT_DE_MENTIRA, editor: EDITOR_DE_MENTIRA, fechamento: FECHAMENTO_DE_MENTIRA, indice: INDICE_DE_MENTIRA, contexto: CONTEXTO_DE_MENTIRA, linguagem: LINGUAGEM_DE_MENTIRA, kaiser: KAISER_DE_MENTIRA, claude: CLAUDE_DE_MENTIRA, contas: CONTAS_DE_MENTIRA, atualizacao: ATUALIZACAO_DE_MENTIRA, github: GITHUB_DE_MENTIRA, contagemDeBarradas: () => 0, projetosDeTeste: new Map(), controleDoSistema: undefined });
   return {
     canais: [...registro.canaisRegistrados()].sort((a, b) => a.nome.localeCompare(b.nome)),
     eventos: [...registro.eventosDeclarados()].sort((a, b) => a.nome.localeCompare(b.nome)),

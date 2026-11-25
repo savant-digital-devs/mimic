@@ -122,7 +122,7 @@ export function BarraDeStatus({ ativo, seletor }: { ativo: ProjetoNaBarra; selet
 
   return (
     <footer ref={barra} className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status" data-nivel={nivel}>
-      <BranchNaBarra projetoId={ativo.id} aoAbrir={ativo.estado === 'disponivel' ? () => setPainelDoGit((aberto) => !aberto) : undefined} />
+      <BranchNaBarra projetoId={ativo.id} buscaAutomatica={ativo.confiavelDesde !== undefined} aoAbrir={ativo.estado === 'disponivel' ? () => setPainelDoGit((aberto) => !aberto) : undefined} />
       {painelDoGit && <PainelDoGit projeto={ativo} aoFechar={fecharPainelDoGit} />}
       {naoSalvos > 0 && (
         <span className="barra-de-status__item" data-item="nao-salvos">

@@ -17,7 +17,11 @@ import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
 import { arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
 import { criarLeitorDeRemoto } from './git/remoto';
 import { criarLeitorDeDetalhes } from './git/detalhes';
-import { resolverNoPath } from './git/resolver-git';
+import { resolverGit, resolverNoPath } from './git/resolver-git';
+import { criarBuscaAutomatica } from './git/busca-automatica';
+import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-github';
+import { iniciarLoginDoGh } from './github/login-do-gh';
+import { criarArquivoDoGithubDosProjetos } from './dados/github-dos-projetos';
 import { criarExecutorDoGh } from './github/executor-do-gh';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
@@ -65,6 +69,8 @@ import { localizarPrograma, subirLoginDeVerdade } from './contas/programas-das-c
 import { criarPedidoDeUso } from './rede/uso-das-contas';
 import { criarServicoDeAtualizacao } from './atualizacao/servico-de-atualizacao';
 import { criarGhDaAtualizacao } from './atualizacao/gh-da-atualizacao';
+import { garantirIconeNoDisco } from './arquivos/icone-no-disco';
+import { comandoParaReabrir } from './janela/detalhes-do-aplicativo';
 import { apagarArquivo, apontarAtalho, executavelDaVersao, extrairVersao, limparVersoesAntigas, prepararPastaDeDownload, sha256DoArquivo } from './arquivos/instalar-versao';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
@@ -283,6 +289,35 @@ if (instanciaDona) void app.whenReady().then(async () => {
       if (achado.ok) intermediario?.aquecer(ativo.id, ativo.pastaId, achado.valor);
     });
   };
+  // D-283: o fetch automático dos projetos abertos e confiáveis, a cada 5 min e ao virar o ativo (fora do artefato de teste).
+  const buscaAutomatica = criarBuscaAutomatica({
+    projetos: () => {
+      if (__MIMIC_TESTE__) return [];
+      const visao = servico.visao();
+      const lista = visao.projetos
+        .filter((p) => p.estado === 'disponivel' && confiavel(p.id))
+        .map((p) => ({ id: p.id, raiz: servico.raizDe(p.id, p.pastaId) }))
+        .filter((p): p is { id: string; raiz: string } => p.raiz !== null);
+      return lista.sort((a, b) => Number(b.id === visao.ativoId) - Number(a.id === visao.ativoId));
+    },
+    ativo: () => servico.visao().ativoId,
+    localizarGit: () => resolverGit(process.env.PATH ?? '', pastasDosTerminais.pastasDeProjeto()),
+  });
+  // D-281: as contas do GitHub (as do `gh`) e a conta de cada projeto. No artefato de teste não há `gh`.
+  const contasDoGithub = criarServicoDeContasDoGithub({
+    executar: criarExecutorDoGh(),
+    localizarGh: () => (__MIMIC_TESTE__ ? Promise.resolve(null) : resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDosTerminais.pastasDeProjeto())),
+    arquivo: criarArquivoDoGithubDosProjetos(pastaDados),
+    iniciarLogin: iniciarLoginDoGh,
+    abrirNoNavegador: (endereco) => void sistema.abrirLink(endereco),
+  });
+  let ativoDaBusca: string | null = null;
+  servico.aoMudar((visao) => {
+    if (visao.ativoId === ativoDaBusca) return;
+    ativoDaBusca = visao.ativoId;
+    // A conta do projeto entra antes do fetch, para o git buscar com ela (quando o git usa o `gh` como credencial).
+    void contasDoGithub.projetoAtivado(visao.ativoId).finally(() => buscaAutomatica.ativoMudou());
+  });
   let ativoVisto: string | null = null;
   servico.aoMudar((visao) => {
     for (const projetoId of [...aquecimentoTentado]) if (!visao.projetos.some((p) => p.id === projetoId)) aquecimentoTentado.delete(projetoId);
@@ -362,6 +397,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     contas.pararTodos();
     atualizacao.encerrar();
     vigia.encerrar();
+    buscaAutomatica.encerrar();
     indice.encerrar();
     gerenteDeContexto.encerrar();
     // Os servidores de linguagem encerram com o Mimic, dentro do mesmo limite: `shutdown`, `exit` e, em 3 s, à força (R-15.7).
@@ -435,6 +471,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     contas: { servico: contas },
     atualizacao: { servico: atualizacao },
+    github: { servico: contasDoGithub, existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId) },
     linguagem: {
       servico,
       criar: (saidas) => {
@@ -485,6 +522,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // aberto e disponível, confinado à pasta dele, de tipo fechado e até 5 MiB.
   registrarProtocoloDoProjeto({ servico });
   const janela = criarJanela({ salvo: dados.inicial.janela, guardar: (fn) => dados.janela.alterar(fn) });
+  // D-282: ícone e "abrir de novo" da barra de tarefas apontando para um .ico do disco (o do app.asar o Windows não lê).
+  void garantirIconeNoDisco(join(__dirname, '../recursos/mimic.ico'), join(lugaresDaInstalacao.raiz, 'mimic.ico')).then((icone) => {
+    if (icone === null || janela.isDestroyed()) return;
+    janela.setAppDetails({ appId: ID_DO_APLICATIVO, appIconPath: icone, appIconIndex: 0, relaunchCommand: comandoParaReabrir(process.execPath, lugaresDaInstalacao), relaunchDisplayName: 'Mimic' });
+  });
   // O ouvinte entra logo depois de criar a janela, antes de a carga poder terminar. A partida resolve mesmo quando falha (o
   // erro já foi para o log): o gerente só olha a visão que existir. A carga que falha também libera a observação; a janela
   // destruída antes de carregar resolve sem iniciar (`false`).
@@ -539,6 +581,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     if (carregou && !janela.isDestroyed()) {
       gerente.iniciar();
       gerenteDeGit.iniciar();
+      buscaAutomatica.iniciar();
       vigia.iniciar();
       // R-16.5: a consulta automática da PR do projeto que já nasce ativo só sai daqui em diante, com o Mimic utilizável.
       void cofre.carregar().then(() => gerenteDeContexto.iniciar());

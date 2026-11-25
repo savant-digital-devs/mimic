@@ -12,6 +12,7 @@ import {
   textoDoEstado,
   type SituacaoDaConta,
 } from './contas-dados';
+import { LogoDoProvedor } from './LogoDoProvedor';
 import { Medidor } from './Medidor';
 import { usarAgora, usarContas } from './usar-contas';
 import './contas.css';
@@ -21,12 +22,7 @@ interface PropsDoSeletorDeContas {
 }
 
 function Sigla({ conta }: { conta: Pick<SituacaoDaConta, 'provedor'> }) {
-  const provedor = provedorDe(conta);
-  return (
-    <span className="conta-sigla" data-matiz={provedor.matiz} aria-hidden="true">
-      {provedor.sigla}
-    </span>
-  );
+  return <LogoDoProvedor provedor={provedorDe(conta).id} />;
 }
 
 function LinhaDaConta({ conta, agora, aoEscolher }: { conta: SituacaoDaConta; agora: number; aoEscolher: (conta: SituacaoDaConta) => void }) {

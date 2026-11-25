@@ -12,7 +12,7 @@ export function instalarIpcDaAtualizacao(registro: Registro, deps: DependenciasD
   registro.registrarCanal(atualizacaoEstado, () => ok(deps.servico.estado()));
   registro.registrarCanal(atualizacaoAgir, ({ acao }) => {
     // As ações levam minutos (o download): o canal responde já, e a interface acompanha pelo estado.
-    if (acao === 'verificar') void deps.servico.verificar();
+    if (acao === 'verificar') void deps.servico.verificar('pedida');
     else if (acao === 'baixar') void deps.servico.baixar();
     else deps.servico.reiniciar();
     return ok(null);

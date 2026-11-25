@@ -12,7 +12,21 @@ import './branch-na-barra.css';
  * Para o leitor de tela, o item tem um nome falado (sem as setas) e a região `aria-live` — sempre no DOM, vazia antes da
  * primeira leitura — anuncia cada mudança (R-10.3), inclusive a troca de projeto.
  */
-export function BranchNaBarra({ projetoId, aoAbrir }: { projetoId: string; /** D-258: clique, Enter ou Espaço abrem o painel do git. */ aoAbrir?: () => void }) {
+/** D-283: o que a dica diz sobre o ↑↓, com e sem a busca automática (que só roda em pasta confiável). */
+export const avisoDaBusca = (buscaAutomatica: boolean): string =>
+  buscaAutomatica ? 'O Mimic busca o remoto (git fetch) a cada 5 min.' : 'Pasta em modo restrito: o Mimic não busca o remoto sozinho; ↑↓ contam até o último git fetch.';
+
+export function BranchNaBarra({
+  projetoId,
+  aoAbrir,
+  buscaAutomatica = false,
+}: {
+  projetoId: string;
+  /** D-258: clique, Enter ou Espaço abrem o painel do git. */
+  aoAbrir?: () => void;
+  /** D-283: a pasta é confiável e o Mimic faz fetch sozinho. */
+  buscaAutomatica?: boolean;
+}) {
   const armazem = estadoDoGit();
   const estado = useSyncExternalStore(armazem.assinar, () => armazem.retrato(projetoId));
 
@@ -25,7 +39,7 @@ export function BranchNaBarra({ projetoId, aoAbrir }: { projetoId: string; /** D
     <>
       {estado && partes && (
         // `descricao=""`: o nome falado do item já traz a explicação; a dica não é lida de novo como descrição.
-        <Tooltip texto={tituloDaDicaDoGit(estado)} detalhes={[explicacaoDoGit(estado)]} lado="acima" descricao="">
+        <Tooltip texto={tituloDaDicaDoGit(estado)} detalhes={estado.tipo === 'branch' ? [explicacaoDoGit(estado), avisoDaBusca(buscaAutomatica)] : [explicacaoDoGit(estado)]} lado="acima" descricao="">
           <span
             className={aoAbrir ? 'branch-na-barra branch-na-barra--clicavel' : 'branch-na-barra'}
             role={aoAbrir ? 'button' : 'group'}

@@ -17,6 +17,8 @@ import {
   type SituacaoDaConta,
 } from './contas-dados';
 import { Medidor } from './Medidor';
+import { LogoDoProvedor } from './LogoDoProvedor';
+import { ContasDoGithub } from './ContasDoGithub';
 import { moduloAtivo } from './modulos';
 import { usarAgora, usarContas, type FonteDasContas } from './usar-contas';
 import './contas.css';
@@ -67,9 +69,7 @@ function CartaoDaConta({ conta, agora, fonte }: { conta: SituacaoDaConta; agora:
   return (
     <li className="conta-consumo" data-ativa={conta.ativa ? 'true' : undefined}>
       <div className="conta-consumo__identidade">
-        <span className="conta-sigla" data-matiz={provedor.matiz} aria-hidden="true">
-          {provedor.sigla}
-        </span>
+        <LogoDoProvedor provedor={provedor.id} />
         <span className="conta-consumo__nomes">
           <span className="conta-consumo__nome">
             {conta.apelido}
@@ -226,6 +226,8 @@ export function TelaDeConsumo() {
             </section>
           ))
         )}
+
+        <ContasDoGithub />
 
         <p className="tela-consumo__nota">Os limites são os mesmos que o /usage do Claude Code e o /status do Codex mostram, lidos no máximo uma vez por minuto. Nenhum token sai do computador para outro lugar.</p>
       </div>

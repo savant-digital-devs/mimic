@@ -1,9 +1,11 @@
 // Executor do `gh` do painel de contexto (R-16.7, D-086), no padrão do executor do git: o único lugar que roda o `gh.exe`.
 // Por caminho absoluto (resolvido fora das pastas de projeto), sem shell, com pasta de trabalho neutra (a pasta do Windows,
-// nunca a do projeto: nenhum `.git/config` é lido pelo `gh`), ambiente limpo, repositório sempre explícito e só as três
-// operações de leitura abaixo — quem chama escolhe a operação e os valores já validados, nunca os argumentos. Tempo limite
-// de 10 s (mata o processo e os filhos), teto de saída de 5 MiB. O Mimic não guarda credencial do GitHub nem pede o token do
-// `gh`: `GH_TOKEN` e `GITHUB_TOKEN` do ambiente do Mimic não passam. Nunca rejeita, e o log leva só códigos.
+// nunca a do projeto: nenhum `.git/config` é lido pelo `gh`), ambiente limpo, repositório sempre explícito e só as
+// operações da lista fechada abaixo — quem chama escolhe a operação e os valores já validados, nunca os argumentos. Tempo
+// limite de 10 s (mata o processo e os filhos), teto de saída de 5 MiB. O Mimic não guarda credencial do GitHub:
+// `GH_TOKEN` e `GITHUB_TOKEN` do ambiente do Mimic não passam. D-281: para rodar como uma conta que não é a ativa no `gh`,
+// o executor pede ao `gh` o token dessa conta e o passa só ao processo filho, sem guardar nem registrar. Nunca rejeita, e
+// o log leva só códigos.
 import { execFile, type ChildProcess } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { branchAceita } from '../../compartilhado/contexto/contrato';
@@ -23,12 +25,21 @@ export type PedidoAoGh =
   /** D-278: os lançamentos do próprio Mimic (repositório fixo), para a atualização automática. */
   | { operacao: 'lancamentos-do-mimic' }
   /** D-278: baixa um arquivo de um lançamento do Mimic para uma pasta dos dados do Mimic. */
-  | { operacao: 'baixar-do-mimic'; etiqueta: string; arquivo: string; pasta: string };
+  | { operacao: 'baixar-do-mimic'; etiqueta: string; arquivo: string; pasta: string }
+  /** D-281: as contas logadas no `gh` (login, ativa, estado), sem token. */
+  | { operacao: 'contas-do-gh' }
+  /** D-281: troca a conta ativa do `gh` (vale para o `gh` e o git de todo o computador). */
+  | { operacao: 'trocar-conta-do-gh'; login: string }
+  /** D-281: tira a conta do `gh` (e do cofre do Windows). */
+  | { operacao: 'sair-da-conta-do-gh'; login: string };
+
+/** D-281: só o executor usa, para rodar um pedido como outra conta; nunca sai daqui. */
+type PedidoInterno = PedidoAoGh | { operacao: 'token-da-conta'; login: string };
 
 /** D-278: o repositório dos lançamentos do Mimic. Fixo no código; não vem de dado nem de configuração. */
 export const REPOSITORIO_DO_MIMIC = 'savant-digital-devs/mimic';
 /** Baixar a versão (cerca de 200 MB) leva bem mais que uma leitura. */
-export const LIMITE_DO_DOWNLOAD_MS = 15 * 60_000;
+export const LIMITE_DO_DOWNLOAD_MS = 60 * 60_000;
 export const ETIQUETA_DE_VERSAO = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]{1,30})?$/;
 export const ARQUIVO_DA_VERSAO = /^Mimic-[0-9A-Za-z.]{1,30}-[0-9a-f]{7,40}-windows-x64\.zip$/;
 
@@ -38,7 +49,8 @@ export type RespostaDoGh =
   | { tipo: 'nao-encontrado' }
   | { tipo: 'falhou' };
 
-export type ExecutorDoGh = (gh: string, pedido: PedidoAoGh) => Promise<RespostaDoGh>;
+/** `conta`: o login de uma conta do `gh` que não é a ativa (D-281); sem ela, vale a conta ativa. */
+export type ExecutorDoGh = (gh: string, pedido: PedidoAoGh, conta?: string) => Promise<RespostaDoGh>;
 
 const CAMPOS_DA_LISTA = 'number,createdAt,state,isDraft,headRefName';
 const CAMPOS_DA_PR =
@@ -50,9 +62,17 @@ const CONSULTA_DAS_CONVERSAS =
 
 const DONO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
+/** Login do GitHub: letras, números e hífen, sem começar por hífen. */
+export const LOGIN = DONO;
 
 /** Os argumentos da operação, ou `null` se algum valor não passa na lista fechada (nada é executado). */
-export function argumentosDoGh(pedido: PedidoAoGh): string[] | null {
+export function argumentosDoGh(pedido: PedidoInterno): string[] | null {
+  if (pedido.operacao === 'contas-do-gh') return ['auth', 'status', '--hostname', HOST, '--json', 'hosts'];
+  if (pedido.operacao === 'token-da-conta' || pedido.operacao === 'trocar-conta-do-gh' || pedido.operacao === 'sair-da-conta-do-gh') {
+    if (!LOGIN.test(pedido.login)) return null;
+    const verbo = pedido.operacao === 'token-da-conta' ? 'token' : pedido.operacao === 'trocar-conta-do-gh' ? 'switch' : 'logout';
+    return ['auth', verbo, '--hostname', HOST, `--user=${pedido.login}`];
+  }
   if (pedido.operacao === 'lancamentos-do-mimic') return ['api', '--hostname', HOST, `repos/${REPOSITORIO_DO_MIMIC}/releases?per_page=20`];
   if (pedido.operacao === 'baixar-do-mimic') {
     // A pasta é absoluta (vem do principal, dentro dos dados do Mimic) e vai colada à opção, como a branch (CA-16.11).
@@ -127,7 +147,7 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
   /** Um `gh` por vez, para todos os projetos (o limitador único de R-16.5 do lado do GitHub). */
   let fila: Promise<unknown> = Promise.resolve();
 
-  const executar = (gh: string, pedido: PedidoAoGh): Promise<RespostaDoGh> =>
+  const executar = (gh: string, pedido: PedidoInterno, token?: string): Promise<RespostaDoGh> =>
     new Promise<RespostaDoGh>((resolver) => {
       const args = argumentosDoGh(pedido);
       if (args === null) {
@@ -151,6 +171,7 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
       }
       try {
         const env = ambienteDoGh(ambiente(), gh);
+        if (token !== undefined) env.GH_TOKEN = token;
         // Pasta de trabalho neutra: a do Windows, que nunca é repositório nem pasta de projeto (CA-16.15).
         const cwd = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows';
         filho = subir(gh, args, { cwd, env }, (erro, saida, saidaDeErro) => {
@@ -166,8 +187,18 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
       }
     });
 
-  return (gh, pedido) => {
-    const vez = fila.then(() => executar(gh, pedido));
+  /** D-281: roda como `conta`: pede o token dela ao `gh` e o passa só a este processo. */
+  const executarComo = async (gh: string, pedido: PedidoAoGh, conta: string | undefined): Promise<RespostaDoGh> => {
+    if (conta === undefined) return executar(gh, pedido);
+    const resposta = await executar(gh, { operacao: 'token-da-conta', login: conta });
+    if (resposta.tipo !== 'saiu' || resposta.codigo !== 0) return resposta;
+    const token = resposta.saida.trim();
+    if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) return { tipo: 'falhou' };
+    return executar(gh, pedido, token);
+  };
+
+  return (gh, pedido, conta) => {
+    const vez = fila.then(() => executarComo(gh, pedido, conta));
     fila = vez.catch(() => undefined);
     return vez;
   };

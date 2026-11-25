@@ -13,3 +13,13 @@ describe('operações do gh da atualização (D-278)', () => {
     expect(argumentosDoGh({ ...pedido, pasta: 'relativa' })).toBeNull();
   });
 });
+
+describe('operações das contas do gh (D-281)', () => {
+  it('listar, trocar e sair, com o login colado à opção e validado', () => {
+    expect(argumentosDoGh({ operacao: 'contas-do-gh' })).toEqual(['auth', 'status', '--hostname', 'github.com', '--json', 'hosts']);
+    expect(argumentosDoGh({ operacao: 'trocar-conta-do-gh', login: 'savant-digital-devs' })).toEqual(['auth', 'switch', '--hostname', 'github.com', '--user=savant-digital-devs']);
+    expect(argumentosDoGh({ operacao: 'sair-da-conta-do-gh', login: 'x' })).toEqual(['auth', 'logout', '--hostname', 'github.com', '--user=x']);
+    expect(argumentosDoGh({ operacao: 'trocar-conta-do-gh', login: '-x' })).toBeNull();
+    expect(argumentosDoGh({ operacao: 'trocar-conta-do-gh', login: 'a b' })).toBeNull();
+  });
+});

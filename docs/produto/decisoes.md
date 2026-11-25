@@ -2568,3 +2568,39 @@ Decisão: a barra de módulos, os painéis e as telas cheias aparecem também no
 Alternativas descartadas: só os módulos reais (ele não veria as prévias); o exe igual ao dev sem aviso (dado inventado parecendo real).
 Custo de reverter: baixo (a marca `previa` em modulos.ts).
 Status: vigente
+
+## D-280 — Logos de verdade do Claude e do Codex nas contas
+Data: 2026-11-25
+Decidido por: Eduardo ("usa a logo de vdd do Claude e do codex"); a fonte por Claude
+Decisão: as siglas "C" e "O" das contas viram os logos coloridos do Claude e do Codex, copiados uma vez do pacote `@lobehub/icons-static-svg@1.106.0` (MIT), com origem e hash em `src/interface/modulos/marcas/ORIGEM.md`. Nada é baixado no build nem ao rodar.
+Alternativas descartadas: Simple Icons (não tem mais o logo da OpenAI); desenhar à mão (não seria o logo de verdade).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-281 — Contas do GitHub são as do `gh`, com uma conta por projeto
+Data: 2026-11-25
+Decidido por: Eduardo ("contas do GitHub (gh)" e "qual conta é pra cada projeto"); a forma por Claude
+Contexto: o repositório do Mimic é privado; com a conta errada ativa no `gh`, a verificação de versão dava 404 e a barra mostrava "Atualização falhou" a cada verificação. E não havia onde ver ou trocar as contas do GitHub.
+Decisão:
+- Na tela Contas e consumo, a seção GitHub lista as contas logadas no `gh` (login, ativa, login vencido), troca a ativa (`gh auth switch`), conecta uma nova pelo navegador (`gh auth login --web`, com o código de uso único na tela) e tira uma conta (`gh auth logout`). O Mimic não guarda token.
+- Cada projeto pode ter a sua conta (`github-dos-projetos.json`, só id e login). Ao ativar o projeto, o Mimic troca a conta ativa do `gh` por ela, antes da busca automática. Isso vale para o `gh` do computador todo e para o git quando ele usa o `gh` como credencial; o ajudante de credencial do `gh` só entrega a conta ativa, por isso a troca em vez de uma credencial por repositório.
+- A atualização tenta a conta ativa e, sem acesso (404/403), as outras contas válidas do `gh`, pedindo ao `gh` o token da conta e passando só ao processo filho (sem guardar nem registrar); lembra a que funcionou enquanto o Mimic está aberto. Nenhuma conta com acesso vira "Atualizações: sem acesso", não "falhou".
+- Falha passageira da verificação automática (rede, GitHub fora) fica calada e tenta de novo depois; só a verificação pedida pela pessoa mostra a falha. Download com prazo de 60 min (eram 15).
+Alternativas descartadas: credencial por repositório pelo `gh` (o ajudante dele ignora o usuário pedido); guardar tokens no Mimic.
+Custo de reverter: médio.
+Status: vigente
+
+## D-282 — Ícone do Mimic na barra de tarefas
+Data: 2026-11-25
+Decidido por: Claude (relato do Eduardo: aparecia o ícone do Electron)
+Decisão: o Mimic copia o `mimic.ico` para `%LOCALAPPDATA%\Programs\Mimic\mimic.ico` e aponta a janela para ele (`setAppDetails`: id do aplicativo, ícone e comando para reabrir). Instalado pela atualização, o comando para reabrir é o atalho do Menu Iniciar, que sempre aponta para a versão mais nova; fixar o Mimic na barra continua valendo depois das atualizações. O Mimic.exe continua o do Electron sem alteração (D-098).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-283 — Busca automática (git fetch) a cada 5 min em pasta confiável
+Data: 2026-11-25
+Decidido por: Eduardo (aceitou a recomendação "fetch a cada 5 min"); a forma por Claude
+Contexto: os ↑↓ da barra contavam só até o último fetch feito à mão (R-10.5: o Mimic não fazia fetch).
+Decisão: exceção à R-10.5. O Mimic roda `git fetch` em cada projeto aberto, disponível e confiável a cada 5 min, e no projeto que vira o ativo (se a última busca dele tem mais de 1 min). Sem pergunta de credencial (nem terminal nem janela do Git Credential Manager), sem ganchos, sem manutenção automática, sem submódulos, um por vez, 60 s no máximo. Em modo restrito não roda, porque no fetch o git obedece a comandos do `.git/config` do repositório (`core.sshCommand`, `credential.helper`, `remote.*.uploadpack`); a dica da branch diz isso.
+Custo de reverter: baixo.
+Status: vigente

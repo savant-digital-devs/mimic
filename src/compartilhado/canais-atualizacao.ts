@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { definirCanal } from './definir';
 
-export const FASES_DA_ATUALIZACAO = ['desligada', 'verificando', 'em-dia', 'disponivel', 'baixando', 'instalando', 'pronta', 'sem-gh', 'sem-login', 'falhou'] as const;
+export const FASES_DA_ATUALIZACAO = ['desligada', 'verificando', 'em-dia', 'disponivel', 'baixando', 'instalando', 'pronta', 'sem-gh', 'sem-login', 'sem-acesso', 'falhou'] as const;
 
 export const EstadoDaAtualizacao = z.strictObject({
   fase: z.enum(FASES_DA_ATUALIZACAO),

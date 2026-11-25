@@ -43,6 +43,22 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.4] — 2026-11-25
+
+Contas do GitHub, busca automática e correções do executável (D-280 a D-283).
+
+### Adicionado
+
+- **Contas do GitHub** na tela Contas e consumo: as contas logadas no `gh`, qual está ativa, trocar, conectar uma nova pelo navegador (com o código na tela) e sair. Cada projeto pode ter a sua conta; ao abrir o projeto, o Mimic troca para ela.
+- **Busca automática (`git fetch`) a cada 5 min** nos projetos confiáveis, para os ↑↓ da barra mostrarem o que há para subir e para baixar.
+- **Logos de verdade** do Claude e do Codex nas contas.
+
+### Corrigido
+
+- "Atualização falhou" a cada verificação: com a conta ativa do `gh` sem acesso ao repositório do Mimic, a atualização agora tenta as outras contas do `gh`; falha passageira não aparece mais como erro.
+- Ícone do Electron na barra de tarefas: agora aparece o do Mimic, também fixado.
+- Download da atualização com prazo de 60 min (eram 15), para redes lentas.
+
 ## [0.18.0-alpha.3] — 2026-11-25
 
 Barra de módulos no executável (D-279).

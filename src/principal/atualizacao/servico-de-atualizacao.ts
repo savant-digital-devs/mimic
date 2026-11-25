@@ -2,12 +2,13 @@
 // nova, avisa e espera a pessoa pedir para baixar. O zip baixado só é instalado se o SHA-256 bater com o que o GitHub
 // publicou. Instalada, a versão nova vale ao reiniciar (ou na próxima vez que o Mimic abrir pelo atalho).
 import type { EstadoDaAtualizacao } from '../../compartilhado/canais-atualizacao';
+import { registrar } from '../log/log';
 import { escolherAtualizacao, lerLancamentos, meuLancamento, type Lancamento } from './lancamentos';
 
 export const ESPERA_DA_PRIMEIRA_VERIFICACAO_MS = 15_000;
 export const INTERVALO_DE_VERIFICACAO_MS = 4 * 60 * 60_000;
 
-export type RespostaDoGhParaAtualizacao = { tipo: 'ok'; texto: string } | { tipo: 'sem-gh' } | { tipo: 'sem-login' } | { tipo: 'falhou' };
+export type RespostaDoGhParaAtualizacao = { tipo: 'ok'; texto: string } | { tipo: 'sem-gh' } | { tipo: 'sem-login' } | { tipo: 'sem-acesso' } | { tipo: 'falhou' };
 
 export interface DependenciasDaAtualizacao {
   /** Falso em desenvolvimento, no artefato de teste e sem commit no build. */
@@ -28,7 +29,8 @@ export interface DependenciasDaAtualizacao {
 
 export interface ServicoDeAtualizacao {
   estado(): EstadoDaAtualizacao;
-  verificar(): Promise<void>;
+  /** `pedida`: a pessoa clicou; só então uma falha da consulta aparece na barra (D-281). */
+  verificar(origem?: 'automatica' | 'pedida'): Promise<void>;
   baixar(): Promise<void>;
   reiniciar(): void;
   iniciar(): void;
@@ -55,13 +57,17 @@ export function criarServicoDeAtualizacao(deps: DependenciasDaAtualizacao): Serv
   };
   const falhou = (mensagem: string) => mudar({ fase: 'falhou', mensagem });
 
-  async function verificar(): Promise<void> {
+  async function verificar(origem: 'automatica' | 'pedida' = 'automatica'): Promise<void> {
     if (!deps.ligada || ocupada() || atual.fase === 'pronta') return;
+    const antes = atual;
     mudar({ fase: 'verificando', mensagem: null });
     const resposta = await deps.lancamentos();
+    registrar({ nivel: resposta.tipo === 'ok' ? 'info' : 'aviso', origem: 'atualizacao', codigo: 'atualizacao.verificacao', dados: { estado: resposta.tipo } });
     if (resposta.tipo !== 'ok') {
-      if (resposta.tipo === 'falhou') falhou('Não deu para consultar os lançamentos agora. O Mimic tenta de novo mais tarde.');
-      else mudar({ fase: resposta.tipo });
+      if (resposta.tipo !== 'falhou') mudar({ fase: resposta.tipo });
+      else if (origem === 'pedida') falhou('Não deu para consultar os lançamentos agora. O Mimic tenta de novo mais tarde.');
+      // Falha passageira (rede, GitHub fora) na verificação automática: fica como estava, sem alarme; tenta de novo depois.
+      else atual = antes.fase === 'verificando' || antes.fase === 'falhou' ? { ...antes, fase: 'em-dia' } : antes;
       return;
     }
     let lancamentos: Lancamento[];
@@ -88,7 +94,8 @@ export function criarServicoDeAtualizacao(deps: DependenciasDaAtualizacao): Serv
     mudar({ fase: 'baixando', mensagem: null });
     const baixado = await deps.baixar(lancamento);
     if (baixado.tipo !== 'ok' || !baixado.arquivo) {
-      if (baixado.tipo === 'sem-gh' || baixado.tipo === 'sem-login') mudar({ fase: baixado.tipo });
+      registrar({ nivel: 'aviso', origem: 'atualizacao', codigo: 'atualizacao.download', dados: { estado: baixado.tipo } });
+      if (baixado.tipo === 'sem-gh' || baixado.tipo === 'sem-login' || baixado.tipo === 'sem-acesso') mudar({ fase: baixado.tipo });
       else falhou('O download não terminou. Tente de novo.');
       return;
     }
@@ -101,7 +108,8 @@ export function criarServicoDeAtualizacao(deps: DependenciasDaAtualizacao): Serv
       mudar({ fase: 'instalando' });
       executavelPronto = await deps.instalar(arquivo, nomeDaPasta(lancamento));
       mudar({ fase: 'pronta' });
-    } catch {
+    } catch (erro) {
+      registrar({ nivel: 'erro', origem: 'atualizacao', codigo: 'atualizacao.instalacao', dados: { estado: erro instanceof Error ? erro.name : 'desconhecido' } });
       falhou('Não deu para instalar a versão nova. A versão atual continua funcionando.');
     } finally {
       await deps.apagarDownload(arquivo).catch(() => undefined);

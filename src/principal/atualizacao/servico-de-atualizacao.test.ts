@@ -105,7 +105,32 @@ describe('resposta do gh', () => {
     expect(traduzirResposta({ tipo: 'saiu', codigo: 4, saida: '', erro: '' })).toEqual({ tipo: 'sem-login' });
     expect(traduzirResposta({ tipo: 'saiu', codigo: 1, saida: '', erro: 'To get started with GitHub CLI, please run:  gh auth login' })).toEqual({ tipo: 'sem-login' });
     expect(traduzirResposta({ tipo: 'nao-encontrado' })).toEqual({ tipo: 'sem-gh' });
-    expect(traduzirResposta({ tipo: 'saiu', codigo: 1, saida: '', erro: 'HTTP 404' })).toEqual({ tipo: 'falhou' });
+    expect(traduzirResposta({ tipo: 'saiu', codigo: 1, saida: '', erro: 'HTTP 500' })).toEqual({ tipo: 'falhou' });
     expect(traduzirResposta({ tipo: 'tempo-esgotado' })).toEqual({ tipo: 'falhou' });
+  });
+});
+
+describe('falhas da verificação (D-281)', () => {
+  it('a automática falha calada e tenta depois; pedida pela pessoa, aparece', async () => {
+    const t = montar({ lancamentos: () => Promise.resolve<RespostaDoGhParaAtualizacao>({ tipo: 'falhou' }) });
+    await t.servico.verificar();
+    expect(t.servico.estado().fase).toBe('em-dia');
+    await t.servico.verificar('pedida');
+    expect(t.servico.estado().fase).toBe('falhou');
+  });
+
+  it('versão oferecida continua oferecida se a verificação seguinte falha', async () => {
+    let falhar = false;
+    const t = montar({ lancamentos: () => Promise.resolve<RespostaDoGhParaAtualizacao>(falhar ? { tipo: 'falhou' } : { tipo: 'ok', texto: LANCAMENTOS }) });
+    await t.servico.verificar();
+    falhar = true;
+    await t.servico.verificar();
+    expect(t.servico.estado()).toMatchObject({ fase: 'disponivel', nova: '0.18.0-alpha.1' });
+  });
+
+  it('nenhuma conta do gh enxerga o repositório: sem-acesso', async () => {
+    const t = montar({ lancamentos: () => Promise.resolve<RespostaDoGhParaAtualizacao>({ tipo: 'sem-acesso' }) });
+    await t.servico.verificar();
+    expect(t.servico.estado().fase).toBe('sem-acesso');
   });
 });
