@@ -160,10 +160,11 @@
 }
 .cabecalho-pr__exemplo {
   padding: 1px 6px;
-  border: 1px dashed var(--borda-controle);
+  border: 1px dashed var(--aviso);
   border-radius: var(--raio-pequeno);
   font-size: var(--tamanho-rotulo);
-  color: var(--fraco);
+  color: var(--aviso);
+  white-space: nowrap;
 }
 .cabecalho-pr__acoes {
   flex: none;

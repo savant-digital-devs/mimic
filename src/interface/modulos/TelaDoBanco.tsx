@@ -373,7 +373,7 @@ export function TelaDoBanco() {
             </button>
           </div>
         )}
-        <span className="painel-modulo__exemplo">exemplo</span>
+        <span className="painel-modulo__exemplo">Prévia · dados de exemplo</span>
       </header>
       {ativa && !adicionando ? <AreaDeConsultas key={ativa.id} conexao={ativa} /> : <NovaConexao aoConectar={conectar} aoCancelar={ativa ? () => setAdicionando(false) : undefined} />}
     </section>

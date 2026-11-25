@@ -1,5 +1,5 @@
-// Protótipo de interface (D-251): os módulos da barra lateral, só com dados de exemplo e só em `npm run dev`.
-// Nenhuma integração, credencial ou chamada de rede.
+// Os módulos da barra lateral (D-251, D-279). Kaiser, Agentes e personas, Skills e Consumo são reais; os marcados com
+// `previa` ainda são protótipo com dados de exemplo e aparecem no executável com o selo "Prévia · dados de exemplo".
 
 export type IdDoModulo = 'arquivos' | 'kaiser' | 'agentes' | 'automacoes' | 'revisao' | 'skills' | 'banco' | 'aws' | 'integracoes' | 'consumo';
 
@@ -19,6 +19,8 @@ export interface Modulo {
   requer?: Configuracao;
   /** Não tem ícone na barra: abre por outro lugar (o consumo, pelo seletor de contas). */
   oculto?: boolean;
+  /** Protótipo com dados de exemplo (D-279): nada é lido nem enviado de verdade. */
+  previa?: boolean;
 }
 
 /** Ordem pedida em 2026-11-24: arquivos, Kaiser, agentes, automações; depois o resto. */
@@ -26,12 +28,12 @@ export const MODULOS: readonly Modulo[] = [
   { id: 'arquivos', rotulo: 'Arquivos', detalhe: 'Árvore do projeto', selo: 0 },
   { id: 'kaiser', rotulo: 'Kaiser', detalhe: 'O agente master: sessões, sugestões e perguntas', selo: 4 },
   { id: 'agentes', rotulo: 'Agentes e personas', detalhe: 'O time do Kaiser: o que cada um faz e o que sabe', selo: 0, ativo: true },
-  { id: 'automacoes', rotulo: 'Automações', detalhe: 'Gatilhos, agendas e execuções (ex.: code review às 8h)', selo: 0 },
-  { id: 'revisao', rotulo: 'Code review', detalhe: 'PRs para revisar, respostas e achados', selo: 2 },
+  { id: 'automacoes', rotulo: 'Automações', detalhe: 'Gatilhos, agendas e execuções (ex.: code review às 8h)', selo: 0, previa: true },
+  { id: 'revisao', rotulo: 'Code review', detalhe: 'PRs para revisar, respostas e achados', selo: 2, previa: true },
   { id: 'skills', rotulo: 'Skills', detalhe: 'Receitas que o Kaiser e as personas usam', selo: 0 },
-  { id: 'banco', rotulo: 'Banco de dados', detalhe: 'Conexões e consultas direto da IDE', selo: 0, requer: 'banco' },
-  { id: 'aws', rotulo: 'AWS CloudWatch', detalhe: 'Logs, Logs Insights e alarmes', selo: 1, requer: 'aws' },
-  { id: 'integracoes', rotulo: 'Integrações', detalhe: 'Serviços nativos, servidores MCP e Kaiser', selo: 0 },
+  { id: 'banco', rotulo: 'Banco de dados', detalhe: 'Conexões e consultas direto da IDE', selo: 0, requer: 'banco', previa: true },
+  { id: 'aws', rotulo: 'AWS CloudWatch', detalhe: 'Logs, Logs Insights e alarmes', selo: 1, requer: 'aws', previa: true },
+  { id: 'integracoes', rotulo: 'Integrações', detalhe: 'Serviços nativos, servidores MCP e Kaiser', selo: 0, previa: true },
   { id: 'consumo', rotulo: 'Consumo', detalhe: 'Uso das contas de IA', selo: 0, oculto: true },
 ];
 

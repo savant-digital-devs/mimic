@@ -139,7 +139,7 @@ export function BarraDeProjetos() {
         ))}
       </ul>
       {/* Protótipo de interface (D-251): os módulos, só em `npm run dev`. */}
-      {__MIMIC_DEV__ && <BarraDeModulos />}
+      <BarraDeModulos />
       <div className="barra-de-projetos__pe">
         <BotaoAbrirProjeto variante="icone" />
         <BotaoConfiguracoes />

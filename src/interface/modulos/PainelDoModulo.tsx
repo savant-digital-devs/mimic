@@ -107,7 +107,11 @@ export function PainelDoModulo({ id, projetoId }: { id: Exclude<IdDoModulo, 'arq
     <div className="painel-modulo" data-modulo={id}>
       <header className="painel-modulo__topo">
         <h2 className="painel-modulo__titulo">{modulo.rotulo}</h2>
-        <span className="painel-modulo__exemplo" title="Dados de exemplo: protótipo de interface">exemplo</span>
+        {modulo.previa && (
+          <span className="painel-modulo__exemplo" title="Protótipo: nada aqui é lido nem enviado de verdade ainda">
+            Prévia · dados de exemplo
+          </span>
+        )}
       </header>
       <div className="painel-modulo__rolagem">
         {conteudo}

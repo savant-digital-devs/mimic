@@ -736,7 +736,7 @@ export function TelaDeAutomacoes() {
         </div>
         <div className="tela-automacoes__acoes">
           <MenuDeModelos aoEscolher={criar} />
-          <span className="painel-modulo__exemplo">exemplo</span>
+          <span className="painel-modulo__exemplo">Prévia · dados de exemplo</span>
         </div>
       </header>
 

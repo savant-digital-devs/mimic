@@ -332,8 +332,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
 
   const modulo = useSyncExternalStore(moduloAtivo.assinar, moduloAtivo.obter);
   const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
-  // D-277: Contas e consumo é real e abre também no executável (pelo seletor de contas); os outros módulos seguem protótipo.
-  const revisaoEmTelaCheia = (__MIMIC_DEV__ || modulo === 'consumo') && MODULOS_EM_TELA_CHEIA.has(modulo);
+  // D-279: os módulos também no executável; os de protótipo levam o selo "Prévia · dados de exemplo".
+  const revisaoEmTelaCheia = MODULOS_EM_TELA_CHEIA.has(modulo);
   const pesquisa = pesquisaGlobal();
   const pesquisaAberta = useSyncExternalStore(pesquisa.assinar, () => pesquisa.obter().aberta && pesquisa.obter().projeto?.id === ativo.id);
   useEffect(() => {
@@ -354,9 +354,9 @@ export function AreaPrincipal({ ativo }: Propriedades) {
       {pesquisaAberta && <PainelDePesquisa projeto={ativo} />}
       {arvoreNaTela && !revisaoEmTelaCheia && (
         <aside ref={arvoreRef} className="arvore" aria-label={REGIAO_ARVORE} data-regiao="arvore">
-          {/* Protótipo de interface (D-251): com outro módulo escolhido, o painel dele fica no lugar da árvore. */}
-          {__MIMIC_DEV__ && modulo !== 'arquivos' && <PainelDoModulo id={modulo} projetoId={ativo.id} />}
-          <div className="arvore__envolto" hidden={__MIMIC_DEV__ && modulo !== 'arquivos'}>
+          {/* D-251: com outro módulo escolhido, o painel dele fica no lugar da árvore. */}
+          {modulo !== 'arquivos' && <PainelDoModulo id={modulo} projetoId={ativo.id} />}
+          <div className="arvore__envolto" hidden={modulo !== 'arquivos'}>
           <ArvoreDeArquivos
             projeto={ativo}
             lembrado={memoria?.porRegiao.arvore ?? null}
@@ -382,8 +382,8 @@ export function AreaPrincipal({ ativo }: Propriedades) {
       )}
       <main ref={principalRef} className="area-principal" aria-label={REGIAO_AREA_PRINCIPAL} data-visao={visao} data-lados={indisponivel ? '' : ladosVisiveis.join(' ')}>
         {indisponivel && <ProjetoIndisponivel key={ativo.id} projeto={ativo} acoes={acoes} />}
-        {/* Protótipo de interface (D-253): a tela de integrações por cima do editor e do terminal (que seguem montados). */}
-        {__MIMIC_DEV__ && modulo === 'integracoes' && <TelaDeIntegracoes />}
+        {/* D-253: a tela de integrações por cima do editor e do terminal (que seguem montados). */}
+        {modulo === 'integracoes' && <TelaDeIntegracoes />}
         {revisaoEmTelaCheia && <TelaDoModulo id={modulo} />}
         <section className="area-principal__lado area-principal__lado--editor" aria-label={VISAO_EDITOR} data-regiao="editor" hidden={!editorVisivel} inert={!editorVisivel}>
           <AreaDoEditor projeto={ativo} visivel={editorVisivel} />

@@ -77,7 +77,7 @@ export function TelaDoCloudWatch() {
             Logs e alarmes da AWS num lugar só. {ativos.length} {ativos.length === 1 ? 'alarme ativo' : 'alarmes ativos'}.
           </p>
         </div>
-        <span className="painel-modulo__exemplo">exemplo</span>
+        <span className="painel-modulo__exemplo">Prévia · dados de exemplo</span>
       </header>
       {!online && (
         <p className="cw-offline" role="status">

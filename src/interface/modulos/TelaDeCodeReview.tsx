@@ -54,7 +54,7 @@ function CabecalhoDaPr({ pr }: { pr: PullRequest }) {
             <span className="contagem-diff__mais">+{adicoes}</span>
             <span className="contagem-diff__menos">−{remocoes}</span>
           </span>
-          <span className="cabecalho-pr__exemplo">exemplo</span>
+          <span className="cabecalho-pr__exemplo">Prévia · dados de exemplo</span>
         </p>
       </div>
       <div className="cabecalho-pr__acoes">
@@ -177,7 +177,7 @@ function SemPrEscolhida() {
           ))}
         </ul>
       )}
-      <span className="cabecalho-pr__exemplo">exemplo</span>
+      <span className="cabecalho-pr__exemplo">Prévia · dados de exemplo</span>
     </div>
   );
 }

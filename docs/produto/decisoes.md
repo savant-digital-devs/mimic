@@ -2559,3 +2559,12 @@ Alternativas descartadas: electron-updater com instalador NSIS ou Squirrel (inst
 Não coberto: quem abre o zip antigo direto (fora do atalho) continua nele até reiniciar pela barra; a primeira versão com atualização automática tem de ser baixada à mão.
 Custo de reverter: baixo (desligar a verificação).
 Status: vigente
+
+## D-279 — Barra de módulos também no executável, com os protótipos marcados como prévia
+Data: 2026-11-25
+Decidido por: Eduardo (escolheu "os reais + prévias marcadas"); a forma por Claude
+Contexto: ele baixou o executável e não achou o que viu em `npm run dev`: a barra de módulos era só de dev desde a D-251.
+Decisão: a barra de módulos, os painéis e as telas cheias aparecem também no executável. Kaiser (conversa e sessões), Agentes e personas, Skills e Consumo são reais. Automações, Code review, Banco de dados, AWS CloudWatch e Integrações seguem protótipo: levam o selo "Prévia · dados de exemplo" na tela e na dica do ícone, e as sugestões do painel do Kaiser também. Os números e o ponto de atividade nos ícones, o sino de notificações e os itens de exemplo da barra de status continuam só em `npm run dev`, porque seriam lidos como dado real.
+Alternativas descartadas: só os módulos reais (ele não veria as prévias); o exe igual ao dev sem aviso (dado inventado parecendo real).
+Custo de reverter: baixo (a marca `previa` em modulos.ts).
+Status: vigente

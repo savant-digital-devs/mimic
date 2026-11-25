@@ -95,7 +95,7 @@ export function TelaDeIntegracoes() {
             <button type="button" className="botao">
               Adicionar servidor MCP
             </button>
-            <span className="painel-modulo__exemplo">exemplo</span>
+            <span className="painel-modulo__exemplo">Prévia · dados de exemplo</span>
           </div>
         </header>
 

@@ -152,6 +152,11 @@ export function PainelDoKaiser({ projetoId }: { projetoId: string }) {
       <h3 className="kaiser-painel__titulo">
         O Kaiser sugere <span className="kaiser-painel__contagem">{SUGESTOES.length}</span>
       </h3>
+      <p className="kaiser-painel__previa">
+        <span className="painel-modulo__exemplo" title="As sugestões ainda são de exemplo; perguntar ao Kaiser é real">
+          Prévia · dados de exemplo
+        </span>
+      </p>
       <ul className="kaiser-sugestoes">
         {SUGESTOES.map((s) => (
           <li key={s.titulo} className="kaiser-sugestao" data-tom={s.tom}>

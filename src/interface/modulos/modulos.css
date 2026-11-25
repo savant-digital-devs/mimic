@@ -102,10 +102,13 @@
 .painel-modulo__exemplo {
   flex: none;
   padding: 1px 6px;
-  border: 1px dashed var(--borda-controle);
+  border: 1px dashed var(--aviso);
   border-radius: var(--raio-pequeno);
   font-size: var(--tamanho-rotulo);
-  color: var(--fraco);
+  color: var(--aviso);
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .painel-modulo__rolagem {
   flex: 1;

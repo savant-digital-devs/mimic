@@ -397,3 +397,8 @@
   color: var(--pc);
   cursor: pointer;
 }
+
+/* D-279: as sugestões ainda são de exemplo. */
+.kaiser-painel__previa {
+  margin: 0 0 var(--espaco-2);
+}
