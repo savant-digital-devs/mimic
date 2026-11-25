@@ -59,6 +59,10 @@ import { Supervisor } from './terminais/supervisor';
 import { localizarClaude } from './kaiser/localizar-claude';
 import { criarKaiser } from './kaiser/sessoes-do-kaiser';
 import { criarMemoriaDeSessoes } from './dados/sessoes-do-kaiser';
+import { apagarPastaPropria, criarArquivoDasContas, criarPastaPropria, lerLogin, pastaPropria } from './dados/contas-salvas';
+import { criarServicoDeContas } from './contas/servico-de-contas';
+import { localizarPrograma, subirLoginDeVerdade } from './contas/programas-das-contas';
+import { criarPedidoDeUso } from './rede/uso-das-contas';
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
@@ -296,8 +300,30 @@ if (instanciaDona) void app.whenReady().then(async () => {
   });
   // D-264: as respostas do Kaiser em andamento são interrompidas ao fechar o Mimic.
   let pararKaiser: () => void = () => undefined;
+  // D-277: as contas de IA. No artefato de teste nada sai para a rede, a conta do sistema é uma pasta vazia nos dados e o
+  // login de mentira termina na hora, sem abrir navegador.
+  const dadosDoApp = app.getPath('userData');
+  const pastasDosProjetos = () => servico.visao().projetos.map((p) => servico.raizDe(p.id, p.pastaId)).filter((r): r is string => r !== null);
+  const contas = criarServicoDeContas({
+    arquivo: criarArquivoDasContas(dadosDoApp),
+    pastaDoSistema: (provedor) =>
+      __MIMIC_TESTE__
+        ? join(dadosDoApp, 'contas-do-sistema-de-teste', provedor)
+        : provedor === 'claude'
+          ? join(app.getPath('home'), '.claude')
+          : (process.env.CODEX_HOME ?? join(app.getPath('home'), '.codex')),
+    perfilDoSistema: __MIMIC_TESTE__ ? null : join(app.getPath('home'), '.claude.json'),
+    pastaPropria: (id) => pastaPropria(dadosDoApp, id),
+    criarPasta: (id) => criarPastaPropria(dadosDoApp, id),
+    apagarPasta: (id) => apagarPastaPropria(dadosDoApp, id),
+    lerLogin,
+    pedirUso: __MIMIC_TESTE__ ? () => Promise.resolve({ tipo: 'sem-resposta' }) : criarPedidoDeUso(),
+    localizar: (provedor) => (__MIMIC_TESTE__ ? Promise.resolve('programa-de-teste') : localizarPrograma(provedor, process.env.PATH ?? process.env.Path ?? '', pastasDosProjetos(), process.env.USERPROFILE)),
+    subirLogin: __MIMIC_TESTE__ ? () => ({ aoTerminar: (retorno) => queueMicrotask(() => retorno(1)), parar: () => undefined }) : subirLoginDeVerdade,
+  });
   encerrarObservacao = () => {
     pararKaiser();
+    contas.pararTodos();
     vigia.encerrar();
     indice.encerrar();
     gerenteDeContexto.encerrar();
@@ -352,6 +378,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
         const novo = criarKaiser({
           emitir,
           memoria: criarMemoriaDeSessoes(app.getPath('userData')),
+          // D-277: o Kaiser roda na conta ativa do Claude (a pasta dela por CLAUDE_CONFIG_DIR).
+          ambiente: () => ({ ...process.env, ...contas.variaveisDoKaiser() }),
           localizar: () => {
             const pastas = servico.visao().projetos.map((p) => servico.raizDe(p.id, p.pastaId)).filter((r): r is string => r !== null);
             return localizarClaude(process.env.PATH ?? process.env.Path ?? '', pastas, process.env.USERPROFILE);
@@ -368,6 +396,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
       confiavel,
     },
+    contas: { servico: contas },
     linguagem: {
       servico,
       criar: (saidas) => {

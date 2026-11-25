@@ -264,6 +264,41 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos do projeto
   - recurso-inexistente: não recebe identificador de recurso
 
+### `contas.alterar`
+
+- API: `window.mimic.contas.alterar(entrada)`
+- Entrada: `{ id: texto (1 a 64 caracteres), acao: "ativar" } | { id: texto (1 a 64 caracteres), acao: "entrar" } | { id: texto (1 a 64 caracteres), acao: "remover" } | { id: texto (1 a 64 caracteres), acao: "renomear", apelido: texto (1 a 40 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: as contas são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho: a pasta de cada conta é montada pelo principal
+
+### `contas.conectar`
+
+- API: `window.mimic.contas.conectar(entrada)`
+- Entrada: `{ provedor: "claude" | "codex", apelido: texto (1 a 40 caracteres) }`
+- Saída: `{ id: texto (1 a 64 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: as contas são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho: a pasta de cada conta é montada pelo principal
+  - recurso-inexistente: conectar cria a conta
+
+### `contas.listar`
+
+- API: `window.mimic.contas.listar(entrada)`
+- Entrada: `{ forcar: verdadeiro ou falso }`
+- Saída: `{ contas: lista de { id: texto (1 a 64 caracteres), provedor: "claude" | "codex", apelido: texto (até 40 caracteres), padrao: verdadeiro ou falso, ativa: verdadeiro ou falso, estado: "conectada" | "conectando" | "sem-login" | "expirada" | "sem-programa" | "sem-resposta", email: texto (até 320 caracteres) | nulo, plano: texto (até 40 caracteres) | nulo, sessao: { percentual: número (0 a 100), reiniciaEm: inteiro | nulo } | nulo, semana: { percentual: número (0 a 100), reiniciaEm: inteiro | nulo } | nulo, semanaDoModelo: { modelo: texto (até 40 caracteres), percentual: número (0 a 100), reiniciaEm: inteiro | nulo } | nulo, lidoEm: inteiro | nulo } }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: as contas são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho: a pasta de cada conta é montada pelo principal
+  - recurso-inexistente: sem contas é lista vazia
+
 ### `contexto.abrirFora`
 
 - API: `window.mimic.contexto.abrirFora(entrada)`

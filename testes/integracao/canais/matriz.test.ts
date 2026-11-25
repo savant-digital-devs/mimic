@@ -823,6 +823,61 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // D-277: contas de IA. No artefato de teste a conta do sistema é uma pasta vazia nos dados, nenhum pedido de uso sai para
+    // a rede e o login de mentira termina na hora sem login (a conta fica "sem-login"). A interface manda só id, provedor e
+    // apelido: nunca caminho, token nem comando.
+    describe('contas', () => {
+      let idCriado = '';
+      it('contas.conectar: sucesso', async () => {
+        const resposta = await chamar('contas', 'conectar', { provedor: 'claude', apelido: 'Conta da matriz' });
+        expect(resposta).toMatchObject({ ok: true, valor: { id: expect.stringMatching(/^claude-\d+$/) } });
+        idCriado = (resposta as { valor: { id: string } }).valor.id;
+        semVazamento(resposta);
+      });
+      it('contas.conectar: entrada-invalida', async () => {
+        falhou(await chamar('contas', 'conectar', { provedor: 'grok', apelido: 'x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contas', 'conectar', { provedor: 'claude', apelido: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contas', 'conectar', { provedor: 'claude', apelido: 'x'.repeat(41) }), 'ENTRADA_INVALIDA');
+      });
+      it('contas.conectar: campo-desconhecido', async () => {
+        const resposta = await chamar('contas', 'conectar', { provedor: 'codex', apelido: 'x', pasta: 'C:\\Windows', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('contas.listar: sucesso', async () => {
+        const resposta = await chamar('contas', 'listar', { forcar: true });
+        expect(resposta).toMatchObject({ ok: true, valor: { contas: expect.arrayContaining([expect.objectContaining({ id: idCriado, apelido: 'Conta da matriz', estado: 'sem-login', padrao: false })]) } });
+        semVazamento(resposta);
+      });
+      it('contas.listar: entrada-invalida', async () => {
+        falhou(await chamar('contas', 'listar', {}), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contas', 'listar', { forcar: 'sim' }), 'ENTRADA_INVALIDA');
+      });
+      it('contas.listar: campo-desconhecido', async () => {
+        falhou(await chamar('contas', 'listar', { forcar: false, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('contas.alterar: sucesso', async () => {
+        expect(await chamar('contas', 'alterar', { id: idCriado, acao: 'renomear', apelido: 'Renomeada' })).toEqual({ ok: true, valor: null });
+        expect(await chamar('contas', 'alterar', { id: idCriado, acao: 'ativar' })).toEqual({ ok: true, valor: null });
+        expect(await chamar('contas', 'alterar', { id: idCriado, acao: 'remover' })).toEqual({ ok: true, valor: null });
+        const depois = await chamar('contas', 'listar', { forcar: false });
+        expect((depois as { valor: { contas: Array<{ id: string }> } }).valor.contas.some((c) => c.id === idCriado)).toBe(false);
+      });
+      it('contas.alterar: entrada-invalida', async () => {
+        falhou(await chamar('contas', 'alterar', { id: '../fora', acao: 'ativar' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contas', 'alterar', { id: 'claude-1', acao: 'sair' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('contas', 'alterar', { id: 'claude-1', acao: 'renomear' }), 'ENTRADA_INVALIDA');
+      });
+      it('contas.alterar: campo-desconhecido', async () => {
+        const resposta = await chamar('contas', 'alterar', { id: 'claude-1', acao: 'ativar', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('contas.alterar: recurso-inexistente', async () => {
+        falhou(await chamar('contas', 'alterar', { id: 'nunca-existiu', acao: 'ativar' }), 'NAO_ENCONTRADO');
+      });
+    });
+
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
     // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,

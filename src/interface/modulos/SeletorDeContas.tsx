@@ -1,14 +1,26 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { agruparPorProvedor, CONTA_ATIVA_INICIAL, CONTAS, contaPorId, faixaDeUso, formatarReinicio, nomeDaConta, provedorDe, rotuloDaJanela, rotuloDaSemana, type Conta } from './contas-dados';
+import {
+  agruparPorProvedor,
+  contaDaBarra,
+  faixaDeUso,
+  formatarReinicio,
+  limitarPercentual,
+  nomeDaConta,
+  provedorDe,
+  rotuloDaSemana,
+  rotuloDaSessao,
+  textoDoEstado,
+  type SituacaoDaConta,
+} from './contas-dados';
 import { Medidor } from './Medidor';
+import { usarAgora, usarContas } from './usar-contas';
 import './contas.css';
 
 interface PropsDoSeletorDeContas {
   aoGerenciarContas?: () => void;
-  aoVerConsumo?: () => void;
 }
 
-function Sigla({ conta }: { conta: Conta }) {
+function Sigla({ conta }: { conta: Pick<SituacaoDaConta, 'provedor'> }) {
   const provedor = provedorDe(conta);
   return (
     <span className="conta-sigla" data-matiz={provedor.matiz} aria-hidden="true">
@@ -17,41 +29,53 @@ function Sigla({ conta }: { conta: Conta }) {
   );
 }
 
-function LinhaDaConta({ conta, ativa, aoEscolher }: { conta: Conta; ativa: boolean; aoEscolher: (id: string) => void }) {
+function LinhaDaConta({ conta, agora, aoEscolher }: { conta: SituacaoDaConta; agora: number; aoEscolher: (conta: SituacaoDaConta) => void }) {
+  const estado = textoDoEstado(conta);
   return (
     <li>
-      <button type="button" className="conta-linha" aria-current={ativa ? 'true' : undefined} onClick={() => aoEscolher(conta.id)}>
+      <button type="button" className="conta-linha" aria-current={conta.ativa ? 'true' : undefined} onClick={() => aoEscolher(conta)}>
         <Sigla conta={conta} />
         <span className="conta-linha__texto">
           <span className="conta-linha__nome">
             {conta.apelido}
-            <span className="conta-linha__plano">{conta.plano}</span>
+            {conta.plano !== null && <span className="conta-linha__plano">{conta.plano}</span>}
           </span>
-          <span className="conta-linha__uso" data-faixa={faixaDeUso(conta.janelaPercentual)}>
-            {rotuloDaJanela(conta)} · {formatarReinicio(conta.janelaReiniciaEmMin)}
-          </span>
-          <Medidor percentual={conta.janelaPercentual} rotulo={`Janela atual de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaJanela(conta)} />
-          <span className="conta-linha__semana" data-faixa={faixaDeUso(conta.semanaPercentual)}>
-            {rotuloDaSemana(conta)} · {formatarReinicio(conta.semanaReiniciaEmMin)}
-          </span>
-          <Medidor percentual={conta.semanaPercentual} rotulo={`Limite semanal de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaSemana(conta)} />
+          {conta.email !== null && <span className="conta-linha__email">{conta.email}</span>}
+          {conta.sessao !== null && (
+            <>
+              <span className="conta-linha__uso" data-faixa={faixaDeUso(conta.sessao.percentual)}>
+                {[rotuloDaSessao(conta.sessao), formatarReinicio(conta.sessao.reiniciaEm, agora)].filter(Boolean).join(' · ')}
+              </span>
+              <Medidor percentual={conta.sessao.percentual} rotulo={`Sessão atual de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaSessao(conta.sessao)} />
+            </>
+          )}
+          {conta.semana !== null && (
+            <>
+              <span className="conta-linha__semana" data-faixa={faixaDeUso(conta.semana.percentual)}>
+                {[rotuloDaSemana(conta.semana), formatarReinicio(conta.semana.reiniciaEm, agora)].filter(Boolean).join(' · ')}
+              </span>
+              <Medidor percentual={conta.semana.percentual} rotulo={`Limite semanal de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaSemana(conta.semana)} />
+            </>
+          )}
+          {estado !== '' && <span className="conta-linha__estado">{estado}</span>}
         </span>
         <span className="conta-linha__marca" aria-hidden="true">
-          {ativa ? 'Ativa' : ''}
+          {conta.ativa ? 'Em uso' : ''}
         </span>
       </button>
     </li>
   );
 }
 
-export function SeletorDeContas({ aoGerenciarContas, aoVerConsumo }: PropsDoSeletorDeContas = {}) {
-  const [ativaId, setAtivaId] = useState(CONTA_ATIVA_INICIAL);
+export function SeletorDeContas({ aoGerenciarContas }: PropsDoSeletorDeContas = {}) {
+  const { contas, carregando, atualizando, fonte } = usarContas();
+  const agora = usarAgora();
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const idDoPopover = useId();
-  const ativa = contaPorId(CONTAS, ativaId);
-  const faixa = faixaDeUso(ativa.janelaPercentual);
+  const principal = contaDaBarra(contas);
+  const percentual = principal?.sessao ? limitarPercentual(principal.sessao.percentual) : null;
 
   useEffect(() => {
     if (!aberto) return;
@@ -71,15 +95,17 @@ export function SeletorDeContas({ aoGerenciarContas, aoVerConsumo }: PropsDoSele
     };
   }, [aberto]);
 
-  const escolher = (id: string) => {
-    setAtivaId(id);
+  const escolher = (conta: SituacaoDaConta) => {
+    if (!conta.ativa) void fonte.alterar({ id: conta.id, acao: 'ativar' });
     setAberto(false);
     botao.current?.focus();
   };
-  const acionar = (acao?: () => void) => {
+  const gerenciar = () => {
     setAberto(false);
-    acao?.();
+    aoGerenciarContas?.();
   };
+
+  if (carregando) return null;
 
   return (
     <div ref={raiz} className="seletor-contas sem-arrasto">
@@ -87,47 +113,55 @@ export function SeletorDeContas({ aoGerenciarContas, aoVerConsumo }: PropsDoSele
         ref={botao}
         type="button"
         className="botao-conta"
-        data-faixa={faixa}
+        data-faixa={percentual === null ? 'ok' : faixaDeUso(percentual)}
         aria-haspopup="dialog"
         aria-expanded={aberto}
         aria-controls={aberto ? idDoPopover : undefined}
-        aria-label={`Conta ativa: ${nomeDaConta(ativa)}, ${rotuloDaJanela(ativa)}`}
-        onClick={() => setAberto((valor) => !valor)}
+        aria-label={principal === null ? 'Contas de IA: nenhuma conectada' : `Conta em uso: ${nomeDaConta(principal)}${principal.sessao ? `, ${rotuloDaSessao(principal.sessao)}` : ''}`}
+        onClick={() => (principal === null ? aoGerenciarContas?.() : setAberto((valor) => !valor))}
       >
-        <Sigla conta={ativa} />
-        <span className="botao-conta__nome">
-          {provedorDe(ativa).nome.split(' ')[0]} · {ativa.apelido}
-        </span>
-        <span className="botao-conta__medidor">
-          <Medidor percentual={ativa.janelaPercentual} rotulo="Uso da janela atual" />
-          <span className="botao-conta__percentual">{ativa.janelaPercentual}%</span>
-        </span>
+        {principal === null ? (
+          <span className="botao-conta__nome">Conectar conta de IA</span>
+        ) : (
+          <>
+            <Sigla conta={principal} />
+            <span className="botao-conta__nome">
+              {provedorDe(principal).nome} · {principal.apelido}
+            </span>
+            {percentual !== null && (
+              <span className="botao-conta__medidor">
+                <Medidor percentual={percentual} rotulo="Uso da sessão atual" />
+                <span className="botao-conta__percentual">{percentual}%</span>
+              </span>
+            )}
+          </>
+        )}
       </button>
 
       {aberto && (
-        <div id={idDoPopover} className="popover-contas" role="dialog" aria-label="Contas e consumo">
+        <div id={idDoPopover} className="popover-contas" role="dialog" aria-label="Contas de IA">
           <header className="popover-contas__topo">
             <span className="popover-contas__titulo">Contas</span>
-            <span className="painel-modulo__exemplo">exemplo</span>
+            <button type="button" className="botao botao--compacto" disabled={atualizando} onClick={() => void fonte.atualizar()}>
+              {atualizando ? 'Atualizando…' : 'Atualizar'}
+            </button>
           </header>
           <div className="popover-contas__lista">
-            {agruparPorProvedor(CONTAS).map(({ provedor, contas }) => (
+            {agruparPorProvedor(contas).map(({ provedor, contas: doProvedor }) => (
               <section key={provedor.id} className="popover-contas__grupo" aria-label={provedor.nome}>
                 <h2 className="popover-contas__provedor">{provedor.nome}</h2>
                 <ul className="popover-contas__contas">
-                  {contas.map((conta) => (
-                    <LinhaDaConta key={conta.id} conta={conta} ativa={conta.id === ativaId} aoEscolher={escolher} />
+                  {doProvedor.map((conta) => (
+                    <LinhaDaConta key={conta.id} conta={conta} agora={agora} aoEscolher={escolher} />
                   ))}
                 </ul>
               </section>
             ))}
           </div>
           <footer className="popover-contas__pe">
-            <button type="button" className="botao" onClick={() => acionar(aoGerenciarContas)}>
+            <span className="popover-contas__dica">Clique numa conta para o Kaiser usar.</span>
+            <button type="button" className="botao" onClick={gerenciar}>
               Gerenciar contas…
-            </button>
-            <button type="button" className="botao" onClick={() => acionar(aoVerConsumo)}>
-              Ver consumo
             </button>
           </footer>
         </div>

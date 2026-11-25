@@ -150,7 +150,7 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
           </button>
         )}
         {/* D-266: troca rápida de conta (Claude, Codex, Grok...) e o consumo (protótipo, só em dev). */}
-        {__MIMIC_DEV__ && comChip && <SeletorDeContas aoVerConsumo={() => moduloAtivo.definir('consumo')} aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
+        {__MIMIC_DEV__ && comChip && <SeletorDeContas aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
         {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
         {comChip && chip && (
           <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>

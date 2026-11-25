@@ -1,187 +1,227 @@
-import { useMemo, useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { LIMITE_DO_APELIDO } from '../../compartilhado/contas/limites';
 import {
   agruparPorProvedor,
-  CONTAS,
-  DIAS,
+  apelidoSugerido,
   faixaDeUso,
-  filtrarPorProvedor,
-  formatarCusto,
+  formatarLeitura,
   formatarReinicio,
-  formatarTokens,
   nomeDaConta,
-  ordenarPorTokens,
-  percentualDoMaximo,
   PROVEDORES,
   provedorDe,
-  REGISTROS_DE_EXEMPLO,
-  rotuloDaJanela,
   rotuloDaSemana,
-  somarPor,
-  totaisPorDia,
-  totalGeral,
+  rotuloDaSessao,
+  rotuloDoModelo,
+  textoDoEstado,
   type IdDoProvedor,
-  type Total,
+  type SituacaoDaConta,
 } from './contas-dados';
 import { Medidor } from './Medidor';
+import { usarAgora, usarContas, type FonteDasContas } from './usar-contas';
 import './contas.css';
 
-type FiltroDeProvedor = IdDoProvedor | 'todos';
-
-const FILTROS: ReadonlyArray<{ id: FiltroDeProvedor; rotulo: string }> = [{ id: 'todos', rotulo: 'Todos' }, ...PROVEDORES.map((p) => ({ id: p.id, rotulo: p.nome.split(' ')[0] ?? p.nome }))];
-
-function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe: string }) {
+function LinhaDoLimite({ titulo, texto, percentual, reinicio, rotulo }: { titulo: string; texto: string; percentual: number; reinicio: string; rotulo: string }) {
   return (
-    <div className="indicador-consumo">
-      <dt className="indicador-consumo__rotulo">{rotulo}</dt>
-      <dd className="indicador-consumo__valor">{valor}</dd>
-      <dd className="indicador-consumo__detalhe">{detalhe}</dd>
+    <div className="conta-consumo__limite">
+      <span className="conta-consumo__limite-titulo">{titulo}</span>
+      <span className="conta-consumo__texto" data-faixa={faixaDeUso(percentual)}>
+        {[texto, reinicio].filter(Boolean).join(' · ')}
+      </span>
+      <Medidor percentual={percentual} rotulo={rotulo} textoDoValor={texto} />
     </div>
   );
 }
 
-function GraficoPorDia({ totais }: { totais: readonly Total[] }) {
-  const maximo = Math.max(...totais.map((t) => t.tokens));
+function FormularioDoApelido({ inicial, rotuloDoBotao, aoConfirmar, aoCancelar }: { inicial: string; rotuloDoBotao: string; aoConfirmar: (apelido: string) => void; aoCancelar: () => void }) {
+  const [apelido, setApelido] = useState(inicial);
+  const valido = apelido.trim().length > 0;
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault();
+    if (valido) aoConfirmar(apelido.trim());
+  };
   return (
-    <ol className="consumo-dias" aria-label="Tokens por dia">
-      {totais.map((total, indice) => {
-        const dia = DIAS[indice] ?? total.chave;
-        return (
-          <li key={total.chave} className="consumo-dias__dia">
-            <span className="consumo-dias__valor">{formatarTokens(total.tokens)}</span>
-            <Medidor orientacao="vertical" faixa="neutra" percentual={percentualDoMaximo(total.tokens, maximo)} rotulo={`${dia}: ${formatarTokens(total.tokens)} tokens, ${formatarCusto(total.custo)}`} />
-            <span className="consumo-dias__rotulo">{dia}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <form className="formulario-conta" onSubmit={enviar}>
+      <label className="formulario-conta__rotulo">
+        Apelido
+        <input className="formulario-conta__campo" value={apelido} maxLength={LIMITE_DO_APELIDO} autoFocus onChange={(e) => setApelido(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && aoCancelar()} />
+      </label>
+      <button type="submit" className="botao botao--primario" disabled={!valido}>
+        {rotuloDoBotao}
+      </button>
+      <button type="button" className="botao" onClick={aoCancelar}>
+        Cancelar
+      </button>
+    </form>
   );
 }
 
-function RankingDeConsumo({ titulo, totais, nomear }: { titulo: string; totais: readonly Total[]; nomear?: (chave: string) => string }) {
-  const ordenados = ordenarPorTokens(totais);
-  const maximo = ordenados[0]?.tokens ?? 0;
+function CartaoDaConta({ conta, agora, fonte }: { conta: SituacaoDaConta; agora: number; fonte: FonteDasContas }) {
+  const [renomeando, setRenomeando] = useState(false);
+  const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
+  const provedor = provedorDe(conta);
+  const estado = textoDoEstado(conta);
+  const leitura = formatarLeitura(conta.lidoEm, agora);
+  const podeEntrar = conta.estado === 'sem-login' || conta.estado === 'expirada';
+
   return (
-    <section className="bloco-consumo" aria-label={titulo}>
-      <h2 className="bloco-consumo__titulo">{titulo}</h2>
-      {ordenados.length === 0 ? (
-        <p className="bloco-consumo__vazio">Sem consumo no período.</p>
-      ) : (
-        <ul className="ranking-consumo">
-          {ordenados.map((total) => {
-            const nome = nomear?.(total.chave) ?? total.chave;
-            return (
-              <li key={total.chave} className="ranking-consumo__linha">
-                <span className="ranking-consumo__nome">{nome}</span>
-                <Medidor faixa="neutra" percentual={percentualDoMaximo(total.tokens, maximo)} rotulo={`${nome}: ${formatarTokens(total.tokens)} tokens`} />
-                <span className="ranking-consumo__tokens">{formatarTokens(total.tokens)}</span>
-                <span className="ranking-consumo__custo">{formatarCusto(total.custo)}</span>
-              </li>
-            );
-          })}
-        </ul>
+    <li className="conta-consumo" data-ativa={conta.ativa ? 'true' : undefined}>
+      <div className="conta-consumo__identidade">
+        <span className="conta-sigla" data-matiz={provedor.matiz} aria-hidden="true">
+          {provedor.sigla}
+        </span>
+        <span className="conta-consumo__nomes">
+          <span className="conta-consumo__nome">
+            {conta.apelido}
+            {conta.plano !== null && <span className="conta-linha__plano">{conta.plano}</span>}
+            {conta.padrao && <span className="conta-consumo__selo">do sistema</span>}
+            {conta.ativa && <span className="conta-consumo__selo conta-consumo__selo--ativa">em uso pelo Kaiser</span>}
+          </span>
+          <span className="conta-consumo__plano">{conta.email ?? (conta.estado === 'conectando' ? 'entrando…' : 'sem e-mail')}</span>
+        </span>
+      </div>
+
+      {estado !== '' && (
+        <p className="conta-consumo__estado" data-estado={conta.estado}>
+          {estado}
+        </p>
       )}
-    </section>
+
+      {(conta.sessao !== null || conta.semana !== null) && (
+        <div className="conta-consumo__limites">
+          {conta.sessao !== null && (
+            <LinhaDoLimite titulo="Sessão atual" texto={rotuloDaSessao(conta.sessao)} percentual={conta.sessao.percentual} reinicio={formatarReinicio(conta.sessao.reiniciaEm, agora)} rotulo={`Sessão atual de ${nomeDaConta(conta)}`} />
+          )}
+          {conta.semana !== null && (
+            <LinhaDoLimite titulo="Semana" texto={rotuloDaSemana(conta.semana)} percentual={conta.semana.percentual} reinicio={formatarReinicio(conta.semana.reiniciaEm, agora)} rotulo={`Limite semanal de ${nomeDaConta(conta)}`} />
+          )}
+          {conta.semanaDoModelo !== null && (
+            <LinhaDoLimite
+              titulo={`Semana · ${conta.semanaDoModelo.modelo}`}
+              texto={rotuloDoModelo(conta.semanaDoModelo)}
+              percentual={conta.semanaDoModelo.percentual}
+              reinicio={formatarReinicio(conta.semanaDoModelo.reiniciaEm, agora)}
+              rotulo={`Limite semanal do ${conta.semanaDoModelo.modelo} de ${nomeDaConta(conta)}`}
+            />
+          )}
+        </div>
+      )}
+
+      {renomeando ? (
+        <FormularioDoApelido
+          inicial={conta.apelido}
+          rotuloDoBotao="Salvar"
+          aoCancelar={() => setRenomeando(false)}
+          aoConfirmar={(apelido) => {
+            setRenomeando(false);
+            void fonte.alterar({ id: conta.id, acao: 'renomear', apelido });
+          }}
+        />
+      ) : (
+        <div className="conta-consumo__acoes">
+          {leitura !== '' && <span className="conta-consumo__leitura">{leitura}</span>}
+          {!conta.ativa && (
+            <button type="button" className="botao" onClick={() => void fonte.alterar({ id: conta.id, acao: 'ativar' })}>
+              Usar no Kaiser
+            </button>
+          )}
+          {podeEntrar && (
+            <button type="button" className="botao botao--primario" onClick={() => void fonte.alterar({ id: conta.id, acao: 'entrar' })}>
+              {conta.estado === 'expirada' ? 'Entrar de novo' : 'Entrar'}
+            </button>
+          )}
+          <button type="button" className="botao" onClick={() => setRenomeando(true)}>
+            Renomear
+          </button>
+          {!conta.padrao &&
+            (confirmandoRemocao ? (
+              <>
+                <button type="button" className="botao botao--perigo" onClick={() => void fonte.alterar({ id: conta.id, acao: 'remover' })}>
+                  {conta.estado === 'conectando' ? 'Cancelar o login e remover' : 'Remover e sair da conta'}
+                </button>
+                <button type="button" className="botao" onClick={() => setConfirmandoRemocao(false)}>
+                  Manter
+                </button>
+              </>
+            ) : (
+              <button type="button" className="botao" onClick={() => setConfirmandoRemocao(true)}>
+                Remover
+              </button>
+            ))}
+        </div>
+      )}
+    </li>
   );
 }
 
 export function TelaDeConsumo() {
-  const [provedor, setProvedor] = useState<FiltroDeProvedor>('todos');
-  const registros = useMemo(() => filtrarPorProvedor(REGISTROS_DE_EXEMPLO, CONTAS, provedor), [provedor]);
-  const total = totalGeral(registros);
-  const porDia = useMemo(() => totaisPorDia(registros), [registros]);
-  const diaMaisPesado = porDia.reduce((maior, atual) => (atual.tokens > maior.tokens ? atual : maior), porDia[0] ?? { chave: '0', tokens: 0, custo: 0 });
-  const contasVisiveis = CONTAS.filter((c) => provedor === 'todos' || c.provedor === provedor);
-  const porConta = somarPor(registros, (r) => r.contaId);
+  const { contas, carregando, atualizando, aviso, fonte } = usarContas();
+  const agora = usarAgora();
+  const [conectando, setConectando] = useState<IdDoProvedor | null>(null);
 
   return (
-    <section className="tela-consumo" aria-label="Consumo">
+    <section className="tela-consumo" aria-label="Contas e consumo">
       <div className="tela-consumo__miolo">
         <header className="tela-consumo__cabecalho">
           <div className="tela-consumo__titulos">
-            <h1 className="tela-consumo__titulo">Consumo</h1>
-            <p className="tela-consumo__subtitulo">Últimos 7 dias, de {DIAS[0]} a {DIAS[DIAS.length - 1]}. O custo é estimado pelo preço de API e não é cobrado a mais nos planos de assinatura.</p>
+            <h1 className="tela-consumo__titulo">Contas e consumo</h1>
+            <p className="tela-consumo__subtitulo">O plano e os limites de uso de cada conta do Claude Code e do Codex, lidos do próprio provedor. O Kaiser usa a conta marcada como em uso.</p>
           </div>
-          <span className="painel-modulo__exemplo">exemplo</span>
+          <button type="button" className="botao" disabled={atualizando || carregando} onClick={() => void fonte.atualizar()}>
+            {atualizando ? 'Atualizando…' : 'Atualizar'}
+          </button>
         </header>
 
-        <div className="tela-consumo__ferramentas" role="group" aria-label="Provedor">
-          {FILTROS.map((filtro) => (
-            <button key={filtro.id} type="button" className="filtro-consumo" aria-pressed={provedor === filtro.id} onClick={() => setProvedor(filtro.id)}>
-              {filtro.rotulo}
+        <div className="tela-consumo__ferramentas" role="group" aria-label="Conectar conta">
+          {PROVEDORES.map((provedor) => (
+            <button key={provedor.id} type="button" className="filtro-consumo" aria-pressed={conectando === provedor.id} onClick={() => setConectando((atual) => (atual === provedor.id ? null : provedor.id))}>
+              + Conectar conta do {provedor.nome}
             </button>
           ))}
         </div>
 
-        {registros.length === 0 ? (
-          <p className="tela-consumo__vazio">Nenhum consumo registrado para este provedor nos últimos 7 dias.</p>
-        ) : (
-          <>
-            <dl className="indicadores-consumo">
-              <Indicador rotulo="Custo estimado" valor={formatarCusto(total.custo)} detalhe={`${formatarCusto(total.custo / DIAS.length)} por dia em média`} />
-              <Indicador rotulo="Tokens" valor={formatarTokens(total.tokens)} detalhe={`${registros.length} lançamentos`} />
-              <Indicador rotulo="Dia mais pesado" valor={DIAS[Number(diaMaisPesado.chave)] ?? '-'} detalhe={`${formatarTokens(diaMaisPesado.tokens)} tokens`} />
-            </dl>
-
-            <section className="bloco-consumo" aria-label="Por dia">
-              <h2 className="bloco-consumo__titulo">Por dia</h2>
-              <GraficoPorDia totais={porDia} />
-            </section>
-          </>
-        )}
-
-        <section className="bloco-consumo" aria-label="Por conta">
-          <h2 className="bloco-consumo__titulo">Por conta</h2>
-          {agruparPorProvedor(contasVisiveis).map(({ provedor: grupo, contas }) => (
-            <div key={grupo.id} className="contas-consumo">
-              <h3 className="contas-consumo__provedor">{grupo.nome}</h3>
-              <ul className="contas-consumo__lista">
-                {contas.map((conta) => {
-                  const consumo = porConta.find((t) => t.chave === conta.id);
-                  return (
-                    <li key={conta.id} className="conta-consumo">
-                      <div className="conta-consumo__identidade">
-                        <span className="conta-sigla" data-matiz={provedorDe(conta).matiz} aria-hidden="true">
-                          {provedorDe(conta).sigla}
-                        </span>
-                        <span className="conta-consumo__nomes">
-                          <span className="conta-consumo__nome">{nomeDaConta(conta)}</span>
-                          <span className="conta-consumo__plano">
-                            {conta.plano} · {conta.email}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="conta-consumo__limite">
-                        <span className="conta-consumo__texto" data-faixa={faixaDeUso(conta.janelaPercentual)}>
-                          {rotuloDaJanela(conta)} · {formatarReinicio(conta.janelaReiniciaEmMin)}
-                        </span>
-                        <Medidor percentual={conta.janelaPercentual} rotulo={`Janela atual de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaJanela(conta)} />
-                      </div>
-                      <div className="conta-consumo__limite">
-                        <span className="conta-consumo__texto" data-faixa={faixaDeUso(conta.semanaPercentual)}>
-                          {rotuloDaSemana(conta)} · {formatarReinicio(conta.semanaReiniciaEmMin)}
-                        </span>
-                        <Medidor percentual={conta.semanaPercentual} rotulo={`Limite semanal de ${nomeDaConta(conta)}`} textoDoValor={rotuloDaSemana(conta)} />
-                      </div>
-                      <div className="conta-consumo__totais">
-                        <span className="conta-consumo__tokens">{formatarTokens(consumo?.tokens ?? 0)} tokens</span>
-                        <span className="conta-consumo__custo">{formatarCusto(consumo?.custo ?? 0)}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </section>
-
-        {registros.length > 0 && (
-          <div className="consumo-colunas">
-            <RankingDeConsumo titulo="Por projeto" totais={somarPor(registros, (r) => r.projeto)} />
-            <RankingDeConsumo titulo="Por persona" totais={somarPor(registros, (r) => r.autor)} nomear={(chave) => (chave === 'Kaiser' ? 'Kaiser (orquestrador)' : chave)} />
+        {conectando !== null && (
+          <div className="bloco-consumo">
+            <p className="tela-consumo__nota">
+              O Mimic cria uma pasta só para esta conta e abre o login do {provedorDe({ provedor: conectando }).programa} no navegador. Entre com a conta que quiser; a conta do sistema não muda.
+            </p>
+            <FormularioDoApelido
+              key={conectando}
+              inicial={apelidoSugerido(contas, conectando)}
+              rotuloDoBotao="Abrir o login"
+              aoCancelar={() => setConectando(null)}
+              aoConfirmar={(apelido) => {
+                const provedor = conectando;
+                setConectando(null);
+                void fonte.conectar(provedor, apelido);
+              }}
+            />
           </div>
         )}
 
-        <p className="tela-consumo__nota">Valores de exemplo, sem ligação com as contas reais.</p>
+        {aviso !== null && (
+          <p className="tela-consumo__aviso" role="alert">
+            {aviso}
+          </p>
+        )}
+
+        {carregando ? (
+          <p className="tela-consumo__vazio">Lendo as contas…</p>
+        ) : contas.length === 0 ? (
+          <p className="tela-consumo__vazio">Nenhuma conta ainda. Entre no Claude Code ou no Codex pelo terminal, ou conecte uma conta aqui.</p>
+        ) : (
+          agruparPorProvedor(contas).map(({ provedor, contas: doProvedor }) => (
+            <section key={provedor.id} className="bloco-consumo contas-consumo" aria-label={provedor.nome}>
+              <h2 className="bloco-consumo__titulo">{provedor.nome}</h2>
+              <ul className="contas-consumo__lista">
+                {doProvedor.map((conta) => (
+                  <CartaoDaConta key={conta.id} conta={conta} agora={agora} fonte={fonte} />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+
+        <p className="tela-consumo__nota">Os limites são os mesmos que o /usage do Claude Code e o /status do Codex mostram, lidos no máximo uma vez por minuto. Nenhum token sai do computador para outro lugar.</p>
       </div>
     </section>
   );

@@ -2526,3 +2526,20 @@ Decisão: a pesquisa vira um <dialog> modal no centro da janela, 760 px de largu
 Alternativas descartadas: manter na barra lateral → pedido explícito de barra flutuante; janela à parte do sistema → o Mimic não abre janela fora da dele.
 Custo de reverter: baixo (o componente e o CSS da pesquisa; o canal e a lógica não mudam).
 Status: vigente (substitui a parte de interface da D-274)
+
+## D-277 — Contas de IA de verdade: conectar, gerenciar, plano e limites do Claude e do Codex
+Data: 2026-11-25
+Decidido por: Eduardo (pediu conectar e gerenciar as contas e ver o plano e os usos semanal e da sessão atual, do Claude e do Codex); a forma por Claude
+Contexto: o seletor de contas e a tela de consumo (D-266) usavam dados de exemplo.
+Decisão:
+- Conta = uma pasta de login do próprio programa. A conta do sistema (`~/.claude`, com o perfil em `~/.claude.json`; `CODEX_HOME` ou `~/.codex`) aparece sozinha quando tem login e não pode ser removida pelo Mimic. "Conectar conta" cria `<dados do Mimic>\contas\<id>` e roda `claude auth login` (com CLAUDE_CONFIG_DIR) ou `codex login` (com CODEX_HOME), sem janela; o programa abre o navegador. O login aberto é encerrado em 10 min. Remover para o login, apaga a pasta própria e tira a conta.
+- O registro (`contas.json` nos dados do Mimic) guarda id, provedor, apelido, se a pasta é própria e a conta em uso por provedor; nenhum token. O token é lido do arquivo do programa, só no principal, e só vai ao cabeçalho do pedido de uso.
+- Plano e e-mail vêm do login guardado (Claude: `subscriptionType` e `rateLimitTier`, "Max 5x"; Codex: o `id_token`, e o `plan_type` da resposta). Os limites vêm do provedor, no mesmo endereço do `/usage` do Claude Code (`api.anthropic.com/api/oauth/usage`: `five_hour` = sessão atual, `seven_day` = semana, `seven_day_opus`/`seven_day_sonnet` = semana do modelo) e do `/status` do Codex (`chatgpt.com/backend-api/wham/usage`: janela primária = sessão, secundária = semana). Lidos no máximo a cada minuto; "Atualizar" força, no máximo a cada 5 s. 401/403 = "login venceu"; sem resposta mantém a última leitura com "lido há".
+- Exceção à RG-1 (R-16.8): o módulo de rede ganha `rede/uso-das-contas.ts`, com os dois destinos fixos no código, só GET, certificado validado, sem redirecionamento, 10 s e 1 MiB. O Mimic nunca renova o token (isso trocaria o login do próprio programa); token vencido aparece como "login venceu".
+- O Kaiser usa a conta do Claude marcada "em uso" (CLAUDE_CONFIG_DIR quando é uma conta própria). Clicar numa conta no seletor da barra de título marca ela.
+- Canais `contas.listar`, `contas.conectar` e `contas.alterar` (ativar, entrar, renomear, remover). A interface manda id, provedor e apelido; nunca caminho, token ou comando. No artefato de teste nada sai para a rede e o login é de mentira.
+- Grok e Gemini saíram (não há como ler o uso deles); o gráfico de tokens por dia, projeto e persona (era exemplo) saiu da tela até haver dado real.
+Alternativas descartadas: renovar o token pelo Mimic (rotaciona o refresh token e desloga o programa); ler os limites só dos registros locais do Codex (ficam velhos e o Claude não grava); abrir o login num terminal do Mimic (o programa já abre o navegador sozinho).
+Não coberto: o login e a leitura dos limites não foram rodados de ponta a ponta contra os provedores nesta sessão (o acesso ao token pela sessão foi barrado); o Codex não está instalado nesta máquina; a conversa do Kaiser retomada depois de trocar de conta pode não achar a sessão anterior (cada conta tem a sua pasta de sessões); as telas continuam só em `npm run dev`, como os outros módulos.
+Custo de reverter: médio.
+Status: vigente

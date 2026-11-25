@@ -416,10 +416,9 @@
   list-style: none;
 }
 .conta-consumo {
-  display: grid;
-  grid-template-columns: minmax(180px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(110px, auto);
-  align-items: center;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--linha);
   border-radius: var(--raio-grande);
@@ -437,6 +436,10 @@
   flex-direction: column;
 }
 .conta-consumo__nome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   font-weight: var(--peso-medio);
 }
 .conta-consumo__plano {
@@ -534,4 +537,103 @@
     font-size: 0;
     gap: 0;
   }
+}
+
+/* D-277: contas reais. */
+.conta-consumo[data-ativa='true'] {
+  border-color: color-mix(in srgb, var(--pc) 45%, var(--linha));
+}
+.conta-consumo__selo {
+  padding: 0 6px;
+  border-radius: var(--raio-pequeno);
+  background: color-mix(in srgb, var(--texto) 7%, transparent);
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-normal);
+  color: var(--esmaecido);
+}
+.conta-consumo__selo--ativa {
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+  color: var(--pc);
+}
+.conta-consumo__estado {
+  margin: 0;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.conta-consumo__estado[data-estado='expirada'],
+.conta-consumo__estado[data-estado='sem-programa'] {
+  color: var(--aviso);
+}
+.conta-consumo__limites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 20px;
+}
+.conta-consumo__limite-titulo {
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fraco);
+}
+.conta-consumo__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.conta-consumo__leitura {
+  margin-right: auto;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.formulario-conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espaco-4);
+}
+.formulario-conta__rotulo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.formulario-conta__campo {
+  min-width: 220px;
+  padding: 5px 8px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-medio);
+  background: var(--fundo);
+  font: inherit;
+  color: var(--texto);
+}
+.formulario-conta__campo:focus-visible {
+  outline: 1px solid var(--pc);
+  border-color: var(--pc);
+}
+.tela-consumo__aviso {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--aviso) 45%, var(--linha));
+  border-radius: var(--raio-medio);
+  color: var(--aviso);
+}
+.conta-linha__email,
+.conta-linha__estado {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.conta-linha__estado {
+  white-space: normal;
+}
+.popover-contas__dica {
+  flex: 1;
+  align-self: center;
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
 }

@@ -12,6 +12,7 @@ import { instalarIpcDoGit, type DependenciasDosCanaisDoGit } from './git';
 import { instalarIpcDoIndice, type DependenciasDosCanaisDoIndice } from './indice';
 import { instalarIpcDoKaiser, type DependenciasDosCanaisDoKaiser } from './kaiser';
 import { instalarIpcDoClaude, type DependenciasDosCanaisDoClaude } from './claude';
+import { instalarIpcDasContas, type DependenciasDosCanaisDasContas } from './contas';
 import { instalarIpcDaLinguagem, type DependenciasDosCanaisDaLinguagem } from './linguagem';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -49,6 +50,8 @@ export interface DependenciasDoPrincipal {
   kaiser: DependenciasDosCanaisDoKaiser;
   /** Personas e skills do Claude Code, os arquivos em .claude (D-271). */
   claude: DependenciasDosCanaisDoClaude;
+  /** As contas de IA, plano e limites (D-277). */
+  contas: DependenciasDosCanaisDasContas;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -71,6 +74,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDaLinguagem(registro, dependencias.linguagem);
   instalarIpcDoKaiser(registro, dependencias.kaiser);
   instalarIpcDoClaude(registro, dependencias.claude);
+  instalarIpcDasContas(registro, dependencias.contas);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

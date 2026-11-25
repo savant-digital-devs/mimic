@@ -21,8 +21,9 @@ export interface PesquisaDeArquivos {
   pesquisar(entrada: EntradaDaPesquisa): Promise<Resultado<ResultadoDaPesquisa>>;
 }
 
-const semAcento = (texto: string): string => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-/** Pastas e arquivos entram só se o próprio nome contém o texto (sem maiúsculas nem acento); a ordem é a do Ctrl+P. */
+/** Sem acento, maiúsculas nem pontuação: "ok.txt" casa com "oktxt" e "ok.txt". */
+const semAcento = (texto: string): string => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** Pastas e arquivos entram só se o próprio nome contém o texto (sem maiúsculas, acento nem pontuação); a ordem é a do Ctrl+P. */
 const peloNome = <T extends { caminho: string }>(consulta: string, candidatos: readonly T[]): T[] => {
   const procurado = semAcento(consulta.trim());
   return candidatos.filter((c) => semAcento(c.caminho.slice(c.caminho.lastIndexOf('\\') + 1)).includes(procurado));
