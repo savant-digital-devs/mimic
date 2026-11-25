@@ -10,7 +10,7 @@ export interface Skill {
   origem: OrigemDaSkill;
   quandoAcionada: string;
   ferramentas: readonly string[];
-  personas: readonly Persona[];
+  personas: readonly string[];
   usos: number;
   conteudo: string;
 }

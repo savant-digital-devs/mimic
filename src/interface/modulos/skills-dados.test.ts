@@ -12,7 +12,7 @@ describe('dados de exemplo das skills', () => {
 
   it('só cita personas conhecidas, sem repetir', () => {
     for (const skill of SKILLS) {
-      expect(skill.personas.every((p) => PERSONAS.includes(p))).toBe(true);
+      expect(skill.personas.every((p) => (PERSONAS as readonly string[]).includes(p))).toBe(true);
       expect(new Set(skill.personas).size).toBe(skill.personas.length);
     }
   });

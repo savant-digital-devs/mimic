@@ -1,4 +1,8 @@
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEstadoDaLoja } from '../estado/usar-loja';
+import { carregarPersonas } from './agentes-gravar';
+import { portaDosArquivos, type EscopoDoArquivo } from './arquivos-do-claude';
+import { apagarSkill, carregarSkills, gravarSkill } from './skills-gravar';
 import {
   caminhoDaSkill,
   contarPorOrigem,
@@ -8,7 +12,6 @@ import {
   ORIGENS,
   rotuloDaOrigem,
   rotuloDeUsos,
-  SKILLS,
   validarNovaSkill,
   type ErrosDaNovaSkill,
   type FiltroDeOrigem,
@@ -17,10 +20,9 @@ import {
 } from './skills-dados';
 import './skills.css';
 
-const ORIGENS_DE_CRIACAO: ReadonlyArray<{ id: OrigemDaSkill; rotulo: string }> = [
+const ORIGENS_DE_CRIACAO: ReadonlyArray<{ id: EscopoDoArquivo; rotulo: string }> = [
   { id: 'global', rotulo: 'Global (~/.claude/skills)' },
   { id: 'projeto', rotulo: 'Projeto (.claude/skills)' },
-  { id: 'mimic', rotulo: 'Do Mimic' },
 ];
 
 function EtiquetaDeOrigem({ origem }: { origem: OrigemDaSkill }) {
@@ -52,7 +54,7 @@ function ListaDeSkills({ skills, selecionada, aoSelecionar }: { skills: readonly
             <span className="skill-item__descricao">{skill.descricao}</span>
             <span className="skill-item__pe">
               <span className="skill-item__personas">{skill.personas.length > 0 ? skill.personas.join(' · ') : 'Nenhuma persona ainda'}</span>
-              <span className="skill-item__usos">{rotuloDeUsos(skill.usos)}</span>
+              {skill.usos > 0 && <span className="skill-item__usos">{rotuloDeUsos(skill.usos)}</span>}
             </span>
           </button>
         </li>
@@ -61,15 +63,41 @@ function ListaDeSkills({ skills, selecionada, aoSelecionar }: { skills: readonly
   );
 }
 
-function DetalheDaSkill({ skill }: { skill: Skill }) {
+function DetalheDaSkill({ skill, ocupado, aoInstalar, aoApagar }: { skill: Skill; ocupado: boolean; aoInstalar: (escopo: EscopoDoArquivo) => void; aoApagar: () => void }) {
+  const [confirmando, setConfirmando] = useState(false);
   return (
     <article className="skill-detalhe" aria-label={`Skill ${skill.nome}`}>
       <header className="skill-detalhe__topo">
         <h2 className="skill-detalhe__nome">{skill.nome}</h2>
         <EtiquetaDeOrigem origem={skill.origem} />
-        <span className="skill-detalhe__usos">{rotuloDeUsos(skill.usos)}</span>
+        {skill.usos > 0 && <span className="skill-detalhe__usos">{rotuloDeUsos(skill.usos)}</span>}
       </header>
-      <p className="skill-detalhe__caminho">{caminhoDaSkill(skill)}</p>
+      <p className="skill-detalhe__caminho">{skill.origem === 'mimic' ? 'Vem com o Mimic, ainda não instalada.' : caminhoDaSkill(skill)}</p>
+      <div className="skill-formulario__acoes">
+        {skill.origem === 'mimic' ? (
+          <>
+            <button type="button" className="botao botao--primario" disabled={ocupado} onClick={() => aoInstalar('projeto')}>
+              Instalar neste projeto
+            </button>
+            <button type="button" className="botao" disabled={ocupado} onClick={() => aoInstalar('global')}>
+              Instalar global
+            </button>
+          </>
+        ) : confirmando ? (
+          <>
+            <button type="button" className="botao botao--perigo" disabled={ocupado} onClick={aoApagar}>
+              Confirmar exclusão
+            </button>
+            <button type="button" className="botao" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <button type="button" className="botao" onClick={() => setConfirmando(true)}>
+            Excluir
+          </button>
+        )}
+      </div>
 
       <section className="skill-detalhe__secao">
         <h3 className="skill-detalhe__titulo">Descrição</h3>
@@ -140,11 +168,11 @@ function CampoDoFormulario({ id, rotulo, erro, dica, children }: { id: string; r
   );
 }
 
-function FormularioDeNovaSkill({ existentes, aoCriar, aoCancelar }: { existentes: readonly Skill[]; aoCriar: (skill: Skill) => void; aoCancelar: () => void }) {
+function FormularioDeNovaSkill({ existentes, aoCriar, aoCancelar }: { existentes: readonly Skill[]; aoCriar: (skill: Skill, escopo: EscopoDoArquivo) => void; aoCancelar: () => void }) {
   const base = useId();
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
-  const [origem, setOrigem] = useState<OrigemDaSkill>('global');
+  const [origem, setOrigem] = useState<EscopoDoArquivo>('projeto');
   const [instrucoes, setInstrucoes] = useState('');
   const [erros, setErros] = useState<ErrosDaNovaSkill>({});
   const campoDoNome = useRef<HTMLInputElement>(null);
@@ -158,13 +186,13 @@ function FormularioDeNovaSkill({ existentes, aoCriar, aoCancelar }: { existentes
     setErros(encontrados);
     if (encontrados.nome) campoDoNome.current?.focus();
     else if (encontrados.descricao) campoDaDescricao.current?.focus();
-    else aoCriar(criarSkill({ nome, descricao, origem, instrucoes }));
+    else aoCriar(criarSkill({ nome, descricao, origem, instrucoes }), origem);
   };
 
   return (
     <form className="skill-formulario" onSubmit={enviar} noValidate aria-label="Nova skill">
       <h2 className="skill-formulario__titulo">Nova skill</h2>
-      <p className="skill-formulario__texto">A skill é criada só nesta tela, como exemplo. Nada é gravado em disco.</p>
+      <p className="skill-formulario__texto">A skill vira o arquivo SKILL.md na pasta escolhida, e o Claude Code passa a enxergá-la.</p>
 
       <CampoDoFormulario id={`${base}-nome`} rotulo="Nome" erro={erros.nome} dica="Minúsculas, números e hifens, como em code-review.">
         <input
@@ -194,7 +222,7 @@ function FormularioDeNovaSkill({ existentes, aoCriar, aoCancelar }: { existentes
       </CampoDoFormulario>
 
       <CampoDoFormulario id={`${base}-origem`} rotulo="Onde guardar">
-        <select id={`${base}-origem`} className="campo skill-campo__entrada" value={origem} onChange={(e) => setOrigem(e.target.value as OrigemDaSkill)}>
+        <select id={`${base}-origem`} className="campo skill-campo__entrada" value={origem} onChange={(e) => setOrigem(e.target.value as EscopoDoArquivo)}>
           {ORIGENS_DE_CRIACAO.map((opcao) => (
             <option key={opcao.id} value={opcao.id}>
               {opcao.rotulo}
@@ -227,29 +255,72 @@ function FormularioDeNovaSkill({ existentes, aoCriar, aoCancelar }: { existentes
 }
 
 export function TelaDeSkills() {
-  const [skills, setSkills] = useState<readonly Skill[]>(SKILLS);
+  const { projetos } = useEstadoDaLoja();
+  const projetoId = projetos.ativoId;
+  const porta = useMemo(() => portaDosArquivos(), []);
+  const [skills, setSkills] = useState<readonly Skill[]>([]);
+  const [estado, setEstado] = useState<'carregando' | 'pronto' | 'falhou'>('carregando');
   const [origem, setOrigem] = useState<FiltroDeOrigem>('todas');
   const [busca, setBusca] = useState('');
   const [escolhida, setEscolhida] = useState<string>();
   const [criando, setCriando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
+
+  const carregar = useCallback(async () => {
+    const personas = (await carregarPersonas(porta, projetoId)) ?? [];
+    const lidas = await carregarSkills(porta, projetoId, personas);
+    if (lidas === null) {
+      setEstado('falhou');
+      return;
+    }
+    setSkills(lidas);
+    setEstado('pronto');
+  }, [porta, projetoId]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
 
   const visiveis = useMemo(() => filtrarSkills(skills, origem, busca), [skills, origem, busca]);
   const contagem = useMemo(() => contarPorOrigem(skills), [skills]);
-  const selecionada = visiveis.find((s) => s.nome === escolhida) ?? visiveis[0];
-  const totalDeUsos = skills.reduce((soma, s) => soma + s.usos, 0);
+  const selecionada = visiveis.find((s) => s.nome === escolhida && (s.origem !== 'mimic' || !visiveis.some((o) => o.nome === s.nome && o.origem !== 'mimic'))) ?? visiveis[0];
+  const instaladas = skills.filter((s) => s.origem !== 'mimic').length;
 
   const selecionar = (nome: string) => {
     setEscolhida(nome);
     setCriando(false);
   };
-  const criar = (skill: Skill) => {
-    setSkills((atuais) => [skill, ...atuais]);
+
+  const gravar = async (nome: string, escopo: EscopoDoArquivo, texto: string, sucesso: string) => {
+    setOcupado(true);
+    const resultado = await gravarSkill(porta, projetoId, nome, escopo, texto);
+    setOcupado(false);
+    if (!resultado.ok) {
+      setAviso(resultado.motivo);
+      return;
+    }
+    setAviso(sucesso);
+    setCriando(false);
+    setEscolhida(nome);
+    await carregar();
+  };
+
+  const criar = (skill: Skill, escopo: EscopoDoArquivo) => {
     setOrigem('todas');
     setBusca('');
-    setEscolhida(skill.nome);
-    setCriando(false);
-    setAviso(`Skill ${skill.nome} criada (exemplo).`);
+    void gravar(skill.nome, escopo, skill.conteudo, `Skill ${skill.nome} criada. O Claude Code já enxerga esta skill.`);
+  };
+
+  const instalar = (skill: Skill, escopo: EscopoDoArquivo) =>
+    void gravar(skill.nome, escopo, skill.conteudo, `Skill ${skill.nome} instalada ${escopo === 'global' ? 'para todas as pastas' : 'neste projeto'}. O Kaiser já pode usá-la.`);
+
+  const apagar = async (skill: Skill) => {
+    setOcupado(true);
+    const resultado = await apagarSkill(porta, projetoId, skill);
+    setOcupado(false);
+    setAviso(resultado.ok ? `Skill ${skill.nome} excluída.` : resultado.motivo);
+    if (resultado.ok) await carregar();
   };
 
   return (
@@ -259,7 +330,8 @@ export function TelaDeSkills() {
           <div className="tela-skills__titulos">
             <h1 className="tela-skills__titulo">Skills</h1>
             <p className="tela-skills__subtitulo">
-              Receitas que o Kaiser e as personas seguem em cada tipo de tarefa. {skills.length} skills, {totalDeUsos.toLocaleString('pt-BR')} usos.
+              Receitas que o Kaiser e as personas seguem em cada tipo de tarefa.{' '}
+              {estado === 'carregando' ? 'Lendo as skills…' : `${instaladas} instaladas, ${skills.length - instaladas} do Mimic para instalar.`}
             </p>
           </div>
           <div className="tela-skills__acoes">
@@ -273,7 +345,9 @@ export function TelaDeSkills() {
             >
               Nova skill
             </button>
-            <span className="painel-modulo__exemplo">exemplo</span>
+            <button type="button" className="botao" onClick={() => void carregar()} title="Ler de novo as pastas .claude/skills">
+              Recarregar
+            </button>
           </div>
         </header>
 
@@ -290,7 +364,7 @@ export function TelaDeSkills() {
         </div>
 
         <p className="tela-skills__aviso" role="status">
-          {aviso}
+          {estado === 'falhou' ? 'Não deu para ler as skills.' : aviso}
         </p>
 
         <div className="tela-skills__corpo">
@@ -299,9 +373,9 @@ export function TelaDeSkills() {
           </div>
           <div className="tela-skills__coluna tela-skills__coluna--detalhe">
             {criando ? (
-              <FormularioDeNovaSkill existentes={skills} aoCriar={criar} aoCancelar={() => setCriando(false)} />
+              <FormularioDeNovaSkill existentes={skills.filter((s) => s.origem !== 'mimic')} aoCriar={criar} aoCancelar={() => setCriando(false)} />
             ) : selecionada ? (
-              <DetalheDaSkill skill={selecionada} />
+              <DetalheDaSkill key={`${selecionada.origem}/${selecionada.nome}`} skill={selecionada} ocupado={ocupado} aoInstalar={(escopo) => instalar(selecionada, escopo)} aoApagar={() => void apagar(selecionada)} />
             ) : (
               <div className="skills-vazio">
                 <p className="skills-vazio__titulo">Nenhuma skill selecionada</p>

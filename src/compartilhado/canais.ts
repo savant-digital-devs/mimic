@@ -10,6 +10,7 @@ import { CANAIS_DO_FECHAMENTO, EVENTOS_DO_FECHAMENTO } from './canais-fechamento
 import { CANAIS_DO_GIT, EVENTOS_DO_GIT } from './canais-git';
 import { CANAIS_DO_INDICE, EVENTOS_DO_INDICE } from './canais-indice';
 import { CANAIS_DO_KAISER, EVENTOS_DO_KAISER } from './canais-kaiser';
+import { CANAIS_DO_CLAUDE } from './canais-claude';
 import { CANAIS_DA_LINGUAGEM, EVENTOS_DA_LINGUAGEM } from './canais-linguagem';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
 import { CANAIS_DO_SISTEMA } from './canais-sistema';
@@ -67,6 +68,8 @@ export const CANAIS = [
   // D-264: a conversa com o Kaiser no painel à direita, de `canais-kaiser.ts`.
   ...CANAIS_DO_KAISER,
 ] as const;
+  // D-271: personas e skills do Claude Code (arquivos em .claude), de `canais-claude.ts`.
+  ...CANAIS_DO_CLAUDE,
 
 export const EVENTOS = [
   ...EVENTOS_DE_TERMINAIS,

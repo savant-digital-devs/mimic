@@ -165,7 +165,8 @@ describe('gerarArquivoDaPersona', () => {
     expect(linhas[2]).toMatch(/^description: ".*"$/);
     expect(linhas[3]).toBe('tools: Read, Grep, Glob, Bash(npm test:*), Bash(git:*), mcp__github__add_issue_comment, mcp__banco');
     expect(linhas[4]).toBe('model: opus');
-    expect(linhas[5]).toBe('---');
+    expect(linhas[5]).toMatch(/^mimic: {/);
+    expect(linhas[6]).toBe('---');
   });
 
   it('escapa aspas da descrição para o YAML continuar válido', () => {
@@ -211,8 +212,8 @@ describe('classificarLinhasDoArquivo', () => {
   const linhas = classificarLinhasDoArquivo(gerarArquivoDaPersona(lagertha));
 
   it('marca os dois delimitadores e as chaves do frontmatter', () => {
-    expect(linhas.filter((l) => l.tipo === 'delimitador').map((l) => l.numero)).toEqual([1, 6]);
-    expect(linhas.filter((l) => l.tipo === 'chave').map((l) => l.chave)).toEqual(['name', 'description', 'tools', 'model']);
+    expect(linhas.filter((l) => l.tipo === 'delimitador').map((l) => l.numero)).toEqual([1, 7]);
+    expect(linhas.filter((l) => l.tipo === 'chave').map((l) => l.chave)).toEqual(['name', 'description', 'tools', 'model', 'mimic']);
     expect(linhas[4]).toMatchObject({ chave: 'model', texto: 'opus' });
   });
 

@@ -1,4 +1,5 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEstadoDaLoja } from '../estado/usar-loja';
 import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
 import {
   adicionarAoContexto,
@@ -32,10 +33,13 @@ import {
   type Matiz,
   type Persona,
 } from './agentes-dados';
+import { apagarPersona, carregarPersonas, gravarPersona } from './agentes-gravar';
+import { portaDosArquivos } from './arquivos-do-claude';
 import './agentes.css';
 
 /*
- * Protótipo de interface: a tela "Agentes e personas", com dados de exemplo. Nada aqui chama rede, IPC ou grava arquivo.
+ * A tela "Agentes e personas" (D-271): cada persona é um arquivo .claude/agents/<nome>.md de verdade, do projeto ou global.
+ * A tela lê os arquivos ao abrir e ao trocar de projeto; as mudanças ficam pendentes até "Salvar".
  *
  * Modelo mental:
  * - O Kaiser é o agente master: orquestra e distribui o trabalho entre as personas.
@@ -466,7 +470,7 @@ function AbaArquivo({ persona }: { persona: Persona }) {
     <div className="aba-agente">
       <div className="arquivo-agente__topo">
         <div className="arquivo-agente__caminho">
-          <span className="arquivo-agente__rotulo">Seria gravado em</span>
+          <span className="arquivo-agente__rotulo">{persona.arquivo ? 'Gravado em' : 'Será gravado em'}</span>
           <code className="arquivo-agente__valor">{caminhoDoArquivo(persona)}</code>
         </div>
         <Selo tom={persona.escopo === 'projeto' ? 'projeto' : undefined}>{ROTULO_DO_ESCOPO[persona.escopo]}</Selo>
@@ -506,12 +510,21 @@ function AbaArquivo({ persona }: { persona: Persona }) {
           ))}
         </code>
       </pre>
-      <p className="arquivo-agente__rodape">Prévia: o Mimic ainda não grava este arquivo. Quando gravar, o Claude Code passa a enxergar a persona.</p>
+      <p className="arquivo-agente__rodape">
+        {persona.arquivo ? 'O Claude Code já enxerga esta persona. As mudanças valem depois de Salvar.' : 'Ainda não salva: ao Salvar, o Claude Code passa a enxergar a persona.'}
+      </p>
     </div>
   );
 }
 
-function DetalheDaPersona({ persona, aoMudar, aoExcluir }: { persona: Persona; aoMudar: (persona: Persona) => void; aoExcluir: () => void }) {
+interface AcoesDoArquivo {
+  sujo: boolean;
+  salvando: boolean;
+  aoSalvar: () => void;
+  aoDescartar: () => void;
+}
+
+function DetalheDaPersona({ persona, aoMudar, aoExcluir, arquivo }: { persona: Persona; aoMudar: (persona: Persona) => void; aoExcluir: () => void; arquivo: AcoesDoArquivo }) {
   const [aba, setAba] = useState<IdDaAba>('perfil');
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const idBase = useId();
@@ -544,6 +557,16 @@ function DetalheDaPersona({ persona, aoMudar, aoExcluir }: { persona: Persona; a
           </div>
         </div>
         <div className="detalhe-agente__acoes">
+          {arquivo.sujo && (
+            <button type="button" className="botao botao--primario" onClick={arquivo.aoSalvar} disabled={arquivo.salvando}>
+              {arquivo.salvando ? 'Salvando…' : 'Salvar'}
+            </button>
+          )}
+          {arquivo.sujo && persona.arquivo && (
+            <button type="button" className="botao" onClick={arquivo.aoDescartar} disabled={arquivo.salvando}>
+              Descartar
+            </button>
+          )}
           {confirmandoExclusao ? (
             <>
               <button type="button" className="botao botao--perigo" onClick={aoExcluir}>
@@ -590,57 +613,150 @@ function DetalheDaPersona({ persona, aoMudar, aoExcluir }: { persona: Persona; a
   );
 }
 
-function SemPersonaEscolhida({ aoCriar }: { aoCriar: () => void }) {
+function SemPersonaEscolhida({ aoCriar, aoCriarTime, salvando }: { aoCriar: () => void; aoCriarTime?: (() => void) | undefined; salvando: boolean }) {
   return (
     <section className="detalhe-agente detalhe-agente--vazio" aria-label="Nenhuma persona escolhida">
       <CoroaDoKaiser tamanho={36} />
       <h2 className="detalhe-agente__vazio-titulo">Escolha uma persona</h2>
       <p className="detalhe-agente__vazio-texto">Escolha uma persona na lista para ver o que ela pode fazer e o que ela enxerga, ou crie uma nova.</p>
-      <button type="button" className="botao botao--primario" onClick={aoCriar}>
-        Nova persona
-      </button>
+      <div className="detalhe-agente__acoes">
+        {aoCriarTime && (
+          <button type="button" className="botao botao--primario" onClick={aoCriarTime} disabled={salvando}>
+            {salvando ? 'Criando…' : 'Criar o time (Ragnar, Lagertha, Rollo, Floki, Bjorn e Ivar)'}
+          </button>
+        )}
+        <button type="button" className={aoCriarTime ? 'botao' : 'botao botao--primario'} onClick={aoCriar}>
+          Nova persona
+        </button>
+      </div>
     </section>
   );
 }
 
 /** A tela de agentes e personas (o time do Kaiser) na área principal, no lugar do editor e do terminal. */
 export function TelaDeAgentes() {
-  const [personas, setPersonas] = useState<readonly Persona[]>(PERSONAS_DE_EXEMPLO);
-  const [idEscolhido, setIdEscolhido] = useState<string | null>(PERSONAS_DE_EXEMPLO[0]?.id ?? null);
+  const { projetos } = useEstadoDaLoja();
+  const projetoId = projetos.ativoId;
+  const porta = useMemo(() => portaDosArquivos(), []);
+  const [personas, setPersonas] = useState<readonly Persona[]>([]);
+  const [originais, setOriginais] = useState<ReadonlyMap<string, Persona>>(new Map());
+  const [estado, setEstado] = useState<'carregando' | 'pronto' | 'falhou'>('carregando');
+  const [idEscolhido, setIdEscolhido] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
   const [escopo, setEscopo] = useState<FiltroDeEscopo>('todos');
+  const [salvando, setSalvando] = useState(false);
+  const [mensagem, setMensagem] = useState<{ tom: 'erro' | 'ok'; texto: string } | null>(null);
+
+  const carregar = useCallback(
+    async (escolher?: string | null) => {
+      const lidas = await carregarPersonas(porta, projetoId);
+      if (lidas === null) {
+        setEstado('falhou');
+        return;
+      }
+      setPersonas(lidas);
+      setOriginais(new Map(lidas.map((p) => [p.id, p])));
+      setEstado('pronto');
+      setIdEscolhido((atual) => {
+        const alvo = escolher === undefined ? atual : escolher;
+        return lidas.some((p) => p.id === alvo) ? alvo : (lidas[0]?.id ?? null);
+      });
+    },
+    [porta, projetoId],
+  );
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
 
   const visiveis = useMemo(() => filtrarPersonas(personas, busca, escopo), [personas, busca, escopo]);
   const escolhida = personas.find((persona) => persona.id === idEscolhido) ?? null;
   const globais = personas.filter((persona) => persona.escopo === 'global').length;
+  const sujo = (persona: Persona) => !persona.arquivo || originais.get(persona.id) !== persona;
 
   const criar = () => {
     const nova = novaPersona(personas.map((persona) => persona.id));
-    setPersonas([...personas, nova]);
+    setPersonas([...personas, { ...nova, escopo: projetoId === null ? 'global' : nova.escopo }]);
     setBusca('');
     setEscopo('todos');
     setIdEscolhido(nova.id);
+    setMensagem(null);
   };
-  const atualizar = (persona: Persona) => setPersonas(personas.map((atual) => (atual.id === persona.id ? persona : atual)));
-  const excluir = (id: string) => {
-    const restantes = personas.filter((persona) => persona.id !== id);
+  const atualizar = (persona: Persona) => setPersonas((atuais) => atuais.map((atual) => (atual.id === persona.id ? persona : atual)));
+
+  const salvar = async (persona: Persona) => {
+    setSalvando(true);
+    const resultado = await gravarPersona(porta, projetoId, persona, personas);
+    setSalvando(false);
+    if (!resultado.ok) {
+      setMensagem({ tom: 'erro', texto: resultado.motivo });
+      return;
+    }
+    setMensagem({ tom: 'ok', texto: `${resultado.persona.nome} salva. O Claude Code já enxerga esta persona.` });
+    const pendentes = personas.filter((p) => p.id !== persona.id && sujo(p));
+    await carregar(resultado.persona.id);
+    // O que ainda não foi salvo (outras personas novas ou editadas) continua pendente depois de reler o disco.
+    if (pendentes.length > 0) setPersonas((lidas) => [...lidas.map((l) => pendentes.find((p) => p.id === l.id) ?? l), ...pendentes.filter((p) => !p.arquivo)]);
+  };
+
+  const descartar = (persona: Persona) => {
+    const original = originais.get(persona.id);
+    if (original) atualizar(original);
+    setMensagem(null);
+  };
+
+  const excluir = async (persona: Persona) => {
+    const resultado = await apagarPersona(porta, projetoId, persona);
+    if (!resultado.ok) {
+      setMensagem({ tom: 'erro', texto: resultado.motivo });
+      return;
+    }
+    const restantes = personas.filter((p) => p.id !== persona.id);
     setPersonas(restantes);
     setIdEscolhido(restantes[0]?.id ?? null);
+    setMensagem({ tom: 'ok', texto: `${persona.nome.trim() || 'Persona'} excluída.` });
   };
+
+  /** Grava o time de exemplo (Ragnar, Lagertha, Rollo, Floki, Bjorn e Ivar) como arquivos de verdade. */
+  const criarTime = async () => {
+    setSalvando(true);
+    const falhas: string[] = [];
+    for (const exemplo of PERSONAS_DE_EXEMPLO) {
+      const alvo: Persona = projetoId === null ? { ...exemplo, escopo: 'global' } : exemplo;
+      const resultado = await gravarPersona(porta, projetoId, alvo, []);
+      if (!resultado.ok) falhas.push(`${exemplo.nome}: ${resultado.motivo}`);
+    }
+    setSalvando(false);
+    setMensagem(falhas.length === 0 ? { tom: 'ok', texto: `Time criado: ${PERSONAS_DE_EXEMPLO.length} personas gravadas.` } : { tom: 'erro', texto: falhas.join(' ') });
+    await carregar(null);
+  };
+
+  const resumo =
+    estado === 'carregando'
+      ? 'Lendo as personas…'
+      : `${personas.length} ${personas.length === 1 ? 'persona' : 'personas'}: ${globais} ${globais === 1 ? 'global' : 'globais'}, ${personas.length - globais} deste projeto.`;
 
   return (
     <section className="tela-agentes" aria-label="Agentes e personas">
       <header className="tela-agentes__cabecalho">
         <div className="tela-agentes__titulos">
           <h1 className="tela-agentes__titulo">Agentes e personas</h1>
-          <p className="tela-agentes__subtitulo">
-            Defina o que cada persona do Kaiser consegue fazer e o que ela enxerga. {personas.length} {personas.length === 1 ? 'persona' : 'personas'}: {globais} {globais === 1 ? 'global' : 'globais'}, {personas.length - globais} de projeto.
-          </p>
+          <p className="tela-agentes__subtitulo">Defina o que cada persona do Kaiser consegue fazer e o que ela enxerga. {resumo}</p>
         </div>
-        <span className="selo-agente selo-agente--exemplo" title="Dados de exemplo: as alterações ficam só nesta tela e não são gravadas">
-          exemplo
-        </span>
+        <button type="button" className="botao" onClick={() => void carregar()} title="Ler de novo os arquivos .claude/agents">
+          Recarregar
+        </button>
       </header>
+      {mensagem && (
+        <p className="tela-agentes__mensagem" data-tom={mensagem.tom} role={mensagem.tom === 'erro' ? 'alert' : 'status'}>
+          {mensagem.texto}
+        </p>
+      )}
+      {estado === 'falhou' && (
+        <p className="tela-agentes__mensagem" data-tom="erro" role="alert">
+          Não deu para ler as personas.
+        </p>
+      )}
       <div className="tela-agentes__corpo">
         <ListaDePersonas
           personas={visiveis}
@@ -653,7 +769,17 @@ export function TelaDeAgentes() {
           aoEscolher={setIdEscolhido}
           aoCriar={criar}
         />
-        {escolhida ? <DetalheDaPersona key={escolhida.id} persona={escolhida} aoMudar={atualizar} aoExcluir={() => excluir(escolhida.id)} /> : <SemPersonaEscolhida aoCriar={criar} />}
+        {escolhida ? (
+          <DetalheDaPersona
+            key={escolhida.id}
+            persona={escolhida}
+            aoMudar={atualizar}
+            aoExcluir={() => void excluir(escolhida)}
+            arquivo={{ sujo: sujo(escolhida), salvando, aoSalvar: () => void salvar(escolhida), aoDescartar: () => descartar(escolhida) }}
+          />
+        ) : (
+          <SemPersonaEscolhida aoCriar={criar} aoCriarTime={estado === 'pronto' && personas.length === 0 ? () => void criarTime() : undefined} salvando={salvando} />
+        )}
       </div>
     </section>
   );

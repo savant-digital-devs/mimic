@@ -1,4 +1,5 @@
 import './seguranca/recusar-depuracao';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, BrowserWindow, safeStorage } from 'electron';
 import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
@@ -360,6 +361,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
         intermediario = novo;
         return novo;
       },
+    // D-271: personas e skills são os arquivos .claude do Claude Code. No artefato de teste, a pasta global é uma pasta própria.
+    claude: {
+      pastaGlobal: () => (__MIMIC_TESTE__ ? join(app.getPath('userData'), 'claude-de-teste') : join(app.getPath('home'), '.claude')),
+      raizDe: raizDoProjeto,
+      existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
+      confiavel,
+    },
     },
     contagemDeBarradas: () => {
       const c = contagemDeBloqueios();

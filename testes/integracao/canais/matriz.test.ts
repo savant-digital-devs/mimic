@@ -763,6 +763,66 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // D-271: personas e skills do Claude Code. No artefato de teste a pasta global é uma pasta própria nos dados do Mimic; o
+    // projeto de teste não é confiável, então gravar nele responde ACESSO_NEGADO. A interface manda nome, nunca caminho.
+    describe('claude', () => {
+      const alvo = { projetoId: null, tipo: 'agente', escopo: 'global', nome: 'persona-da-matriz' };
+      it('claude.gravar: sucesso', async () => {
+        expect(await chamar('claude', 'gravar', { ...alvo, texto: '---\nname: persona-da-matriz\n---\nOi' })).toEqual({ ok: true, valor: null });
+        const naoConfiavel = await chamar('claude', 'gravar', { ...alvo, projetoId, escopo: 'projeto', texto: 'x' });
+        falhou(naoConfiavel, 'ACESSO_NEGADO');
+        semVazamento(naoConfiavel);
+      });
+      it('claude.gravar: entrada-invalida', async () => {
+        for (const nome of ['../fora', 'Maiuscula', 'a\\b', '']) falhou(await chamar('claude', 'gravar', { ...alvo, nome, texto: 'x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('claude', 'gravar', { ...alvo, texto: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('claude', 'gravar', { ...alvo, escopo: 'projeto', texto: 'x' }), 'ENTRADA_INVALIDA');
+      });
+      it('claude.gravar: campo-desconhecido', async () => {
+        const resposta = await chamar('claude', 'gravar', { ...alvo, texto: 'x', caminho: 'C:\\Windows', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('claude.gravar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('claude', 'gravar', (id) => ({ ...alvo, projetoId: id, escopo: 'projeto', texto: 'x' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('claude.listar: sucesso', async () => {
+        const resposta = await chamar('claude', 'listar', { projetoId, tipo: 'agente' });
+        expect(resposta).toMatchObject({ ok: true, valor: { itens: expect.arrayContaining([{ escopo: 'global', nome: 'persona-da-matriz', texto: '---\nname: persona-da-matriz\n---\nOi' }]) } });
+        semVazamento(resposta);
+        expect(await chamar('claude', 'listar', { projetoId: null, tipo: 'skill' })).toEqual({ ok: true, valor: { itens: [] } });
+      });
+      it('claude.listar: entrada-invalida', async () => {
+        falhou(await chamar('claude', 'listar', { projetoId, tipo: 'plugin' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('claude', 'listar', { tipo: 'agente' }), 'ENTRADA_INVALIDA');
+      });
+      it('claude.listar: campo-desconhecido', async () => {
+        falhou(await chamar('claude', 'listar', { projetoId, tipo: 'agente', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('claude.listar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('claude', 'listar', (id) => ({ projetoId: id, tipo: 'agente' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('claude.apagar: sucesso', async () => {
+        await chamar('claude', 'gravar', { ...alvo, nome: 'para-apagar', texto: 'x' });
+        expect(await chamar('claude', 'apagar', { ...alvo, nome: 'para-apagar' })).toEqual({ ok: true, valor: null });
+      });
+      it('claude.apagar: entrada-invalida', async () => {
+        falhou(await chamar('claude', 'apagar', { ...alvo, nome: '..' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('claude', 'apagar', { ...alvo, escopo: 'projeto' }), 'ENTRADA_INVALIDA');
+      });
+      it('claude.apagar: campo-desconhecido', async () => {
+        falhou(await chamar('claude', 'apagar', { ...alvo, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('claude.apagar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('claude', 'apagar', (id) => ({ ...alvo, projetoId: id, escopo: 'projeto' }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('claude.apagar: recurso-inexistente', async () => {
+        const resposta = await chamar('claude', 'apagar', { ...alvo, nome: 'nunca-existiu' });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+    });
+
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
     // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,

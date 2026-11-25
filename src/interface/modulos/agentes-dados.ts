@@ -1,6 +1,6 @@
 export type EscopoDaPersona = 'global' | 'projeto';
 export type FiltroDeEscopo = 'todos' | EscopoDaPersona;
-export type IdDoModelo = 'opus' | 'sonnet' | 'haiku' | 'codex';
+export type IdDoModelo = 'opus' | 'sonnet' | 'haiku' | 'codex' | 'herdar';
 export type Fornecedor = 'claude' | 'codex';
 export type Matiz = 'kaiser' | 'ceu' | 'lilas' | 'menta' | 'ambar' | 'rosa' | 'turquesa' | 'limao' | 'cinza';
 export type GrupoDeFerramenta = 'arquivos' | 'codigo' | 'repositorio' | 'dados' | 'navegador';
@@ -49,6 +49,14 @@ export interface Persona {
   contexto: ContextoDaPersona;
   instrucoes: string;
   responsabilidades: readonly string[];
+  /** D-271: o arquivo gravado no disco (escopo e nome); ausente na persona nova, que ainda não foi salva. */
+  arquivo?: { escopo: EscopoDaPersona; nome: string } | undefined;
+  /** Linhas do frontmatter que o Mimic não edita (color, permissionMode, mcpServers...): voltam iguais ao gravar. */
+  extras?: readonly string[] | undefined;
+  /** Permissões do campo tools que não são de nenhuma ferramenta do Mimic: voltam iguais ao gravar. */
+  outrasPermissoes?: readonly string[] | undefined;
+  /** O arquivo não tem o campo tools (o Claude Code libera tudo). Vale até alguém mexer nas ferramentas. */
+  herdaFerramentas?: boolean | undefined;
 }
 
 export interface Modelo {
@@ -65,6 +73,7 @@ export const MODELOS: readonly Modelo[] = [
   { id: 'sonnet', rotulo: 'Claude Sonnet', fornecedor: 'claude', apelidoNoClaudeCode: 'sonnet' },
   { id: 'haiku', rotulo: 'Claude Haiku', fornecedor: 'claude', apelidoNoClaudeCode: 'haiku' },
   { id: 'codex', rotulo: 'Codex', fornecedor: 'codex', apelidoNoClaudeCode: 'inherit' },
+  { id: 'herdar', rotulo: 'O mesmo da sessão', fornecedor: 'claude', apelidoNoClaudeCode: 'inherit' },
 ];
 
 export const CONTAS: ReadonlyArray<{ rotulo: string; fornecedor: Fornecedor }> = [
@@ -268,11 +277,11 @@ export function trocarModelo(persona: Persona, modelo: IdDoModelo): Persona {
 export function alternarFerramenta(persona: Persona, id: IdDaFerramenta): Persona {
   const liberada = persona.ferramentas.includes(id);
   const ligadas = liberada ? persona.ferramentas.filter((f) => f !== id) : [...persona.ferramentas, id];
-  return { ...persona, ferramentas: FERRAMENTAS.filter((f) => ligadas.includes(f.id)).map((f) => f.id) };
+  return { ...persona, herdaFerramentas: false, ferramentas: FERRAMENTAS.filter((f) => ligadas.includes(f.id)).map((f) => f.id) };
 }
 
 export function somenteLeitura(persona: Persona): Persona {
-  return { ...persona, ferramentas: FERRAMENTAS.filter((f) => f.risco === 'leitura').map((f) => f.id) };
+  return { ...persona, herdaFerramentas: false, ferramentas: FERRAMENTAS.filter((f) => f.risco === 'leitura').map((f) => f.id) };
 }
 
 export function resumoDasFerramentas(persona: Pick<Persona, 'ferramentas'>): { liberadas: number; total: number } {
@@ -332,11 +341,11 @@ export function filtrarPersonas(personas: readonly Persona[], busca: string, esc
   });
 }
 
-export function permissoesDaPersona(persona: Pick<Persona, 'ferramentas'>): string[] {
+export function permissoesDaPersona(persona: Pick<Persona, 'ferramentas' | 'outrasPermissoes'>): string[] {
   const liberadas = FERRAMENTAS.filter((f) => persona.ferramentas.includes(f.id));
   const terminalLiberado = liberadas.some((f) => f.id === 'terminal');
   const permissoes = liberadas.flatMap((f) => (terminalLiberado ? f.permissoesDoClaudeCode.filter((p) => !p.startsWith('Bash(')) : f.permissoesDoClaudeCode));
-  return [...new Set(permissoes)];
+  return [...new Set([...permissoes, ...(persona.outrasPermissoes ?? [])])];
 }
 
 export function avisosDoArquivo(persona: Persona): string[] {
@@ -358,14 +367,21 @@ function secaoEmLista(titulo: string, itens: readonly string[], formato: (item: 
   return ['', `## ${titulo}`, ...itens.map((item) => `- ${formato(item)}`)];
 }
 
+/** O que só o Mimic usa (o Claude Code ignora a chave `mimic`): nome de exibição, papel, cor, conta e modelo (D-271). */
+function metadadosDoMimic(persona: Persona) {
+  return { nome: persona.nome.trim(), papel: persona.papel.trim(), matiz: persona.matiz, conta: persona.conta, modelo: persona.modelo, ferramentas: persona.ferramentas };
+}
+
 export function gerarArquivoDaPersona(persona: Persona): string {
   const permissoes = permissoesDaPersona(persona);
   const frontmatter = [
     '---',
     `name: ${nomeDoArquivo(persona.nome)}`,
     `description: ${JSON.stringify(persona.descricao.trim())}`,
-    ...(permissoes.length > 0 ? [`tools: ${permissoes.join(', ')}`] : []),
+    ...(permissoes.length > 0 && persona.herdaFerramentas !== true ? [`tools: ${permissoes.join(', ')}`] : []),
     `model: ${modeloPorId(persona.modelo).apelidoNoClaudeCode}`,
+    ...(persona.extras ?? []),
+    `mimic: ${JSON.stringify(metadadosDoMimic(persona))}`,
     '---',
   ];
   const instrucoes = persona.instrucoes.trim();

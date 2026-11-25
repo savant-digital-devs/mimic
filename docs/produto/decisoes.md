@@ -2472,3 +2472,20 @@ Decisão: Ctrl+Shift+A pede ao Kaiser uma análise do arquivo da aba (desempenho
 Alternativas descartadas: análise automática a cada pausa na digitação (gastaria o limite da pessoa sem ela pedir; pode virar opção "ao salvar" depois, com o custo explícito).
 Custo de reverter: baixo.
 Status: vigente
+## D-271 — Personas e skills são os arquivos do Claude Code, lidos e gravados pelo Mimic
+Data: 2026-11-24
+Decidido por: Eduardo (escolheu "Agentes + Skills reais" como primeira frente); a forma por Claude
+Contexto: as telas de Agentes e Skills (D-266) eram protótipos com dados de exemplo.
+Decisão: cada persona é `.claude/agents/<nome>.md` e cada skill é `.claude/skills/<nome>/SKILL.md`, na pasta do projeto ou na global (`~/.claude`). Canais `claude.listar`, `claude.gravar` e `claude.apagar`: a interface manda id do projeto, tipo, escopo e nome (letras minúsculas, números e hífen), nunca caminho; gravar e apagar no projeto exigem pasta confiável; `.claude` que aponta para fora do projeto é ignorada na leitura e recusada na escrita; gravação atômica. O que o Claude Code não tem (nome de exibição, papel, cor, conta, modelo e a escolha exata de ferramentas) vai na chave `mimic` do frontmatter, que ele ignora; campos desconhecidos e permissões que não são do Mimic voltam iguais ao gravar, e agente sem `tools` continua herdando tudo até alguém mexer nas ferramentas. Apagar uma skill tira o SKILL.md e só remove a pasta se ficar vazia. As mudanças numa persona ficam pendentes até "Salvar" (com "Descartar"); "Criar o time" grava Ragnar, Lagertha, Rollo, Floki, Bjorn e Ivar. A `testar-fluxo` vem com o Mimic e se instala no projeto ou global com um clique. No artefato de teste, a pasta global é uma pasta própria nos dados do Mimic.
+Alternativas descartadas: guardar personas num banco do Mimic e gerar os arquivos à parte (duas fontes da verdade; o Claude Code não veria a edição feita à mão); arquivo lateral só com os dados do Mimic (some quando a pessoa copia o .md).
+Não coberto: contagem real de uso das skills (aparece só quando existir); skills de plugins.
+Custo de reverter: médio.
+Status: vigente
+
+## D-272 — Exceção à RG-1 para banco de dados e CloudWatch
+Data: 2026-11-24
+Decidido por: Eduardo (aceitou a recomendação)
+Decisão: o Mimic pode abrir conexão de rede para banco de dados e AWS CloudWatch, só quando a pessoa conectar, só para o host que ela cadastrou, com a senha no cofre do sistema (safeStorage) e produção sempre só leitura. Vale para a fatia que tornar Banco e CloudWatch reais; até lá nada muda.
+Custo de reverter: baixo (nenhum código depende ainda).
+Status: vigente
+
