@@ -43,6 +43,10 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.2] — 2026-11-25
+
+Primeira versão entregue pela atualização automática: o mesmo código da 0.18.0-alpha.1, publicado para provar a atualização de uma versão para a outra no executável real.
+
 ## [0.18.0-alpha.1] — 2026-11-25
 
 Atualização automática (D-278).
