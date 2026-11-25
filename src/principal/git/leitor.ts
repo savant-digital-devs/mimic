@@ -101,18 +101,24 @@ export function criarLeitorDeGit(deps: DependenciasDoLeitor = {}): LeitorDeGit {
     // 1. A pasta do git do worktree e a comum. É também o que diz se há repositório.
     // As duas absolutas e pelo caminho real (`--path-format`, git 2.31 ou mais novo): relativas, a comum viria pela pasta de
     // trabalho como o Mimic a escreve (nome curto, junção) e deixaria de casar com a do worktree.
-    const pastasDoGit = await rodar('rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir');
+    // `--show-prefix` vem por último: vazio (linha em branco, que `linhasDe` descarta) na raiz do repositório.
+    const pastasDoGit = await rodar('rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-prefix');
     if (pastasDoGit.codigo !== 0) {
       if (/dubious ownership|safe\.directory/i.test(pastasDoGit.erro)) return { estado: indisponivel('dono-duvidoso'), pastas: [] };
       // "Não é repositório" com um `.git` na pasta do projeto é repositório que o git não reconhece: corrompido (CA-C.14).
       if (/not a git repository/i.test(pastasDoGit.erro) && !(await temEntrada(raiz))) return { estado: { tipo: 'sem-git' }, pastas: [] };
       throw corrompido('rev-parse');
     }
-    const [linhaDoWorktree, linhaDaComum] = linhasDe(pastasDoGit.saida);
+    const [linhaDoWorktree, linhaDaComum, prefixo = ''] = linhasDe(pastasDoGit.saida);
     // Git antigo demais não conhece `--path-format` e devolve outra coisa: sem as duas pastas absolutas, não há o que ler.
     if (linhaDoWorktree === undefined || linhaDaComum === undefined || !isAbsolute(linhaDoWorktree) || !isAbsolute(linhaDaComum)) throw corrompido('rev-parse');
     const doWorktree = resolve(linhaDoWorktree);
     const pastas = pastasAObservar(doWorktree, resolve(linhaDaComum));
+
+    // D-284: projeto em subpasta de repositório só é desse repositório se a subpasta está no último commit dele (a pasta de
+    // um monorepo). Uma pasta que o repositório de cima nem acompanha (um `git init` antigo na pasta do usuário, o projeto
+    // ignorado no repositório de outro) é "sem git": mostrar a branch de lá parecia a barra travada no projeto anterior.
+    if (prefixo !== '' && (await rodar('rev-parse', '-q', '--verify', 'HEAD:./')).codigo !== 0) return { estado: { tipo: 'sem-git' }, pastas: [] };
 
     try {
       // 2. Rebase ou merge em andamento: três entradas na pasta do git, lidas do disco (prazo estourado conta como não haver).

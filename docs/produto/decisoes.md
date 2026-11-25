@@ -2604,3 +2604,12 @@ Contexto: os ↑↓ da barra contavam só até o último fetch feito à mão (R-
 Decisão: exceção à R-10.5. O Mimic roda `git fetch` em cada projeto aberto, disponível e confiável a cada 5 min, e no projeto que vira o ativo (se a última busca dele tem mais de 1 min). Sem pergunta de credencial (nem terminal nem janela do Git Credential Manager), sem ganchos, sem manutenção automática, sem submódulos, um por vez, 60 s no máximo. Em modo restrito não roda, porque no fetch o git obedece a comandos do `.git/config` do repositório (`core.sshCommand`, `credential.helper`, `remote.*.uploadpack`); a dica da branch diz isso.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-284 — Pasta sem git dentro de outro repositório é "sem git"
+Data: 2026-11-25
+Decidido por: Eduardo (a regra: "se não tiver branch mostra nada"); a forma por Claude
+Contexto: com dois projetos abertos, ao ativar o back a barra continuava mostrando a mesma branch do front. Reproduzido: a pasta do back não é repositório, mas uma pasta acima dela é (um `git init` antigo, por exemplo); o git sobe até ela e o Mimic mostrava a branch de lá, com o mesmo nome da do front.
+Decisão: projeto em subpasta de um repositório só é desse repositório se a subpasta está no último commit dele (`git rev-parse --verify HEAD:./`), como a pasta de um monorepo. Se não está, o estado é "sem git", e a busca automática (D-283) não roda nele. Na raiz do repositório nada muda.
+Alternativas descartadas: `GIT_CEILING_DIRECTORIES` na pasta do projeto (quebraria o projeto aberto numa pasta de monorepo); mostrar a branch de cima com um aviso (contraria a regra pedida).
+Custo de reverter: baixo.
+Status: vigente

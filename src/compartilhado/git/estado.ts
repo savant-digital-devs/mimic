@@ -168,3 +168,8 @@ export function mesmoEstadoDoGit(a: EstadoDoGit | null, b: EstadoDoGit | null): 
   const [ca, cb] = [a as Record<string, unknown>, b as Record<string, unknown>];
   return ['nome', 'hash', 'aEnviar', 'aPuxar', 'motivo'].every((campo) => ca[campo] === cb[campo]);
 }
+
+/** D-284: a leitura achou um repositório do projeto (a busca automática só roda nesses). */
+export function ehRepositorio(estado: EstadoDoGit | null): boolean {
+  return estado !== null && estado.tipo !== 'sem-git' && estado.tipo !== 'git-nao-encontrado' && estado.tipo !== 'indisponivel';
+}

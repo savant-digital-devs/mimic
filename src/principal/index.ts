@@ -19,6 +19,7 @@ import { criarLeitorDeRemoto } from './git/remoto';
 import { criarLeitorDeDetalhes } from './git/detalhes';
 import { resolverGit, resolverNoPath } from './git/resolver-git';
 import { criarBuscaAutomatica } from './git/busca-automatica';
+import { ehRepositorio } from '../compartilhado/git/estado';
 import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-github';
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarArquivoDoGithubDosProjetos } from './dados/github-dos-projetos';
@@ -295,7 +296,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
       if (__MIMIC_TESTE__) return [];
       const visao = servico.visao();
       const lista = visao.projetos
-        .filter((p) => p.estado === 'disponivel' && confiavel(p.id))
+        // D-284: só o que a leitura reconheceu como repositório do projeto (nunca o repositório de uma pasta acima).
+        .filter((p) => p.estado === 'disponivel' && confiavel(p.id) && ehRepositorio(gerenteDeGit.estado(p.id)))
         .map((p) => ({ id: p.id, raiz: servico.raizDe(p.id, p.pastaId) }))
         .filter((p): p is { id: string; raiz: string } => p.raiz !== null);
       return lista.sort((a, b) => Number(b.id === visao.ativoId) - Number(a.id === visao.ativoId));

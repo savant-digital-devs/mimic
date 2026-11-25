@@ -43,6 +43,12 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.5] — 2026-11-25
+
+### Corrigido
+
+- **Branch "travada" ao trocar de projeto:** um projeto sem git dentro de uma pasta que é repositório mostrava a branch desse repositório de cima, em geral com o mesmo nome da do outro projeto. Agora ele aparece como "sem git" e não entra na busca automática; a pasta de um monorepo continua mostrando a branch (D-284).
+
 ## [0.18.0-alpha.4] — 2026-11-25
 
 Contas do GitHub, busca automática e correções do executável (D-280 a D-283).
