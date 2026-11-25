@@ -6,3 +6,6 @@ playwright-report/
 .env.*
 *.log
 .superpowers/
+
+# Cache do tsc incremental
+*.tsbuildinfo
