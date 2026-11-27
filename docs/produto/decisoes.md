@@ -2852,3 +2852,23 @@ Decidido por: Claude (auditoria do plano 20)
 Fato (conferido nas 5 sessões vivas desta máquina): `procStart` em `%USERPROFILE%\.claude\sessions\<pid>.json` é a hora de criação do processo em FILETIME UTC, igual à do Windows (`Process.StartTime.ToFileTimeUtc()`), como texto de dígitos.
 Decisão (ajusta R-19.3): lê `pid`, `sessionId` e `procStart`; o arquivo só vale se `procStart` for igual à criação do PID (defesa contra PID reaproveitado). O arquivo é procurado para todo PID do console do shell (não só `claude.exe`), porque a instalação pelo npm roda o Claude por `node.exe` e o substituto de teste também; só o arquivo com `pid` e `procStart` conferidos vale. O arquivo é relido a cada verificação (troca de sessão sem troca de PID). A sessão só é limpa quando o PID dono sai do console; arquivo ausente ou ilegível não limpa. A pasta pessoal lida é `process.env.USERPROFILE`.
 Status: vigente
+
+## D-312 — Modo rápido para as fatias 18 a 20: testes no fim e só o que pode quebrar
+Data: 2026-11-27
+Decidido por: Eduardo ("faz tudo, commita e roda os testes no final, ao invés de rodar todos os testes a cada commit; tira testes desnecessários, foca apenas no que pode quebrar de verdade, e depois usando eu valido")
+Dispensas, nomeadas por ele:
+- O gancho de pré-commit (lint, tipos e unitários a cada commit) fica desligado neste clone durante as fatias 18 a 20 (`core.hooksPath` removido; foi configurado por esta sessão). Lint, tipos e os testes rodam no fim de cada fatia, antes da release, e o gancho volta a ser ligado.
+- Testes só do que pode quebrar de verdade: perda de dados, segurança (injeção, conta errada, conteúdo em disco ou log), restauração e retomada, encerramento e migração. Saem dos planos os testes de cláusulas só de apresentação (texto exato, axe, anúncio ao leitor de tela, estilo das faixas), que ficam como verificação manual dele no uso. Os e2e ficam nos caminhos principais.
+- A validação de uso é dele, além da minha verificação no fim de cada fatia (que continua: `npm run verificar` antes de cada release).
+O que não muda: revisão independente de cada tarefa; spec e decisões; nenhum push ou release sem ele pedir.
+Status: vigente
+
+## D-313 — Cortes de escopo: Workspaces em duas releases, Notificações e code review só no simples
+Data: 2026-11-27
+Decidido por: Eduardo ("corta tudo isso e segue")
+Decisão:
+- Workspaces (fatia 18) em duas partes. Parte 1 (próxima release): tarefas 1 a 8 e 10 a 14 do plano 18a e o tema e a cor do workspace da tarefa 15, mais as regressões da tarefa 17 que a parte 1 quebra. Parte 2 (depois): gravação de nome e e-mail nos repositórios e identidade efetiva (tarefa 9 e o resto da 15), workspaces fechados guardados e reabertos pela raiz (partes das tarefas 6 e 14), marca de terminal (16), `npm run publicar` (18).
+- Notificações (fatia 19) só no simples: o sino real com "Agente aguardando" lido do `status` de `%USERPROFILE%\.claude\sessions\<pid>.json` (D-308) e os avisos das PRs da conta do perfil (review recebido, resposta, aprovação, CI). Ficam para depois: toast do Windows e atalho com identificador, integração de shell (terminal concluído e com falha), "Não incomodar", silenciar.
+- Automação de code review e processo "Regras do repositório": só depois das notificações simples.
+- O plano das Notificações simples vai direto ao código, sem a auditoria dos agentes produto-*.
+Status: vigente
