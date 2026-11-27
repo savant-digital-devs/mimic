@@ -257,7 +257,7 @@
   inset: 0;
   z-index: 5;
   overflow-y: auto;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .tela-consumo::-webkit-scrollbar {
   width: 12px;
@@ -617,7 +617,7 @@
   padding: 5px 8px;
   border: 1px solid var(--linha);
   border-radius: var(--raio-medio);
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
   font: inherit;
   color: var(--texto);
 }

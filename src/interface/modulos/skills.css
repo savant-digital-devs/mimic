@@ -7,7 +7,7 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .tela-skills__miolo {
   flex: 1;

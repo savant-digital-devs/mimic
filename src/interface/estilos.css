@@ -8,6 +8,11 @@ body,
   height: 100%;
   margin: 0;
 }
+/* D-291: a janela nunca rola; uma dica que passe da borda não pode criar barra de rolagem na janela inteira. */
+html,
+body {
+  overflow: hidden;
+}
 body {
   background: var(--fundo);
   color: var(--texto);

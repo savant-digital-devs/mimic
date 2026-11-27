@@ -8,7 +8,7 @@ import { branchAceita, identificadorValido, LARGURA_MAXIMA_DO_PAINEL, LARGURA_MI
 import { falha, motivoDe, ok, type CodigoComMotivo, type CodigoErro, type Resultado } from '../../compartilhado/erros';
 import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projetos/cores';
 import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
-import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE } from '../../compartilhado/projetos/interface-do-projeto';
+import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, TEMAS_DO_PROJETO } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor, validarNome } from '../../compartilhado/projetos/regras';
 import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import {
@@ -71,6 +71,7 @@ const ParcialDaInterface = z.strictObject({
   larguraDaArvore: z.number().int().min(LARGURA_MINIMA_DA_ARVORE).max(LARGURA_MAXIMA_DA_ARVORE).nullable().optional(),
   painelAberto: z.boolean().optional(),
   larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable().optional(),
+  tema: z.enum(TEMAS_DO_PROJETO).optional(),
 });
 export type ParcialDaInterface = z.input<typeof ParcialDaInterface>;
 
@@ -120,6 +121,7 @@ export class ServicoDeProjetos {
           larguraDaArvore: p.interface.larguraDaArvore,
           painelAberto: p.interface.painelAberto,
           larguraDoPainel: p.interface.larguraDoPainel,
+          ...(p.interface.tema && p.interface.tema !== 'padrao' ? { tema: p.interface.tema } : {}),
         },
         // Só quando há o que dizer: ausente vale "não confiável" e "faixa não dispensada" (R-15.8).
         ...this.camposDaConfianca(p),

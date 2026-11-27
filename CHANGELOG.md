@@ -43,6 +43,21 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.7] — 2026-11-27
+
+Temas por projeto e correções da janela (D-289 a D-293).
+
+### Adicionado
+
+- **Temas por projeto:** Padrão, Trabalho, Free e Pessoal, escolhidos nas configurações de cada projeto, com cores, fontes e cantos próprios (D-292).
+
+### Corrigido
+
+- A dica de um botão não fica mais aberta ao voltar para o Mimic com Alt+Tab (D-289).
+- Os botões da direita da barra de título não sobrepõem mais a pesquisa (D-290).
+- Passar o mouse em Terminal ou Dividir não cria mais barras de rolagem na janela (D-291).
+- `npm run preparar` num clone novo não barra mais os binários prontos do servidor do Tailwind (D-293).
+
 ## [0.18.0-alpha.6] — 2026-11-27
 
 Pesquisa global, seletor do GitHub na barra de título, organograma das equipes e atualização manual nas Configurações (D-285 a D-288).

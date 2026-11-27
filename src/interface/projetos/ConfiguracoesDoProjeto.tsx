@@ -24,6 +24,7 @@ import { estadoDoContexto } from '../contexto/fonte-do-contexto';
 import type { AcoesDoProjeto } from './acoes-do-projeto';
 import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
 import { proximaCorPelaTecla } from './menu-do-projeto';
+import { TemaDoProjeto } from './TemaDoProjeto';
 import './configuracoes-do-projeto.css';
 
 const NOME_DO_MODELO: Readonly<Record<ModeloDeTask, string>> = { 'tipo-identificador': MODELO_TIPO_IDENTIFICADOR, nenhum: MODELO_NENHUM };
@@ -301,6 +302,8 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
           })}
         </div>
       </div>
+
+      <TemaDoProjeto projeto={projeto} />
 
       <TaskNaBranch projetoId={projeto.id} />
 

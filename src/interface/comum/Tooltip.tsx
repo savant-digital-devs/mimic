@@ -4,6 +4,23 @@ import './tooltip.css';
 /** Folga mínima entre a dica fixa e as bordas de cima e de baixo da janela (px). */
 const MARGEM_DA_JANELA = 8;
 
+/**
+ * D-289: ao voltar para a janela (Alt+Tab, restaurar), o navegador devolve o foco ao último controle focado e dispara o
+ * `focus` dele; a dica abria sozinha e ficava aberta. Esse foco de volta não é a pessoa apontando para o controle: entre o
+ * `blur` da janela e a tarefa seguinte ao `focus` dela, o foco não abre a dica.
+ */
+let voltandoParaAJanela = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('blur', () => {
+    voltandoParaAJanela = true;
+  });
+  window.addEventListener('focus', () => {
+    setTimeout(() => {
+      voltandoParaAJanela = false;
+    }, 0);
+  });
+}
+
 interface Propriedades {
   texto: string;
   /** Linhas a mais, abaixo do texto, no tom esmaecido (o caminho e o estado do projeto na barra de projetos). */
@@ -81,7 +98,9 @@ export function Tooltip({ texto, detalhes, atalho, lado = 'abaixo', fixa = false
       className="tooltip-ancora"
       onMouseEnter={() => setPedida(true)}
       onMouseLeave={() => setPedida(false)}
-      onFocus={() => setPedida(true)}
+      onFocus={() => {
+        if (!voltandoParaAJanela) setPedida(true);
+      }}
       onBlur={() => setPedida(false)}
     >
       {cloneElement(children, { 'aria-describedby': descricao === undefined ? id : descricao === '' ? undefined : idDaDescricao })}

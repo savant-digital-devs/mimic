@@ -47,13 +47,20 @@ function listarNodes(raiz, achados = []) {
   return achados;
 }
 
-/** Todo .node precisa vir de uma pasta prebuilds ou de um pacote/arquivo nomeado por plataforma. */
+/**
+ * D-293: binários pré-compilados publicados soltos no próprio pacote do npm, conferidos um a um: o servidor de linguagem do
+ * Tailwind traz os watchers prontos em bin/ (nada é compilado aqui). Só o pacote exato e a pasta exata.
+ */
+const PRECOMPILADOS_CONHECIDOS = [['@tailwindcss', 'language-server', 'bin']];
+const ePrecompiladoConhecido = (partes) => PRECOMPILADOS_CONHECIDOS.some((prefixo) => prefixo.every((parte, i) => partes[i] === parte) && partes.length === prefixo.length + 1);
+
+/** Todo .node precisa vir de uma pasta prebuilds, de um pacote/arquivo nomeado por plataforma ou da lista acima. */
 function conferirBinarios() {
   const raiz = join(process.cwd(), 'node_modules');
   const nodes = listarNodes(raiz);
   const suspeitos = nodes.filter((caminho) => {
     const partes = relative(raiz, caminho).split(sep);
-    return !partes.includes('prebuilds') && !partes.some((parte) => /[-.](win32|darwin|linux)-/.test(parte));
+    return !partes.includes('prebuilds') && !partes.some((parte) => /[-.](win32|darwin|linux)-/.test(parte)) && !ePrecompiladoConhecido(partes);
   });
   if (suspeitos.length > 0) {
     falhar(`binário .node fora de prebuilds ou de pacote por plataforma:\n${suspeitos.join('\n')}`);

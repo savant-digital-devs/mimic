@@ -4,6 +4,10 @@
 
 export type Visao = 'editor' | 'terminal' | 'dividir';
 
+/** D-292: o tema da interface do projeto (cores das superfícies, fontes e raios); a cor do projeto continua o destaque. */
+export const TEMAS_DO_PROJETO = ['padrao', 'trabalho', 'free', 'pessoal'] as const;
+export type TemaDoProjeto = (typeof TEMAS_DO_PROJETO)[number];
+
 export interface InterfaceDoProjeto {
   visao: Visao;
   /** Árvore visível por visão. */
@@ -25,6 +29,8 @@ export interface InterfaceDoProjeto {
    * árvore, é a largura pedida: a janela estreita o encolhe ou o sobrepõe na tela sem mudar o valor gravado.
    */
   larguraDoPainel: number | null;
+  /** D-292: o tema; ausente vale 'padrao'. */
+  tema?: TemaDoProjeto;
 }
 
 export const DIVISORIA_MINIMA = 0.05;

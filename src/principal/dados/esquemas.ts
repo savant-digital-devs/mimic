@@ -18,6 +18,7 @@ import {
   INTERFACE_PADRAO,
   LARGURA_MAXIMA_DA_ARVORE,
   LARGURA_MINIMA_DA_ARVORE,
+  TEMAS_DO_PROJETO,
   type InterfaceDoProjeto,
 } from '../../compartilhado/projetos/interface-do-projeto';
 
@@ -83,6 +84,8 @@ export const EsquemaInterfaceDoProjeto: z.ZodType<InterfaceDoProjeto> = z
     // R-16.2 e CA-D.3: painel aberto ou fechado e a largura dele, de 280 a 520; valor hostil volta ao padrão.
     painelAberto: z.boolean().catch(false),
     larguraDoPainel: z.number().int().min(LARGURA_MINIMA_DO_PAINEL).max(LARGURA_MAXIMA_DO_PAINEL).nullable().catch(null),
+    // D-292: tema desconhecido ou hostil volta ao padrão (ausente).
+    tema: z.enum(TEMAS_DO_PROJETO).optional().catch(undefined),
   })
   .catch(() => ({ ...INTERFACE_PADRAO, arvore: { ...ARVORE_PADRAO } }));
 

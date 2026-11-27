@@ -2645,3 +2645,39 @@ Decisão: a seção "Sobre" das Configurações ganha a linha "Versão instalada
 Alternativas descartadas: instalar de um zip escolhido pela pessoa (fura a conferência do SHA-256 com o GitHub, D-278).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-289 — O foco devolvido ao voltar para a janela não abre a dica
+Data: 2026-11-27
+Decidido por: Claude (correção: "toda vez que dou Alt+Tab ou abro novamente a tela do Mimic, ele fica mostrando esse tooltip infinitamente", Eduardo)
+Decisão: entre o `blur` da janela e a tarefa seguinte ao `focus` dela, o `focus` de um controle não abre a dica do Tooltip. O foco pelo teclado e o mouse continuam abrindo.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-290 — As laterais da barra de título não encolhem abaixo do conteúdo
+Data: 2026-11-27
+Decidido por: Claude (correção: os chips da direita sobrepunham a pílula de pesquisa)
+Decisão: a grade da barra de título passa a `minmax(auto, 1fr) minmax(0, 560px) minmax(auto, 1fr)`: os chips da direita (Kaiser, conta do Claude, GitHub, task/PR) nunca transbordam para o centro; quem cede espaço é a pílula do centro, com o nome do projeto cortado. A pílula ocupa a coluna inteira, até 560 px (sai o mínimo de 420 px).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-291 — A dica do seletor de visão abre para cima e a janela nunca rola
+Data: 2026-11-27
+Decidido por: Claude (correção: passar o mouse em Terminal e Dividir mostrava barras de rolagem na janela)
+Decisão: no pé da janela, o seletor de visão abre a dica para cima (`acima-fim`); `html` e `body` ficam com `overflow: hidden`, para nenhuma dica que passe da borda criar rolagem na janela inteira.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-292 — Temas por projeto: Padrão, Trabalho, Free e Pessoal
+Data: 2026-11-27
+Decidido por: Eduardo ("quero temas diferentes para o Mimic, que alterem cores, fontes, e de acordo com foco: trabalho, free, pessoal; uma interface diferenciada para cada projeto"); os temas por Claude
+Decisão: cada projeto escolhe um tema nas configurações dele (amostras clicáveis, vale na hora), gravado em `interface.tema` de `projetos.json` (campo opcional; ausente ou inválido vale Padrão, sem mudar o formato). O `<html>` recebe `data-tema` do projeto ativo e `temas.css` troca superfícies, texto, fontes e raios; a cor do projeto continua o destaque. Trabalho: frio e sóbrio, Segoe UI Variable e Cascadia Mono, cantos retos. Free: a identidade da pesquisa global, violeta profundo com luz da cor do projeto nas áreas grandes, Sora, cantos generosos. Pessoal: quente, Bahnschrift e Cascadia Code, luz suave. Só fontes embutidas e do Windows, com as embutidas de reserva. As áreas grandes passam a pintar `--ambiente` (liso no Padrão).
+Alternativas descartadas: tema global único (o pedido é por projeto); fontes da rede (a política de conteúdo não permite e o Mimic não busca nada na rede).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-293 — O preparar aceita os watchers pré-compilados do servidor do Tailwind
+Data: 2026-11-27
+Decidido por: Claude (o `npm run preparar` de um clone novo barrava `@tailwindcss/language-server/bin/watcher-*.node`)
+Decisão: a conferência de binários aceita, além de `prebuilds/` e de pacotes por plataforma, uma lista fechada de pastas exatas de pacotes que publicam binários prontos: hoje só `@tailwindcss/language-server/bin/` (arquivos diretamente nela). Nada é compilado; um .node em qualquer outro lugar continua barrando.
+Custo de reverter: baixo.
+Status: vigente

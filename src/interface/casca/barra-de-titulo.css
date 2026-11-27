@@ -122,7 +122,9 @@
  */
 .barra-de-titulo {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  /* D-290: as laterais nunca ficam menores que o próprio conteúdo (os chips da direita não invadem o centro); quem cede
+     espaço é a pílula do centro, até 560 px, com o nome cortado. */
+  grid-template-columns: minmax(auto, 1fr) minmax(0, 560px) minmax(auto, 1fr);
   gap: var(--espaco-5);
 }
 .barra-de-titulo__identidade {
@@ -178,7 +180,7 @@
 
 /* D-286: a pílula do centro é também a barra de pesquisa. */
 .barra-de-titulo__centro--pesquisa {
-  min-width: min(420px, 100%);
+  width: 100%;
   cursor: pointer;
   transition: background-color 120ms ease, box-shadow 120ms ease;
 }

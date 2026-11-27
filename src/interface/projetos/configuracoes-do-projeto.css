@@ -138,3 +138,94 @@
   color: var(--esmaecido);
   overflow-wrap: anywhere;
 }
+
+/* D-292: o tema do projeto. Cada amostra pinta uma janelinha com as superfícies, a fonte e os raios do próprio tema. */
+.configuracoes__temas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--espaco-4);
+}
+.amostra-de-tema {
+  --amostra-fundo: #08080a;
+  --amostra-painel: #0d0d10;
+  --amostra-linha: #1c1c21;
+  --amostra-raio: 6px;
+  --amostra-fonte: 'Sora', system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  font: inherit;
+  text-align: left;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-medio);
+  cursor: pointer;
+}
+.amostra-de-tema:hover {
+  border-color: var(--borda-controle);
+}
+.amostra-de-tema[aria-checked='true'] {
+  border-color: var(--pc);
+  box-shadow: 0 0 0 1px var(--pc);
+}
+.amostra-de-tema[data-tema-amostra='trabalho'] {
+  --amostra-fundo: #0a0c10;
+  --amostra-painel: #0e1117;
+  --amostra-linha: #1d2430;
+  --amostra-raio: 3px;
+  --amostra-fonte: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+.amostra-de-tema[data-tema-amostra='free'] {
+  --amostra-fundo: #0a0812;
+  --amostra-painel: #14101f;
+  --amostra-linha: #352a50;
+  --amostra-raio: 10px;
+}
+.amostra-de-tema[data-tema-amostra='pessoal'] {
+  --amostra-fundo: #0d0a08;
+  --amostra-painel: #18140f;
+  --amostra-linha: #3a3026;
+  --amostra-raio: 8px;
+  --amostra-fonte: 'Bahnschrift', 'Sora', sans-serif;
+}
+.amostra-de-tema__janela {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 48px;
+  padding: 6px;
+  background: var(--amostra-fundo);
+  border: 1px solid var(--amostra-linha);
+  border-radius: var(--amostra-raio);
+}
+.amostra-de-tema[data-tema-amostra='free'] .amostra-de-tema__janela {
+  background: radial-gradient(80px 40px at 20% 0%, color-mix(in srgb, var(--pc) 30%, transparent), transparent 70%), var(--amostra-fundo);
+}
+.amostra-de-tema__barra {
+  height: 6px;
+  background: var(--amostra-painel);
+  border-radius: calc(var(--amostra-raio) / 2);
+}
+.amostra-de-tema__linha {
+  height: 4px;
+  width: 70%;
+  background: var(--amostra-linha);
+  border-radius: 2px;
+}
+.amostra-de-tema__linha--destaque {
+  width: 45%;
+  background: var(--pc);
+}
+.amostra-de-tema__linha--curta {
+  width: 40%;
+}
+.amostra-de-tema__nome {
+  font-family: var(--amostra-fonte);
+  font-weight: var(--peso-forte);
+}
+.amostra-de-tema__apoio {
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}

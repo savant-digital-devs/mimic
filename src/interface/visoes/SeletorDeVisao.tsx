@@ -26,6 +26,8 @@ interface Propriedades {
   aoEscolher: AoEscolherVisao;
   /** Barra de título sem espaço (R-06.12): cada segmento vira um ícone, com o nome na dica e no nome falado. */
   compacto?: boolean;
+  /** De que lado a dica abre: na barra de status, no pé da janela, ela abre para cima (D-291). */
+  ladoDaDica?: 'abaixo' | 'acima-fim';
 }
 
 /**
@@ -35,7 +37,7 @@ interface Propriedades {
  * (R-06.14): o ponto de não salvo e a exclamação no "Editor", o triângulo de em execução e a exclamação no "Terminal", com
  * forma própria, o texto alternativo no nome falado e na dica, e o atalho na dica (R-06.6).
  */
-export function SeletorDeVisao({ projetoId, visao, aoEscolher, compacto = false }: Propriedades) {
+export function SeletorDeVisao({ projetoId, visao, aoEscolher, compacto = false, ladoDaDica = 'abaixo' }: Propriedades) {
   const grupo = useRef<HTMLDivElement>(null);
   const editor = estadoDoEditor();
   const terminais = estadoDosTerminais();
@@ -82,7 +84,7 @@ export function SeletorDeVisao({ projetoId, visao, aoEscolher, compacto = false 
         return (
           // A dica leva o nome (o único lugar em que ele aparece no modo compacto), as marcas por extenso e o atalho. O leitor
           // de tela já tem tudo isso no nome do segmento, então a dica não é a descrição dele.
-          <Tooltip key={opcao} texto={rotulo} detalhes={textos} atalho={atalho} descricao="">
+          <Tooltip key={opcao} texto={rotulo} detalhes={textos} atalho={atalho} descricao="" lado={ladoDaDica}>
             <button
               type="button"
               role="radio"

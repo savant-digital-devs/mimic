@@ -8,7 +8,7 @@
 /* Sem `overflow: hidden` (a dica de cada segmento abre para fora do grupo): os cantos são dos segmentos das pontas. */
 .seletor-de-visao {
   display: flex;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
   border: 1px solid var(--borda-controle);
   border-radius: var(--raio-medio);
 }
@@ -120,7 +120,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .area-principal__lado[hidden] {
   display: none;

@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .tela-automacoes .so-leitor {
   position: absolute;

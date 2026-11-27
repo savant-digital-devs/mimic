@@ -7,7 +7,7 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .tela-agentes__cabecalho {
   flex: none;
@@ -179,7 +179,7 @@
   padding: 3px;
   border: 1px solid var(--linha);
   border-radius: var(--raio-medio);
-  background: var(--fundo);
+  background: var(--ambiente, var(--fundo));
 }
 .segmentos-agentes__botao {
   flex: 1;

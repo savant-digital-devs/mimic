@@ -56,6 +56,14 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     else delete raiz.dataset['cor'];
   }, [cor]);
 
+  // D-292: o tema do projeto ativo no <html> (temas.css); sem projeto ou no padrão, os tokens de tokens.css.
+  const tema = ativo?.interface.tema ?? 'padrao';
+  useEffect(() => {
+    const raiz = document.documentElement;
+    if (tema !== 'padrao') raiz.dataset['tema'] = tema;
+    else delete raiz.dataset['tema'];
+  }, [tema]);
+
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent) => {
       if (tratarTecla(evento, regiaoDoElemento(document.activeElement))) evento.preventDefault();
@@ -202,7 +210,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
         <BarraDeStatus
           ativo={ativo}
           // D-254: o seletor de visão (Editor, Terminal, Dividir) fica no fim da barra de status.
-          seletor={ativo.estado === 'disponivel' ? <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={false} /> : undefined}
+          seletor={ativo.estado === 'disponivel' ? <SeletorDeVisao projetoId={ativo.id} visao={ativo.interface.visao} aoEscolher={trocarVisao} compacto={false} ladoDaDica="acima-fim" /> : undefined}
         />
       )}
       {caixaDeTeste}
