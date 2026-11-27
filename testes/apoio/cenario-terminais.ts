@@ -19,6 +19,7 @@ interface Aberto {
 let supervisor: Supervisor | undefined;
 let pastaProjeto = '';
 const abertos = new Map<string, Aberto>();
+const emExecucao = new Map<string, { valor: boolean; em: number }[]>();
 const estados = new Map<string, { estado: EstadoTerminal; codigoSaida?: number }>();
 
 function atual(): Supervisor {
@@ -43,6 +44,22 @@ export function iniciar(opcoes: { pastaProjeto: string; mecanismos?: Partial<Mec
   });
   supervisor.aoMudar((terminal) => estados.set(terminal.id, { estado: terminal.estado, ...(terminal.codigoSaida !== undefined ? { codigoSaida: terminal.codigoSaida } : {}) }));
   supervisor.instalarEncerramento(app);
+  // Quem observa o terminal vivo é o supervisor; o cenário só guarda os avisos de "em execução" (desde o primeiro).
+  supervisor.aoEmExecucao((terminalId, valor) => {
+    const lista = emExecucao.get(terminalId) ?? [];
+    lista.push({ valor, em: Date.now() });
+    emExecucao.set(terminalId, lista);
+  });
+}
+
+/** Sessão do Claude Code lida para a aba (D-308), ou null. */
+export function sessaoDoClaude(id: string): string | null {
+  return atual().sessaoDoClaude(id);
+}
+
+/** Cria um terminal pelo supervisor, sem pedir observação (como o restaurador faz), e devolve o id. */
+export async function criarSemObservar(): Promise<string> {
+  return (await criar({ args: ['-NoProfile', '-NoLogo'], conceder: false })).id;
 }
 
 /** Cria um terminal. Com `conceder` (padrão), abre a porta da interface e anexa, para o teste ler a saída. */
@@ -214,19 +231,9 @@ export async function limpar(): Promise<void> {
   if (supervisor) await supervisor.encerrarTudo();
 }
 
-const emExecucao = new Map<string, { valor: boolean; em: number }[]>();
-let ouvindoEmExecucao = false;
 
 /** Passa a observar o terminal: o vigia avisa quando o console do shell ganha ou perde outro processo. */
 export function observar(id: string): void {
-  if (!ouvindoEmExecucao) {
-    ouvindoEmExecucao = true;
-    atual().aoEmExecucao((terminalId, valor) => {
-      const lista = emExecucao.get(terminalId) ?? [];
-      lista.push({ valor, em: Date.now() });
-      emExecucao.set(terminalId, lista);
-    });
-  }
   atual().observar(id);
 }
 

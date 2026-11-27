@@ -38,6 +38,21 @@ describe('ObservacaoDosTerminais (lado do supervisor)', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('observar e avisos', () => {
+    it('observar de novo o mesmo terminal não repete o pedido ao vigia', () => {
+      observacao.observar('a');
+      observacao.observar('a');
+      expect(enviadas).toEqual([{ t: 'observar', pid: 10 }]);
+    });
+
+    it('a lista do console chega só para terminal observado e vivo, com os processos válidos', () => {
+      const vistos: [string, unknown][] = [];
+      observacao.aoConsole((id, processos) => vistos.push([id, processos]));
+      observacao.observar('a');
+      observacao.aoEvento({ t: 'console', pid: 10, processos: [{ pid: 55, criado: 9 }, { pid: 'x' }, null] });
+      observacao.aoEvento({ t: 'console', pid: 20, processos: [{ pid: 56, criado: 9 }] });
+      expect(vistos).toEqual([['a', [{ pid: 55, criado: 9 }]]]);
+    });
+
     it('observar terminal vivo manda observar {pid} ao vigia', () => {
       observacao.observar('a');
       expect(enviadas).toEqual([{ t: 'observar', pid: 10 }]);

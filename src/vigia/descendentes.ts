@@ -41,10 +41,14 @@ export interface OpcoesDoObservador {
   falhasParaDesistir?: number;
   /** Chamado quando o observador desiste de um shell por falhas seguidas (quem pediu precisa saber: o indicador congelaria). */
   aoDesistir?: (pid: number) => void;
+  /** Chamado quando muda o conjunto de PIDs do console além do shell e do vigia (ordenado, sem repetição); não repete o mesmo conjunto. */
+  aoConsole?: (pid: number, pids: number[]) => void;
 }
 
 interface Observado {
   valor: boolean | undefined;
+  /** Último conjunto avisado em `aoConsole` (vazio no início: o console parado não é novidade). */
+  console: number[];
   falhas: number;
 }
 
@@ -68,7 +72,7 @@ export class ObservadorDeDescendentes {
 
   /** Passa a observar; o primeiro valor é avisado já (observar de novo repete o valor atual). */
   observar(pidDoShell: number): void {
-    const observado: Observado = { valor: undefined, falhas: 0 };
+    const observado: Observado = { valor: undefined, console: [], falhas: 0 };
     this.observados.set(pidDoShell, observado);
     this.consultar(pidDoShell, observado);
     this.relogio ??= setInterval(() => this.consultarTodos(), this.intervaloMs);
@@ -107,13 +111,24 @@ export class ObservadorDeDescendentes {
     }
     observado.falhas = 0;
     const valor = emExecucao(lista, pid, this.pidProprio);
-    if (valor === observado.valor) return;
-    observado.valor = valor;
-    this.opcoes.avisar(pid, valor);
+    if (valor !== observado.valor) {
+      observado.valor = valor;
+      this.opcoes.avisar(pid, valor);
+    }
+    const outros = [...new Set(lista.filter((outro) => outro !== pid && outro !== this.pidProprio))].sort((a, b) => a - b);
+    if (outros.length === observado.console.length && outros.every((outro, i) => outro === observado.console[i])) return;
+    observado.console = outros;
+    this.opcoes.aoConsole?.(pid, outros);
   }
 }
 
-export type EventoDoVigia = Record<string, string | number | boolean>;
+/** Processo do console com a criação em ms (a mesma fotografia que confere os shells). */
+export interface ProcessoDoConsole {
+  pid: number;
+  criado: number;
+}
+
+export type EventoDoVigia = Record<string, string | number | boolean | ProcessoDoConsole[]>;
 
 /**
  * Por que o vigia deixou de observar sem pedido (`observacao-parou`). O supervisor (src/principal/terminais/observacao.ts)
@@ -128,14 +143,18 @@ export interface DependenciasDoControle {
   /** Espera a data de criação do PID ser conferida; true só se é um shell registrado com data conferida. */
   conferir(pid: number): Promise<boolean>;
   /** Cria o observador na primeira vez que alguém é observado; null se o binário da lista do console não carregar. */
-  criarObservador(opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir'>): ObservadorDeDescendentes | null;
+  criarObservador(opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir' | 'aoConsole'>): ObservadorDeDescendentes | null;
   /** Uma linha de evento para o principal. */
   avisar(evento: EventoDoVigia): void;
+  /** Data de criação (ms) de cada PID, numa fotografia nova; PID que já não existe fica de fora. `undefined` se a fotografia falhar. */
+  criados?(pids: number[]): Promise<ProcessoDoConsole[] | undefined>;
 }
 
 /**
  * As mensagens `observar` e `desobservar` do vigia. Eventos produzidos:
  * - `{t:'em-execucao', pid, valor}`: primeiro valor e cada mudança;
+ * - `{t:'console', pid, processos:[{pid, criado}]}`: só quando muda o conjunto de PIDs do console além do shell e do vigia
+ *   (inclusive para vazio), com a criação de cada um em ms; o principal usa isso para achar a sessão do Claude (D-311);
  * - `{t:'desobservado', pid}`: resposta a `desobservar` (sempre, mesmo de PID nunca observado). Quando sai, o vigia não
  *   está nem volta a ficar anexado àquele console (a consulta é síncrona e o vigia tem uma thread só);
  * - `{t:'observacao-parou', pid, motivo}`: o vigia deixou de observar sem ninguém pedir (consultas falhando, o binário
@@ -146,6 +165,8 @@ export class ControleDeObservacao {
   /** Pedidos em vigor: um `desobservar` que chega enquanto a data é conferida cancela o pedido. */
   private readonly pedidos = new Set<number>();
   private observador: ObservadorDeDescendentes | null | undefined;
+  /** Só a fotografia mais nova de cada shell vale: uma lenta não pode sobrescrever a seguinte. */
+  private readonly sequencia = new Map<number, number>();
 
   constructor(private readonly dependencias: DependenciasDoControle) {}
 
@@ -176,6 +197,7 @@ export class ControleDeObservacao {
   /** Para de observar. `responder`: confirma com `desobservado` (o supervisor espera isso antes de fechar o console). */
   desobservar(pid: number, responder: boolean): void {
     this.pedidos.delete(pid);
+    this.sequencia.delete(pid);
     this.observador?.parar(pid);
     if (responder) this.dependencias.avisar({ t: 'desobservado', pid });
   }
@@ -183,6 +205,15 @@ export class ControleDeObservacao {
   pararTudo(): void {
     this.pedidos.clear();
     this.observador?.pararTudo();
+  }
+
+  private async avisarConsole(pid: number, pids: number[]): Promise<void> {
+    const numero = (this.sequencia.get(pid) ?? 0) + 1;
+    this.sequencia.set(pid, numero);
+    const processos = pids.length === 0 ? [] : await this.dependencias.criados?.(pids);
+    // Fotografia falha: sem aviso (o próximo conjunto novo tenta de novo); o principal não limpa nada por isso.
+    if (processos === undefined || this.sequencia.get(pid) !== numero || !this.pedidos.has(pid)) return;
+    this.dependencias.avisar({ t: 'console', pid, processos });
   }
 
   private avisarParada(pid: number, motivo: MotivoDaParada): void {
@@ -194,6 +225,7 @@ export class ControleDeObservacao {
     try {
       this.observador = this.dependencias.criarObservador({
         avisar: (pid, valor) => this.dependencias.avisar({ t: 'em-execucao', pid, valor }),
+        aoConsole: (pid, pids) => void this.avisarConsole(pid, pids),
         aoDesistir: (pid) => {
           this.pedidos.delete(pid);
           this.avisarParada(pid, 'consulta-falhou');

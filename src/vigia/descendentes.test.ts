@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ControleDeObservacao, emExecucao, ObservadorDeDescendentes, type OpcoesDoObservador } from './descendentes';
+import { ControleDeObservacao, emExecucao, ObservadorDeDescendentes, type EventoDoVigia, type OpcoesDoObservador } from './descendentes';
 
 const SHELL = 100;
 const VIGIA = 7;
@@ -137,18 +137,46 @@ describe('ObservadorDeDescendentes', () => {
   });
 });
 
+describe('ObservadorDeDescendentes: aoConsole', () => {
+  it('avisa o conjunto de PIDs além do shell e do vigia só quando ele muda (inclusive para vazio)', () => {
+    vi.useFakeTimers();
+    const consoles = new Map<number, number[]>([[SHELL, [VIGIA, SHELL]]]);
+    const conjuntos: number[][] = [];
+    const observador = new ObservadorDeDescendentes({
+      listar: (pid) => consoles.get(pid) ?? [],
+      avisar: () => undefined,
+      aoConsole: (_pid, pids) => conjuntos.push(pids),
+      pidProprio: VIGIA,
+      intervaloMs: 1000,
+    });
+    observador.observar(SHELL);
+    vi.advanceTimersByTime(2000);
+    expect(conjuntos).toEqual([]);
+    consoles.set(SHELL, [SHELL, 900, VIGIA, 555]);
+    vi.advanceTimersByTime(3000);
+    consoles.set(SHELL, [555, VIGIA, SHELL, 900]);
+    vi.advanceTimersByTime(2000);
+    consoles.set(SHELL, [VIGIA, SHELL]);
+    vi.advanceTimersByTime(1000);
+    observador.pararTudo();
+    vi.useRealTimers();
+    expect(conjuntos).toEqual([[555, 900], []]);
+  });
+});
+
 describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () => {
-  type Evento = Record<string, string | number | boolean>;
+  type Evento = EventoDoVigia;
   let eventos: Evento[];
   let consoles: Map<number, number[] | 'falha'>;
   let conferencias: Map<number, (ok: boolean) => void>;
   let criacoes: number;
+  let fotografias: { pids: number[]; resolver: (lista: { pid: number; criado: number }[] | undefined) => void }[];
   let controle: ControleDeObservacao;
 
   function criar(semBinario = false): ControleDeObservacao {
     return new ControleDeObservacao({
       conferir: (pid) => new Promise<boolean>((resolver) => conferencias.set(pid, resolver)),
-      criarObservador: (opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir'>) => {
+      criarObservador: (opcoes: Pick<OpcoesDoObservador, 'avisar' | 'aoDesistir' | 'aoConsole'>) => {
         criacoes++;
         if (semBinario) return null;
         return new ObservadorDeDescendentes({
@@ -163,6 +191,10 @@ describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () =>
         });
       },
       avisar: (evento) => eventos.push(evento),
+      criados: (pids) => {
+        const resposta = new Promise<{ pid: number; criado: number }[] | undefined>((resolver) => fotografias.push({ pids, resolver }));
+        return resposta;
+      },
     });
   }
 
@@ -172,12 +204,45 @@ describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () =>
     consoles = new Map([[SHELL, [VIGIA, SHELL]]]);
     conferencias = new Map();
     criacoes = 0;
+    fotografias = [];
     controle = criar();
   });
 
   afterEach(() => {
     controle.pararTudo();
     vi.useRealTimers();
+  });
+
+  it('o vigia manda processos com criado só quando a lista muda, e a fotografia velha não passa na frente da nova', async () => {
+    const pedido = controle.observar(SHELL);
+    conferencias.get(SHELL)!(true);
+    await pedido;
+    consoles.set(SHELL, [VIGIA, SHELL, 555]);
+    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(3000);
+    expect(fotografias.map((f) => f.pids)).toEqual([[555]]);
+    consoles.set(SHELL, [VIGIA, SHELL, 555, 777]);
+    vi.advanceTimersByTime(1000);
+    expect(fotografias.map((f) => f.pids)).toEqual([[555], [555, 777]]);
+    fotografias[1]!.resolver([
+      { pid: 555, criado: 10 },
+      { pid: 777, criado: 20 },
+    ]);
+    await Promise.resolve();
+    await Promise.resolve();
+    fotografias[0]!.resolver([{ pid: 555, criado: 10 }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(eventos.filter((e) => e.t === 'console')).toEqual([
+      {
+        t: 'console',
+        pid: SHELL,
+        processos: [
+          { pid: 555, criado: 10 },
+          { pid: 777, criado: 20 },
+        ],
+      },
+    ]);
   });
 
   it('observar só começa depois de a data do shell ser conferida', async () => {

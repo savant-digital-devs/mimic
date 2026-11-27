@@ -39,6 +39,7 @@ export class ObservacaoDosTerminais {
   /** Terminais que já tiveram um "observar de novo" depois de o vigia parar sozinho, sem aviso bom desde então. */
   private readonly tentouDeNovo = new Set<string>();
   private readonly ouvintes: ((terminalId: string, valor: boolean) => void)[] = [];
+  private readonly ouvintesDoConsole: ((terminalId: string, processos: { pid: number; criado: number }[]) => void)[] = [];
   /** PID -> quem espera o vigia confirmar que deixou de consultar aquele console. */
   private readonly esperando = new Map<number, (() => void)[]>();
   /** Novas tentativas agendadas (motivo `nao-conferido`), por terminal. */
@@ -50,10 +51,16 @@ export class ObservacaoDosTerminais {
     this.ouvintes.push(ouvinte);
   }
 
-  /** Pede ao vigia para observar o terminal; só terminal vivo com PID. */
+  /** Os processos do console do shell de um terminal observado mudaram (com a criação de cada um, em ms). */
+  aoConsole(ouvinte: (terminalId: string, processos: { pid: number; criado: number }[]) => void): void {
+    this.ouvintesDoConsole.push(ouvinte);
+  }
+
+  /** Pede ao vigia para observar o terminal; só terminal vivo com PID. Já observado: nada (o reenvio é de `reenviar`). */
   observar(id: string): void {
     const terminal = this.dependencias.terminal(id);
     if (!terminal || terminal.pid === undefined || terminal.estado !== 'vivo') return;
+    if (this.observados.has(id)) return;
     this.observados.add(id);
     this.tentouDeNovo.delete(id);
     this.cancelarAgendada(id);
@@ -87,7 +94,7 @@ export class ObservacaoDosTerminais {
   }
 
   /** Eventos do vigia que dizem respeito à observação; os demais são ignorados aqui. */
-  aoEvento(evento: { t?: unknown; pid?: unknown; valor?: unknown; motivo?: unknown }): void {
+  aoEvento(evento: { t?: unknown; pid?: unknown; valor?: unknown; motivo?: unknown; processos?: unknown }): void {
     if (typeof evento.pid !== 'number') return;
     const pid = evento.pid;
     if (evento.t === 'em-execucao' && typeof evento.valor === 'boolean') {
@@ -95,6 +102,11 @@ export class ObservacaoDosTerminais {
         this.tentouDeNovo.delete(id);
         this.notificar(id, evento.valor);
       }
+    } else if (evento.t === 'console' && Array.isArray(evento.processos)) {
+      const processos = evento.processos.filter(
+        (p): p is { pid: number; criado: number } => typeof p === 'object' && p !== null && Number.isInteger((p as { pid?: unknown }).pid) && Number.isFinite((p as { criado?: unknown }).criado),
+      );
+      for (const id of this.observadosVivosDoPid(pid)) for (const ouvinte of this.ouvintesDoConsole) ouvinte(id, processos);
     } else if (evento.t === 'desobservado') {
       for (const concluir of this.esperando.get(pid) ?? []) concluir();
       this.esperando.delete(pid);

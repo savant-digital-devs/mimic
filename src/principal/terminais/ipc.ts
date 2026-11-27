@@ -14,7 +14,7 @@ import type { Supervisor } from './supervisor';
 export const PROJETO_PROVISORIO = 'provisorio';
 
 export interface DependenciasDosCanaisDeTerminais {
-  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'fechar' | 'conceder' | 'observar' | 'aoMudar'>;
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'fechar' | 'conceder' | 'aoMudar'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
 }
 
@@ -36,15 +36,8 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
   };
   supervisor.aoMudar((terminal) => publicar(terminal.projetoId));
 
-  /** Sobe o shell em segundo plano e, vivo, pede a observação de "em execução" (D-047): a aba já existe em `iniciando`. */
-  const acompanhar = (aberto: ReturnType<Supervisor['abrir']>): string => {
-    const { id } = aberto.terminal;
-    void aberto.iniciado.then(
-      () => supervisor.observar(id),
-      () => undefined,
-    );
-    return id;
-  };
+  /** O shell sobe em segundo plano: a aba já existe em `iniciando`. Quem observa o terminal vivo é o supervisor. */
+  const acompanhar = (aberto: ReturnType<Supervisor['abrir']>): string => aberto.terminal.id;
 
   // R-01.8: projeto que sai da barra (fechado ou removido da lista) perde as abas; o serviço de projetos já encerra os shells.
   let abertos = new Set(servico.visao().projetos.map((p) => p.id));

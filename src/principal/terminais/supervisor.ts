@@ -11,12 +11,14 @@ import type { CodigoComMotivo } from '../../compartilhado/erros';
 import { menorNumeroLivre } from '../../compartilhado/terminais/aba';
 import { transicao } from '../../terminais/maquina-estados';
 import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
+import { lerSessaoDoClaude } from '../arquivos/sessoes-do-claude';
 import { registrar, registrarErro, type DadosDeLog } from '../log/log';
 import { montarAmbiente } from './ambiente';
 import type { Terminal } from './entidade';
 import { ObservacaoDosTerminais } from './observacao';
 import { mensagensDeReligar } from './religar-vigia';
 import { resolverShell } from './resolver-shell';
+import { SessoesDasAbas } from './sessoes-das-abas';
 
 /** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
 export interface Mecanismos {
@@ -111,6 +113,7 @@ export class Supervisor {
   private readonly pendentes = new Map<string, Pendente>();
   private readonly ouvintes: ((terminal: Terminal) => void)[] = [];
   private readonly observacao: ObservacaoDosTerminais;
+  private readonly sessoes: SessoesDasAbas;
   /** Última queda do processo de terminais, para um vigia religado logo depois varrer os órfãos dela. */
   private utilidadeCaida: { pid: number; desde: number; em: number } | undefined;
   private readonly mecanismos: Mecanismos;
@@ -136,6 +139,26 @@ export class Supervisor {
       },
       log: (codigo) => this.log('erro', codigo),
     });
+    // Sessão do Claude de cada aba (D-308, D-311): a pasta pessoal é a do ambiente do Mimic, lida a cada consulta.
+    this.sessoes = new SessoesDasAbas({
+      ler: (pid, criado) => {
+        const pessoal = process.env.USERPROFILE;
+        return pessoal ? lerSessaoDoClaude(pessoal, pid, criado) : Promise.resolve('ausente');
+      },
+      agora: () => Date.now(),
+      relogio: (tique, intervaloMs) => {
+        const relogio = setInterval(tique, intervaloMs);
+        relogio.unref();
+        return () => clearInterval(relogio);
+      },
+    });
+    this.observacao.aoConsole((id, processos) => this.sessoes.console(id, processos));
+    this.sessoes.aoMudar((id, sessao) => {
+      const registro = this.registros.get(id);
+      if (!registro || registro.fechada) return;
+      registro.terminal.sessaoClaude = sessao;
+      this.notificar(registro.terminal);
+    });
     // "Em execução" (D-047) fica no próprio terminal, para a aba e o ícone do projeto: quem ouve `aoMudar` recebe a mudança.
     this.observacao.aoEmExecucao((id, valor) => {
       const registro = this.registros.get(id);
@@ -145,6 +168,16 @@ export class Supervisor {
       registro.terminal.emExecucao = emExecucao;
       this.notificar(registro.terminal);
     });
+  }
+
+  /** Sessão do Claude Code da aba (D-308), ou `null`. */
+  sessaoDoClaude(id: string): string | null {
+    return this.sessoes.sessao(id);
+  }
+
+  /** Daqui em diante nenhuma sessão é limpa nem trocada: o estado de agora é o que vai para o disco. Síncrono. */
+  congelarSessoes(): void {
+    this.sessoes.congelar();
   }
 
   /** PID do processo de terminais, se estiver de pé. */
@@ -236,6 +269,7 @@ export class Supervisor {
       estado: 'iniciando',
       numero,
       emExecucao: false,
+      sessaoClaude: null,
     };
     let concluir: () => void = () => undefined;
     const fim = new Promise<void>((resolver) => (concluir = resolver));
@@ -367,6 +401,7 @@ export class Supervisor {
     if (!registro || registro.fechada) return;
     registro.fechada = true;
     registro.terminal.emExecucao = false;
+    this.sessoes.esquecer(id);
     this.notificar(registro.terminal);
     // O registro fica até o shell terminar de verdade: a saída atrasada ainda precisa dele (aviso ao vigia).
     void registro.fim.then(() => this.registros.delete(id));
@@ -378,6 +413,7 @@ export class Supervisor {
   /** Encerra todos os terminais, o processo de terminais e o vigia. É o que o fechamento do Mimic chama. */
   async encerrarTudo(): Promise<void> {
     this.encerrado = true;
+    this.sessoes.congelar();
     await Promise.all([...this.registros.keys()].map((id) => this.encerrar(id)));
     this.utilidade?.kill();
     this.vigia?.stdin?.end();
@@ -493,8 +529,8 @@ export class Supervisor {
     filho.stdin?.on('error', () => undefined);
     createInterface({ input: filho.stdout! }).on('line', (linha) => {
       try {
-        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number; pid?: unknown; valor?: unknown };
-        if (evento.t === 'em-execucao' || evento.t === 'desobservado' || evento.t === 'observacao-parou') this.observacao.aoEvento(evento);
+        const evento = JSON.parse(linha) as { t?: string; motivo?: string; raizes?: number; arvores?: number; pid?: unknown; valor?: unknown; processos?: unknown };
+        if (evento.t === 'em-execucao' || evento.t === 'desobservado' || evento.t === 'observacao-parou' || evento.t === 'console') this.observacao.aoEvento(evento);
         else if (evento.t === 'varreu') this.log('info', 'vigia.varreu', { estado: `${evento.motivo ?? ''} raizes=${evento.raizes ?? 0} arvores=${evento.arvores ?? 0}` });
         else if (evento.t === 'falha') this.log('erro', 'vigia.falha', { estado: evento.motivo ?? '' });
       } catch {
@@ -579,6 +615,8 @@ export class Supervisor {
       }
       this.log('info', 'terminal.criado', { operacao: terminal.metadados.shell ?? '', pid: resposta.pid });
       this.notificar(terminal);
+      // Todo terminal que fica vivo é observado aqui (a interface não pede): "em execução" e a sessão do Claude dependem disso.
+      this.observacao.observar(terminal.id);
       this.resolverPendente(terminal.id, (pendente) => pendente.resolver(copia(terminal)));
     } else if (resposta.tipo === 'falhou') {
       terminal.estado = transicao(terminal.estado, 'falhou');

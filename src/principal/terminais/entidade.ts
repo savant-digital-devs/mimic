@@ -17,6 +17,8 @@ export type Terminal = {
   numero: number;
   /** O shell tem descendente vivo (D-047); só muda para terminal observado (`Supervisor.observar`). */
   emExecucao: boolean;
+  /** Sessão do Claude Code rodando na aba (D-308), lida do arquivo do próprio Claude Code; `null` se não há. Nunca vai a log nem à interface. */
+  sessaoClaude: string | null;
   /** Só no estado `falha`: se o shell não chegou a iniciar ou se o processo de terminais caiu, e o código do `<motivo>`. */
   falha?: { causa: 'inicio' | 'queda'; codigo: CodigoComMotivo };
 };

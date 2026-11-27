@@ -6,6 +6,7 @@
 // processos do console, D-112). `desobservar` responde {t:'desobservado', pid} quando o vigia já não consulta aquele console;
 // se o vigia desistir sozinho de um shell, ou recusar um `observar` que não passou na conferência (shell ainda sem registro
 // com data conferida, ou varredura em curso), avisa {t:'observacao-parou', pid, motivo} (ver ControleDeObservacao).
+// Quando muda o conjunto de PIDs do console de um shell observado, fotografa e avisa {t:'console', pid, processos:[{pid, criado}]}.
 // `desde` é o instante (ms) antes do qual o processo não pode ter nascido. A data de criação é lida na primeira
 // fotografia depois do registro, e nenhuma varredura acontece antes disso: nunca se mata por PID sem data conferida.
 // Se o principal morrer (o stdin fecha ou o PID some), encerra as árvores dos shells e o processo de terminais.
@@ -14,7 +15,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { carregarListaDoConsole, ControleDeObservacao, ObservadorDeDescendentes } from './descendentes';
+import { carregarListaDoConsole, ControleDeObservacao, ObservadorDeDescendentes, type EventoDoVigia } from './descendentes';
 import { identificar, lerFotografia, topoDasArvores, type Processo, type Raiz } from './varredura';
 
 type Papel = 'principal' | 'terminais' | 'shell';
@@ -41,7 +42,7 @@ const alvos = new Map<number, Alvo>();
 let varrendo = false;
 let consultaEmCurso: Promise<void> | undefined;
 
-function avisar(evento: Record<string, string | number | boolean>): void {
+function avisar(evento: EventoDoVigia): void {
   process.stdout.write(`${JSON.stringify(evento)}\n`);
 }
 
@@ -93,6 +94,15 @@ const observacao = new ControleDeObservacao({
   },
   criarObservador: (opcoes) => new ObservadorDeDescendentes({ ...opcoes, listar: carregarListaDoConsole() }),
   avisar,
+  criados: async (pids) => {
+    const foto = await fotografar();
+    if (!foto) return undefined;
+    const porPid = new Map(foto.map((processo) => [processo.pid, processo]));
+    return pids.flatMap((pid) => {
+      const achado = porPid.get(pid);
+      return achado ? [{ pid, criado: achado.criado }] : [];
+    });
+  },
 });
 
 function desobservar(pid: number): void {
