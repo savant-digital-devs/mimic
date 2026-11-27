@@ -82,6 +82,7 @@ describe('leitura de terminais.json (R-19.1)', () => {
       inicial: { versaoEsquema: 1, futuro: { x: 1 }, projetos: { a: { abaAtiva: 1, novo: 'n', abas: [{ numero: 1, sessaoClaude: null, rodando: false, titulo: 't' }] } } },
       abas: { a: [viva(1, U1, true), viva(2)] },
     });
+    guardados.marcarRestaurado('a');
     guardados.atualizar('a');
     await armazem.descarregar();
     const disco = noDisco();
@@ -161,6 +162,30 @@ describe('gravação por projeto (R-19.2)', () => {
     await armazem.descarregar();
     expect(Object.keys(noDisco().projetos)).toEqual(['b']);
     expect(guardados.entrada('a')).toBeUndefined();
+  });
+});
+
+describe('projeto ainda não restaurado (R-19.2)', () => {
+  const lidas = { abaAtiva: 2, abas: [1, 2].map((numero) => ({ numero, sessaoClaude: U1, rodando: false })) };
+
+  it('congelar com projeto disponível e não restaurado, sem terminais vivos, mantém a entrada lida', async () => {
+    const { guardados, armazem, noDisco } = await montar({ inicial: { versaoEsquema: 1, projetos: { a: lidas } }, abas: { a: [] } });
+    guardados.congelar('sair');
+    await armazem.descarregar();
+    expect(noDisco().projetos.a).toEqual(lidas);
+  });
+
+  it('aba nova em projeto não restaurado não substitui a entrada; depois de marcarRestaurado ela reflete as abas vivas', async () => {
+    const { guardados, estado, armazem, noDisco } = await montar({ inicial: { versaoEsquema: 1, projetos: { a: lidas } }, abas: { a: [viva(1)] } });
+    guardados.atualizar('a');
+    guardados.ativar('a', 1);
+    await armazem.descarregar();
+    expect(noDisco().projetos.a).toEqual(lidas);
+    guardados.marcarRestaurado('a');
+    estado.abas.a = [viva(1), viva(2), viva(3)];
+    guardados.atualizar('a');
+    await armazem.descarregar();
+    expect(noDisco().projetos.a!.abas.map((aba) => aba.numero)).toEqual([1, 2, 3]);
   });
 });
 

@@ -41,6 +41,8 @@ export class TerminaisGuardados {
   private projetos: Record<string, EntradaGuardada>;
   private readonly ativas = new Map<string, number>();
   private estaCongelado = false;
+  /** Projetos cujas abas guardadas já foram recriadas (ou que nada tinham guardado): só eles são regravados a partir das abas vivas. */
+  private readonly restaurados = new Set<string>();
 
   constructor(private readonly dependencias: DependenciasDosGuardados) {
     this.projetos = dependencias.somenteMemoria ? {} : { ...dependencias.inicial.projetos };
@@ -53,7 +55,7 @@ export class TerminaisGuardados {
 
   /** Refaz a entrada do projeto a partir das abas dele agora; as dos outros projetos não mudam. */
   atualizar(projetoId: string): void {
-    if (this.estaCongelado || !this.dependencias.liberado(projetoId)) return;
+    if (this.estaCongelado || !this.podeGravar(projetoId)) return;
     const anterior = this.entrada(projetoId);
     const abas = this.dependencias.abas(projetoId);
     if (abas.length === 0 && anterior === undefined) return;
@@ -72,9 +74,23 @@ export class TerminaisGuardados {
     this.gravar({ ...this.projetos, [projetoId]: depois });
   }
 
+  /** A restauração do projeto terminou (a tarefa 4 chama): daqui em diante a entrada reflete as abas vivas. */
+  marcarRestaurado(projetoId: string): void {
+    this.restaurados.add(projetoId);
+  }
+
+  /** Disponível e restaurado; sem entrada lida não há o que perder, então vale como restaurado na hora (R-19.2). */
+  private podeGravar(projetoId: string): boolean {
+    if (!this.dependencias.liberado(projetoId)) return false;
+    if (this.restaurados.has(projetoId)) return true;
+    if (this.entrada(projetoId) !== undefined) return false;
+    this.restaurados.add(projetoId);
+    return true;
+  }
+
   /** A aba `numero` é a ativa do projeto (vinda da interface). */
   ativar(projetoId: string, numero: number): void {
-    if (this.estaCongelado || !this.dependencias.liberado(projetoId)) return;
+    if (this.estaCongelado || !this.podeGravar(projetoId)) return;
     this.ativas.set(projetoId, numero);
     this.atualizar(projetoId);
   }
