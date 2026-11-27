@@ -2845,3 +2845,10 @@ Data: 2026-11-27
 Decidido por: Claude
 Decisão: no manifesto (`criterios.json`, `00-indice.md`, `estado.json`), F-17 (Workspaces) é a fatia 18, F-18 (Notificações) a 19 e F-19 (Continuar) a 20; "18a/18b" eram rótulos de conversa. A fatia 20 é feita primeiro (D-309). `npm run publicar` (plano da fatia 18, tarefa 18) monta o zip do lançamento só a partir de build verificado do commit atual, com a árvore limpa; o envio ao GitHub continua manual, pela conta da Savant.
 Status: vigente
+
+## D-311 — Leitura da sessão do Claude: campos e PIDs
+Data: 2026-11-27
+Decidido por: Claude (auditoria do plano 20)
+Fato (conferido nas 5 sessões vivas desta máquina): `procStart` em `%USERPROFILE%\.claude\sessions\<pid>.json` é a hora de criação do processo em FILETIME UTC, igual à do Windows (`Process.StartTime.ToFileTimeUtc()`), como texto de dígitos.
+Decisão (ajusta R-19.3): lê `pid`, `sessionId` e `procStart`; o arquivo só vale se `procStart` for igual à criação do PID (defesa contra PID reaproveitado). O arquivo é procurado para todo PID do console do shell (não só `claude.exe`), porque a instalação pelo npm roda o Claude por `node.exe` e o substituto de teste também; só o arquivo com `pid` e `procStart` conferidos vale. O arquivo é relido a cada verificação (troca de sessão sem troca de PID). A sessão só é limpa quando o PID dono sai do console; arquivo ausente ou ilegível não limpa. A pasta pessoal lida é `process.env.USERPROFILE`.
+Status: vigente
