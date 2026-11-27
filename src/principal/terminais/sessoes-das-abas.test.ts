@@ -105,6 +105,17 @@ describe('SessoesDasAbas', () => {
     expect(sessoes.sessao('t1')).toBe(A);
   });
 
+  it('aba que caiu sem pedido (queda do processo de terminais, shell que saiu) mantém a sessão depois de 3 s', async () => {
+    arquivos.set(10, { sessionId: A });
+    sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+    await sessoes.tique();
+    sessoes.console('t1', []);
+    sessoes.congelarAba('t1');
+    instante += 60_000;
+    await sessoes.tique();
+    expect(sessoes.sessao('t1')).toBe(A);
+  });
+
   it('esquecer a aba tira a sessão', async () => {
     arquivos.set(10, { sessionId: A });
     sessoes.console('t1', [{ pid: 10, criado: 5 }]);

@@ -213,36 +213,60 @@ describe('ControleDeObservacao (mensagens observar/desobservar do vigia)', () =>
     vi.useRealTimers();
   });
 
-  it('o vigia manda processos com criado só quando a lista muda, e a fotografia velha não passa na frente da nova', async () => {
+  async function comShellObservado(): Promise<void> {
     const pedido = controle.observar(SHELL);
     conferencias.get(SHELL)!(true);
     await pedido;
+  }
+
+  it('o vigia manda processos com criado só quando a lista muda', async () => {
+    await comShellObservado();
+    consoles.set(SHELL, [VIGIA, SHELL, 555]);
+    vi.advanceTimersByTime(4000);
+    expect(fotografias.map((f) => f.pids)).toEqual([[555]]);
+    fotografias[0]!.resolver([{ pid: 555, criado: 10 }]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(eventos.filter((e) => e.t === 'console')).toEqual([{ t: 'console', pid: SHELL, processos: [{ pid: 555, criado: 10 }] }]);
+    expect(fotografias).toHaveLength(1);
+  });
+
+  it('fotografia que falha é repetida no tique seguinte, mesmo com a lista estável', async () => {
+    await comShellObservado();
     consoles.set(SHELL, [VIGIA, SHELL, 555]);
     vi.advanceTimersByTime(1000);
-    vi.advanceTimersByTime(3000);
-    expect(fotografias.map((f) => f.pids)).toEqual([[555]]);
-    consoles.set(SHELL, [VIGIA, SHELL, 555, 777]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fotografias).toHaveLength(1);
+    fotografias[0]!.resolver(undefined);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(fotografias).toHaveLength(2);
+    expect(eventos.filter((e) => e.t === 'console')).toEqual([]);
+    fotografias[1]!.resolver([{ pid: 555, criado: 10 }]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(eventos.filter((e) => e.t === 'console')).toEqual([{ t: 'console', pid: SHELL, processos: [{ pid: 555, criado: 10 }] }]);
+  });
+
+  it('muitos shells mudando juntos: uma fotografia só, e no máximo uma por segundo', async () => {
+    const shells = Array.from({ length: 10 }, (_, i) => 200 + i);
+    const pedidos = shells.map((pid) => {
+      consoles.set(pid, [VIGIA, pid]);
+      return controle.observar(pid);
+    });
+    shells.forEach((pid) => conferencias.get(pid)!(true));
+    await Promise.all(pedidos);
+    shells.forEach((pid) => consoles.set(pid, [VIGIA, pid, 900 + pid]));
     vi.advanceTimersByTime(1000);
-    expect(fotografias.map((f) => f.pids)).toEqual([[555], [555, 777]]);
-    fotografias[1]!.resolver([
-      { pid: 555, criado: 10 },
-      { pid: 777, criado: 20 },
-    ]);
-    await Promise.resolve();
-    await Promise.resolve();
-    fotografias[0]!.resolver([{ pid: 555, criado: 10 }]);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(eventos.filter((e) => e.t === 'console')).toEqual([
-      {
-        t: 'console',
-        pid: SHELL,
-        processos: [
-          { pid: 555, criado: 10 },
-          { pid: 777, criado: 20 },
-        ],
-      },
-    ]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(fotografias).toHaveLength(1);
+    expect([...fotografias[0]!.pids].sort()).toEqual(shells.map((pid) => 900 + pid).sort());
+    fotografias[0]!.resolver(shells.map((pid) => ({ pid: 900 + pid, criado: pid })));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(eventos.filter((e) => e.t === 'console')).toHaveLength(10);
+    // Nova mudança detectada em 2000 ms: a fotografia só sai um segundo cheio depois da anterior (em 2200 ms).
+    consoles.set(200, [VIGIA, 200, 901, 902]);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(fotografias).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fotografias).toHaveLength(2);
   });
 
   it('observar só começa depois de a data do shell ser conferida', async () => {

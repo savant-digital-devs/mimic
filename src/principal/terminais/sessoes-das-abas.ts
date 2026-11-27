@@ -24,6 +24,8 @@ interface Aba {
   dono: number | null;
   /** Desde quando o dono não está no console. */
   donoSaiuEm: number | null;
+  /** A aba caiu (shell saiu, processo de terminais caiu): o que está guardado fica como está. */
+  congelada: boolean;
 }
 
 const INTERVALO_MS = 1000;
@@ -48,8 +50,9 @@ export class SessoesDasAbas {
   /** A lista atual de processos do console do shell da aba (sem o shell e sem o vigia). */
   console(terminalId: string, processos: readonly ProcessoDoConsole[]): void {
     if (this.congelada) return;
-    const aba = this.abas.get(terminalId) ?? { processos: [], sessao: null, dono: null, donoSaiuEm: null };
+    const aba = this.abas.get(terminalId) ?? { processos: [], sessao: null, dono: null, donoSaiuEm: null, congelada: false };
     this.abas.set(terminalId, aba);
+    if (aba.congelada) return;
     aba.processos = processos.map(({ pid, criado }) => ({ pid, criado }));
     this.conferirDono(terminalId, aba);
     this.ligar();
@@ -58,6 +61,12 @@ export class SessoesDasAbas {
   /** Esquece a aba (fechada). */
   esquecer(terminalId: string): void {
     this.abas.delete(terminalId);
+  }
+
+  /** A aba caiu sem o usuário pedir (R-19.4): a sessão guardada fica; só o fechamento da aba a esquece. */
+  congelarAba(terminalId: string): void {
+    const aba = this.abas.get(terminalId);
+    if (aba) aba.congelada = true;
   }
 
   /** Daqui em diante nada muda: o estado de agora é o que vai para o disco. */
@@ -75,9 +84,10 @@ export class SessoesDasAbas {
   }
 
   private async reler(id: string, aba: Aba): Promise<void> {
+    if (aba.congelada) return;
     const consultados = aba.processos;
     const lidos = await Promise.all(consultados.map(async (processo) => ({ processo, lida: await this.dependencias.ler(processo.pid, processo.criado) })));
-    if (this.congelada || this.abas.get(id) !== aba) return;
+    if (this.congelada || aba.congelada || this.abas.get(id) !== aba) return;
     let escolhido: { pid: number; criado: number; sessionId: string } | undefined;
     for (const { processo, lida } of lidos) {
       if (typeof lida === 'string') continue;
@@ -94,7 +104,7 @@ export class SessoesDasAbas {
 
   /** Marca quando o dono saiu do console e limpa a sessão 3 s depois. */
   private conferirDono(id: string, aba: Aba): void {
-    if (this.congelada || aba.sessao === null || aba.dono === null) return;
+    if (this.congelada || aba.congelada || aba.sessao === null || aba.dono === null) return;
     if (aba.processos.some((processo) => processo.pid === aba.dono)) {
       aba.donoSaiuEm = null;
       return;

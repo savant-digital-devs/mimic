@@ -128,6 +128,9 @@ export interface ProcessoDoConsole {
   criado: number;
 }
 
+const JANELA_DE_JUNTAR_MS = 200;
+const INTERVALO_DE_FOTOGRAFIA_MS = 1000;
+
 export type EventoDoVigia = Record<string, string | number | boolean | ProcessoDoConsole[]>;
 
 /**
@@ -165,8 +168,10 @@ export class ControleDeObservacao {
   /** Pedidos em vigor: um `desobservar` que chega enquanto a data é conferida cancela o pedido. */
   private readonly pedidos = new Set<number>();
   private observador: ObservadorDeDescendentes | null | undefined;
-  /** Só a fotografia mais nova de cada shell vale: uma lenta não pode sobrescrever a seguinte. */
-  private readonly sequencia = new Map<number, number>();
+  /** Mudanças de console esperando fotografia (a mais nova de cada shell): uma fotografia só atende todos, no máximo uma por segundo. */
+  private readonly pendentesDeConsole = new Map<number, number[]>();
+  private relogioDaFotografia: NodeJS.Timeout | undefined;
+  private ultimaFotografia = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly dependencias: DependenciasDoControle) {}
 
@@ -197,23 +202,54 @@ export class ControleDeObservacao {
   /** Para de observar. `responder`: confirma com `desobservado` (o supervisor espera isso antes de fechar o console). */
   desobservar(pid: number, responder: boolean): void {
     this.pedidos.delete(pid);
-    this.sequencia.delete(pid);
+    this.pendentesDeConsole.delete(pid);
     this.observador?.parar(pid);
     if (responder) this.dependencias.avisar({ t: 'desobservado', pid });
   }
 
   pararTudo(): void {
     this.pedidos.clear();
+    this.pendentesDeConsole.clear();
+    clearTimeout(this.relogioDaFotografia);
+    this.relogioDaFotografia = undefined;
     this.observador?.pararTudo();
   }
 
-  private async avisarConsole(pid: number, pids: number[]): Promise<void> {
-    const numero = (this.sequencia.get(pid) ?? 0) + 1;
-    this.sequencia.set(pid, numero);
-    const processos = pids.length === 0 ? [] : await this.dependencias.criados?.(pids);
-    // Fotografia falha: sem aviso (o próximo conjunto novo tenta de novo); o principal não limpa nada por isso.
-    if (processos === undefined || this.sequencia.get(pid) !== numero || !this.pedidos.has(pid)) return;
-    this.dependencias.avisar({ t: 'console', pid, processos });
+  private pedirConsole(pid: number, pids: number[]): void {
+    this.pendentesDeConsole.set(pid, pids);
+    this.agendarFotografia();
+  }
+
+  /** Junta as mudanças que chegam juntas (janela curta) e nunca fotografa mais de uma vez por segundo. */
+  private agendarFotografia(): void {
+    if (this.relogioDaFotografia) return;
+    const espera = Math.max(JANELA_DE_JUNTAR_MS, this.ultimaFotografia + INTERVALO_DE_FOTOGRAFIA_MS - Date.now());
+    this.relogioDaFotografia = setTimeout(() => {
+      this.relogioDaFotografia = undefined;
+      void this.fotografarPendentes();
+    }, espera);
+  }
+
+  private async fotografarPendentes(): Promise<void> {
+    const lote = new Map(this.pendentesDeConsole);
+    this.pendentesDeConsole.clear();
+    const pids = [...new Set([...lote.values()].flat())];
+    let criados: ProcessoDoConsole[] | undefined = [];
+    if (pids.length > 0) {
+      this.ultimaFotografia = Date.now();
+      criados = await this.dependencias.criados?.(pids);
+    }
+    for (const [shell, doConsole] of lote) {
+      // Fotografia falha: tenta de novo no tique seguinte (conjunto estável não gera outra mudança). Quem mudou de novo no meio
+      // já está na fila com o conjunto mais novo, e esse não é sobrescrito.
+      if (criados === undefined) {
+        if (this.pedidos.has(shell) && !this.pendentesDeConsole.has(shell)) this.pendentesDeConsole.set(shell, doConsole);
+        continue;
+      }
+      if (!this.pedidos.has(shell) || this.pendentesDeConsole.has(shell)) continue;
+      this.dependencias.avisar({ t: 'console', pid: shell, processos: criados.filter((processo) => doConsole.includes(processo.pid)) });
+    }
+    if (this.pendentesDeConsole.size > 0) this.agendarFotografia();
   }
 
   private avisarParada(pid: number, motivo: MotivoDaParada): void {
@@ -225,7 +261,7 @@ export class ControleDeObservacao {
     try {
       this.observador = this.dependencias.criarObservador({
         avisar: (pid, valor) => this.dependencias.avisar({ t: 'em-execucao', pid, valor }),
-        aoConsole: (pid, pids) => void this.avisarConsole(pid, pids),
+        aoConsole: (pid, pids) => this.pedirConsole(pid, pids),
         aoDesistir: (pid) => {
           this.pedidos.delete(pid);
           this.avisarParada(pid, 'consulta-falhou');

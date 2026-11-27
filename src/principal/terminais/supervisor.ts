@@ -623,6 +623,7 @@ export class Supervisor {
       // O texto do pseudoterminal vai só ao log; a aba mostra o motivo fixo da spec.
       terminal.falha = { causa: 'inicio', codigo: 'INESPERADO' };
       terminal.emExecucao = false;
+      this.sessoes.congelarAba(terminal.id);
       this.log('erro', 'terminal.falhou', { estado: resposta.motivo });
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new FalhaDeInicio(resposta.motivo, 'INESPERADO')));
@@ -631,6 +632,8 @@ export class Supervisor {
       terminal.estado = transicao(terminal.estado, 'saiu');
       terminal.codigoSaida = resposta.codigo;
       terminal.emExecucao = false;
+      // Shell que sai (ou é encerrado) com o Claude dentro não limpa a sessão (R-19.4).
+      this.sessoes.congelarAba(terminal.id);
       if (registro.pid !== undefined) this.avisarVigia({ t: 'remover', pid: registro.pid });
       this.observacao.aoTerminalSair(terminal.id);
       this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
@@ -668,6 +671,8 @@ export class Supervisor {
       // Quem ainda nem tinha iniciado falhou ao iniciar; os demais foram encerrados pela queda (F-05, "Erros").
       terminal.falha = { causa: terminal.estado === 'iniciando' ? 'inicio' : 'queda', codigo: 'INESPERADO' };
       terminal.emExecucao = false;
+      // A queda do processo de terminais fora do encerramento não limpa sessão (R-19.4).
+      this.sessoes.congelarAba(terminal.id);
       terminal.estado = transicao(terminal.estado, 'falhou');
       this.notificar(terminal);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error('o processo de terminais caiu')));
