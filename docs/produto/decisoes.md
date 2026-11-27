@@ -68,7 +68,7 @@ Decisão: entram — uma janela com os projetos abertos na lateral, e trocar de 
 Alternativas descartadas: recorte da rodada 1 com busca no projeto, abrir arquivo pelo nome, criar/renomear/excluir pela árvore, Git Bash e restauração de abas → cortados para manter o escopo pequeno; uma janela por projeto → perde a base para contexto compartilhado.
 Consequências: ficam fora desta entrega os itens cortados acima, além de agentes integrados, ClickUp, git integrado, modos, contexto compartilhado, autocompletar por linguagem, depurador e extensões.
 Custo de reverter: baixo — os itens cortados são acréscimos.
-Status: vigente
+Status: vigente; em parte substituída pela D-307 (terminais voltam)
 
 ## D-008 — Construir do zero, com o Orca só como referência
 Data: 2026-11-11
@@ -468,7 +468,7 @@ Decisão: um terminal está "em execução" quando o shell tem pelo menos um des
 Alternativas descartadas: integração de shell com marcas OSC 133 já na v1 → mais precisa e base da D-033, mas mexe no prompt do perfil do usuário; fica para a entrega de agentes; atividade de saída → errado para o critério.
 Consequências: um agente aberto e parado conta como "em execução": o indicador fica aceso e fechar pede confirmação. Efeito visível levado ao Eduardo na rodada 7.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; em parte substituída por R-18.1 (F-18)
 
 ## D-048 — Gravação de arquivos do usuário: versão-base por aba, conferência no momento de gravar, fila por arquivo, substituição atômica
 Data: 2026-11-11
@@ -758,7 +758,7 @@ Decisão: a barra de título mostra o ícone, o nome "Mimic" e, em seguida, proj
 Alternativas descartadas: só projeto e arquivo → rejeitado por ele.
 Consequências: ajusta R-06.4.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; em parte substituída por R-17.3 (D-295)
 
 ## D-077 — O máximo de IntelliSense possível
 Data: 2026-11-11
@@ -2346,7 +2346,7 @@ Decisão: "Perguntar ao Kaiser…" é o primeiro item do menu de arquivo e pasta
 Alternativas descartadas: chamar a API da Anthropic do Mimic → rede própria (RG-1), credencial no Mimic e sem o Kaiser (que vive no Claude Code); `claude -p` sem terminal → a pessoa não vê nem conversa.
 Não verificado: nenhuma pergunta real foi disparada na sessão (gastaria o limite da conta); o caminho até o terminal foi provado com o `git fetch` do painel do git.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente, em parte substituída pela D-294
 
 ## D-260 — Code review em tela cheia (protótipo de interface)
 Data: 2026-11-23
@@ -2438,7 +2438,7 @@ Decisão (o modelo):
 Alternativas descartadas: personas e skills num formato próprio do Mimic (os arquivos do Claude Code já são o padrão e funcionam fora do Mimic).
 Não coberto: gravar personas e skills de verdade em `.claude/`, rodar automações (agendador no principal), conexões reais de banco e CloudWatch, troca real de conta (CLAUDE_CONFIG_DIR por conta) e consumo real (lido dos registros do Claude Code). Cada um vira fatia própria com spec.
 Custo de reverter: baixo (protótipo).
-Status: vigente
+Status: vigente; em parte substituída por D-295
 
 ## D-267 — Sessões do Kaiser guardadas no disco
 Data: 2026-11-24
@@ -2588,7 +2588,7 @@ Decisão:
 - Falha passageira da verificação automática (rede, GitHub fora) fica calada e tenta de novo depois; só a verificação pedida pela pessoa mostra a falha. Download com prazo de 60 min (eram 15).
 Alternativas descartadas: credencial por repositório pelo `gh` (o ajudante dele ignora o usuário pedido); guardar tokens no Mimic.
 Custo de reverter: médio.
-Status: vigente
+Status: vigente; em parte substituída por D-299 e D-302
 
 ## D-282 — Ícone do Mimic na barra de tarefas
 Data: 2026-11-25
@@ -2619,7 +2619,7 @@ Data: 2026-11-25
 Decidido por: Claude (relato do Eduardo: não achava onde ver as contas do git; o ícone do Claude "não ficou legal")
 Decisão: ao lado das contas de IA, um botão com a marca do GitHub e a conta ativa do `gh`. Abre a lista das contas (clique troca a ativa), a conta do projeto aberto e "Gerenciar contas…", que leva à seção GitHub de Contas e consumo (D-281). Sem `gh` instalado, o botão não aparece. Os logos do Claude e do Codex perdem o quadrado de fundo e aparecem só com a marca. A marca do GitHub vem do mesmo pacote MIT dos outros logos.
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente, em parte substituída pela D-294; em parte substituída por D-299 e D-302
 
 ## D-286 — Uma pesquisa só: Ctrl+P e a barra do título abrem a do Spotlight
 Data: 2026-11-26
@@ -2628,7 +2628,7 @@ Contexto: havia duas pesquisas. O Ctrl+P abria a antiga (F-12, campo pequeno no 
 Decisão: Ctrl+P, Ctrl+Shift+F, a lupa da árvore e o clique na pílula do centro da barra de título abrem a mesma pesquisa sobre a janela (pastas, arquivos e texto, com o resto desfocado). A pílula do centro ganha a lupa à esquerda e "Ctrl P" à direita e realça no hover. O "Abrir arquivo pelo nome" deixa de ter atalho.
 Alternativas descartadas: manter as duas (a confusão continua); estilizar o Ctrl+P como Spotlight (duas buscas com a mesma cara e resultados diferentes).
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente, em parte substituída pela D-294
 
 ## D-287 — A aba Agentes e personas abre no organograma das equipes
 Data: 2026-11-26
@@ -2673,11 +2673,175 @@ Decidido por: Eduardo ("quero temas diferentes para o Mimic, que alterem cores, 
 Decisão: cada projeto escolhe um tema nas configurações dele (amostras clicáveis, vale na hora), gravado em `interface.tema` de `projetos.json` (campo opcional; ausente ou inválido vale Padrão, sem mudar o formato). O `<html>` recebe `data-tema` do projeto ativo e `temas.css` troca superfícies, texto, fontes e raios; a cor do projeto continua o destaque. Trabalho: frio e sóbrio, Segoe UI Variable e Cascadia Mono, cantos retos. Free: a identidade da pesquisa global, violeta profundo com luz da cor do projeto nas áreas grandes, Sora, cantos generosos. Pessoal: quente, Bahnschrift e Cascadia Code, luz suave. Só fontes embutidas e do Windows, com as embutidas de reserva. As áreas grandes passam a pintar `--ambiente` (liso no Padrão).
 Alternativas descartadas: tema global único (o pedido é por projeto); fontes da rede (a política de conteúdo não permite e o Mimic não busca nada na rede).
 Custo de reverter: baixo.
-Status: vigente
+Status: vigente; em parte substituída por D-299
 
 ## D-293 — O preparar aceita os watchers pré-compilados do servidor do Tailwind
 Data: 2026-11-27
 Decidido por: Claude (o `npm run preparar` de um clone novo barrava `@tailwindcss/language-server/bin/watcher-*.node`)
 Decisão: a conferência de binários aceita, além de `prebuilds/` e de pacotes por plataforma, uma lista fechada de pastas exatas de pacotes que publicam binários prontos: hoje só `@tailwindcss/language-server/bin/` (arquivos diretamente nela). Nada é compilado; um .node em qualquer outro lugar continua barrando.
 Custo de reverter: baixo.
+Status: vigente
+
+## D-294 — Barra de título limpa: sem pesquisa e sem Kaiser; a conta do GitHub vai para a barra de status
+Data: 2026-11-27
+Decidido por: Eduardo ("a barra de pesquisa não precisa aparecer aí, já sabemos que é Ctrl+P"; "como já tem um botão pro Kaiser na barra da esquerda, não faz sentido ele estar aqui em cima"; "o usuário do git que estamos usando deixa na parte inferior, ao lado da branch e das changes"); a forma por Claude
+Decisão: o centro da barra de título volta a ser só o projeto e o arquivo ou terminal ativo, sem fundo de pílula, sem lupa, sem "Ctrl P" e sem abrir a pesquisa no clique (a pesquisa continua no Ctrl+P, no Ctrl+Shift+F e na lupa da árvore, D-286). O botão "Kaiser" sai da barra de título; o Kaiser fica na barra lateral (D-262) e no Ctrl+I. O seletor das contas do GitHub (D-285) sai da barra de título e vira item da barra de status, logo depois da branch: a marca e a conta ativa, sem pílula; o clique abre a mesma lista, para cima. Ficam na barra de título: ícone, "Mimic", projeto, contas de IA, chip da task e PR e o sino.
+Alternativas descartadas: manter a pílula sem a ação de pesquisa (parece clicável e não faz nada).
+Custo de reverter: baixo.
+Status: vigente; em parte substituída por D-295
+
+## D-295 — Workspace é um grupo de projetos; o Mimic vira "Mimic Labs" na barra de título
+Data: 2026-11-27
+Decidido por: Eduardo (aceitou a recomendação; "não curto que o projeto seja identificado dessa forma"; "desce o ícone do Mimic pra essa parte da barra lateral"; "o seletor de projetos/workspaces deixa aqui no topo, antes do nome da pasta e da pesquisa"; "lá em cima ficaria Mimic Labs")
+Decisão: workspace deixa de ser sinônimo de projeto aberto (substitui essa parte da D-266). Workspace = grupo de projetos com nome, cor, ícone, perfil do git e tema (D-292), por exemplo Hiperbanco e Savant Labs. Projeto = uma pasta ou repositório dentro dele, com árvore, terminais e inteligência próprios. A coluna da esquerda mostra no topo o ícone do Mimic e, abaixo, os workspaces com ícone e cor (sem iniciais). O topo do explorador ganha o seletor dos projetos do workspace ativo, antes do nome da pasta e da lupa. A barra de título mostra "Mimic Labs". Abrir uma pasta com vários repositórios (como `hiperbanco-mimic`) oferece criar o workspace com eles, perguntando perfil do git e tema; os dois se trocam depois nas configurações do workspace.
+Pendente: detalhes na spec da fatia (migração dos projetos já abertos, o que é o perfil do git, ícones).
+Status: vigente
+
+## D-296 — Terminal marcado pelo workspace e pelo projeto, sem trava
+Data: 2026-11-27
+Decidido por: Eduardo ("só vai associar, um marcador pra quando tiver muitas guias abertas não confundir; não é uma trava real")
+Decisão: cada terminal leva a marca (cor e nome) do workspace e do projeto onde foi aberto, nas abas, na barra de status e em qualquer lista de terminais, e abre na pasta do projeto. Nada impede o processo de sair da pasta.
+Alternativas descartadas: isolamento do Windows (token restrito), avisar quando o comando sai da pasta.
+Status: vigente
+
+## D-297 — Notificações de verdade: o que avisa
+Data: 2026-11-27
+Decidido por: Eduardo
+Decisão: o sino (hoje protótipo, D-266) passa a avisar: terminal que terminou ou falhou fora da tela; agente que aguarda a pessoa; PR e CI das branches abertas; versão nova do Mimic; code review nas duas pontas (review recebido numa PR sua, resposta a um review que você fez, pedido de review para você). O code review vira uma automação a cada 5 minutos, conduzida por um processo próprio (skills e agente). Antes do código, brainstorming com o Eduardo sobre esse processo.
+Status: vigente, a desenhar
+
+## D-298 — Detalhes do workspace: migração, perfil do git, ícone e árvore
+Data: 2026-11-27
+Decidido por: Eduardo (aceitou as recomendações; na árvore: "mostra um select que permite navegar entre eles")
+Decisão: (1) os projetos já abertos entram num workspace "Geral", e a pessoa move cada um depois; nada se perde. (2) Perfil do git = conta do `gh` + nome e e-mail dos commits: o Mimic grava o autor no `git config` local de cada repositório do workspace e troca a conta ativa do `gh` ao entrar nele (estende a D-281 do projeto para o workspace). (3) Workspace identificado por um ícone de uma biblioteca embutida e uma das 8 cores, com o nome na dica; sem iniciais. (4) O topo do explorador tem um select com os projetos do workspace; a árvore mostra o projeto escolhido, com os terminais e a inteligência dele.
+Status: vigente; em parte substituída por D-299 e D-302
+
+## D-299 — Workspaces e notificações: perfil do git, conta por terminal, tema, varredura e avisos
+Data: 2026-11-27
+Decidido por: Eduardo ("sim pra tudo", aceitou as dez recomendações da rodada)
+Decisão:
+1. O perfil do git do workspace é um perfil do `~/.config/git-identidades/perfis.conf` (só leitura pelo Mimic; sem cadastro próprio). O Mimic mostra a identidade efetiva de cada repositório e se ela diverge do perfil.
+2. O Mimic não troca mais a conta global do `gh` (substitui essa parte da D-281). Cada terminal do workspace nasce com o `GH_CONFIG_DIR` do perfil, e as chamadas do Mimic ao `gh` usam a conta do perfil do workspace do projeto.
+3. Tema e cor passam a ser do workspace; a cor da janela é a do workspace. O projeto mantém uma cor própria só como marca (select e abas de terminal). O tema por projeto da D-292 vira o tema do workspace.
+4. Ao abrir uma pasta com vários repositórios, entram os de `dev/` quando a pasta tem `dev/` e `analise/`; `analise/` e worktrees ficam de fora; com o `projetos.json` do Kaiser na raiz, o Mimic usa a lista dele.
+5. O nome continua "Workspace".
+6. Toast do Windows só para: agente aguardando, CI que falhou numa PR sua, pedido de review e resposta a um review seu. O resto só no sino.
+7. Texto do toast genérico (tipo e projeto, sem título de PR nem conteúdo de comentário); o detalhe só dentro do Mimic.
+8. O histórico do sino guarda em disco só identificadores (para não repetir aviso), nunca conteúdo.
+9. A consulta ao GitHub continua com a janela minimizada (exceção à R-16.5), só para as contas dos perfis dos workspaces abertos.
+10. "Comando falhou" usa a integração de shell do PowerShell injetada pelo Mimic; o aviso vale para comandos de mais de 30 s que terminam fora da tela.
+Fora desta decisão: a automação de code review a cada 5 min (brainstorming à parte, D-297).
+Status: vigente
+
+
+## D-300 — Automação de code review: rodada 1 do brainstorming
+Data: 2026-11-27
+Decidido por: Eduardo
+Decisão:
+1. Interruptor "Code review automático" por workspace e por projeto, desligado por padrão; hoje ele só faz code review na Hiperbanco.
+2. Nível de autonomia: o agente analisa e deixa rascunho pronto; nada sai para o GitHub nem muda o código sem o gesto dele (opção B). Ciente de que há uma automação rodando a cada 5 minutos.
+3. Code review tem duas pontas: quando ele revisa e quando ele é revisado. Em ambas, o agente segue as regras e os padrões do repositório, que vêm da `.kaiser/` de cada projeto; sem elas não aponta nem responde corretamente.
+4. A automação a cada 5 minutos verifica, nas PRs dele: se a PR foi revisada, se responderam a um review, se o re-review foi revisado e se a PR foi aprovada. Todas as PRs de autoria dele ficam ligadas à automação sem ação manual, e o módulo Code review já as traz.
+Fato levantado: só `baas`, `geopay-back` e `Backoffice-Cliente` têm `.kaiser/` completa (nos clones de análise do Kaiser); `CCB-Core-Api` e `core-api-global` têm a pasta vazia; os outros não têm. A skill `review-pr` do Kaiser lê as regras só da `.kaiser/` do clone de análise, nunca da cópia da PR.
+Pendente: rodadas seguintes do brainstorming (conta e teto de consumo, blindagem do agente, o que o agente prepara em cada ponta, origem da `.kaiser/`).
+Status: vigente
+
+## D-301 — Automação de code review e processo "Regras do repositório": rodadas 2 e 3
+Data: 2026-11-27
+Decidido por: Eduardo ("sim", aceitou as recomendações Q4, Q5 e Q7 a Q14; "criar a pasta .kaiser já é um outro processo")
+Decisão:
+- Q4: a automação usa uma conta de IA própria, escolhida nas configurações dela; pausa em 80% do limite semanal dessa conta; no máximo 6 análises por hora; avisa no sino quando pausa.
+- Q5: o agente só lê (sem editar arquivos, sem `gh` que escreva, sem shell além de leitura); conteúdo do GitHub é dado não confiável; correção proposta sai como diff.
+- Q7: "minhas PRs" = todas as PRs abertas de autoria da conta do perfil do workspace nos repositórios do owner do perfil, mesmo sem projeto aberto; aba "Minhas PRs" do módulo Code review, com o estado de cada uma (aguardando review, review recebido, respondida, re-review pedido, aprovada, CI).
+- Q8: ponta "fui revisado": a cada evento novo, o agente classifica cada comentário (procede, não procede, dúvida) com o motivo e a regra da `.kaiser`, escreve o rascunho da resposta e, quando procede, propõe o diff; "Aplicar" leva o diff ao worktree da task e o commit passa pelo gate do Kaiser; "Publicar respostas" manda os textos aprovados; o push é dele.
+- Q9: ponta "eu reviso": rascunho no padrão da `review-pr` (comentários por linha classificados em bloqueante, sugestão, nitpick, e veredito proposto); em resposta a comentário dele, diz se resolve e propõe réplica ou "resolver"; aba "Para revisar"; publicação com um clique.
+- Q10: o agente é o próprio Kaiser: `review-pr` e `respond-review` ganham o modo "rascunho" (gera textos e diff, nunca publica, nunca mexe no ClickUp); o Mimic chama esse modo. Mexer no plugin Kaiser está autorizado para isso.
+- Q11: a `.kaiser` passa a ter um formato só, o da skill `kaiser-padroes`; `review-pr` e `respond-review` passam a ler esse formato; as três `.kaiser` antigas (baas, geopay-back, Backoffice-Cliente) são convertidas.
+- Q12: a `.kaiser` fica no clone de análise `hiperbanco-mimic\analise\<projeto>\`, que passa a ser o clone de análise oficial; as `.kaiser` de `Downloads\Kaiser\repo\` são copiadas como ponto de partida.
+- Q13: a automação só usa `.kaiser` aprovada pelo Eduardo (`perguntas.md` respondido e auditoria por amostra feita); sem isso, "Regras aguardando sua revisão".
+- Q14: ordem: primeiro o processo "Regras do repositório" (piloto `geopay-back`), depois a automação de review.
+Processo "Regras do repositório" (desenho aceito): gatilho (interruptor ligado sem `.kaiser` completa, ou `.kaiser` com mais de 30 dias ou 100 commits); grava só no clone de análise, fora do git por `.git/info/exclude`; levantamento pelo Jerren com a `kaiser-padroes` (Maculados por módulo em repositório grande); auditoria por amostra pela sessão principal; aprovação do Eduardo; manutenção semanal com diff das regras; skill nova de orquestração `regras-do-repositorio`; nenhuma persona nova.
+Status: vigente
+
+## D-302 — Decisões dos gaps de F-17 e F-18
+Data: 2026-11-27
+Decidido por: Eduardo ("ok", aceitou G1 a G12)
+Decisão:
+- G1: os avisos do sino guardam em disco, em claro, só tipo, `dono/repo`, número da PR e workspace (sem título, pessoa ou conteúdo); avisos de terminal ficam só em memória.
+- G2: perfil "Nenhum" usa a conta ativa da pasta padrão do `gh` e entra nas consultas.
+- G3: cada perfil terá pasta própria do `gh` (o Eduardo faz um login por perfil); enquanto um perfil não tiver, o item da conta mostra "perfil sem pasta própria do gh".
+- G4: avisos do GitHub para todas as PRs abertas de autoria dele nos owners dos perfis, abertas no Mimic ou não, e todo pedido de review; PR mesclada ou fechada avisa só no sino.
+- G5: migração: "Geral" herda o tema do projeto ativo; perfil pré-escolhido quando todas as contas por projeto batem com o `ghuser` de um perfil; arquivos antigos guardados para a volta de versão; aviso único de boas-vindas aos workspaces.
+- G6: gravar `user.name`/`user.email` só nos repositórios que divergem e cujo dono está nos `owner` do perfil, com "atual → novo"; dono de fora vem desmarcado; mover projeto oferece o mesmo diálogo; trocar para "Nenhum" oferece remover o que o Mimic gravou.
+- G7: a credencial do `git push` (Git Credential Manager) fica como limitação declarada, dita na dica do item da conta.
+- G8: "Agente aguardando" some quando o terminal fica visível com a janela em foco; janela sem foco ou minimizada conta como fora da tela.
+- G9: o protocolo de status do Claude Code fica fora desta versão; prova curta com o Claude Code real no Mimic.
+- G10: em workspace com tema Trabalho, o toast não traz o nome do projeto ("<tipo>" / "Mimic Labs").
+- G11: workspace fechado é reconhecido pela pasta-raiz escolhida em "Abrir pasta…"; até 50 guardados.
+- G12: fatia 18 dividida em 18a (Workspaces) e 18b (Notificações), mesma branch e release, verificação própria de cada uma.
+Status: vigente; G3 substituída pela D-306
+
+## D-303 — A busca automática usa a credencial do git, como o push
+Data: 2026-11-27
+Decidido por: Claude (reconferência da spec v2, achado I-1)
+Decisão: a busca automática da D-283 é `git fetch` e usa a credencial do git (Git Credential Manager nesta máquina), como o push (D-302 G7); o `GH_CONFIG_DIR` do perfil não a afeta. A spec deixa de prometer que ela usa a conta do perfil.
+Alternativas descartadas: forçar o ajudante de credencial do `gh` com a pasta do perfil só no fetch (`-c credential.helper=`): o fetch passaria a usar uma credencial diferente do push e do uso manual do git, e um perfil sem login no `gh` quebraria um fetch que hoje funciona.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-304 — Alcance de "resposta a um review meu" e aprovação da spec de F-17 e F-18
+Data: 2026-11-27
+Decidido por: Eduardo ("sim pra g13 e aprovo a spec")
+Decisão: as consultas de F-18 incluem as PRs abertas de outras pessoas que a conta já revisou (`reviewed-by:@me`) nos `owner` do perfil; o teto passa a 4 pedidos por conta e ciclo. A spec de F-17 (Workspaces) e F-18 (Notificações), versão 3, está aprovada; seguem as provas curtas e os planos 18a e 18b.
+Status: vigente
+
+
+## D-305 — Resultado das provas curtas da fatia 18b (integração de shell e Claude Code)
+Data: 2026-11-27
+Decidido por: Claude (provas com critério escrito antes; roteiros em scratchpad da sessão)
+Resultado:
+- Integração de shell (R-18.1), node-pty do projeto, perfil real do Eduardo (oh-my-posh, PSReadLine 2.4.5), Smart App Control ligado: no pwsh 7.7 (pacote da Store; o caminho real é o de `WindowsApps\Microsoft.PowerShell_*`, o atalho de execução não abre no node-pty) e no Windows PowerShell 5.1, o script embutido por `-NoExit -Command` (sem `.ps1`) emitiu as marcas A, B, C e D com o nonce; códigos D corretos: `3` (nativo `exit 3`), `1` (cmdlet com falha), `0` (sucesso); uma marca forjada sem o nonce chegou sem ele (distinguível); o nonce não apareceu no texto. Ajuste para o plano: o texto do prompt sai depois da marca B quando a marca é escrita direto no console; A e B precisam ir dentro da string devolvida pelo `prompt` (não afeta os avisos, que usam C e D).
+- Claude Code 2.1.332 num terminal com `TERM_PROGRAM=Mimic`, parado 80 s esperando a pessoa (diálogo de confiança da pasta): não emitiu BEL, OSC 9 nem OSC 777; emitiu OSC 0 (título), OSC 8 (links) e um OSC 7501 com o valor `?` aos 3 s, que é a pergunta ao terminal sobre o protocolo de status; sem resposta, não emitiu estado nenhum. Consequência: com a R-18.2 como está, o Mimic não detecta o Claude Code aguardando. Vai ao Eduardo.
+- Isolamento das contas do `gh` (prova a): evidência parcial (duas pastas respondendo contas diferentes ao mesmo tempo); a parte "login numa pasta com a outra em uso" depende do login do Eduardo no perfil Hiperbanco (D-302 G3).
+Status: vigente
+
+## D-306 — Sem login novo: as contas do gh ficam como já estão
+Data: 2026-11-27
+Decidido por: Eduardo ("já mostrei as duas contas logadas, é só usar")
+Decisão: substitui a G3 da D-302. Ninguém faz login de novo. O perfil Savant usa a pasta própria que já existe (`~/.config/gh-savant`); o perfil Hiperbanco, sem `ghdir`, usa a pasta padrão do `gh`, onde a conta ativa é `JorgeEduardoSilveiraDev`. Como o Mimic não troca mais a conta global (D-299), ela não muda sozinha; se mudar (troca feita por fora), o item da conta mostra o alerta "a conta ativa do gh não é a deste perfil".
+Status: vigente
+
+## D-307 — "Continuar": voltar com as abas de terminal e retomar o Claude
+Data: 2026-11-27
+Decidido por: Eduardo ("sim", aceitou C1 a C4; "deixa tudo em stand-by e foca na funcionalidade de salvar os terminais")
+Contexto: substitui, para os terminais, a parte da D-007 que diz que abas e terminais não voltam.
+Decisão:
+- C1: ao abrir o Mimic, cada projeto volta com as mesmas abas de terminal (mesmo número, mesma ordem), na pasta do projeto.
+- C2: aba que tinha uma sessão do Claude Code rodando volta retomando essa sessão sozinha (`claude --resume <id>`), a da própria aba.
+- C3: outros programas não rodam de novo; a aba volta com "Algo estava rodando nesta aba quando o Mimic fechou".
+- C4: o texto que estava na tela não volta; nada da saída do terminal vai ao disco.
+Forma (Claude): a integração de shell provada na D-305 envolve o comando `claude` no terminal para passar `--session-id <uuid>` (ou ler o id de `--resume`) e avisa o Mimic do id por uma marca com o nonce; a lista de abas é gravada a cada mudança, para sobreviver a desligar o PC sem fechar o Mimic.
+Status: vigente
+
+## D-308 — "Continuar": a sessão do Claude vem do arquivo do próprio Claude Code, não de um invólucro
+Data: 2026-11-27
+Decidido por: Claude (gaps de F-19: o invólucro `claude` quebrava `claude -r`, `claude mcp add ... -- ...`, `--version`, a entrada pela barra e o alias ou função do perfil; e não via `/clear` nem `/resume` dentro do Claude)
+Fato: o Claude Code 2.1.332 mantém `%USERPROFILE%\.claude\sessions\<pid>.json` por processo, com `pid`, `sessionId`, `cwd` e `status` (`busy` ou `idle`), entre outros campos (conferido nesta máquina, só os nomes dos campos e os valores de `status`).
+Decisão: o Mimic acha o `claude.exe` entre os descendentes do shell de cada aba (já conhecidos por D-047) e lê o `sessionId` desse arquivo. A retomada vai nos argumentos do shell da aba (`-NoExit -Command` com o caminho absoluto do `claude` e `--resume <uuid>` revalidado), sem digitar na aba. O estado é congelado no início do encerramento (antes de encerrar os terminais) e a gravação funde por projeto.
+Alternativas descartadas: função `claude` injetada no PowerShell com `--session-id` (quebra usos comuns e perde troca de sessão interna); escrever `claude --resume` na aba quando o prompt fica pronto (corrida com o que a pessoa digita; depende das marcas de prompt).
+Uso futuro: o `status` do mesmo arquivo pode dar o "Agente aguardando" de F-18 sem a campainha (G14).
+Custo de reverter: médio.
+Status: vigente
+
+
+## D-309 — "Continuar": retomada só no projeto ativo na partida; spec aprovada
+Data: 2026-11-27
+Decidido por: Eduardo ("sim"; "pode continuar o que deixamos em stand by"; "só quero uma release nova mais tarde ou amanhã, mas se adiante pra terminar o mais breve possível")
+Decisão: na partida, retomam sozinhas só as sessões do Claude do projeto ativo; as dos outros projetos retomam quando o projeto é aberto pela primeira vez naquela partida. A spec F-19 versão 2 está aprovada. Ordem de trabalho: F-19 (plano e código), depois a fatia 18 (Workspaces, plano v2), a 19 (Notificações), o processo "Regras do repositório" e a automação de code review. Release quando houver o que entregar verificado, hoje mais tarde ou amanhã.
+Status: vigente
+
+## D-310 — Numeração das fatias novas e `npm run publicar`
+Data: 2026-11-27
+Decidido por: Claude
+Decisão: no manifesto (`criterios.json`, `00-indice.md`, `estado.json`), F-17 (Workspaces) é a fatia 18, F-18 (Notificações) a 19 e F-19 (Continuar) a 20; "18a/18b" eram rótulos de conversa. A fatia 20 é feita primeiro (D-309). `npm run publicar` (plano da fatia 18, tarefa 18) monta o zip do lançamento só a partir de build verificado do commit atual, com a árvore limpa; o envio ao GitHub continua manual, pela conta da Savant.
 Status: vigente

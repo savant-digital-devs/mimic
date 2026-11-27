@@ -183,3 +183,26 @@ Pesquisa do produto-analista, só leitura; o protótipo de interface está em `s
 - Autenticação recomendada (HIPÓTESE de desenho): delegar a `gcloud` e `aws` como já se faz com o `gh` (R-16.7), sem o Mimic guardar credencial.
 - Riscos: consulta destrutiva, ambiente errado (produção por homologação), dado pessoal na tela e enviado a agente (LGPD art. 6º e 46; sigilo bancário a confirmar), custo de consulta paga e do limite semanal do Claude.
 - Perguntas para o grill (25, com recomendação), guardadas para quando ele quiser a funcionalidade de verdade: trilho único ou separado; módulo por projeto ou por janela; detalhes em aba; esconder e reordenar; atalhos; o que acende o selo; relação de Code review com o painel de contexto (F-16); quais módulos primeiro (recomendação: Agentes e Code review); escopo de Automações (D-039 primeiro); quem revisa (Kaiser); banco só homolog/réplica; sentido de "links efêmeros"; escopo AWS; exceções da RG-1; mascarar dados e nada em disco; política da empresa para dados de clientes; modos Profissional/Pessoal; tetos de custo; reusar scripts do Kaiser; onde ficam os hooks; ordem em relação à rodada de testes e à aba de git.
+
+## Workspaces, notificações e code review automático (fase 1 da fatia 18, 2026-11-27)
+
+Pesquisa do produto-analista, conferida pela sessão nos pontos que mudam o desenho. FATO tem fonte; HIPÓTESE não foi conferida.
+
+Workspaces (D-295, D-296, D-298):
+- FATO: já existe um sistema de perfis do git na máquina: `~/.config/git-identidades/perfis.conf` (nome, e-mail, login do `gh`, pasta do `gh`, owners, pastas, chave SSH) e `identidades.gitconfig` com `includeIf hasconfig:remote.*.url` por owner, incluído no `~/.gitconfig`. A skill `git-identidades` proíbe `gh auth switch` ("troca a conta global e quebra os outros mundos").
+- FATO: a D-281 troca a conta global do `gh` ao ativar um projeto. Com agentes rodando em terminais de dois workspaces, isso faz um `gh` de um workspace sair com a conta do outro. O `gh` aceita conta por comando (`GH_CONFIG_DIR` ou `GH_TOKEN`) e declara a troca automática por contexto fora do escopo dele (cli/cli docs/multiple-accounts.md). O GitHub Desktop 3.7 passou a ter conta por repositório.
+- FATO: nesta máquina o git usa o Git Credential Manager, não o `gh`, exceto no perfil Savant.
+- FATO: `hiperbanco-mimic` tem `analise/` e `dev/` com os mesmos repositórios, `dev/.worktrees/` e um `projetos.json` do Kaiser; a varredura precisa de profundidade 2 e de critério para repetidos e worktrees.
+- FATO: colisões com regras vigentes: tema no projeto (D-292) e cor do projeto tingindo a janela (R-01.6, R-06.1) contra tema e cor no workspace; "workspace" já é o do ClickUp (R-16.12); a R-01.4 recusa pasta que contém projeto aberto.
+- Concorrentes: Warp e Windows Terminal colorem abas à mão e por diretório; o VS Code mostra a pasta real do terminal (`${cwdFolder}`) e em multi-root pergunta a pasta a cada terminal; nenhum liga o terminal à identidade do git.
+
+Notificações e review (D-297):
+- FATO (testado com `gh api`): `GET /notifications` funciona com o token do `gh`, `X-Poll-Interval: 60`, 5.000 pedidos/h; com `If-None-Match` volta 304 sem gastar o limite; `If-Modified-Since` gastou. Motivos `review_requested`, `author`, `comment`, `ci_activity` (só o que a própria pessoa disparou). Notificações são por conta: cada conta precisa da sua consulta.
+- HIPÓTESE: "resposta a um review meu" não tem motivo próprio; sai dos threads de review (a operação `conversas` do executor já lê). CI das minhas PRs sai do `statusCheckRollup`.
+- FATO: a RG-1 proíbe porta local, que é como o Orca recebe "agente aguardando" (hooks do Claude Code com porta). Alternativas sem porta: OSC 777/campainha do hook `Notification` e o "OSC 7501 Program Status Protocol" do Claude Code (docs de terminal-config); a especificação do 7501 não foi achada.
+- HIPÓTESE: "comando falhou" exige shell integration (OSC 133/633); hoje o Mimic só sabe o código de saída do shell.
+- FATO: toast no Windows exige atalho com AppUserModelID; os toasts ficam na Central e podem aparecer na tela de bloqueio (risco de sigilo e LGPD com título de PR de repositório do banco).
+- FATO: a R-16.8 e a D-086 impedem hoje que conteúdo do GitHub vá a agente por iniciativa do Mimic e que o Mimic escreva sem gesto e confirmação: o "seguir no automático" e a automação de review precisam de decisão nominal do Eduardo.
+- Concorrentes: GitHub Desktop avisa só o de alto sinal (check obrigatório falhou, reviews); Graphite, Reviewable e Gerrit organizam por "de quem é a vez", o que resolve a resposta a review sem contar comentários; a extensão de PR do VS Code usa selo, não toast; o CodeStream acabou em 2026-05 (depender de serviço de terceiro morre com ele).
+- Riscos: conta errada por troca global; prompt injection de comentário de PR num agente que edita sem perguntar (D-264); ruído; consumo do limite semanal do Claude por uma automação a cada 5 min.
+
