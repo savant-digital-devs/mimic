@@ -33,7 +33,7 @@ describe('SessoesDasAbas', () => {
     expect(mudancas).toHaveLength(1);
   });
 
-  it('troca de sessionId no mesmo pid é vista no próximo tique', async () => {
+  it('CA-19.4: troca de sessionId no mesmo pid é vista no próximo tique', async () => {
     arquivos.set(10, { sessionId: A });
     sessoes.console('t1', [{ pid: 10, criado: 5 }]);
     await sessoes.tique();
@@ -74,7 +74,7 @@ describe('SessoesDasAbas', () => {
     expect([sessoes.sessao('t1'), sessoes.sessao('t2')]).toEqual([A, B]);
   });
 
-  it('dono saiu do console: limpa só 3 s depois, e volta atrás se o dono reaparece antes', async () => {
+  it('CA-19.4: dono saiu do console: limpa só 3 s depois, e volta atrás se o dono reaparece antes', async () => {
     arquivos.set(10, { sessionId: A });
     sessoes.console('t1', [{ pid: 10, criado: 5 }]);
     await sessoes.tique();

@@ -28,7 +28,7 @@ async function abrirProjetoBasico(janela: Page): Promise<void> {
 }
 
 async function escolherVisao(janela: Page, nome: 'Editor' | 'Terminal' | 'Dividir'): Promise<void> {
-  const opcao = janela.getByRole('banner', { name: 'Barra de título' }).getByRole('radio', { name: nome });
+  const opcao = janela.getByRole('contentinfo', { name: 'Barra de status' }).getByRole('radio', { name: nome });
   await opcao.click();
   await janela.waitForFunction((n) => document.querySelector(`[role="radio"][aria-checked="true"]`)?.textContent === n, nome);
 }

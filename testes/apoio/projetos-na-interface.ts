@@ -15,7 +15,8 @@ export const telaInicial = (janela: Page): Locator => janela.getByRole('main', {
 export const areaPrincipal = (janela: Page): Locator => janela.getByRole('main', { name: 'Área principal' });
 export const arvore = (janela: Page): Locator => janela.getByRole('complementary', { name: 'Árvore de arquivos' });
 export const itensDaArvore = (janela: Page): Locator => arvore(janela).getByRole('treeitem');
-export const seletorDeVisao = (janela: Page): Locator => janela.getByRole('banner', { name: 'Barra de título' }).getByRole('radiogroup', { name: 'Visão' });
+// D-254/D-294: o seletor de visão fica no fim da barra de status (saiu da barra de título).
+export const seletorDeVisao = (janela: Page): Locator => janela.getByRole('contentinfo', { name: 'Barra de status' }).getByRole('radiogroup', { name: 'Visão' });
 
 /**
  * A área do projeto ativo indisponível (R-01.11): uma região com a mensagem como título. Achada pela classe, porque os lados

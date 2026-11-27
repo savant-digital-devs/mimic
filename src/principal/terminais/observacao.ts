@@ -56,11 +56,14 @@ export class ObservacaoDosTerminais {
     this.ouvintesDoConsole.push(ouvinte);
   }
 
-  /** Pede ao vigia para observar o terminal; só terminal vivo com PID. Já observado: nada (o reenvio é de `reenviar`). */
+  /**
+   * Pede ao vigia para observar o terminal; só terminal vivo com PID. Já observado: nada (o reenvio é de `reenviar`), salvo
+   * durante a espera de uma nova tentativa (o vigia não o observa agora): aí pede na hora e cancela a agendada.
+   */
   observar(id: string): void {
     const terminal = this.dependencias.terminal(id);
     if (!terminal || terminal.pid === undefined || terminal.estado !== 'vivo') return;
-    if (this.observados.has(id)) return;
+    if (this.observados.has(id) && !this.agendadas.has(id)) return;
     this.observados.add(id);
     this.tentouDeNovo.delete(id);
     this.cancelarAgendada(id);

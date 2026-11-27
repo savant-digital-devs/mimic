@@ -39,10 +39,10 @@
         "fatia": 2
       },
       {
-        "texto": "sem abas e sem terminais ao reabrir",
+        "texto": "ao reabrir, abas do editor não voltam; as de terminal seguem F-19: o shell é novo (PID diferente)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-01.4.spec.ts",
-        "titulo": "CA-01.4: ao reabrir não há terminal e o shell do terminal anterior não existe mais",
+        "titulo": "CA-01.4: ao reabrir, a aba de terminal volta com um shell novo (PID diferente) e o shell anterior não existe mais",
         "fatia": 2
       }
     ]
@@ -1808,55 +1808,278 @@
   },
   "CA-19.1": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "A volta com 1 e 3, a 3 ativa, e B com a 1; visão e foco de antes; cada shell é novo (PID diferente)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.1.spec.ts",
+        "titulo": "CA-19.1 @terminal: as abas voltam com a ativa de antes, a visão e o foco não mudam e cada shell é novo",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.2": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "exatamente uma chamada com --resume <uuid>, naquela aba; o projeto não ativo só retoma ao ser ativado",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.2.spec.ts",
+        "titulo": "CA-19.2 @terminal: a sessão do projeto ativo retoma uma vez, naquela aba; a do outro projeto só ao ser ativado",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.3": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "fechar pelo X (\"Encerrar e fechar\"): a reabertura retoma",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.3.spec.ts",
+        "titulo": "CA-19.3 @terminal: fechar pelo X com o Claude rodando (\"Encerrar e fechar\") e reabrir retoma",
+        "fatia": 20
+      },
+      {
+        "texto": "o \"Reiniciar\" da atualização simulado: a reabertura retoma",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.3.spec.ts",
+        "titulo": "CA-19.3 @terminal: o \"Reiniciar\" da atualização e reabrir retoma",
+        "fatia": 20
+      },
+      {
+        "texto": "session-end simulado com o Claude morto antes do Mimic: a reabertura retoma",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.3.spec.ts",
+        "titulo": "CA-19.3 @terminal: o fim da sessão do Windows com o Claude morto antes do Mimic e reabrir retoma",
+        "fatia": 20
+      },
+      {
+        "texto": "congelamento síncrono: o que vem do encerramento não muda o arquivo",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "congelamento (R-19.4) > CA-19.3: congela as sessões e fotografa no mesmo passo síncrono; mudanças depois não gravam",
+        "fatia": 20
+      },
+      {
+        "texto": "congela antes de encerrar os terminais, com o supervisor de verdade",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/congelamento.test.ts",
+        "titulo": "terminais.json com o supervisor de verdade > CA-19.3: antesDeEncerrar congela antes de qualquer terminal ser encerrado, e o encerramento não limpa sessão nem rodando",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.4": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "sessão limpa não retoma; a trocada retoma a nova",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "com terminais.json (CA-19.4, CA-19.13) > CA-19.4: a sessão limpa pelo Claude que saiu não retoma; a trocada retoma a nova",
+        "fatia": 20
+      },
+      {
+        "texto": "o Claude encerrado limpa a sessão em até 3 s",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/sessoes-das-abas.test.ts",
+        "titulo": "SessoesDasAbas > CA-19.4: dono saiu do console: limpa só 3 s depois, e volta atrás se o dono reaparece antes",
+        "fatia": 20
+      },
+      {
+        "texto": "o Claude que troca de sessão: a nova é a guardada",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/sessoes-das-abas.test.ts",
+        "titulo": "SessoesDasAbas > CA-19.4: troca de sessionId no mesmo pid é vista no próximo tique",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.5": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "sem confiança: faixa e \"Retomar sessão do Claude\"; nada roda sozinho; o botão retoma",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.5.spec.ts",
+        "titulo": "CA-19.5 @terminal: sem confiança, a aba volta com a faixa e nada roda; o botão retoma",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.6": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "faixa \"Algo estava rodando…\" e nada roda; Dispensar e rodar algo tiram",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.6.spec.ts",
+        "titulo": "CA-19.6 @terminal: faixa \"Algo estava rodando…\" com dorme.mjs; Dispensar e rodar algo tiram",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.7": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "arquivo adulterado: nada roda, número renumerado, projeto desconhecido descartado; claude.cmd canário na raiz não é o chamado",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.7.spec.ts",
+        "titulo": "CA-19.7: terminais.json com \"x; calc\", número repetido e projeto desconhecido: nada roda; claude.cmd canário na raiz não é chamado",
+        "fatia": 20
+      },
+      {
+        "texto": "leitura: uuid inválido vira nulo, número repetido renumera",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "leitura de terminais.json (R-19.1) > CA-19.7: uuid inválido vira null, número repetido renumera, aba inválida sai",
+        "fatia": 20
+      },
+      {
+        "texto": "projetoId desconhecido é descartado",
+        "tipo": "unitario",
+        "arquivo": "src/principal/dados/dados-do-mimic.test.ts",
+        "titulo": "abrirDadosDoMimic > terminais.json (F-19) > CA-19.7: projeto que não está em projetos.json sai e o arquivo é regravado sem ele",
+        "fatia": 20
+      },
+      {
+        "texto": "claude.cmd numa pasta de projeto não é resolvido",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "resolverClaude (R-19.6) > CA-19.7: claude.cmd na pasta do projeto não é resolvido",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.8": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "canários da saída, da linha de comando e do título fora de terminais.json e do log; uuid fora do log",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/continuar/CA-19.8.spec.ts",
+        "titulo": "CA-19.8: canários na saída, na linha de comando e no título fora de terminais.json e do log; uuid fora do log",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.9": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "desligada: as abas não voltam e não sobra arquivo, .bak nem cópia",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "Continuar de onde parei (R-19.8) > CA-19.9: desligado, nada é restaurado e nenhum arquivo fica",
+        "fatia": 20
+      },
+      {
+        "texto": "iniciado desligado: a entrada lida é ignorada",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "Continuar de onde parei (R-19.8) > CA-19.9: iniciado desligado, a entrada lida é ignorada",
+        "fatia": 20
+      },
+      {
+        "texto": "religar grava as abas abertas na hora",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "Continuar de onde parei (R-19.8) > CA-19.9: religar grava na hora as abas abertas",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.10": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "a aba criada está no arquivo em até 2,5 s",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/congelamento.test.ts",
+        "titulo": "terminais.json com o supervisor de verdade > CA-19.10 @tempo: a aba criada e a ativa estão no arquivo em até 2,5 s",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.11": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "mudar abas de outro projeto não muda a entrada do indisponível",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "gravação por projeto (R-19.2) > CA-19.11: atualizar um projeto não muda a entrada de outro indisponível",
+        "fatia": 20
+      },
+      {
+        "texto": "as abas voltam quando o projeto fica disponível; voltar a indisponível e disponível não duplica",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "restaurador (R-19.5, R-19.6, D-309) > CA-19.11: voltar a indisponível e disponível de novo não duplica; recarregar a interface também não (CA-19.13)",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.12": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "25 abas: voltam 20 na ordem e \"5 não voltaram\"",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "plano da restauração (R-19.5, R-19.6, R-19.7) > CA-19.12: 25 abas em terminais.json: voltam as 20 primeiras, na ordem, e 5 não voltaram",
+        "fatia": 20
+      },
+      {
+        "texto": "arquivo ilegível: nenhuma aba restaurada, a partida não trava",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "versão mais nova ou ilegível (R-19.9) > CA-19.12: arquivo ilegível: nenhuma aba restaurada e nada trava",
+        "fatia": 20
+      },
+      {
+        "texto": "versão mais nova: nada restaurado, nem da cópia; não é apagado",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "versão mais nova ou ilegível (R-19.9) > CA-19.12: não restaura nada (nem da cópia .v1), não apaga e não grava por cima",
+        "fatia": 20
+      },
+      {
+        "texto": "versão mais nova na leitura: não apagada e a cópia anterior não é usada",
+        "tipo": "unitario",
+        "arquivo": "src/principal/dados/dados-do-mimic.test.ts",
+        "titulo": "abrirDadosDoMimic > terminais.json (F-19) > CA-19.12: versão mais nova avisa, não é apagada e a cópia de versão anterior não vira a lista restaurada",
+        "fatia": 20
+      }
+    ]
   },
   "CA-19.13": {
     "fechaNaFatia": 20,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "encerrar antes de os shells subirem mantém todas as abas",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/guardados.test.ts",
+        "titulo": "congelamento (R-19.4) > CA-19.13: fechar antes de os shells subirem mantém todas as abas lidas (projeto ainda não restaurado não é regravado)",
+        "fatia": 20
+      },
+      {
+        "texto": "matar 1 s depois da partida e reabrir: todas as abas e sessões voltam",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "com terminais.json (CA-19.4, CA-19.13) > CA-19.13: matar antes de os shells subirem mantém tudo; a aba retomada volta de novo na partida seguinte",
+        "fatia": 20
+      },
+      {
+        "texto": "recarregar a interface não duplica abas",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/restaurar.test.ts",
+        "titulo": "restaurador (R-19.5, R-19.6, D-309) > CA-19.11: voltar a indisponível e disponível de novo não duplica; recarregar a interface também não (CA-19.13)",
+        "fatia": 20
+      }
+    ]
   },
   "CA-G.1": {
     "fechaNaFatia": 17,

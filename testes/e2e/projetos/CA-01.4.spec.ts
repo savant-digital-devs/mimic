@@ -2,6 +2,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
+import { esperarAbasVivas, shellsDosTerminais } from '../../apoio/continuar';
 import { aindaExistem, fotografar, type ProcessoConferido } from '../../apoio/processos';
 import { criarProjeto, type ProjetoDeTeste } from '../../apoio/projeto-de-teste';
 import { abrirPelaInterface, icones, idDoProjeto, projetosDaBarra, type ProjetoDaBarra } from '../../apoio/projetos-na-interface';
@@ -10,7 +11,8 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Plano 03, tarefa 14 (R-01.7, D-007; auditoria I12): três projetos abertos pela interface, o segundo ativo e um terminal
 // vivo; o Mimic fecha e abre de novo na mesma pasta de dados. As duas cláusulas do CA-01.4 conferem o mesmo cenário, montado
-// uma vez (os testes rodam em série).
+// uma vez (os testes rodam em série). Reescrito pela fatia 20 (F-19, "Alterações em regras vigentes"): as abas do editor não
+// voltam; as de terminal voltam com um shell novo (PID diferente).
 
 test.describe.configure({ mode: 'serial' });
 
@@ -78,6 +80,7 @@ test.afterAll(async () => {
 });
 
 test('CA-01.4: fechar e reabrir o Mimic devolve os três projetos na mesma ordem, cores e nomes, com o segundo ativo', async () => {
+  test.setTimeout(180_000);
   const { reaberto, barraAntes, gravado, idDoSegundo, projetos } = cenario!;
   const { janela } = reaberto;
 
@@ -95,13 +98,16 @@ test('CA-01.4: fechar e reabrir o Mimic devolve os três projetos na mesma ordem
   expect(reaberto.violacoesDePolitica()).toEqual([]);
 });
 
-test('CA-01.4: ao reabrir não há terminal e o shell do terminal anterior não existe mais', async () => {
+test('CA-01.4: ao reabrir, a aba de terminal volta com um shell novo (PID diferente) e o shell anterior não existe mais', async () => {
+  test.setTimeout(180_000);
   const { reaberto, shell, idDoSegundo } = cenario!;
   const { janela } = reaberto;
-  // Abas e terminais não voltam (D-007): a lista do principal está vazia e a área de terminais não tem aba.
-  const lista = await janela.evaluate((projetoId) => window.mimic.terminais.listar({ projetoId }), idDoSegundo);
-  expect(lista).toEqual({ ok: true, valor: [] });
-  await expect(janela.getByRole('tablist', { name: 'Terminais' }).getByRole('tab')).toHaveCount(0);
-  // O shell do Mimic anterior (PID com a data de criação, o Windows reaproveita PIDs) não existe mais.
+  // F-19 (Alterações em regras vigentes): as abas de terminal voltam, cada uma com um shell novo. A aba do segundo projeto
+  // está de pé na lista do principal.
+  const [aba] = await esperarAbasVivas(janela, idDoSegundo, 1);
+  // O shell do Mimic anterior (PID com a data de criação, o Windows reaproveita PIDs) não existe mais, e o da aba é outro.
   await expect.poll(() => aindaExistem([shell]), { timeout: 10_000 }).toEqual([]);
+  const novo = (await shellsDosTerminais(reaberto)).get(aba!.id);
+  expect(novo).toBeDefined();
+  expect(novo).not.toEqual(shell);
 });
