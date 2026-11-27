@@ -12,6 +12,7 @@ export function portaDoPrincipal(api: ApiMimic): PortaDosTerminais {
     criar: (e) => api.terminais.criar(e),
     fechar: (e) => api.terminais.fechar(e),
     reiniciar: (e) => api.terminais.reiniciar(e),
+    ativar: (e) => api.terminais.ativar(e),
     aoMudar: (ouvinte) => api.aoEvento.terminais.mudou(ouvinte),
   } satisfies PortaDosTerminais;
 }

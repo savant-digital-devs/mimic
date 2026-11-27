@@ -1269,6 +1269,26 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(resposta, 'NAO_ENCONTRADO');
         semVazamento(resposta);
       });
+
+      it('terminais.ativar: sucesso', async () => {
+        const id = await criar();
+        try {
+          expect(await chamar('terminais', 'ativar', { terminalId: id })).toEqual({ ok: true, valor: null });
+        } finally {
+          await fechar(id);
+        }
+      });
+      it('terminais.ativar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'ativar', { terminalId: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.ativar: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'ativar', { terminalId: 'a', numero: 2 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.ativar: recurso-inexistente', async () => {
+        const resposta = await chamar('terminais', 'ativar', { terminalId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
     });
 
     // Plano 04, tarefa 5 (fatia 03): os canais da árvore, sobre o mesmo `PROJETO` (ok.txt, a junção `atalho` para fora e `grande`,

@@ -61,6 +61,7 @@ import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
 import { pathDeTeste } from './terminais/path-de-teste';
+import { TerminaisGuardados } from './terminais/guardados';
 import { Supervisor } from './terminais/supervisor';
 import { pastaTemClaude } from './arquivos/existe-executavel';
 import { localizarClaude } from './kaiser/localizar-claude';
@@ -206,6 +207,30 @@ if (instanciaDona) void app.whenReady().then(async () => {
     novoId: () => randomUUID(),
   });
   dosTerminais.servico = servico;
+
+  // F-19: `terminais.json`. Um projeto só vale como estado a guardar quando está disponível (verificando e indisponível mantêm a
+  // entrada lida). O congelamento entra na frente do encerramento dos terminais (`antesDeEncerrar`), e também na sessão do
+  // Windows e no "Reiniciar" da atualização, que não passam antes pelo mesmo caminho.
+  const guardados = new TerminaisGuardados({
+    armazem: dados.terminais,
+    abas: (projetoId) => supervisor.abas(projetoId).map((t) => ({ numero: t.numero, estado: t.estado, sessaoClaude: t.sessaoClaude, emExecucao: t.emExecucao })),
+    projetos: () => servico.visao().projetos.map((p) => p.id),
+    liberado: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId && p.estado === 'disponivel'),
+    congelarSessoes: () => supervisor.congelarSessoes(),
+    inicial: dados.inicial.terminais,
+    somenteMemoria: dados.avisoDosTerminais === 'versao-mais-nova' || dados.avisoDosTerminais === 'ilegivel',
+  });
+  supervisor.antesDeEncerrar(() => guardados.congelar('sair'));
+  supervisor.aoMudar((terminal) => guardados.atualizar(terminal.projetoId));
+  {
+    // Projeto que sai da barra (fechado ou removido da lista) perde a entrada guardada.
+    let abertos = new Set(servico.visao().projetos.map((p) => p.id));
+    servico.aoMudar((visao) => {
+      const agora = new Set(visao.projetos.map((p) => p.id));
+      for (const projetoId of abertos) if (!agora.has(projetoId)) guardados.esquecer(projetoId);
+      abertos = agora;
+    });
+  }
 
   // Observação de disco da árvore (D-144, D-145, D-153): uma assinatura por projeto disponível e local, sem `.git` nem o
   // temporário de gravação (D-154). Só começa depois da partida dos projetos e da primeira carga da interface (RG-3).
@@ -405,6 +430,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
   );
   // "Reiniciar" da atualização (D-278): relança a versão instalada e sai. Sem executável (só o gancho de teste), só sai.
   const reiniciarParaAtualizar = (executavel: string | null): void => {
+    guardados.congelar('reiniciar');
     if (executavel !== null) app.relaunch({ execPath: executavel, args: [] });
     app.quit();
   };
@@ -442,7 +468,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     // "Abrir pasta de logs" (R-08.5): a pasta é a do log deste ambiente; o Explorer só recebe pasta local conferida.
     abrirPastaDeLogs: async () => sistema.mostrarNoExplorer(await caminhoRealNativo(pastaDeLogs(pastaDados)).catch(() => pastaDeLogs(pastaDados))),
     supervisor,
-    terminais: { supervisor, servico },
+    terminais: { supervisor, servico, guardados },
     sistema: { sistema, avisos },
     projetos: {
       servico,
@@ -604,6 +630,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // R-13.3: a sessão do Windows está terminando (desligar, reiniciar, sair). Sem diálogo: a interface grava já as cópias de
   // recuperação, os dados do Mimic vão ao disco e a janela fecha sem passar pela pergunta. O Windows dá poucos segundos.
   const sessaoEncerrando = (): void => {
+    // Antes de tudo: o Windows encerra os processos do Claude logo depois, e isso não pode mudar o arquivo (R-19.4).
+    guardados.congelar('sessao-do-windows');
     instalado.sessaoEncerrando();
     if (interfaceNoAr) avisosDoFechamento?.sessaoEncerrando();
     void dados.descarregar().catch(() => undefined);
@@ -617,6 +645,9 @@ if (instanciaDona) void app.whenReady().then(async () => {
       encerrarSessaoDoWindows: () => {
         janela.emit('query-session-end', eventoDaSessao());
         janela.emit('session-end', eventoDaSessao());
+        // O Windows encerra o processo logo depois do `session-end`; sem isto o teste ficaria com um Mimic que não sai. A espera
+        // deixa o teste matar o Claude (como o Windows faz) entre o aviso e a saída.
+        setTimeout(() => app.quit(), 2000);
       },
       reiniciarSemRelancar: () => reiniciarParaAtualizar(null),
     };

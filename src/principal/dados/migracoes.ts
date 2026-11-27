@@ -8,6 +8,7 @@ export type Migracoes = Record<number, (antigo: unknown) => unknown>;
 export const VERSAO_PROJETOS = 4;
 export const VERSAO_CONFIGURACOES = 2;
 export const VERSAO_JANELA = 1;
+export const VERSAO_TERMINAIS = 1;
 
 const eObjeto = (valor: unknown): valor is Record<string, unknown> => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 
@@ -72,3 +73,4 @@ function configuracoesDe1Para2(antigo: unknown): unknown {
 
 export const MIGRACOES_CONFIGURACOES: Migracoes = { 1: configuracoesDe1Para2 };
 export const MIGRACOES_JANELA: Migracoes = {};
+export const MIGRACOES_TERMINAIS: Migracoes = {};

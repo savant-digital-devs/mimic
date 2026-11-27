@@ -121,6 +121,7 @@ export class Supervisor {
   private subindoUtilidade: Promise<UtilityProcess> | undefined;
   private vigia: ChildProcess | undefined;
   private encerrado = false;
+  private ganchoAntesDeEncerrar: (() => void) | undefined;
   private religacoes: number[] = [];
   private utilidadeDesde = 0;
   private proximaOrdem = 1;
@@ -410,8 +411,22 @@ export class Supervisor {
     else await Promise.race([registro.fim, new Promise<void>((resolver) => setTimeout(resolver, PRAZO_DE_ENCERRAMENTO_MS).unref())]);
   }
 
+  /**
+   * O que roda, síncrono, no topo de `encerrarTudo`, antes de qualquer terminal ser encerrado (R-19.4): quem guarda o estado das
+   * abas o congela aqui. O fechamento do Mimic registra o `before-quit` do supervisor antes de os serviços existirem, e é por este
+   * gancho que eles entram na frente do encerramento.
+   */
+  antesDeEncerrar(gancho: () => void): void {
+    this.ganchoAntesDeEncerrar = gancho;
+  }
+
   /** Encerra todos os terminais, o processo de terminais e o vigia. É o que o fechamento do Mimic chama. */
   async encerrarTudo(): Promise<void> {
+    try {
+      this.ganchoAntesDeEncerrar?.();
+    } catch (erro) {
+      registrarErro('terminais', 'terminais.antes-de-encerrar', erro);
+    }
     this.encerrado = true;
     this.sessoes.congelar();
     await Promise.all([...this.registros.keys()].map((id) => this.encerrar(id)));

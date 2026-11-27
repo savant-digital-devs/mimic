@@ -312,6 +312,34 @@ export class Armazem<T extends object> {
     await this.enfileirarGravacao();
   }
 
+  /**
+   * Apaga o arquivo, o `.bak`, as cópias de versão (`.v<N>`) e as de arquivo corrompido, cancelando a gravação pendente: o que
+   * ainda não foi ao disco não recria nada. Com o armazém bloqueado (versão mais nova ou ilegível) não toca arquivo nenhum.
+   * O valor em memória fica como está. Falha ao apagar um arquivo não impede apagar os outros.
+   */
+  async esvaziar(): Promise<void> {
+    if (this.bloqueado) return;
+    if (this.relogio !== undefined) {
+      clearTimeout(this.relogio);
+      this.relogio = undefined;
+    }
+    this.pendente = false;
+    // Depois de uma gravação em andamento: ela já escolheu o que escrever e terminaria por recriar o arquivo.
+    this.fila = this.fila.then(async () => {
+      const pasta = dirname(this.arquivo);
+      const nome = basename(this.base);
+      const prefixo = `${nome}.`;
+      const eCopia = (n: string): boolean => {
+        const sufixo = n.startsWith(prefixo) ? n.slice(prefixo.length).replace(/\.tmp$/, '') : '';
+        return /^v\d+\.json$/.test(sufixo) || /^corrompido-.+\.json$/.test(sufixo);
+      };
+      const copias = (await this.disco.listar(pasta).catch(() => [] as string[])).filter(eCopia);
+      const alvos = [this.arquivo, `${this.arquivo}.bak`, this.temporario(), `${this.arquivo}.bak.tmp`, ...copias.map((n) => join(pasta, n))];
+      for (const alvo of alvos) await this.disco.apagar(alvo).catch(() => undefined);
+    });
+    await this.fila;
+  }
+
   private temporario(): string {
     return `${this.arquivo}.tmp`;
   }

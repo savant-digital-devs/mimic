@@ -91,4 +91,42 @@ describe('abrirDadosDoMimic', () => {
     await dados.descarregar();
     expect(dados.temPendente()).toBe(false);
   });
+
+  describe('terminais.json (F-19)', () => {
+    const uuid = '0b0c0d0e-1111-4222-8333-444455556666';
+    const projetoNaLista = { id: 'a', nomeExibicao: 'A', cor: 'c1', aberto: true, interface: interfacePadrao, pastas: [{ id: 'fa', caminho: 'C:\\codigo\\a', ultimaChave: null }], config: {} };
+    const abas = (...numeros: number[]) => ({ abaAtiva: numeros[0] ?? null, abas: numeros.map((numero) => ({ numero, sessaoClaude: uuid, rodando: false })) });
+
+    it('CA-19.7: projeto que não está em projetos.json sai e o arquivo é regravado sem ele', async () => {
+      writeFileSync(join(pastaDados, 'dados', 'projetos.json'), JSON.stringify({ versaoEsquema: 4, projetoAtivoId: null, projetos: [projetoNaLista] }));
+      const arquivo = join(pastaDados, 'dados', 'terminais.json');
+      writeFileSync(arquivo, JSON.stringify({ versaoEsquema: 1, projetos: { a: abas(1, 2), 'fantasma': abas(1) } }));
+      const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+      expect(Object.keys(dados.inicial.terminais.projetos)).toEqual(['a']);
+      expect(Object.keys((JSON.parse(readFileSync(arquivo, 'utf8')) as { projetos: object }).projetos)).toEqual(['a']);
+      await dados.descarregar();
+    });
+
+    it('CA-19.12: versão mais nova avisa, não é apagada e a cópia de versão anterior não vira a lista restaurada', async () => {
+      writeFileSync(join(pastaDados, 'dados', 'projetos.json'), JSON.stringify({ versaoEsquema: 4, projetoAtivoId: null, projetos: [projetoNaLista] }));
+      const arquivo = join(pastaDados, 'dados', 'terminais.json');
+      const novo = JSON.stringify({ versaoEsquema: 9, projetos: { a: abas(1) } });
+      writeFileSync(arquivo, novo);
+      writeFileSync(join(pastaDados, 'dados', 'terminais.v1.json'), JSON.stringify({ versaoEsquema: 1, projetos: { a: abas(7) } }));
+      const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+      expect(dados.avisoDosTerminais).toBe('versao-mais-nova');
+      dados.terminais.alterar((t) => ({ ...t, projetos: {} }));
+      await dados.descarregar();
+      expect(readFileSync(arquivo, 'utf8')).toBe(novo);
+    });
+
+    it('temPendente() e descarregar() incluem terminais.json', async () => {
+      const dados = await abrirDadosDoMimic(pastaDados, ouvintes);
+      dados.terminais.alterar((t) => ({ ...t, projetos: { a: abas(1) } }));
+      expect(dados.temPendente()).toBe(true);
+      await dados.descarregar();
+      expect(dados.temPendente()).toBe(false);
+      expect(readFileSync(join(pastaDados, 'dados', 'terminais.json'), 'utf8')).toContain('"numero": 1');
+    });
+  });
 });

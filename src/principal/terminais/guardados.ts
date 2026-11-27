@@ -1,0 +1,112 @@
+// terminais.json (F-19, R-19.1 a R-19.4): as abas de terminal de cada projeto, para voltarem na próxima abertura. Um gravador por
+// projeto: a entrada de um projeto é refeita só a partir das abas dele, e as dos outros ficam como estavam. Projeto que não
+// está liberado (verificando, indisponível, ainda não restaurado) mantém a entrada lida. No encerramento o estado é fotografado e
+// congelado numa passada síncrona, antes de qualquer terminal ser encerrado: o que o encerramento causa (shell que sai, Claude
+// que morre, queda do processo de terminais) nunca muda o arquivo.
+// Nada da saída, da linha de comando, do título ou da pasta atual passa por aqui; o uuid da sessão nunca vai ao log (R-19.10).
+import type { EntradaGuardada, TerminaisGuardadosDados } from '../dados/esquemas';
+import type { Armazem } from '../dados/armazem';
+import { registrar } from '../log/log';
+import type { EstadoTerminal } from './entidade';
+
+export type MotivoDoCongelamento = 'sair' | 'sessao-do-windows' | 'reiniciar';
+
+/** O que se lê de uma aba do supervisor. */
+export interface AbaParaGuardar {
+  numero: number;
+  estado: EstadoTerminal;
+  sessaoClaude: string | null;
+  emExecucao: boolean;
+}
+
+export interface DependenciasDosGuardados {
+  armazem: Pick<Armazem<TerminaisGuardadosDados>, 'alterar' | 'descarregar'>;
+  /** As abas de terminal do projeto, na ordem da barra. */
+  abas(projetoId: string): AbaParaGuardar[];
+  /** Os projetos que podem ter aba agora (para a fotografia do congelamento). */
+  projetos(): string[];
+  /** O projeto está disponível e já foi restaurado: só então as abas dele valem como o estado a guardar. */
+  liberado(projetoId: string): boolean;
+  /** Congela a leitura das sessões do Claude, no mesmo passo síncrono (R-19.4). */
+  congelarSessoes(): void;
+  /** O que foi lido de `terminais.json`. */
+  inicial: TerminaisGuardadosDados;
+  /** Versão mais nova ou arquivo ilegível: nada é restaurado e nenhum arquivo é tocado (R-19.9); só vale em memória. */
+  somenteMemoria?: boolean;
+}
+
+const UUID_DA_SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export class TerminaisGuardados {
+  private projetos: Record<string, EntradaGuardada>;
+  private readonly ativas = new Map<string, number>();
+  private estaCongelado = false;
+
+  constructor(private readonly dependencias: DependenciasDosGuardados) {
+    this.projetos = dependencias.somenteMemoria ? {} : { ...dependencias.inicial.projetos };
+  }
+
+  /** A entrada guardada do projeto (a lida do disco, ou a última atualizada), ou `undefined`. */
+  entrada(projetoId: string): EntradaGuardada | undefined {
+    return Object.hasOwn(this.projetos, projetoId) ? this.projetos[projetoId] : undefined;
+  }
+
+  /** Refaz a entrada do projeto a partir das abas dele agora; as dos outros projetos não mudam. */
+  atualizar(projetoId: string): void {
+    if (this.estaCongelado || !this.dependencias.liberado(projetoId)) return;
+    const anterior = this.entrada(projetoId);
+    const abas = this.dependencias.abas(projetoId);
+    if (abas.length === 0 && anterior === undefined) return;
+    const doAnterior = (numero: number) => anterior?.abas.find((aba) => aba.numero === numero);
+    const guardadas = abas.map((aba) => {
+      const antes = doAnterior(aba.numero);
+      // Só o shell vivo diz o que está rodando e qual é a sessão; o que ainda não subiu, caiu ou encerrou fica como estava.
+      if (aba.estado !== 'vivo') return { ...antes, numero: aba.numero, sessaoClaude: antes?.sessaoClaude ?? null, rodando: antes?.rodando ?? false };
+      const sessao = aba.sessaoClaude !== null && UUID_DA_SESSAO.test(aba.sessaoClaude) ? aba.sessaoClaude : null;
+      return { ...antes, numero: aba.numero, sessaoClaude: sessao, rodando: aba.emExecucao };
+    });
+    // A ativa que a interface avisou; sem ela (ou se a aba saiu), a que já estava guardada, se ainda existe.
+    const abaAtiva = [this.ativas.get(projetoId), anterior?.abaAtiva].find((numero) => numero != null && guardadas.some((aba) => aba.numero === numero)) ?? null;
+    const depois: EntradaGuardada = { ...anterior, abaAtiva, abas: guardadas };
+    if (JSON.stringify(depois) === JSON.stringify(anterior)) return;
+    this.gravar({ ...this.projetos, [projetoId]: depois });
+  }
+
+  /** A aba `numero` é a ativa do projeto (vinda da interface). */
+  ativar(projetoId: string, numero: number): void {
+    if (this.estaCongelado || !this.dependencias.liberado(projetoId)) return;
+    this.ativas.set(projetoId, numero);
+    this.atualizar(projetoId);
+  }
+
+  /** O projeto foi fechado ou removido da lista: a entrada dele sai. */
+  esquecer(projetoId: string): void {
+    this.ativas.delete(projetoId);
+    if (this.estaCongelado || !Object.hasOwn(this.projetos, projetoId)) return;
+    const resto = { ...this.projetos };
+    delete resto[projetoId];
+    this.gravar(resto);
+  }
+
+  /**
+   * Fotografa o estado de agora, agenda a gravação imediata e trava (R-19.4). Síncrono: tem de rodar antes de qualquer terminal
+   * ser encerrado. Só o primeiro pedido vale (o motivo é o do primeiro).
+   */
+  congelar(motivo: MotivoDoCongelamento): void {
+    if (this.estaCongelado) return;
+    this.dependencias.congelarSessoes();
+    for (const projetoId of this.dependencias.projetos()) this.atualizar(projetoId);
+    this.estaCongelado = true;
+    void this.dependencias.armazem.descarregar().catch(() => undefined);
+    registrar({ nivel: 'info', origem: 'terminais', codigo: 'terminais.congelado', dados: { estado: motivo } });
+  }
+
+  congelado(): boolean {
+    return this.estaCongelado;
+  }
+
+  private gravar(projetos: Record<string, EntradaGuardada>): void {
+    this.projetos = projetos;
+    this.dependencias.armazem.alterar((valor) => ({ ...valor, projetos }));
+  }
+}

@@ -12,6 +12,7 @@ import {
 import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO, type IconesEscolhidos } from '../../compartilhado/editor/contrato';
 import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
+import { menorNumeroLivre } from '../../compartilhado/terminais/aba';
 import {
   DIVISORIA_MAXIMA,
   DIVISORIA_MINIMA,
@@ -196,3 +197,64 @@ export const EsquemaJanela = z.looseObject({
 });
 export type Janela = z.infer<typeof EsquemaJanela>;
 export const JanelaPadrao: Janela = { versaoEsquema: 1, x: null, y: null, largura: 1280, altura: 800, maximizada: false, paineis: {} };
+
+// terminais.json (F-19, R-19.1): as abas de terminal de cada projeto, para voltarem na próxima abertura. Nada da saída, da linha
+// de comando, do título nem da pasta atual entra aqui. `projetoId` fora de `projetos.json` sai na leitura (saneamento da carga).
+
+const UUID_DA_SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Teto de abas lidas por projeto: o número de uma aba vai de 1 a 999. */
+const MAXIMO_DE_ABAS_GUARDADAS = 999;
+
+const EsquemaAbaGuardada = z.looseObject({
+  numero: z.number().int().min(1).max(MAXIMO_DE_ABAS_GUARDADAS),
+  sessaoClaude: z.string().regex(UUID_DA_SESSAO).nullable().catch(null),
+  rodando: z.boolean().catch(false),
+});
+/** Campo que esta versão não conhece fica como veio (uma versão mais nova pode tê-lo). */
+export type AbaGuardada = { numero: number; sessaoClaude: string | null; rodando: boolean } & Record<string, unknown>;
+
+/** Número repetido é renumerado para o menor livre (a primeira aba com o número o mantém); a ordem é a do arquivo. */
+function renumerar(abas: AbaGuardada[]): AbaGuardada[] {
+  const usados = new Set<number>();
+  const repetidas: number[] = [];
+  abas.forEach((aba, indice) => {
+    if (usados.has(aba.numero)) repetidas.push(indice);
+    else usados.add(aba.numero);
+  });
+  const resultado = abas.map((aba) => ({ ...aba }));
+  for (const indice of repetidas) {
+    const numero = menorNumeroLivre(usados);
+    usados.add(numero);
+    resultado[indice]!.numero = numero;
+  }
+  return resultado;
+}
+
+const EsquemaEntradaGuardada = z
+  .looseObject({
+    abaAtiva: z.number().int().min(1).max(MAXIMO_DE_ABAS_GUARDADAS).nullable().catch(null),
+    abas: listaTolerante(EsquemaAbaGuardada),
+  })
+  .transform((entrada) => {
+    const abas = renumerar(entrada.abas.slice(0, MAXIMO_DE_ABAS_GUARDADAS) as AbaGuardada[]);
+    return { ...entrada, abaAtiva: entrada.abaAtiva !== null && abas.some((aba) => aba.numero === entrada.abaAtiva) ? entrada.abaAtiva : null, abas };
+  });
+export type EntradaGuardada = { abaAtiva: number | null; abas: AbaGuardada[] } & Record<string, unknown>;
+
+export const EsquemaTerminaisGuardados = z.looseObject({
+  versaoEsquema: z.number().int(),
+  projetos: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((bruto) => {
+      const lido: Record<string, EntradaGuardada> = {};
+      for (const [projetoId, entrada] of Object.entries(bruto)) {
+        if (!identificador.safeParse(projetoId).success) continue;
+        const valida = EsquemaEntradaGuardada.safeParse(entrada);
+        if (valida.success) lido[projetoId] = valida.data;
+      }
+      return lido;
+    }),
+});
+export type TerminaisGuardadosDados = { versaoEsquema: number; projetos: Record<string, EntradaGuardada> };
+export const TerminaisGuardadosPadrao: TerminaisGuardadosDados = { versaoEsquema: 1, projetos: {} };

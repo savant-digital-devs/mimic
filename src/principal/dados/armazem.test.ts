@@ -636,3 +636,42 @@ describe('principal inválido e .bak de versão mais nova (CA-G.9)', () => {
     expect(readFileSync(arquivo, 'utf8')).toBe('');
   });
 });
+
+describe('esvaziar (R-19.8)', () => {
+  const extras = () => ['dados.json.bak', 'dados.v0.json', 'dados.v1.json', 'dados.corrompido-2026-11-27T10-00-00-000Z.json'].map((nome) => join(pasta, nome));
+
+  it('apaga o arquivo, o .bak, as cópias .v* e as .corrompido-*, e deixa em paz o que não é dele', async () => {
+    gravar({ versaoEsquema: 1, nome: 'a', tamanho: 5 });
+    for (const caminho of extras()) gravar({ versaoEsquema: 1, nome: 'b', tamanho: 5 }, caminho);
+    gravar('de outro arquivo', join(pasta, 'outro.v1.json'));
+    gravar('nome parecido', join(pasta, 'dados.json.nada'));
+    const armazem = criar();
+    await armazem.ler();
+    await armazem.esvaziar();
+    expect(readdirSync(pasta).sort()).toEqual(['dados.json.nada', 'outro.v1.json']);
+  });
+
+  it('uma gravação pendente (e uma alteração depois) não recria o arquivo', async () => {
+    const armazem = criar({ atrasoMs: 50 });
+    await armazem.ler();
+    armazem.alterar((v) => ({ ...v, nome: 'pendente' }));
+    expect(armazem.temPendente).toBe(true);
+    await armazem.esvaziar();
+    expect(armazem.temPendente).toBe(false);
+    await new Promise((resolver) => setTimeout(resolver, 150));
+    await armazem.descarregar();
+    expect(existsSync(arquivo)).toBe(false);
+    expect(existsSync(`${arquivo}.bak`)).toBe(false);
+  });
+
+  it('com o armazém bloqueado (versão mais nova) não toca arquivo nenhum', async () => {
+    const novo = JSON.stringify({ versaoEsquema: 9, nome: 'futuro', tamanho: 5 });
+    gravar(novo);
+    gravar({ versaoEsquema: 1, nome: 'da cópia', tamanho: 4 }, join(pasta, 'dados.v1.json'));
+    const armazem = criar();
+    expect(await armazem.ler()).toMatchObject({ aviso: 'versao-mais-nova' });
+    await armazem.esvaziar();
+    expect(readFileSync(arquivo, 'utf8')).toBe(novo);
+    expect(existsSync(join(pasta, 'dados.v1.json'))).toBe(true);
+  });
+});

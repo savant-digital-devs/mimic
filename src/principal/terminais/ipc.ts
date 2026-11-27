@@ -2,12 +2,13 @@
 // terminal de cada projeto, criar (só com o projeto, R-05.15), fechar, reiniciar e a porta de comunicação direta com o
 // processo de terminais. Shell, argumentos, pasta e ambiente nunca vêm da interface: saem do supervisor e do cadastro de
 // projetos. Cada mudança de um terminal publica a lista inteira das abas do projeto dele (`terminais.mudou`).
-import { terminaisCriar, terminaisFechar, terminaisListar, terminaisMudou, terminaisPedirPorta, terminaisPortaConcedida, terminaisReiniciar } from '../../compartilhado/canais-terminais';
+import { terminaisAtivar, terminaisCriar, terminaisFechar, terminaisListar, terminaisMudou, terminaisPedirPorta, terminaisPortaConcedida, terminaisReiniciar } from '../../compartilhado/canais-terminais';
 import { falha, ok } from '../../compartilhado/erros';
 import { LIMITE_DE_TERMINAIS_POR_PROJETO, type AbaDeTerminal } from '../../compartilhado/terminais/aba';
 import type { Registro } from '../canais/registrar';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import { abaDoTerminal } from './aba';
+import type { TerminaisGuardados } from './guardados';
 import type { Supervisor } from './supervisor';
 
 /** Dono dos terminais que o artefato de teste cria sem projeto ativo (abrem na pasta de dados do Mimic). */
@@ -16,9 +17,11 @@ export const PROJETO_PROVISORIO = 'provisorio';
 export interface DependenciasDosCanaisDeTerminais {
   supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'fechar' | 'conceder' | 'aoMudar'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
+  /** A aba ativa de cada projeto vai para `terminais.json` (F-19). */
+  guardados: Pick<TerminaisGuardados, 'ativar'>;
 }
 
-export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico }: DependenciasDosCanaisDeTerminais): void {
+export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico, guardados }: DependenciasDosCanaisDeTerminais): void {
   const entregarPorta = registro.emissor(terminaisPortaConcedida);
   const avisarMudanca = registro.emissor(terminaisMudou);
 
@@ -82,6 +85,13 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
     // Só terminal encerrado ou que falhou é reiniciado; o vivo continua como está.
     if (!novo) return falha('ENTRADA_INVALIDA', 'O terminal ainda não terminou.');
     return ok({ terminalId: acompanhar(novo) });
+  });
+
+  registro.registrarCanal(terminaisAtivar, ({ terminalId }) => {
+    const terminal = supervisor.obter(terminalId);
+    if (!terminal) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    guardados.ativar(terminal.projetoId, terminal.numero);
+    return ok(null);
   });
 
   registro.registrarCanal(terminaisPedirPorta, async ({ terminalId, pedidoId }, { remetente }) => {

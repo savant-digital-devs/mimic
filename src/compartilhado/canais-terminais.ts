@@ -68,6 +68,18 @@ export const terminaisReiniciar = definirCanal('terminais.reiniciar', z.strictOb
   },
 });
 
+/**
+ * A aba ativa do projeto mudou (F-19): o principal guarda o número dela em `terminais.json`. A interface manda só o terminal; o
+ * projeto e o número são os que o principal conhece.
+ */
+export const terminaisAtivar = definirCanal('terminais.ativar', z.strictObject({ terminalId: identificador }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: {
+    'projeto-inexistente': 'recebe só o terminal; o projeto é o dele',
+    'fora-do-projeto': 'não toca arquivos da pasta do projeto',
+  },
+});
+
 export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strictObject({ terminalId: identificador, pedidoId: identificador }), z.null(), {
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
   naoSeAplica: {
@@ -76,7 +88,7 @@ export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strict
   },
 });
 
-export const CANAIS_DE_TERMINAIS = [terminaisListar, terminaisCriar, terminaisFechar, terminaisReiniciar, terminaisPedirPorta] as const;
+export const CANAIS_DE_TERMINAIS = [terminaisListar, terminaisCriar, terminaisFechar, terminaisReiniciar, terminaisAtivar, terminaisPedirPorta] as const;
 
 /** As abas de terminal de um projeto mudaram (criação, estado, em execução, fechamento): a lista inteira, na ordem. */
 export const terminaisMudou = definirEvento('terminais.mudou', EsquemaTerminaisDoProjeto);

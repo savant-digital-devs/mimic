@@ -131,6 +131,7 @@ const SUPERVISOR_DE_MENTIRA = { listar: () => [], abas: () => [], aoMudar: () =>
 const TERMINAIS_DE_MENTIRA = {
   supervisor: SUPERVISOR_DE_MENTIRA,
   servico: { visao: () => ({ projetos: [], ativoId: null }), aoMudar: () => () => undefined },
+  guardados: { ativar: () => undefined },
 } as unknown as DependenciasDosCanaisDeTerminais;
 
 /** Sistema de mentira: os canais da área de transferência e dos links não usam nada na instalação. */

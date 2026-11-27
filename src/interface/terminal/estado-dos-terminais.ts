@@ -12,6 +12,8 @@ export interface PortaDosTerminais {
   criar(e: { projetoId: string }): Promise<Resultado<{ terminalId: string }>>;
   fechar(e: { terminalId: string }): Promise<Resultado<null>>;
   reiniciar(e: { terminalId: string }): Promise<Resultado<{ terminalId: string }>>;
+  /** Avisa a aba ativa do projeto: o principal a guarda para a próxima abertura (F-19). */
+  ativar(e: { terminalId: string }): Promise<Resultado<null>>;
   /** Assina `terminais.mudou`; devolve a função que cancela a assinatura. */
   aoMudar(ouvinte: (m: TerminaisDoProjeto) => void): () => void;
 }
@@ -92,8 +94,11 @@ export function criarEstadoDosTerminais(porta: PortaDosTerminais): EstadoDosTerm
 
   const trocarProjeto = (projetoId: string, novo: TerminaisDeUmProjeto | null, extra: Partial<RetratoDosTerminais> = {}): void => {
     const porProjeto = new Map(retrato.porProjeto);
+    const ativaAntes = retrato.porProjeto.get(projetoId)?.ativaId ?? null;
     if (novo === null || novo.abas.length === 0) porProjeto.delete(projetoId);
     else porProjeto.set(projetoId, novo);
+    // A aba ativa de cada projeto vai ao principal (F-19); só a mudança, e a falha não atrapalha a tela.
+    if (novo !== null && novo.ativaId !== null && novo.ativaId !== ativaAntes) void porta.ativar({ terminalId: novo.ativaId }).catch(() => undefined);
     mudar({ porProjeto, ...extra });
   };
 
