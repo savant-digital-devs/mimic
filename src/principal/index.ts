@@ -225,7 +225,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
     congelarSessoes: () => supervisor.congelarSessoes(),
     inicial: dados.inicial.terminais,
     somenteMemoria: dados.avisoDosTerminais === 'versao-mais-nova' || dados.avisoDosTerminais === 'ilegivel',
+    // R-19.8: desligado, nada volta na partida (a entrada lida é ignorada).
+    continuar: dados.inicial.configuracoes.continuar,
   });
+  // Desligado desde antes (ou arquivo deixado por fora): não sobra `terminais.json` nem cópia (no-op com o armazém bloqueado).
+  if (!dados.inicial.configuracoes.continuar) void dados.terminais.esvaziar().catch(() => undefined);
   supervisor.antesDeEncerrar(() => guardados.congelar('sair'));
   supervisor.aoMudar((terminal) => guardados.atualizar(terminal.projetoId));
   {
@@ -514,7 +518,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
     git: { servico, gerente: gerenteDeGit, detalhes: criarLeitorDeDetalhes() },
     // Editor (F-03): abre e grava os arquivos das abas; o tamanho da fonte fica nas configurações do Mimic (R-03.4).
-    editor: { servico, editor, vigia, configuracoes: { inicial: dados.inicial.configuracoes, alterar: (fn) => dados.configuracoes.alterar(fn) } },
+    editor: { servico, editor, vigia, configuracoes: {
+        inicial: dados.inicial.configuracoes,
+        alterar: (fn) => dados.configuracoes.alterar(fn),
+        // R-19.8: desligar esvazia `terminais.json`; ligar grava na hora as abas abertas.
+        aoMudarContinuar: (ligado) => void guardados.definirLigado(ligado).catch((erro: unknown) => registrarErro('terminais', 'terminais.continuar-falhou', erro)),
+      },
+    },
     // Recuperação e fechamento (F-13, F-14) e o erro inesperado da interface (R-06.11): no log, só o nome da classe do erro.
     fechamento: {
       servico,

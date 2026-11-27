@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { nomeCompletoDaAba, nomeDaAba } from '../../compartilhado/terminais/aba';
-import { ABA_EM_EXECUCAO, ABA_ENCERRADA, ABA_INICIANDO, ABAS_DE_TERMINAIS, ATALHO_FECHAR_TERMINAL, ATALHO_NOVO_TERMINAL, NOVO_TERMINAL } from '../../compartilhado/textos';
+import { ABA_EM_EXECUCAO, ABA_ENCERRADA, ABA_INICIANDO, ABA_RODAVA_AO_FECHAR, ABA_SESSAO_A_RETOMAR, ABAS_DE_TERMINAIS, ATALHO_FECHAR_TERMINAL, ATALHO_NOVO_TERMINAL, NOVO_TERMINAL } from '../../compartilhado/textos';
 import { DicaDeAba } from '../comum/DicaDeAba';
 import { Tooltip } from '../comum/Tooltip';
 import { useDepoisDe } from '../comum/usar-depois-de';
@@ -105,7 +105,16 @@ function Aba({ aba, ativa, aoAtivar, aoFechar, aoApontar }: PropriedadesDaAba) {
   const nome = nomeDaAba(aba, aba.titulo);
   const parou = aba.estado === 'encerrado' || aba.estado === 'falha-ao-iniciar';
   // O que está dentro de uma aba é apresentação para o leitor de tela: as marcas entram no nome falado, em texto (R-06.2).
-  const falado = [nomeCompletoDaAba(aba, aba.titulo), aba.emExecucao ? ABA_EM_EXECUCAO : null, parou ? ABA_ENCERRADA : null, iniciando ? ABA_INICIANDO : null].filter(Boolean).join(', ');
+  const falado = [
+    nomeCompletoDaAba(aba, aba.titulo),
+    aba.emExecucao ? ABA_EM_EXECUCAO : null,
+    parou ? ABA_ENCERRADA : null,
+    iniciando ? ABA_INICIANDO : null,
+    aba.faixa === 'rodava' ? ABA_RODAVA_AO_FECHAR : null,
+    aba.faixa === 'sessao-a-retomar' ? ABA_SESSAO_A_RETOMAR : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   // Clique do meio fecha (R-05.10); o `mousedown` do meio é impedido para a rolagem automática do navegador não abrir.
   const aoBotaoDoMeio = (evento: MouseEvent) => {

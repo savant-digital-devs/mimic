@@ -156,7 +156,7 @@ const EDITOR_DE_MENTIRA = {
   servico: { aoMudar: () => () => undefined },
   editor: {},
   vigia: { aoMudar: () => () => undefined },
-  configuracoes: { inicial: { tamanhoFonte: 13, salvamentoAutomatico: true, icones: {} }, alterar: () => undefined },
+  configuracoes: { inicial: { tamanhoFonte: 13, salvamentoAutomatico: true, continuar: true, icones: {} }, alterar: () => undefined },
 } as unknown as DependenciasDosCanaisDoEditor;
 
 /** Fechamento de mentira: a instalação só assina a visão dos projetos. */

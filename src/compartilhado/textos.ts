@@ -105,6 +105,15 @@ export const falhaAoIniciarShell = (motivo: string): string => `Não foi possív
 export const FAIXA_SESSAO_DO_CLAUDE = 'Esta aba tinha uma sessão do Claude';
 export const RETOMAR_SESSAO_DO_CLAUDE = 'Retomar sessão do Claude';
 export const FAIXA_RODAVA = 'Algo estava rodando nesta aba quando o Mimic fechou';
+export const DISPENSAR = 'Dispensar';
+/** R-19.7: o nome falado da aba ganha estes complementos. */
+export const ABA_RODAVA_AO_FECHAR = 'rodava ao fechar';
+export const ABA_SESSAO_A_RETOMAR = 'sessão do Claude a retomar';
+/** R-19.7: faixa da área de terminais do projeto quando a restauração cortou abas (o limite é 20). */
+export const soAsPrimeirasAbasVoltaram = (naoVoltaram: number): string => `Só as 20 primeiras abas voltaram; ${naoVoltaram} não voltaram`;
+/** R-19.8, R-08.5: o interruptor das configurações e o apoio. */
+export const CONTINUAR_DE_ONDE_PAREI = 'Continuar de onde parei';
+export const CONTINUAR_DE_ONDE_PAREI_APOIO = 'Ao abrir o Mimic, as abas de terminal voltam e as sessões do Claude são retomadas. Desligar esquece as abas guardadas.';
 /** R-05.7: aviso do link de esquema que não é `http` nem `https`, e a linha da dica do link (provisória). */
 export const linkBloqueado = (esquema: string): string => `Link bloqueado: ${esquema}`;
 export const ABRIR_LINK_COM_CTRL_CLIQUE = 'Ctrl+clique para abrir';

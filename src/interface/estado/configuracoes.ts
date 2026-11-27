@@ -8,12 +8,14 @@ import type { Resultado } from '../../compartilhado/erros';
 
 export interface PortaDasConfiguracoesDoMimic {
   ler(): Promise<Resultado<ConfiguracoesDoMimic>>;
-  guardar(e: { salvamentoAutomatico?: boolean; icones?: IconesEscolhidos }): Promise<Resultado<ConfiguracoesDoMimic>>;
+  guardar(e: { salvamentoAutomatico?: boolean; continuar?: boolean; icones?: IconesEscolhidos }): Promise<Resultado<ConfiguracoesDoMimic>>;
 }
 
 export interface RetratoDasConfiguracoes {
   /** D-020: ligado por padrão. Antes de a leitura voltar vale desligado, para nada ser gravado contra a escolha da pessoa. */
   salvamentoAutomatico: boolean;
+  /** R-19.8: "Continuar de onde parei", ligado por padrão (antes de a leitura voltar, vale ligado só para não piscar). */
+  continuar: boolean;
   /** Só o que difere do padrão (R-09.4). */
   icones: IconesEscolhidos;
   carregado: boolean;
@@ -25,14 +27,15 @@ export interface ConfiguracoesDaInterface {
   /** Lê o que está gravado, uma vez; o que a pessoa mudou antes de a leitura voltar vale sobre ela. */
   iniciar(): void;
   mudarSalvamentoAutomatico(ligado: boolean): void;
+  mudarContinuar(ligado: boolean): void;
   /** Troca o mapa inteiro de ícones (uma linha, uma ação em massa ou o "Desfazer"). */
   mudarIcones(icones: IconesEscolhidos): void;
 }
 
 export function criarConfiguracoes(porta: PortaDasConfiguracoesDoMimic): ConfiguracoesDaInterface {
-  let retrato: RetratoDasConfiguracoes = { salvamentoAutomatico: false, icones: {}, carregado: false };
+  let retrato: RetratoDasConfiguracoes = { salvamentoAutomatico: false, continuar: true, icones: {}, carregado: false };
   let iniciado = false;
-  const mexidos = new Set<'salvamentoAutomatico' | 'icones'>();
+  const mexidos = new Set<'salvamentoAutomatico' | 'continuar' | 'icones'>();
   const ouvintes = new Set<() => void>();
 
   const mudar = (parcial: Partial<RetratoDasConfiguracoes>): void => {
@@ -54,10 +57,11 @@ export function criarConfiguracoes(porta: PortaDasConfiguracoesDoMimic): Configu
       void porta.ler().then(
         (resposta) => {
           // Não deu para ler: vale o padrão da D-020 (o principal já avisou o que houve com o arquivo).
-          const lido = resposta.ok ? resposta.valor : { salvamentoAutomatico: true, icones: {} };
+          const lido = resposta.ok ? resposta.valor : { salvamentoAutomatico: true, continuar: true, icones: {} };
           mudar({
             carregado: true,
             ...(mexidos.has('salvamentoAutomatico') ? {} : { salvamentoAutomatico: lido.salvamentoAutomatico }),
+            ...(mexidos.has('continuar') ? {} : { continuar: lido.continuar }),
             ...(mexidos.has('icones') ? {} : { icones: lido.icones }),
           });
         },
@@ -69,6 +73,12 @@ export function criarConfiguracoes(porta: PortaDasConfiguracoesDoMimic): Configu
       if (retrato.salvamentoAutomatico === ligado) return;
       mudar({ salvamentoAutomatico: ligado });
       void porta.guardar({ salvamentoAutomatico: ligado }).catch(() => undefined);
+    },
+    mudarContinuar(ligado) {
+      mexidos.add('continuar');
+      if (retrato.continuar === ligado) return;
+      mudar({ continuar: ligado });
+      void porta.guardar({ continuar: ligado }).catch(() => undefined);
     },
     mudarIcones(icones) {
       mexidos.add('icones');

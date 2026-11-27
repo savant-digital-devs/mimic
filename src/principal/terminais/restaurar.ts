@@ -8,6 +8,11 @@ import { menorNumeroLivre, type FaixaDaAba } from '../../compartilhado/terminais
 /** Até 20 abas por projeto voltam (R-19.7); as outras são esquecidas. */
 export const LIMITE_DE_ABAS_RESTAURADAS = 20;
 
+/** Quantas das abas guardadas ficam de fora da restauração (R-19.7): o que passa de 20. */
+export function abasCortadas(guardadas: number): number {
+  return Math.max(0, guardadas - LIMITE_DE_ABAS_RESTAURADAS);
+}
+
 const UUID_DA_SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Uma aba como `terminais.json` a guarda. */

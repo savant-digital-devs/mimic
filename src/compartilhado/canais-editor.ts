@@ -61,7 +61,7 @@ export const EsquemaArquivoSalvo = z.strictObject({
 const tamanhoDaFonte = z.number().int().min(FONTE_MINIMA).max(FONTE_MAXIMA);
 /** Tipo → família (R-09.4). Chave ou valor fora das listas é entrada inválida aqui; no arquivo gravado é só ignorado. */
 const icones = z.partialRecord(z.enum(TIPOS_DE_ICONE), z.enum(['symbols', 'material']));
-export const EsquemaConfiguracoesDoMimic = z.strictObject({ tamanhoDaFonte, salvamentoAutomatico: z.boolean(), icones }) satisfies z.ZodType<ConfiguracoesDoMimic>;
+export const EsquemaConfiguracoesDoMimic = z.strictObject({ tamanhoDaFonte, salvamentoAutomatico: z.boolean(), continuar: z.boolean(), icones }) satisfies z.ZodType<ConfiguracoesDoMimic>;
 
 export const EsquemaMudancaNoDisco = z.strictObject({
   projetoId: identificador,
@@ -133,7 +133,7 @@ export const configuracoesLer = definirCanal('configuracoes.ler', z.strictObject
 export const configuracoesGuardar = definirCanal(
   'configuracoes.guardar',
   // `icones` troca o mapa inteiro (o principal guarda só o que difere do padrão, R-09.4).
-  z.strictObject({ tamanhoDaFonte: tamanhoDaFonte.optional(), salvamentoAutomatico: z.boolean().optional(), icones: icones.optional() }),
+  z.strictObject({ tamanhoDaFonte: tamanhoDaFonte.optional(), salvamentoAutomatico: z.boolean().optional(), continuar: z.boolean().optional(), icones: icones.optional() }),
   EsquemaConfiguracoesDoMimic,
   {
     casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],

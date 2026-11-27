@@ -267,8 +267,8 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `configuracoes.guardar`
 
 - API: `window.mimic.configuracoes.guardar(entrada)`
-- Entrada: `{ tamanhoDaFonte?: inteiro (10 a 24), salvamentoAutomatico?: verdadeiro ou falso, icones?: mapa de texto para "symbols" | "material" }`
-- Saída: `{ tamanhoDaFonte: inteiro (10 a 24), salvamentoAutomatico: verdadeiro ou falso, icones: mapa de texto para "symbols" | "material" }` (dentro de `Resultado`)
+- Entrada: `{ tamanhoDaFonte?: inteiro (10 a 24), salvamentoAutomatico?: verdadeiro ou falso, continuar?: verdadeiro ou falso, icones?: mapa de texto para "symbols" | "material" }`
+- Saída: `{ tamanhoDaFonte: inteiro (10 a 24), salvamentoAutomatico: verdadeiro ou falso, continuar: verdadeiro ou falso, icones: mapa de texto para "symbols" | "material" }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
@@ -280,7 +280,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.configuracoes.ler(entrada)`
 - Entrada: `{}`
-- Saída: `{ tamanhoDaFonte: inteiro (10 a 24), salvamentoAutomatico: verdadeiro ou falso, icones: mapa de texto para "symbols" | "material" }` (dentro de `Resultado`)
+- Saída: `{ tamanhoDaFonte: inteiro (10 a 24), salvamentoAutomatico: verdadeiro ou falso, continuar: verdadeiro ou falso, icones: mapa de texto para "symbols" | "material" }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:

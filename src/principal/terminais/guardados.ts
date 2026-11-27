@@ -20,7 +20,7 @@ export interface AbaParaGuardar {
 }
 
 export interface DependenciasDosGuardados {
-  armazem: Pick<Armazem<TerminaisGuardadosDados>, 'alterar' | 'descarregar'>;
+  armazem: Pick<Armazem<TerminaisGuardadosDados>, 'alterar' | 'descarregar' | 'esvaziar'>;
   /** As abas de terminal do projeto, na ordem da barra. */
   abas(projetoId: string): AbaParaGuardar[];
   /** Os projetos que podem ter aba agora (para a fotografia do congelamento). */
@@ -33,6 +33,8 @@ export interface DependenciasDosGuardados {
   inicial: TerminaisGuardadosDados;
   /** Versão mais nova ou arquivo ilegível: nada é restaurado e nenhum arquivo é tocado (R-19.9); só vale em memória. */
   somenteMemoria?: boolean;
+  /** "Continuar de onde parei" (R-19.8): desligado, nada é restaurado nem guardado. Padrão: ligado. */
+  continuar?: boolean;
 }
 
 const UUID_DA_SESSAO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -41,11 +43,31 @@ export class TerminaisGuardados {
   private projetos: Record<string, EntradaGuardada>;
   private readonly ativas = new Map<string, number>();
   private estaCongelado = false;
+  private ligado: boolean;
   /** Projetos cujas abas guardadas já foram recriadas (ou que nada tinham guardado): só eles são regravados a partir das abas vivas. */
   private readonly restaurados = new Set<string>();
 
   constructor(private readonly dependencias: DependenciasDosGuardados) {
-    this.projetos = dependencias.somenteMemoria ? {} : { ...dependencias.inicial.projetos };
+    this.ligado = dependencias.continuar ?? true;
+    this.projetos = dependencias.somenteMemoria || !this.ligado ? {} : { ...dependencias.inicial.projetos };
+  }
+
+  /**
+   * "Continuar de onde parei" (R-19.8). Desligar esvazia o arquivo e as cópias (o Armazem bloqueado não toca nada) e nada mais
+   * é guardado; ligar grava na hora as abas abertas dos projetos liberados.
+   */
+  async definirLigado(ligado: boolean): Promise<void> {
+    if (ligado === this.ligado) return;
+    this.ligado = ligado;
+    if (!ligado) {
+      this.projetos = {};
+      this.ativas.clear();
+      await this.dependencias.armazem.esvaziar();
+      return;
+    }
+    if (this.estaCongelado) return;
+    for (const projetoId of this.dependencias.projetos()) this.atualizar(projetoId);
+    await this.dependencias.armazem.descarregar().catch(() => undefined);
   }
 
   /** A entrada guardada do projeto (a lida do disco, ou a última atualizada), ou `undefined`. */
@@ -55,7 +77,7 @@ export class TerminaisGuardados {
 
   /** Refaz a entrada do projeto a partir das abas dele agora; as dos outros projetos não mudam. */
   atualizar(projetoId: string): void {
-    if (this.estaCongelado || !this.podeGravar(projetoId)) return;
+    if (!this.ligado || this.estaCongelado || !this.podeGravar(projetoId)) return;
     const anterior = this.entrada(projetoId);
     const abas = this.dependencias.abas(projetoId);
     if (abas.length === 0 && anterior === undefined) return;
@@ -95,7 +117,7 @@ export class TerminaisGuardados {
 
   /** A aba `numero` é a ativa do projeto (vinda da interface). */
   ativar(projetoId: string, numero: number): void {
-    if (this.estaCongelado || !this.podeGravar(projetoId)) return;
+    if (!this.ligado || this.estaCongelado || !this.podeGravar(projetoId)) return;
     this.ativas.set(projetoId, numero);
     this.atualizar(projetoId);
   }
@@ -103,7 +125,7 @@ export class TerminaisGuardados {
   /** O projeto foi fechado ou removido da lista: a entrada dele sai. */
   esquecer(projetoId: string): void {
     this.ativas.delete(projetoId);
-    if (this.estaCongelado || !Object.hasOwn(this.projetos, projetoId)) return;
+    if (!this.ligado || this.estaCongelado || !Object.hasOwn(this.projetos, projetoId)) return;
     const resto = { ...this.projetos };
     delete resto[projetoId];
     this.gravar(resto);

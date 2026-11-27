@@ -26,7 +26,7 @@ import type { Supervisor } from './supervisor';
 export const PROJETO_PROVISORIO = 'provisorio';
 
 export interface DependenciasDosCanaisDeTerminais {
-  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'podeRetomar' | 'dispensarFaixa' | 'fechar' | 'conceder' | 'aoMudar'>;
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'podeRetomar' | 'dispensarFaixa' | 'naoVoltaram' | 'fechar' | 'conceder' | 'aoMudar'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
   /** A aba ativa de cada projeto vai para `terminais.json` (F-19), e a que o principal conhece volta em cada aba (`ativa`). */
   guardados: Pick<TerminaisGuardados, 'ativar' | 'abaAtiva'>;
@@ -42,7 +42,7 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
     return supervisor
       .abas(projetoId)
       .slice(0, LIMITE_DE_TERMINAIS_POR_PROJETO)
-      .map((terminal) => abaDoTerminal(terminal, terminal.numero === ativa));
+      .map((terminal) => abaDoTerminal(terminal, terminal.numero === ativa, supervisor.naoVoltaram(projetoId)));
   };
 
   /** A última lista publicada de cada projeto: mudança do terminal que não muda a aba (PID, aba já fechada) não vira evento. */

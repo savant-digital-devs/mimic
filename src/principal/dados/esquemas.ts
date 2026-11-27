@@ -176,12 +176,14 @@ export const EsquemaConfiguracoes = z.looseObject({
   versaoEsquema: z.number().int(),
   // D-020: ligado por padrão.
   salvamentoAutomatico: z.boolean().catch(true),
+  // R-19.8: "Continuar de onde parei", ligado por padrão.
+  continuar: z.boolean().catch(true),
   // R-03.4: de 10 a 24, padrão 13 (editor e terminal).
   tamanhoFonte: z.number().int().min(FONTE_MINIMA).max(FONTE_MAXIMA).catch(FONTE_PADRAO),
   icones: EsquemaIcones,
 });
 export type Configuracoes = z.output<typeof EsquemaConfiguracoes>;
-export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 2, salvamentoAutomatico: true, tamanhoFonte: FONTE_PADRAO, icones: {} };
+export const ConfiguracoesPadrao: Configuracoes = { versaoEsquema: 2, salvamentoAutomatico: true, continuar: true, tamanhoFonte: FONTE_PADRAO, icones: {} };
 
 const coordenada = z.number().int().min(-32000).max(32000).nullable();
 

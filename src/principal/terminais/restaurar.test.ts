@@ -3,11 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { soAsPrimeirasAbasVoltaram } from '../../compartilhado/textos';
 import type { FaixaDaAba } from '../../compartilhado/terminais/aba';
 import type { EntradaGuardada } from '../dados/esquemas';
 import { TerminaisGuardados, type AbaParaGuardar } from './guardados';
 import { resolverClaude } from './resolver-shell';
 import {
+  abasCortadas,
   aoReiniciar,
   argumentosDeRetomada,
   FilaDeUmPorVez,
@@ -35,6 +37,16 @@ describe('plano da restauração (R-19.5, R-19.6, R-19.7)', () => {
     // Um número que já está em uso no projeto (aba criada antes da restauração) vai para o menor livre; os outros ficam.
     const comOcupado = planejarRestauracao([aba(1), aba(3)], RETOMAR, new Set(), [1]);
     expect(comOcupado.map((p) => p.numero)).toEqual([2, 3]);
+  });
+
+  it('CA-19.12: 25 abas em terminais.json: voltam as 20 primeiras, na ordem, e 5 não voltaram', () => {
+    const guardadas = Array.from({ length: 25 }, (_, i) => aba(i + 1));
+    expect(abasCortadas(guardadas.length)).toBe(5);
+    expect(abasCortadas(20)).toBe(0);
+    expect(abasCortadas(3)).toBe(0);
+    const plano = planejarRestauracao(guardadas, RETOMAR, new Set());
+    expect(plano.map((p) => p.numero)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(soAsPrimeirasAbasVoltaram(5)).toBe('Só as 20 primeiras abas voltaram; 5 não voltaram');
   });
 
   it('uuid inválido nunca vira argumento', () => {
@@ -302,6 +314,7 @@ describe('com terminais.json (CA-19.4, CA-19.13)', () => {
           gravado = fn(gravado as never) as typeof gravado;
         },
         descarregar: () => Promise.resolve(),
+        esvaziar: () => Promise.resolve(),
       },
       abas: () => abas,
       projetos: () => ['a'],

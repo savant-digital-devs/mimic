@@ -5,6 +5,8 @@ import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tip
 import {
   ABRIR_PASTA_DE_LOGS,
   CONFIGURACOES,
+  CONTINUAR_DE_ONDE_PAREI,
+  CONTINUAR_DE_ONDE_PAREI_APOIO,
   DESFAZER,
   FAMILIA_MATERIAL,
   FAMILIA_SYMBOLS,
@@ -66,10 +68,11 @@ const semAcento = (texto: string): string => texto.normalize('NFD').replace(/\p{
 export function PainelDeConfiguracoes() {
   const loja = useLoja();
   const configuracoes = configuracoesDoMimic();
-  const { salvamentoAutomatico, icones } = useSyncExternalStore(configuracoes.assinar, configuracoes.obter);
+  const { salvamentoAutomatico, continuar, icones } = useSyncExternalStore(configuracoes.assinar, configuracoes.obter);
   const fonte = tamanhoDaFonte();
   const tamanho = useSyncExternalStore(fonte.assinar, fonte.obter);
   const idDoApoio = useId();
+  const idDoApoioContinuar = useId();
   const idDaFonte = useId();
   const idDosIcones = useId();
   const idDoSobre = useId();
@@ -149,6 +152,29 @@ export function PainelDeConfiguracoes() {
           </span>
           <span id={idDoApoio} className="config-mimic__apoio">
             {SALVAMENTO_AUTOMATICO_APOIO}
+          </span>
+        </span>
+      </div>
+
+      <div className="config-mimic__linha">
+        <button
+          type="button"
+          role="switch"
+          className="interruptor"
+          aria-checked={continuar}
+          aria-label={CONTINUAR_DE_ONDE_PAREI}
+          aria-describedby={idDoApoioContinuar}
+          data-foco="continuar-de-onde-parei"
+          onClick={() => configuracoes.mudarContinuar(!continuar)}
+        >
+          <span className="interruptor__botao" aria-hidden="true" />
+        </button>
+        <span className="config-mimic__texto">
+          <span className="config-mimic__nome" aria-hidden="true">
+            {CONTINUAR_DE_ONDE_PAREI}
+          </span>
+          <span id={idDoApoioContinuar} className="config-mimic__apoio">
+            {CONTINUAR_DE_ONDE_PAREI_APOIO}
           </span>
         </span>
       </div>

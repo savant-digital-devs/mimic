@@ -36,6 +36,11 @@ export interface AbaDeTerminal {
    * ativa de antes, sem a interface escolher outra (R-19.5).
    */
   ativa: boolean;
+  /**
+   * Quantas abas guardadas deste projeto ficaram de fora da restauração (só as 20 primeiras voltam, R-19.7); o mesmo número em
+   * todas as abas do projeto, 0 se nenhuma ficou. A área de terminais mostra a faixa "Só as 20 primeiras abas voltaram".
+   */
+  naoVoltaram: number;
 }
 
 /** Evento `terminais.mudou`: as abas do projeto, na ordem da barra de abas. */

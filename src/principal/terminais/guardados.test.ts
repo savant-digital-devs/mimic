@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pastaTemporaria } from '../../../testes/apoio/temporaria';
@@ -25,7 +25,7 @@ afterEach(() => {
 const viva = (numero: number, sessaoClaude: string | null = null, emExecucao = false): AbaParaGuardar => ({ numero, estado: 'vivo', sessaoClaude, emExecucao });
 
 /** O Armazem de verdade em disco temporário, com o supervisor e a lista de projetos de mentira. */
-async function montar(opcoes: { inicial?: unknown; abas?: Record<string, AbaParaGuardar[]>; liberados?: string[]; somenteMemoria?: boolean } = {}) {
+async function montar(opcoes: { inicial?: unknown; abas?: Record<string, AbaParaGuardar[]>; liberados?: string[]; somenteMemoria?: boolean; continuar?: boolean } = {}) {
   if (opcoes.inicial !== undefined) writeFileSync(arquivo, typeof opcoes.inicial === 'string' ? opcoes.inicial : JSON.stringify(opcoes.inicial));
   const armazem = new Armazem<TerminaisGuardadosDados>(arquivo, EsquemaTerminaisGuardados, TerminaisGuardadosPadrao, VERSAO_TERMINAIS, MIGRACOES_TERMINAIS, { atrasoMs: 20 });
   const lido = await armazem.ler();
@@ -39,6 +39,7 @@ async function montar(opcoes: { inicial?: unknown; abas?: Record<string, AbaPara
     congelarSessoes,
     inicial: lido.valor,
     somenteMemoria: opcoes.somenteMemoria ?? false,
+    continuar: opcoes.continuar ?? true,
   });
   const noDisco = () => JSON.parse(readFileSync(arquivo, 'utf8')) as { projetos: Record<string, { abaAtiva: number | null; abas: Record<string, unknown>[] }>; [campo: string]: unknown };
   return { armazem, guardados, estado, congelarSessoes, noDisco };
@@ -231,7 +232,56 @@ describe('congelamento (R-19.4)', () => {
   });
 });
 
+describe('Continuar de onde parei (R-19.8)', () => {
+  const guardada = { versaoEsquema: 1, projetos: { a: { abaAtiva: 1, abas: [{ numero: 1, sessaoClaude: U1, rodando: false }] } } };
+
+  it('CA-19.9: desligado, nada é restaurado e nenhum arquivo fica', async () => {
+    const { armazem, guardados, estado } = await montar({ inicial: guardada, abas: { a: [viva(1)] } });
+    await guardados.definirLigado(false);
+    expect(guardados.entrada('a')).toBeUndefined();
+    estado.abas.a = [viva(1), viva(2)];
+    guardados.atualizar('a');
+    guardados.ativar('a', 2);
+    guardados.congelar('sair');
+    await armazem.descarregar();
+    expect(existsSync(arquivo)).toBe(false);
+    expect(existsSync(`${arquivo}.bak`)).toBe(false);
+  });
+
+  it('CA-19.9: iniciado desligado, a entrada lida é ignorada', async () => {
+    const { guardados } = await montar({ inicial: guardada, abas: { a: [viva(1)] }, continuar: false });
+    expect(guardados.entrada('a')).toBeUndefined();
+  });
+
+  it('CA-19.9: religar grava na hora as abas abertas', async () => {
+    const { armazem, guardados, noDisco } = await montar({ inicial: guardada, abas: { a: [viva(1), viva(2, U2)] } });
+    await guardados.definirLigado(false);
+    expect(existsSync(arquivo)).toBe(false);
+    await guardados.definirLigado(true);
+    expect(noDisco().projetos.a!.abas).toEqual([
+      { numero: 1, sessaoClaude: null, rodando: false },
+      { numero: 2, sessaoClaude: U2, rodando: false },
+    ]);
+    await armazem.descarregar();
+  });
+
+  it('com o armazém bloqueado, desligar vale só em memória e o arquivo não é tocado', async () => {
+    const novo = JSON.stringify({ versaoEsquema: 9, projetos: {} });
+    const { guardados } = await montar({ inicial: novo, abas: { a: [viva(1)] }, somenteMemoria: true });
+    await guardados.definirLigado(false);
+    expect(readFileSync(arquivo, 'utf8')).toBe(novo);
+  });
+});
+
 describe('versão mais nova ou ilegível (R-19.9)', () => {
+  it('CA-19.12: arquivo ilegível: nenhuma aba restaurada e nada trava', async () => {
+    const { guardados, armazem } = await montar({ inicial: '{ isto não é json', abas: { a: [viva(1)] }, somenteMemoria: true });
+    expect(guardados.entrada('a')).toBeUndefined();
+    guardados.atualizar('a');
+    guardados.congelar('sair');
+    await armazem.descarregar();
+  });
+
   it('CA-19.12: não restaura nada (nem da cópia .v1), não apaga e não grava por cima', async () => {
     const novo = JSON.stringify({ versaoEsquema: 9, projetos: { a: { abaAtiva: 1, abas: [{ numero: 1 }] } } });
     writeFileSync(join(pasta, 'terminais.v1.json'), JSON.stringify({ versaoEsquema: 1, projetos: { a: { abaAtiva: 1, abas: [{ numero: 4, sessaoClaude: U1, rodando: true }] } } }));

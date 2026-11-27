@@ -27,8 +27,10 @@ export interface DependenciasDosCanaisDoEditor {
   vigia: { aoMudar(ouvinte: (m: MudancaNoDisco) => void): () => void };
   /** As configurações lidas na partida e a gravação delas (o armazém funde as alterações e avisa a falha, F-01). */
   configuracoes: {
-    inicial: Pick<Configuracoes, 'tamanhoFonte' | 'salvamentoAutomatico' | 'icones'>;
+    inicial: Pick<Configuracoes, 'tamanhoFonte' | 'salvamentoAutomatico' | 'continuar' | 'icones'>;
     alterar(fn: (atual: Configuracoes) => Configuracoes): void;
+    /** "Continuar de onde parei" mudou (R-19.8): desligar esvazia `terminais.json`, ligar grava na hora. */
+    aoMudarContinuar?(ligado: boolean): void;
   };
   prazoDeAberturaMs?: number;
 }
@@ -96,20 +98,24 @@ export function instalarIpcDoEditor(registro: Registro, deps: DependenciasDosCan
   let atual: ConfiguracoesDoMimic = {
     tamanhoDaFonte: tamanhoDeFonteValido(configuracoes.inicial.tamanhoFonte),
     salvamentoAutomatico: configuracoes.inicial.salvamentoAutomatico,
+    continuar: configuracoes.inicial.continuar,
     icones: soOsDiferentes(configuracoes.inicial.icones),
   };
 
   registro.registrarCanal(configuracoesLer, () => ok(atual));
 
-  registro.registrarCanal(configuracoesGuardar, ({ tamanhoDaFonte, salvamentoAutomatico, icones }) => {
+  registro.registrarCanal(configuracoesGuardar, ({ tamanhoDaFonte, salvamentoAutomatico, continuar, icones }) => {
     const novo: ConfiguracoesDoMimic = {
       tamanhoDaFonte: tamanhoDaFonte ?? atual.tamanhoDaFonte,
       salvamentoAutomatico: salvamentoAutomatico ?? atual.salvamentoAutomatico,
+      continuar: continuar ?? atual.continuar,
       icones: icones === undefined ? atual.icones : soOsDiferentes(icones),
     };
-    if (novo.tamanhoDaFonte !== atual.tamanhoDaFonte || novo.salvamentoAutomatico !== atual.salvamentoAutomatico || icones !== undefined) {
+    if (novo.tamanhoDaFonte !== atual.tamanhoDaFonte || novo.salvamentoAutomatico !== atual.salvamentoAutomatico || novo.continuar !== atual.continuar || icones !== undefined) {
+      const mudouContinuar = novo.continuar !== atual.continuar;
       atual = novo;
-      configuracoes.alterar((gravado) => ({ ...gravado, tamanhoFonte: novo.tamanhoDaFonte, salvamentoAutomatico: novo.salvamentoAutomatico, icones: novo.icones }));
+      configuracoes.alterar((gravado) => ({ ...gravado, tamanhoFonte: novo.tamanhoDaFonte, salvamentoAutomatico: novo.salvamentoAutomatico, continuar: novo.continuar, icones: novo.icones }));
+      if (mudouContinuar) configuracoes.aoMudarContinuar?.(novo.continuar);
     }
     return ok(atual);
   });

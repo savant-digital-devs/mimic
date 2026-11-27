@@ -138,6 +138,8 @@ export interface ConfiguracoesDoMimic {
   tamanhoDaFonte: number;
   /** D-020: ligado por padrão. */
   salvamentoAutomatico: boolean;
+  /** R-19.8: "Continuar de onde parei", ligado por padrão. */
+  continuar: boolean;
   icones: IconesEscolhidos;
 }
 

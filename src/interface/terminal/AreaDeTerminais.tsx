@@ -7,8 +7,10 @@ import {
   COLAR_VARIAS_LINHAS,
   COLAR_VARIAS_LINHAS_EXPLICACAO,
   CONFIRMAR_ENCERRAR_TERMINAL,
+  DISPENSAR,
   ENCERRAR,
   falhaAoCriarTerminal,
+  soAsPrimeirasAbasVoltaram,
   NOVO_TERMINAL_SEM_TERMINAL,
   TEXTO_A_COLAR,
 } from '../../compartilhado/textos';
@@ -62,6 +64,9 @@ export function AreaDeTerminais({ projeto, visivel, aoNovoTerminal, aoPedirTermi
   const retrato = useSyncExternalStore(armazem.assinar, armazem.obter);
   const { abas, ativaId } = retrato.porProjeto.get(projeto.id) ?? armazem.doProjeto(projeto.id);
 
+  /** Projetos cuja faixa do limite de 20 abas a pessoa dispensou (R-19.7). */
+  const [limiteDispensado, setLimiteDispensado] = useState<ReadonlySet<string>>(new Set());
+  const naoVoltaram = abas[0]?.naoVoltaram ?? 0;
   const [fechamento, setFechamento] = useState<{ aba: AbaNaTela; origem: HTMLElement | null; comFoco: boolean } | null>(null);
   const [colagem, setColagem] = useState<{ texto: string; origem: HTMLElement | null; responder(colar: boolean): void } | null>(null);
   const [link, setLink] = useState<LinkApontado | null>(null);
@@ -202,6 +207,14 @@ export function AreaDeTerminais({ projeto, visivel, aoNovoTerminal, aoPedirTermi
 
   return (
     <div className="terminais">
+      {naoVoltaram > 0 && !limiteDispensado.has(projeto.id) && (
+        <div className="terminal-faixa" data-faixa="limite" role={visivel ? 'status' : undefined}>
+          <span className="terminal-faixa__linha">{soAsPrimeirasAbasVoltaram(naoVoltaram)}</span>
+          <button type="button" className="botao" data-acao="dispensar-limite" onClick={() => setLimiteDispensado((antes) => new Set(antes).add(projeto.id))}>
+            {DISPENSAR}
+          </button>
+        </div>
+      )}
       {abas.length > 0 && <AbasDeTerminal abas={abas} ativaId={ativaId} aoAtivar={ativar} aoFechar={pedirFechar} aoNovo={aoNovoTerminal} />}
       <div className="terminais__corpo">
         {abas.length === 0 && (
@@ -223,6 +236,7 @@ export function AreaDeTerminais({ projeto, visivel, aoNovoTerminal, aoPedirTermi
               aoFocar={aoFocar}
               aoReiniciar={() => reiniciar(aba.id)}
               aoRetomar={() => retomar(aba.id)}
+              aoDispensar={() => armazem.dispensarFaixa(aba.id)}
             />
           )),
         )}

@@ -18,7 +18,7 @@ import type { Terminal } from './entidade';
 import { ObservacaoDosTerminais } from './observacao';
 import { mensagensDeReligar } from './religar-vigia';
 import { resolverClaude, resolverShell } from './resolver-shell';
-import { aoReiniciar, argumentosDeRetomada, ARGUMENTOS_DO_SHELL, FilaDeUmPorVez, planejarRestauracao, sessaoARetomar, type AbaARestaurar, type OpcoesDaRestauracao } from './restaurar';
+import { aoReiniciar, argumentosDeRetomada, ARGUMENTOS_DO_SHELL, FilaDeUmPorVez, abasCortadas, planejarRestauracao, sessaoARetomar, type AbaARestaurar, type OpcoesDaRestauracao } from './restaurar';
 import { SessoesDasAbas } from './sessoes-das-abas';
 
 /** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
@@ -137,6 +137,8 @@ export class Supervisor {
   private proximaOrdem = 1;
   /** Sessões do Claude já retomadas nesta partida: cada uma no máximo uma vez (R-19.6). */
   private readonly retomadas = new Set<string>();
+  /** Por projeto: quantas abas guardadas ficaram de fora da restauração (R-19.7). */
+  private readonly cortadas = new Map<string, number>();
   /** Os shells recriados dos projetos que não são o ativo sobem um por vez, depois dos do ativo (R-19.5). */
   private readonly fila = new FilaDeUmPorVez();
   /** PID e limite inferior de criação de cada processo de terminais (o UtilityProcess perde o PID ao sair, e
@@ -282,6 +284,9 @@ export class Supervisor {
    * `liberarFila` e sobem um por vez.
    */
   restaurar(projetoId: string, abas: readonly AbaARestaurar[], opcoes: OpcoesDaRestauracao & { emFila?: boolean }): TerminalAberto[] {
+    // As abas acima do limite são esquecidas; quantas foram vai à área de terminais (R-19.7).
+    const cortadas = abasCortadas(abas.length);
+    if (cortadas > 0) this.cortadas.set(projetoId, cortadas);
     const plano = planejarRestauracao(abas, opcoes, this.retomadas, this.abas(projetoId).map((t) => t.numero));
     const abertos = plano.map((aba) =>
       this.registrar(projetoId, aba.numero, this.proximaOrdem++, aba.args, { sessaoClaude: aba.sessaoClaude, faixa: aba.faixa, emFila: opcoes.emFila ?? false }, false),
@@ -291,6 +296,11 @@ export class Supervisor {
       if (registro) this.notificar(registro.terminal);
     }
     return abertos;
+  }
+
+  /** Quantas abas guardadas do projeto ficaram de fora da restauração (R-19.7); 0 se nenhuma. */
+  naoVoltaram(projetoId: string): number {
+    return this.cortadas.get(projetoId) ?? 0;
   }
 
   /** Os shells recriados dos outros projetos podem subir (os do projeto ativo estão prontos, ou ele não voltou). */
