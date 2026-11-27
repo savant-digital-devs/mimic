@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,10 +74,34 @@ describe('plano da restauração (R-19.5, R-19.6, R-19.7)', () => {
   });
 
   it('Tentar de novo mantém a sessão a retomar', () => {
-    expect(aoReiniciar({ sessaoClaude: U1 })).toEqual({ sessaoClaude: U1, faixa: 'sessao-a-retomar' });
-    expect(aoReiniciar({ sessaoClaude: null })).toEqual({ sessaoClaude: null, faixa: null });
-    expect(aoReiniciar({ sessaoClaude: 'x; calc' })).toEqual({ sessaoClaude: null, faixa: null });
+    expect(aoReiniciar({ sessaoClaude: U1 }, new Set())).toEqual({ sessaoClaude: U1, faixa: 'sessao-a-retomar' });
+    expect(aoReiniciar({ sessaoClaude: null }, new Set())).toEqual({ sessaoClaude: null, faixa: null });
+    expect(aoReiniciar({ sessaoClaude: 'x; calc' }, new Set())).toEqual({ sessaoClaude: null, faixa: null });
   });
+
+  it('Tentar de novo de uma sessão já retomada nesta partida não mostra o botão (ele nunca funcionaria)', () => {
+    expect(aoReiniciar({ sessaoClaude: U1 }, new Set([U1]))).toEqual({ sessaoClaude: U1, faixa: null });
+  });
+
+  it('aspas tipográficas no caminho do claude não saem da string do PowerShell; caractere de controle não vira comando', () => {
+    const caminho = "C:\\Users\\O\u2019Brien \u2018x\u201a y\u201b\\a'b; calc\\claude.cmd";
+    const args = argumentosDeRetomada(caminho, U1)!;
+    expect(args.slice(0, 3)).toEqual(['-NoLogo', '-NoExit', '-Command']);
+    // O próprio analisador do PowerShell: um comando só, cujo primeiro elemento é o caminho inteiro, e o resto é `--resume <uuid>`.
+    const script = [
+      '$t=$null;$e=$null;$a=[System.Management.Automation.Language.Parser]::ParseInput($env:MIMIC_COMANDO,[ref]$t,[ref]$e)',
+      '$c=@($a.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst]},$true))',
+      '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
+      '$el=@($c[0].CommandElements | ForEach-Object { if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $_.Value } else { $_.Extent.Text } })',
+      '@{erros=$e.Count;comandos=$c.Count;elementos=$el} | ConvertTo-Json -Compress',
+    ].join(';');
+    const analise = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', env: { ...process.env, MIMIC_COMANDO: args[3] }, windowsHide: true });
+    expect(analise.status, analise.stderr).toBe(0);
+    expect(JSON.parse(analise.stdout)).toEqual({ erros: 0, comandos: 1, elementos: [caminho, '--resume', U1] });
+    for (const controle of ['\n', '\r', '\u0000', '\u001b', '\u0085']) expect(argumentosDeRetomada(`C:\\bin${controle}x\\claude.cmd`, U1)).toBeNull();
+    // Sem argumento de retomada, a aba volta com a faixa e o botão.
+    expect(planejarRestauracao([aba(1, U1)], { retomar: true, claude: 'C:\\a\nb\\claude.cmd' }, new Set())[0]).toMatchObject({ faixa: 'sessao-a-retomar', retomada: null });
+  }, 30_000);
 });
 
 describe('resolverClaude (R-19.6)', () => {
@@ -157,8 +182,14 @@ function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, Ab
       return recriados;
     },
     abas: (id) => abasVivas.get(id) ?? [],
+    podeRetomar: (terminalId) => {
+      const sessao = [...abasVivas.values()].flat().find((a) => a.id === terminalId)?.sessaoClaude ?? null;
+      return sessao !== null && !retomadas.has(sessao);
+    },
     retomar: (terminalId) => {
       chamadas.push(`retomar ${terminalId}`);
+      const sessao = [...abasVivas.values()].flat().find((a) => a.id === terminalId)?.sessaoClaude;
+      if (sessao) retomadas.add(sessao);
       return Promise.resolve({ terminalId });
     },
     liberarFila: () => chamadas.push('liberar fila'),
@@ -170,7 +201,7 @@ function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, Ab
       throw erro;
     },
   };
-  return { restaurador: new RestauradorDeTerminais(dependencias), estado, chamadas, logs, iniciados, abasVivas };
+  return { restaurador: new RestauradorDeTerminais(dependencias), estado, chamadas, logs, iniciados, abasVivas, retomadas };
 }
 
 const disponivel = (id: string) => ({ id, estado: 'disponivel' });
@@ -229,6 +260,18 @@ describe('restaurador (R-19.5, R-19.6, D-309)', () => {
     expect(m.chamadas.filter((c) => c.startsWith('restaurar'))).toEqual(['restaurar a retomar=false fila=false', 'restaurar b retomar=false fila=true']);
     expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual([]);
     expect(m.abasVivas.get('a')![0]!.faixa).toBe('sessao-a-retomar');
+  });
+
+  it('a retomada na primeira ativação segue a sessão, não a faixa: um processo breve que tirou a faixa não a pula', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1)], b: [aba(1, U1), aba(2, U2)] }, confiaveis: ['a', 'b'] });
+    await m.restaurador.mudou();
+    // Antes de B ser ativado, um ajudante do prompt rodou nas duas abas e a faixa sumiu; a de U2 já foi retomada por outro caminho.
+    for (const viva of m.abasVivas.get('b')!) viva.faixa = null;
+    m.retomadas.add(U2);
+    const [comU1] = m.abasVivas.get('b')!.map((v) => v.id);
+    m.estado.visao = { ...m.estado.visao, ativoId: 'b' };
+    await m.restaurador.mudou();
+    expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual([`retomar ${comU1}`]);
   });
 
   it('projeto sem nada guardado vale como restaurado e, se é o ativo, libera a fila na hora', async () => {

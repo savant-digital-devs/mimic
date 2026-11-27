@@ -42,14 +42,25 @@ export function sessaoValida(valor: unknown): valor is string {
   return typeof valor === 'string' && UUID_DA_SESSAO.test(valor);
 }
 
+/** Os caracteres que o PowerShell aceita como aspa simples: a reta e as tipográficas (U+2018 a U+201B). */
+const ASPAS_SIMPLES_DO_POWERSHELL = /['‘’‚‛]/g;
+/** Controles C0 e C1: nunca entram no texto do comando. */
+function temControle(texto: string): boolean {
+  return [...texto].some((caractere) => {
+    const codigo = caractere.codePointAt(0) ?? 0;
+    return codigo <= 0x1f || (codigo >= 0x7f && codigo <= 0x9f);
+  });
+}
+
 /**
  * Os argumentos do shell que já nasce retomando a sessão (R-19.6): `-NoExit -Command` com o caminho absoluto do `claude` entre
- * aspas simples (a aspa simples do caminho dobrada) e `--resume <uuid>`. Uuid que não passa na revalidação: `null`, nunca
- * argumento.
+ * aspas simples e `--resume <uuid>`. Toda aspa simples que o PowerShell reconhece (a reta e as tipográficas) é dobrada, para o
+ * caminho nunca sair da string; caminho com caractere de controle não vira comando. Uuid que não passa na revalidação, ou
+ * caminho recusado: `null`, nunca argumento (a aba volta com a faixa e o botão).
  */
 export function argumentosDeRetomada(claude: string, sessao: string): string[] | null {
-  if (!sessaoValida(sessao) || claude === '') return null;
-  return ['-NoLogo', '-NoExit', '-Command', `& '${claude.replaceAll("'", "''")}' --resume ${sessao}`];
+  if (!sessaoValida(sessao) || claude === '' || temControle(claude)) return null;
+  return ['-NoLogo', '-NoExit', '-Command', `& '${claude.replace(ASPAS_SIMPLES_DO_POWERSHELL, (aspa) => aspa + aspa)}' --resume ${sessao}`];
 }
 
 /**
@@ -80,12 +91,20 @@ export function planejarRestauracao(
 }
 
 /**
- * "Tentar de novo" e "Reiniciar" (R-05.11) de uma aba que guarda sessão: o shell novo leva a sessão e a faixa "sessao-a-retomar"
- * (o botão retoma); nada retoma sozinho. Sem sessão, volta sem faixa.
+ * A sessão ainda pode ser retomada nesta partida: uuid válido e ainda não retomado (cada um no máximo uma vez, R-19.6). É
+ * isso, e não a faixa na tela, que decide o botão e a retomada na primeira ativação.
  */
-export function aoReiniciar(antigo: { sessaoClaude: string | null }): { sessaoClaude: string | null; faixa: FaixaDaAba } {
+export function sessaoARetomar(sessao: string | null, jaRetomadas: ReadonlySet<string>): sessao is string {
+  return sessaoValida(sessao) && !jaRetomadas.has(sessao);
+}
+
+/**
+ * "Tentar de novo" e "Reiniciar" (R-05.11) de uma aba que guarda sessão: o shell novo leva a sessão; a faixa "sessao-a-retomar"
+ * (com o botão) só se a sessão ainda não foi retomada nesta partida. Nada retoma sozinho. Sem sessão, volta sem faixa.
+ */
+export function aoReiniciar(antigo: { sessaoClaude: string | null }, jaRetomadas: ReadonlySet<string>): { sessaoClaude: string | null; faixa: FaixaDaAba } {
   const sessao = sessaoValida(antigo.sessaoClaude) ? antigo.sessaoClaude : null;
-  return { sessaoClaude: sessao, faixa: sessao === null ? null : 'sessao-a-retomar' };
+  return { sessaoClaude: sessao, faixa: sessaoARetomar(sessao, jaRetomadas) ? 'sessao-a-retomar' : null };
 }
 
 /**
@@ -139,6 +158,8 @@ export interface DependenciasDoRestaurador {
   restaurar(projetoId: string, abas: readonly AbaARestaurar[], opcoes: OpcoesDaRestauracao & { emFila: boolean }): RecriadoNaRestauracao[];
   /** As abas do projeto agora. */
   abas(projetoId: string): readonly { id: string; faixa: FaixaDaAba; sessaoClaude: string | null }[];
+  /** A sessão da aba ainda pode ser retomada nesta partida (`Supervisor.podeRetomar`): não depende da faixa. */
+  podeRetomar(terminalId: string): boolean;
   /** `Supervisor.retomar`: resolve com o terminal novo, ou `undefined` se não retomou. */
   retomar(terminalId: string): Promise<unknown>;
   /** Libera a fila dos shells dos outros projetos. */
@@ -229,8 +250,11 @@ export class RestauradorDeTerminais {
 
   /** Primeira ativação de um projeto restaurado fora da vez (D-309): as abas com sessão a retomar retomam, se há confiança. */
   private async retomarPendentes(projetoId: string): Promise<void> {
+    // A confiança só vale depois de saber se o Mimic roda como administrador.
+    await this.dependencias.esperarConfianca();
     if (!this.dependencias.confiavel(projetoId)) return;
-    const pendentes = this.dependencias.abas(projetoId).filter((aba) => aba.faixa === 'sessao-a-retomar' && aba.sessaoClaude !== null);
+    // Pela sessão, não pela faixa: um processo breve na aba (ajudante do prompt) tira a faixa, mas a sessão continua a retomar.
+    const pendentes = this.dependencias.abas(projetoId).filter((aba) => this.dependencias.podeRetomar(aba.id));
     if (pendentes.length === 0) return;
     let retomadas = 0;
     for (const aba of pendentes) if ((await this.dependencias.retomar(aba.id)) !== undefined) retomadas++;

@@ -308,6 +308,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     marcarRestaurado: (projetoId) => guardados.marcarRestaurado(projetoId),
     restaurar: (projetoId, abas, opcoes) => supervisor.restaurar(projetoId, abas, opcoes),
     abas: (projetoId) => supervisor.abas(projetoId),
+    podeRetomar: (terminalId) => supervisor.podeRetomar(terminalId),
     retomar: (terminalId) => supervisor.retomar(terminalId),
     liberarFila: () => supervisor.liberarFila(),
     confiavel,

@@ -26,7 +26,7 @@ import type { Supervisor } from './supervisor';
 export const PROJETO_PROVISORIO = 'provisorio';
 
 export interface DependenciasDosCanaisDeTerminais {
-  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'dispensarFaixa' | 'fechar' | 'conceder' | 'aoMudar'>;
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'podeRetomar' | 'dispensarFaixa' | 'fechar' | 'conceder' | 'aoMudar'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
   /** A aba ativa de cada projeto vai para `terminais.json` (F-19), e a que o principal conhece volta em cada aba (`ativa`). */
   guardados: Pick<TerminaisGuardados, 'ativar' | 'abaAtiva'>;
@@ -114,8 +114,8 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
   registro.registrarCanal(terminaisRetomar, async ({ terminalId }) => {
     const terminal = supervisor.obter(terminalId);
     if (!terminal || !projetoAberto(terminal.projetoId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
-    // Só a aba com a faixa da sessão a retomar; o botão é o gesto da pessoa (R-19.6), e cada sessão retoma uma vez por partida.
-    if (terminal.faixa !== 'sessao-a-retomar') return falha('ENTRADA_INVALIDA', 'Esta aba não tem sessão do Claude a retomar.');
+    // Só a aba cuja sessão ainda não foi retomada nesta partida (o estado é da sessão, não da faixa); o botão é o gesto da pessoa (R-19.6).
+    if (!supervisor.podeRetomar(terminalId)) return falha('ENTRADA_INVALIDA', 'Esta aba não tem sessão do Claude a retomar.');
     const novo = await supervisor.retomar(terminalId);
     if (!novo) return falha('NAO_ENCONTRADO', 'Não foi possível retomar a sessão do Claude.');
     return ok({ terminalId: acompanhar(novo) });

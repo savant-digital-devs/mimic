@@ -18,7 +18,7 @@ import type { Terminal } from './entidade';
 import { ObservacaoDosTerminais } from './observacao';
 import { mensagensDeReligar } from './religar-vigia';
 import { resolverClaude, resolverShell } from './resolver-shell';
-import { aoReiniciar, argumentosDeRetomada, ARGUMENTOS_DO_SHELL, FilaDeUmPorVez, planejarRestauracao, sessaoValida, type AbaARestaurar, type OpcoesDaRestauracao } from './restaurar';
+import { aoReiniciar, argumentosDeRetomada, ARGUMENTOS_DO_SHELL, FilaDeUmPorVez, planejarRestauracao, sessaoARetomar, type AbaARestaurar, type OpcoesDaRestauracao } from './restaurar';
 import { SessoesDasAbas } from './sessoes-das-abas';
 
 /** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
@@ -272,7 +272,7 @@ export class Supervisor {
     if (!antigo || antigo.fechada || (antigo.terminal.estado !== 'encerrado' && antigo.terminal.estado !== 'falha')) return undefined;
     this.registros.delete(id);
     // A sessão guardada vai junto, com a faixa que a retoma pelo botão (nada retoma sozinho no reinício).
-    return this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, undefined, aoReiniciar(antigo.terminal));
+    return this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, undefined, aoReiniciar(antigo.terminal, this.retomadas));
   }
 
   /**
@@ -303,9 +303,15 @@ export class Supervisor {
    * no mesmo lugar e com o mesmo número, já com o comando que retoma a sessão guardada. `undefined` se a aba não existe, não
    * tem sessão válida, a sessão já foi retomada nesta partida ou não há `claude` resolvido.
    */
+  /** A aba existe e a sessão dela ainda pode ser retomada nesta partida (uuid válido, ainda não retomado). Não olha a faixa. */
+  podeRetomar(id: string): boolean {
+    const registro = this.registros.get(id);
+    return registro !== undefined && !registro.fechada && sessaoARetomar(registro.terminal.sessaoClaude, this.retomadas);
+  }
+
   async retomar(id: string): Promise<TerminalAberto | undefined> {
     const sessao = this.registros.get(id)?.terminal.sessaoClaude ?? null;
-    if (!sessaoValida(sessao) || this.retomadas.has(sessao)) return undefined;
+    if (!sessaoARetomar(sessao, this.retomadas)) return undefined;
     const claude = await resolverClaude(valorDe(this.opcoes.ambienteBase ?? process.env, 'PATH'), this.opcoes.pastasDeProjeto());
     // A espera acima deixa a aba ser fechada, ou a mesma sessão ser retomada por outro caminho.
     const antigo = this.registros.get(id);
