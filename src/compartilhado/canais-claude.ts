@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { definirCanal } from './definir';
 
 export const LIMITE_DO_TEXTO_DO_CLAUDE = 100_000;
+/** D-287: a foto da persona, como `data:` de até ~400 KB, lida de `agents/avatares/<nome>.png|jpg|webp`. */
+export const LIMITE_DO_AVATAR_DO_CLAUDE = 560_000;
 
 const identificador = z.string().min(1).max(128);
 const tipo = z.enum(['agente', 'skill']);
@@ -15,7 +17,16 @@ const nome = z
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
-const ArquivoDoClaude = z.strictObject({ escopo, nome, texto: z.string().max(LIMITE_DO_TEXTO_DO_CLAUDE) });
+const ArquivoDoClaude = z.strictObject({
+  escopo,
+  nome,
+  texto: z.string().max(LIMITE_DO_TEXTO_DO_CLAUDE),
+  avatar: z
+    .string()
+    .max(LIMITE_DO_AVATAR_DO_CLAUDE)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
+    .optional(),
+});
 
 /** Os arquivos de um tipo: os globais e, com `projetoId`, os do projeto. */
 export const claudeListar = definirCanal(

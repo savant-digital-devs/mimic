@@ -36,6 +36,14 @@ export interface ContextoDaPersona {
 
 export type ListaDoContexto = keyof ContextoDaPersona;
 
+/** D-287: o lugar da persona numa equipe do Kaiser: o líder, um capitão ou a base (os Maculados, que não aparecem no organograma). */
+export type NivelNaEquipe = 'lider' | 'capitao' | 'base';
+export interface EquipeDaPersona {
+  /** O id da equipe (ex.: `qa`, `produto`). */
+  id: string;
+  nivel: NivelNaEquipe;
+}
+
 export interface Persona {
   id: string;
   nome: string;
@@ -57,6 +65,10 @@ export interface Persona {
   outrasPermissoes?: readonly string[] | undefined;
   /** O arquivo não tem o campo tools (o Claude Code libera tudo). Vale até alguém mexer nas ferramentas. */
   herdaFerramentas?: boolean | undefined;
+  /** D-287: a foto da persona (`data:`), lida de `agents/avatares/<nome>.*`; só para mostrar, não se grava. */
+  foto?: string | undefined;
+  /** D-287: a equipe do Kaiser a que a persona pertence, se pertence a uma. */
+  equipe?: EquipeDaPersona | undefined;
 }
 
 export interface Modelo {
@@ -369,7 +381,15 @@ function secaoEmLista(titulo: string, itens: readonly string[], formato: (item: 
 
 /** O que só o Mimic usa (o Claude Code ignora a chave `mimic`): nome de exibição, papel, cor, conta e modelo (D-271). */
 function metadadosDoMimic(persona: Persona) {
-  return { nome: persona.nome.trim(), papel: persona.papel.trim(), matiz: persona.matiz, conta: persona.conta, modelo: persona.modelo, ferramentas: persona.ferramentas };
+  return {
+    nome: persona.nome.trim(),
+    papel: persona.papel.trim(),
+    matiz: persona.matiz,
+    conta: persona.conta,
+    modelo: persona.modelo,
+    ferramentas: persona.ferramentas,
+    ...(persona.equipe ? { equipe: persona.equipe.id, nivel: persona.equipe.nivel } : {}),
+  };
 }
 
 export function gerarArquivoDaPersona(persona: Persona): string {

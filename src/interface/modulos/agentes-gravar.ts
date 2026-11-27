@@ -9,7 +9,7 @@ export type ResultadoDaPersona = { ok: true; persona: Persona } | { ok: false; m
 export async function carregarPersonas(porta: PortaDosArquivos, projetoId: string | null): Promise<Persona[] | null> {
   const resposta = await porta.listar({ projetoId, tipo: 'agente' });
   if (!resposta.ok) return null;
-  return resposta.valor.itens.map((item) => lerArquivoDaPersona(item.nome, item.escopo, item.texto));
+  return resposta.valor.itens.map((item) => ({ ...lerArquivoDaPersona(item.nome, item.escopo, item.texto), ...(item.avatar ? { foto: item.avatar } : {}) }));
 }
 
 /**

@@ -1,7 +1,7 @@
 // D-271: a persona a partir do arquivo `.claude/agents/<nome>.md`. Lê o que o Mimic gravou (a chave `mimic` do frontmatter
 // traz o que o Claude Code não tem: nome de exibição, papel, cor, conta e modelo) e também agentes escritos à mão. O que não se
 // encaixa nos campos vai para as instruções ou fica guardado para voltar igual ao gravar.
-import { contasDoModelo, FERRAMENTAS, MATIZES, MODELOS, type EscopoDaPersona, type IdDaFerramenta, type IdDoModelo, type ListaDoContexto, type Matiz, type Persona } from './agentes-dados';
+import { contasDoModelo, FERRAMENTAS, MATIZES, MODELOS, type EquipeDaPersona, type EscopoDaPersona, type IdDaFerramenta, type IdDoModelo, type ListaDoContexto, type Matiz, type NivelNaEquipe, type Persona } from './agentes-dados';
 
 interface MetadadosDoMimic {
   nome?: unknown;
@@ -10,6 +10,17 @@ interface MetadadosDoMimic {
   conta?: unknown;
   modelo?: unknown;
   ferramentas?: unknown;
+  equipe?: unknown;
+  nivel?: unknown;
+}
+
+const NIVEIS: readonly NivelNaEquipe[] = ['lider', 'capitao', 'base'];
+
+/** D-287: a equipe vem da chave `mimic` (gerada pelo Kaiser); sem id ou com nível desconhecido, a persona não tem equipe. */
+function equipeDosMetadados(meta: MetadadosDoMimic): EquipeDaPersona | undefined {
+  const id = typeof meta.equipe === 'string' ? meta.equipe.trim() : '';
+  const nivel = NIVEIS.find((n) => n === meta.nivel);
+  return id !== '' && nivel ? { id, nivel } : undefined;
 }
 
 type Secao = 'responsabilidades' | ListaDoContexto;
@@ -150,5 +161,6 @@ export function lerArquivoDaPersona(nomeDoArquivo: string, escopo: EscopoDaPerso
     extras,
     outrasPermissoes: outras,
     herdaFerramentas: !temTools,
+    equipe: equipeDosMetadados(meta),
   };
 }

@@ -43,11 +43,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--raio-pequeno);
-  background: var(--painel);
-  box-shadow: inset 0 0 0 1px var(--borda-controle);
+  width: 18px;
+  height: 18px;
 }
 .conta-logo__imagem {
   width: 16px;
@@ -722,4 +719,31 @@
   background: var(--painel);
   color: var(--texto);
   font: inherit;
+}
+
+/* D-285: a marca do GitHub na cor do texto (o SVG original como máscara). */
+.marca-github {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: url('./marcas/github.svg') center / contain no-repeat;
+}
+.botao-github {
+  --pc: var(--fraco);
+  padding-left: 8px;
+}
+.popover-github__projeto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: var(--espaco-3) 8px var(--espaco-2);
+}
+.popover-github__rotulo {
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.popover-github__erro {
+  margin: var(--espaco-2) 8px;
+  color: var(--erro);
 }

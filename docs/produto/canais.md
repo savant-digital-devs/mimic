@@ -221,7 +221,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.claude.listar(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) | nulo, tipo: "agente" | "skill" }`
-- Saída: `{ itens: lista de { escopo: "global" | "projeto", nome: texto (1 a 64 caracteres), texto: texto (até 100000 caracteres) } }` (dentro de `Resultado`)
+- Saída: `{ itens: lista de { escopo: "global" | "projeto", nome: texto (1 a 64 caracteres), texto: texto (até 100000 caracteres), avatar?: texto (até 560000 caracteres) } }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:

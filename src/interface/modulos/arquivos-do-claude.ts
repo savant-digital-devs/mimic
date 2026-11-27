@@ -8,6 +8,7 @@ export interface ArquivoLido {
   escopo: EscopoDoArquivo;
   nome: string;
   texto: string;
+  avatar?: string;
 }
 
 type Resposta<T> = { ok: true; valor: T } | { ok: false; erro: { codigo: string; mensagem: string } };

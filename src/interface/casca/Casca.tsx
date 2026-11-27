@@ -1,7 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { CONFIGURACOES, FECHAR } from '../../compartilhado/textos';
 import { AbrirPeloNome } from '../abrir-pelo-nome/AbrirPeloNome';
-import { abrirPeloNome } from '../abrir-pelo-nome/fonte-da-busca';
 import { registrarAtalho, tratarTecla } from '../atalhos/atalhos';
 import { estadoDaArvore } from '../arvore/fonte-da-arvore';
 import { Avisos } from '../avisos/Avisos';
@@ -21,6 +20,7 @@ import { DialogoDeFechamento } from '../fechamento/DialogoDeFechamento';
 import { ligarFechamento } from '../fechamento/fonte-do-fechamento';
 import { acompanharModalidade } from '../foco/modalidade';
 import { estadoDoGit } from '../git/fonte-do-git';
+import { pesquisaGlobal } from '../pesquisa/fonte-da-pesquisa';
 import { BarraDeProjetos } from '../projetos/BarraDeProjetos';
 import { DialogoDeRecuperacao } from '../recuperacao/DialogoDeRecuperacao';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
@@ -70,8 +70,9 @@ export function Casca({ caixaDeTeste }: Propriedades) {
 
   useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);
 
-  // R-12.1: Ctrl+P abre "abrir arquivo pelo nome" para o projeto ativo e disponível. Com o foco no terminal a tecla é do
-  // programa (R-05.14): o xterm já a consome antes do registro de atalhos, e a conferência aqui vale para o resto do lado dele.
+  // R-12.1 e D-286: Ctrl+P abre a pesquisa global (a do Spotlight, D-276) para o projeto ativo e disponível: uma pesquisa só,
+  // com pastas, arquivos e texto. Com o foco no terminal a tecla é do programa (R-05.14): o xterm já a consome antes do
+  // registro de atalhos, e a conferência aqui vale para o resto do lado dele.
   useEffect(
     () =>
       registrarAtalho({
@@ -82,7 +83,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
           const { projetos, ativoId } = loja.obter().projetos;
           const projeto = projetos.find((p) => p.id === ativoId);
           if (!projeto || projeto.estado !== 'disponivel' || regiaoDoElemento(document.activeElement) === 'terminal') return;
-          abrirPeloNome(projeto);
+          pesquisaGlobal().abrir({ id: projeto.id, pastaId: projeto.pastaId });
         },
       }),
     [loja],

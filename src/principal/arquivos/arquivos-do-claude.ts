@@ -20,6 +20,32 @@ export interface ArquivoDoClaude {
   escopo: EscopoDoArquivoDoClaude;
   nome: string;
   texto: string;
+  /** D-287: a foto da persona (`agents/avatares/<nome>.png|jpg|webp`), como `data:`. */
+  avatar?: string;
+}
+
+/** D-287: tamanho máximo da foto da persona no disco; acima disso ela é ignorada. */
+export const LIMITE_DO_AVATAR_EM_BYTES = 400_000;
+const TIPOS_DO_AVATAR: readonly [string, string][] = [
+  ['png', 'image/png'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['webp', 'image/webp'],
+];
+
+/** A foto da persona, se houver uma regular e pequena o bastante na pasta `avatares` ao lado dos agentes. */
+async function lerAvatar(pastaDosAgentes: string, nome: string): Promise<string | undefined> {
+  for (const [extensao, tipo] of TIPOS_DO_AVATAR) {
+    const caminho = join(pastaDosAgentes, 'avatares', `${nome}.${extensao}`);
+    try {
+      const info = await lstat(caminho);
+      if (!info.isFile() || info.size === 0 || info.size > LIMITE_DO_AVATAR_EM_BYTES) continue;
+      return `data:${tipo};base64,${(await readFile(caminho)).toString('base64')}`;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
 }
 
 const SUBPASTA: Record<TipoDoArquivoDoClaude, string> = { agente: 'agents', skill: 'skills' };
@@ -78,7 +104,9 @@ export async function listarArquivosDoClaude(pastaDoClaude: string, limite: stri
       const nome = entrada.nome.slice(0, -3);
       if (!nomeValido(nome)) continue;
       const texto = await lerSeRegular(join(base, entrada.nome));
-      if (texto !== null) itens.push({ escopo, nome, texto: texto.slice(0, LIMITE_DO_TEXTO_DO_ARQUIVO_DO_CLAUDE) });
+      if (texto === null) continue;
+      const avatar = await lerAvatar(base, nome);
+      itens.push({ escopo, nome, texto: texto.slice(0, LIMITE_DO_TEXTO_DO_ARQUIVO_DO_CLAUDE), ...(avatar ? { avatar } : {}) });
     } else {
       if (!entrada.ehPasta || !nomeValido(entrada.nome)) continue;
       const texto = await lerSeRegular(join(base, entrada.nome, 'SKILL.md'));

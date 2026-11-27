@@ -175,3 +175,38 @@
   justify-content: flex-end;
   gap: var(--espaco-4);
 }
+
+/* D-286: a pílula do centro é também a barra de pesquisa. */
+.barra-de-titulo__centro--pesquisa {
+  min-width: min(420px, 100%);
+  cursor: pointer;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.barra-de-titulo__centro--pesquisa:hover {
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--borda-controle);
+}
+.barra-de-titulo__lupa {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.barra-de-titulo__centro--pesquisa:hover .barra-de-titulo__lupa,
+.barra-de-titulo__lupa:focus-visible {
+  color: var(--texto);
+}
+.barra-de-titulo__atalho-pesquisa {
+  flex: none;
+  margin-left: auto;
+  padding: 0 var(--espaco-2);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-pequeno);
+  font-family: var(--fonte-codigo);
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}

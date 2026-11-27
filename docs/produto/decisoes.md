@@ -2613,3 +2613,26 @@ Decisão: projeto em subpasta de um repositório só é desse repositório se a 
 Alternativas descartadas: `GIT_CEILING_DIRECTORIES` na pasta do projeto (quebraria o projeto aberto numa pasta de monorepo); mostrar a branch de cima com um aviso (contraria a regra pedida).
 Custo de reverter: baixo.
 Status: vigente
+
+## D-285 — Contas do GitHub na barra de título; logos sem moldura
+Data: 2026-11-25
+Decidido por: Claude (relato do Eduardo: não achava onde ver as contas do git; o ícone do Claude "não ficou legal")
+Decisão: ao lado das contas de IA, um botão com a marca do GitHub e a conta ativa do `gh`. Abre a lista das contas (clique troca a ativa), a conta do projeto aberto e "Gerenciar contas…", que leva à seção GitHub de Contas e consumo (D-281). Sem `gh` instalado, o botão não aparece. Os logos do Claude e do Codex perdem o quadrado de fundo e aparecem só com a marca. A marca do GitHub vem do mesmo pacote MIT dos outros logos.
+Custo de reverter: baixo.
+Status: vigente
+
+## D-286 — Uma pesquisa só: Ctrl+P e a barra do título abrem a do Spotlight
+Data: 2026-11-26
+Decidido por: Claude (relato do Eduardo: "cadê a barra de pesquisa?", com o print do Ctrl+P abrindo o "Abrir arquivo pelo nome", pequeno e sem desfoque)
+Contexto: havia duas pesquisas. O Ctrl+P abria a antiga (F-12, campo pequeno no topo) e a do Spotlight (D-276) só abria por Ctrl+Shift+F ou pela lupa no topo da árvore, que some com outro módulo na tela. Para quem procurava a do Spotlight, ela parecia ter sumido.
+Decisão: Ctrl+P, Ctrl+Shift+F, a lupa da árvore e o clique na pílula do centro da barra de título abrem a mesma pesquisa sobre a janela (pastas, arquivos e texto, com o resto desfocado). A pílula do centro ganha a lupa à esquerda e "Ctrl P" à direita e realça no hover. O "Abrir arquivo pelo nome" deixa de ter atalho.
+Alternativas descartadas: manter as duas (a confusão continua); estilizar o Ctrl+P como Spotlight (duas buscas com a mesma cara e resultados diferentes).
+Custo de reverter: baixo.
+Status: vigente
+
+## D-287 — A aba Agentes e personas abre no organograma das equipes
+Data: 2026-11-26
+Decidido por: Eduardo ("a aba mostra todos os principais agentes e sua equipe como um organograma; os maculados são a base e não devem aparecer"); a forma por Claude
+Decisão: a aba abre na visão "Equipes": cada equipe com o líder no topo e os capitães abaixo, com nome, papel e modelo; o clique num cartão abre a persona na visão "Editar personas" (a lista e o editor de antes). A equipe vem da chave `mimic` do frontmatter (`equipe` e `nivel`: lider, capitao ou base), escrita pelo gerador do Kaiser e mantida quando a persona é salva pelo Mimic. Nível `base` (os Maculados) e persona sem equipe não aparecem no organograma (ficam no editor); os capitães ficam centralizados. Foto: `claude.listar` devolve, para cada agente, a imagem de `agents/avatares/<nome>.png|jpg|jpeg|webp` (até 400 KB) como `data:`, e o cartão a mostra no lugar da inicial; a foto não se grava pela tela.
+Custo de reverter: baixo.
+Status: vigente

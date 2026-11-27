@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { criarJuncao } from '../../../testes/apoio/disco-windows';
-import { apagarArquivoDoClaude, gravarArquivoDoClaude, listarArquivosDoClaude } from './arquivos-do-claude';
+import { apagarArquivoDoClaude, gravarArquivoDoClaude, LIMITE_DO_AVATAR_EM_BYTES, listarArquivosDoClaude } from './arquivos-do-claude';
 
 // D-271: personas e skills são os arquivos do Claude Code, no projeto ou na pasta global.
 
@@ -43,6 +43,22 @@ describe('agentes', () => {
     writeFileSync(join(claude, 'agents', 'nota.txt'), 'c');
     mkdirSync(join(claude, 'agents', 'pasta.md'));
     expect((await listarArquivosDoClaude(claude, projeto, 'agente', 'projeto')).map((a) => a.nome)).toEqual(['ok']);
+  });
+
+  it('D-287: a foto em agents/avatares vem como data:, e foto grande demais ou vazia é ignorada', async () => {
+    const agentes = join(claude, 'agents');
+    mkdirSync(join(agentes, 'avatares'), { recursive: true });
+    for (const nome of ['radahn', 'rennala', 'gideon', 'sem-foto']) writeFileSync(join(agentes, `${nome}.md`), 'x');
+    writeFileSync(join(agentes, 'avatares', 'radahn.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+    writeFileSync(join(agentes, 'avatares', 'rennala.png'), Buffer.alloc(LIMITE_DO_AVATAR_EM_BYTES + 1));
+    writeFileSync(join(agentes, 'avatares', 'gideon.webp'), Buffer.alloc(0));
+    const lidos = await listarArquivosDoClaude(claude, projeto, 'agente', 'projeto');
+    expect(Object.fromEntries(lidos.map((a) => [a.nome, a.avatar]))).toEqual({
+      gideon: undefined,
+      radahn: 'data:image/jpeg;base64,/9j/4A==',
+      rennala: undefined,
+      'sem-foto': undefined,
+    });
   });
 
   it('apagar o que não existe é NAO_ENCONTRADO', async () => {

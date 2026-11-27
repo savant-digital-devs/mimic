@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { OrganogramaDasEquipes } from './OrganogramaDasEquipes';
 import { useEstadoDaLoja } from '../estado/usar-loja';
 import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
 import {
@@ -646,6 +647,8 @@ export function TelaDeAgentes() {
   const [escopo, setEscopo] = useState<FiltroDeEscopo>('todos');
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<{ tom: 'erro' | 'ok'; texto: string } | null>(null);
+  // D-287: a aba abre no organograma das equipes; o editor de personas fica a um clique.
+  const [visao, setVisao] = useState<'equipes' | 'personas'>('equipes');
 
   const carregar = useCallback(
     async (escolher?: string | null) => {
@@ -743,6 +746,14 @@ export function TelaDeAgentes() {
           <h1 className="tela-agentes__titulo">Agentes e personas</h1>
           <p className="tela-agentes__subtitulo">Defina o que cada persona do Kaiser consegue fazer e o que ela enxerga. {resumo}</p>
         </div>
+        <div className="tela-agentes__visoes" role="group" aria-label="Visão">
+          <button type="button" className="tela-agentes__visao" aria-pressed={visao === 'equipes'} onClick={() => setVisao('equipes')}>
+            Equipes
+          </button>
+          <button type="button" className="tela-agentes__visao" aria-pressed={visao === 'personas'} onClick={() => setVisao('personas')}>
+            Editar personas
+          </button>
+        </div>
         <button type="button" className="botao" onClick={() => void carregar()} title="Ler de novo os arquivos .claude/agents">
           Recarregar
         </button>
@@ -757,7 +768,18 @@ export function TelaDeAgentes() {
           Não deu para ler as personas.
         </p>
       )}
-      <div className="tela-agentes__corpo">
+      {visao === 'equipes' && estado === 'pronto' && (
+        <OrganogramaDasEquipes
+          personas={personas}
+          aoAbrir={(persona) => {
+            setIdEscolhido(persona.id);
+            setBusca('');
+            setEscopo('todos');
+            setVisao('personas');
+          }}
+        />
+      )}
+      <div className="tela-agentes__corpo" hidden={visao !== 'personas'}>
         <ListaDePersonas
           personas={visiveis}
           totalDePersonas={personas.length}

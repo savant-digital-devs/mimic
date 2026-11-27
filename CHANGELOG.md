@@ -43,6 +43,21 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 - Auditoria de entrega por leitura do código (fatia 02: segurança e interface; fatia 03: revisão de cada onda e da tela): aprovadas com ressalvas, sem achado bloqueante.
 - **Pendente:** os testes das duas fatias, a verificação completa e a verificação de entrega. Nada da fatia 03 foi executado no programa. A lista está em [`docs/produto/CHECKPOINTS.md`](docs/produto/CHECKPOINTS.md), na dívida de testes. O lançamento `0.2.0` sai quando ela for paga.
 
+## [0.18.0-alpha.6] — 2026-11-27
+
+Pesquisa global, seletor do GitHub na barra de título e organograma das equipes (D-285 a D-287).
+
+### Adicionado
+
+- **Pesquisa global** em `Ctrl+P` e na pílula do centro da barra de título: uma barra só, por cima de tudo, com o fundo desfocado (D-286).
+- **Seletor do GitHub na barra de título:** mostra a conta ativa do `gh` e leva à tela de contas (D-285).
+- **Organograma das equipes** na aba Agentes e personas: cada equipe com o líder, os capitães e a foto de quem tem; a base (os Maculados) não aparece; cartão do Kaiser nas equipes que ele lidera (D-287).
+- Foto da persona lida do arquivo do agente (até 400 KB), pelo canal `claude.listar`.
+
+### Alterado
+
+- Logo do Claude e do Codex nas contas sem o fundo quadrado.
+
 ## [0.18.0-alpha.5] — 2026-11-25
 
 ### Corrigido
