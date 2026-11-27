@@ -101,6 +101,10 @@ export const REINICIAR = 'Reiniciar';
 /** F-05, "Erros": queda do processo de terminais e shell que não inicia (a ação é `TENTAR_DE_NOVO`). */
 export const TERMINAIS_ENCERRADOS_POR_FALHA = 'Os terminais foram encerrados por uma falha interna';
 export const falhaAoIniciarShell = (motivo: string): string => `Não foi possível iniciar o PowerShell: ${motivo}`;
+/** R-19.6 e R-19.7: as faixas da aba recriada na partida e a ação que retoma a sessão do Claude. */
+export const FAIXA_SESSAO_DO_CLAUDE = 'Esta aba tinha uma sessão do Claude';
+export const RETOMAR_SESSAO_DO_CLAUDE = 'Retomar sessão do Claude';
+export const FAIXA_RODAVA = 'Algo estava rodando nesta aba quando o Mimic fechou';
 /** R-05.7: aviso do link de esquema que não é `http` nem `https`, e a linha da dica do link (provisória). */
 export const linkBloqueado = (esquema: string): string => `Link bloqueado: ${esquema}`;
 export const ABRIR_LINK_COM_CTRL_CLIQUE = 'Ctrl+clique para abrir';

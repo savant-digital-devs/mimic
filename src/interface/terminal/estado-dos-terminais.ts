@@ -14,6 +14,10 @@ export interface PortaDosTerminais {
   reiniciar(e: { terminalId: string }): Promise<Resultado<{ terminalId: string }>>;
   /** Avisa a aba ativa do projeto: o principal a guarda para a próxima abertura (F-19). */
   ativar(e: { terminalId: string }): Promise<Resultado<null>>;
+  /** "Retomar sessão do Claude" (R-19.6): o shell da aba abre de novo, retomando; devolve o terminal novo. */
+  retomar(e: { terminalId: string }): Promise<Resultado<{ terminalId: string }>>;
+  /** "Dispensar" (R-19.7): a faixa da aba some. */
+  dispensarFaixa(e: { terminalId: string }): Promise<Resultado<null>>;
   /** Assina `terminais.mudou`; devolve a função que cancela a assinatura. */
   aoMudar(ouvinte: (m: TerminaisDoProjeto) => void): () => void;
 }
@@ -53,6 +57,10 @@ export interface EstadoDosTerminais {
   fechar(terminalId: string): Promise<void>;
   /** "Reiniciar" e "Tentar de novo": o terminal novo entra no lugar do antigo e pede o foco. */
   reiniciar(terminalId: string): Promise<TerminalCriado>;
+  /** "Retomar sessão do Claude": como reiniciar, com o shell novo já retomando a sessão guardada da aba. */
+  retomar(terminalId: string): Promise<TerminalCriado>;
+  /** "Dispensar" a faixa da aba. */
+  dispensarFaixa(terminalId: string): void;
   ativar(projetoId: string, terminalId: string): void;
   /** Ativa a aba vizinha (Ctrl+PageDown: 1; Ctrl+PageUp: -1) e devolve o id dela. */
   ativarVizinha(projetoId: string, sentido: 1 | -1): string | null;
@@ -118,6 +126,9 @@ export function criarEstadoDosTerminais(porta: PortaDosTerminais): EstadoDosTerm
     if (esperado !== undefined && ids.includes(esperado)) {
       ativaId = esperado;
       ativarAoChegar.delete(projetoId);
+    } else if (anterior.abas.length === 0 && lista.some((a) => a.ativa)) {
+      // O projeto aparece agora na tela (partida, recarga): a aba ativa é a que o principal conhece, a de antes (R-19.5).
+      ativaId = abas.find((a) => a.ativa)?.id ?? abaAtivaDepoisDe([], null, ids);
     } else {
       ativaId = abaAtivaDepoisDe(
         anterior.abas.map((a) => a.id),
@@ -235,6 +246,16 @@ export function criarEstadoDosTerminais(porta: PortaDosTerminais): EstadoDosTerm
       const projetoId = projetoDe(terminalId);
       if (projetoId === null) return { ok: false, codigo: 'NAO_ENCONTRADO' };
       return pedirTerminal(projetoId, () => porta.reiniciar({ terminalId }));
+    },
+
+    async retomar(terminalId) {
+      const projetoId = projetoDe(terminalId);
+      if (projetoId === null) return { ok: false, codigo: 'NAO_ENCONTRADO' };
+      return pedirTerminal(projetoId, () => porta.retomar({ terminalId }));
+    },
+
+    dispensarFaixa(terminalId) {
+      void porta.dispensarFaixa({ terminalId }).catch(() => undefined);
     },
 
     ativar,

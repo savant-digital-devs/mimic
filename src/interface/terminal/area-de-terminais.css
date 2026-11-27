@@ -176,6 +176,23 @@
   box-shadow: none;
 }
 
+/* Faixa da aba recriada na partida (R-19.6, R-19.7): acima do terminal. Mínima nesta tarefa; a tarefa 5 completa. */
+.terminal-faixa {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-6);
+  padding: var(--espaco-3) var(--espaco-6);
+  font-size: var(--tamanho-pequeno);
+  color: var(--texto);
+  background: var(--painel);
+  border-bottom: 1px solid var(--linha);
+}
+.terminal-faixa__linha {
+  margin-right: auto;
+}
+
 /* Terminal encerrado (R-05.11) ou derrubado pela queda do processo de terminais: a linha no pé, sob a saída preservada. */
 .terminal-encerrado {
   flex: none;

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { MessageChannelMain, utilityProcess, type App, type MessagePortMain, type UtilityProcess } from 'electron';
 import type { CodigoComMotivo } from '../../compartilhado/erros';
-import { menorNumeroLivre } from '../../compartilhado/terminais/aba';
+import { menorNumeroLivre, type FaixaDaAba } from '../../compartilhado/terminais/aba';
 import { transicao } from '../../terminais/maquina-estados';
 import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
 import { lerSessaoDoClaude } from '../arquivos/sessoes-do-claude';
@@ -17,7 +17,8 @@ import { montarAmbiente } from './ambiente';
 import type { Terminal } from './entidade';
 import { ObservacaoDosTerminais } from './observacao';
 import { mensagensDeReligar } from './religar-vigia';
-import { resolverShell } from './resolver-shell';
+import { resolverClaude, resolverShell } from './resolver-shell';
+import { aoReiniciar, argumentosDeRetomada, ARGUMENTOS_DO_SHELL, FilaDeUmPorVez, planejarRestauracao, sessaoValida, type AbaARestaurar, type OpcoesDaRestauracao } from './restaurar';
 import { SessoesDasAbas } from './sessoes-das-abas';
 
 /** Quais mecanismos de encerramento de árvore estão ligados. O pseudoterminal sempre é fechado; os demais são reforços. */
@@ -59,6 +60,15 @@ interface Registro {
   ordem: number;
   /** A aba foi fechada (R-05.10): o terminal sai da lista de abas na hora e o registro some quando o shell terminar. */
   fechada: boolean;
+  /** Recriado na partida num projeto que não é o ativo, com o shell ainda esperando a vez na fila (R-19.5). */
+  naFila: boolean;
+}
+
+/** O que uma aba nova recebe além do shell: a sessão guardada, a faixa e se espera a vez na fila. */
+interface ExtrasDaAba {
+  sessaoClaude?: string | null;
+  faixa?: FaixaDaAba;
+  emFila?: boolean;
 }
 
 /** Erro de `criar` com o código do motivo que a aba mostra ("Não foi possível iniciar o PowerShell: <motivo>"). */
@@ -125,6 +135,10 @@ export class Supervisor {
   private religacoes: number[] = [];
   private utilidadeDesde = 0;
   private proximaOrdem = 1;
+  /** Sessões do Claude já retomadas nesta partida: cada uma no máximo uma vez (R-19.6). */
+  private readonly retomadas = new Set<string>();
+  /** Os shells recriados dos projetos que não são o ativo sobem um por vez, depois dos do ativo (R-19.5). */
+  private readonly fila = new FilaDeUmPorVez();
   /** PID e limite inferior de criação de cada processo de terminais (o UtilityProcess perde o PID ao sair, e
    * `utilidadeDesde` já pode ser do processo seguinte quando o `exit` do anterior chega). */
   private readonly dadosDaUtilidade = new WeakMap<UtilityProcess, { pid: number; desde: number }>();
@@ -165,8 +179,11 @@ export class Supervisor {
       const registro = this.registros.get(id);
       if (!registro || registro.fechada) return;
       const emExecucao = valor && registro.terminal.estado === 'vivo';
-      if (registro.terminal.emExecucao === emExecucao) return;
+      // Algo rodou na aba: a faixa da restauração some (R-19.7); a sessão guardada fica.
+      const tirarFaixa = emExecucao && registro.terminal.faixa !== null;
+      if (registro.terminal.emExecucao === emExecucao && !tirarFaixa) return;
       registro.terminal.emExecucao = emExecucao;
+      if (tirarFaixa) registro.terminal.faixa = null;
       this.notificar(registro.terminal);
     });
   }
@@ -254,10 +271,71 @@ export class Supervisor {
     const antigo = this.registros.get(id);
     if (!antigo || antigo.fechada || (antigo.terminal.estado !== 'encerrado' && antigo.terminal.estado !== 'falha')) return undefined;
     this.registros.delete(id);
-    return this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem);
+    // A sessão guardada vai junto, com a faixa que a retoma pelo botão (nada retoma sozinho no reinício).
+    return this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, undefined, aoReiniciar(antigo.terminal));
   }
 
-  private registrar(projetoId: string, numero: number, ordem: number, args: string[] = ['-NoLogo']): TerminalAberto {
+  /**
+   * Recria as abas guardadas do projeto na partida (R-19.5): números e ordem reservados de uma vez, antes de qualquer aviso (a
+   * lista sai inteira), no máximo 20. A aba com sessão, com `retomar` e `claude`, nasce com o comando que retoma (R-19.6); sem
+   * isso, com a faixa "sessao-a-retomar"; a que rodava algo sem sessão, com a faixa "rodava". Com `emFila`, os shells esperam
+   * `liberarFila` e sobem um por vez.
+   */
+  restaurar(projetoId: string, abas: readonly AbaARestaurar[], opcoes: OpcoesDaRestauracao & { emFila?: boolean }): TerminalAberto[] {
+    const plano = planejarRestauracao(abas, opcoes, this.retomadas, this.abas(projetoId).map((t) => t.numero));
+    const abertos = plano.map((aba) =>
+      this.registrar(projetoId, aba.numero, this.proximaOrdem++, aba.args, { sessaoClaude: aba.sessaoClaude, faixa: aba.faixa, emFila: opcoes.emFila ?? false }, false),
+    );
+    for (const { terminal } of abertos) {
+      const registro = this.registros.get(terminal.id);
+      if (registro) this.notificar(registro.terminal);
+    }
+    return abertos;
+  }
+
+  /** Os shells recriados dos outros projetos podem subir (os do projeto ativo estão prontos, ou ele não voltou). */
+  liberarFila(): void {
+    this.fila.abrir();
+  }
+
+  /**
+   * "Retomar sessão do Claude" (R-19.6) e a retomada na primeira ativação do projeto (D-309): o shell da aba é aberto de novo,
+   * no mesmo lugar e com o mesmo número, já com o comando que retoma a sessão guardada. `undefined` se a aba não existe, não
+   * tem sessão válida, a sessão já foi retomada nesta partida ou não há `claude` resolvido.
+   */
+  async retomar(id: string): Promise<TerminalAberto | undefined> {
+    const sessao = this.registros.get(id)?.terminal.sessaoClaude ?? null;
+    if (!sessaoValida(sessao) || this.retomadas.has(sessao)) return undefined;
+    const claude = await resolverClaude(valorDe(this.opcoes.ambienteBase ?? process.env, 'PATH'), this.opcoes.pastasDeProjeto());
+    // A espera acima deixa a aba ser fechada, ou a mesma sessão ser retomada por outro caminho.
+    const antigo = this.registros.get(id);
+    if (claude === null || !antigo || antigo.fechada || this.encerrado || antigo.terminal.sessaoClaude !== sessao || this.retomadas.has(sessao)) return undefined;
+    const args = argumentosDeRetomada(claude, sessao);
+    if (args === null) return undefined;
+    this.retomadas.add(sessao);
+    // A aba antiga sai da lista sem aviso e a nova entra no lugar dela (a lista nunca fica sem a aba); só então o shell antigo encerra.
+    antigo.fechada = true;
+    antigo.terminal.emExecucao = false;
+    this.sessoes.esquecer(id);
+    void antigo.fim.then(() => this.registros.delete(id));
+    const novo = this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, args, { sessaoClaude: sessao, faixa: null });
+    const { estado } = antigo.terminal;
+    if (estado === 'iniciando' || estado === 'vivo') void this.encerrar(id);
+    return novo;
+  }
+
+  /** "Dispensar" (R-19.7): a faixa some; a sessão guardada fica. `false` se a aba não existe. */
+  dispensarFaixa(id: string): boolean {
+    const registro = this.registros.get(id);
+    if (!registro || registro.fechada) return false;
+    if (registro.terminal.faixa !== null) {
+      registro.terminal.faixa = null;
+      this.notificar(registro.terminal);
+    }
+    return true;
+  }
+
+  private registrar(projetoId: string, numero: number, ordem: number, args: string[] = [...ARGUMENTOS_DO_SHELL], extras: ExtrasDaAba = {}, avisar = true): TerminalAberto {
     const id = randomUUID();
     const terminal: Terminal = {
       id,
@@ -270,14 +348,24 @@ export class Supervisor {
       estado: 'iniciando',
       numero,
       emExecucao: false,
-      sessaoClaude: null,
+      sessaoClaude: extras.sessaoClaude ?? null,
+      faixa: extras.faixa ?? null,
     };
     let concluir: () => void = () => undefined;
     const fim = new Promise<void>((resolver) => (concluir = resolver));
-    const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS, ordem, fechada: false };
+    const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS, ordem, fechada: false, naFila: extras.emFila ?? false };
     this.registros.set(id, registro);
-    this.notificar(terminal);
-    const iniciado = this.iniciar(registro);
+    // A sessão guardada vale desde já: o Claude retomado leva um instante para regravar o arquivo dele.
+    if (terminal.sessaoClaude !== null) this.sessoes.semear(id, terminal.sessaoClaude);
+    if (avisar) this.notificar(terminal);
+    const iniciado = registro.naFila
+      ? this.fila.vez(() => {
+          registro.naFila = false;
+          // Encerrado (aba fechada, Mimic saindo) enquanto esperava a vez: o shell nem é pedido.
+          if (terminal.estado !== 'iniciando') return Promise.reject(new Error('o terminal foi encerrado antes de iniciar'));
+          return this.iniciar(registro);
+        })
+      : this.iniciar(registro);
     // Quem só quer a aba (os canais) não espera o início: a rejeição já virou estado `falha`, com o motivo.
     iniciado.catch(() => undefined);
     return { terminal: copia(terminal), iniciado };
@@ -383,6 +471,13 @@ export class Supervisor {
     }
     terminal.estado = transicao(terminal.estado, 'pediu-encerrar');
     terminal.emExecucao = false;
+    if (registro.naFila) {
+      // Ainda esperava a vez na fila: não há shell, termina aqui (a vez dele, quando chegar, não pede nada).
+      terminal.estado = transicao(terminal.estado, 'saiu');
+      this.notificar(terminal);
+      registro.concluir();
+      return;
+    }
     this.notificar(terminal);
     const pid = registro.pid;
     // Fechar o pseudoterminal fecha o console; se o vigia estiver anexado a ele nesse instante, o Windows o encerra junto.

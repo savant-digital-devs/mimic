@@ -1,0 +1,297 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { FaixaDaAba } from '../../compartilhado/terminais/aba';
+import type { EntradaGuardada } from '../dados/esquemas';
+import { TerminaisGuardados, type AbaParaGuardar } from './guardados';
+import { resolverClaude } from './resolver-shell';
+import {
+  aoReiniciar,
+  argumentosDeRetomada,
+  FilaDeUmPorVez,
+  LIMITE_DE_ABAS_RESTAURADAS,
+  planejarRestauracao,
+  RestauradorDeTerminais,
+  type AbaARestaurar,
+  type DependenciasDoRestaurador,
+  type OpcoesDaRestauracao,
+  type VisaoParaRestaurar,
+} from './restaurar';
+
+const U1 = '0b0c0d0e-1111-4222-8333-444455556666';
+const U2 = '1b0c0d0e-1111-4222-8333-444455556666';
+const CLAUDE = "C:\\Users\\o'brien\\bin\\claude.cmd";
+const aba = (numero: number, sessaoClaude: string | null = null, rodando = false): AbaARestaurar => ({ numero, sessaoClaude, rodando });
+const RETOMAR: OpcoesDaRestauracao = { retomar: true, claude: CLAUDE };
+
+describe('plano da restauração (R-19.5, R-19.6, R-19.7)', () => {
+  it('restaurar reserva números e ordem e não passa de 20', () => {
+    const guardadas = Array.from({ length: 25 }, (_, i) => aba(i + 3));
+    const plano = planejarRestauracao(guardadas, RETOMAR, new Set());
+    expect(plano).toHaveLength(LIMITE_DE_ABAS_RESTAURADAS);
+    expect(plano.map((p) => p.numero)).toEqual(guardadas.slice(0, 20).map((a) => a.numero));
+    // Um número que já está em uso no projeto (aba criada antes da restauração) vai para o menor livre; os outros ficam.
+    const comOcupado = planejarRestauracao([aba(1), aba(3)], RETOMAR, new Set(), [1]);
+    expect(comOcupado.map((p) => p.numero)).toEqual([2, 3]);
+  });
+
+  it('uuid inválido nunca vira argumento', () => {
+    for (const ruim of ['x; calc', `${U1}; calc`, U1.toUpperCase(), `'${U1}'`, '', ' ']) {
+      expect(argumentosDeRetomada(CLAUDE, ruim)).toBeNull();
+      const [plano] = planejarRestauracao([aba(1, ruim, true)], RETOMAR, new Set());
+      expect(plano!.args).toEqual(['-NoLogo']);
+      expect(plano!.sessaoClaude).toBeNull();
+      expect(plano!.faixa).toBe('rodava');
+    }
+  });
+
+  it('a aba com sessão no projeto ativo confiável já nasce com o comando que retoma, com a aspa do caminho dobrada', () => {
+    const [plano] = planejarRestauracao([aba(1, U1)], RETOMAR, new Set());
+    expect(plano).toEqual({ numero: 1, args: ['-NoLogo', '-NoExit', '-Command', `& 'C:\\Users\\o''brien\\bin\\claude.cmd' --resume ${U1}`], faixa: null, sessaoClaude: U1, retomada: U1 });
+  });
+
+  it('sem confiança ou sem claude: shell comum com a faixa e a sessão guardada; rodava sem sessão: a outra faixa', () => {
+    for (const opcoes of [{ retomar: false, claude: CLAUDE }, { retomar: true, claude: null }]) {
+      const plano = planejarRestauracao([aba(1, U1, true), aba(2, null, true), aba(3)], opcoes, new Set());
+      expect(plano.map((p) => [p.args, p.faixa, p.sessaoClaude])).toEqual([
+        [['-NoLogo'], 'sessao-a-retomar', U1],
+        [['-NoLogo'], 'rodava', null],
+        [['-NoLogo'], null, null],
+      ]);
+    }
+  });
+
+  it('mesmo uuid em dois projetos retoma uma vez', () => {
+    const retomadas = new Set<string>();
+    const a = planejarRestauracao([aba(1, U1), aba(2, U2)], RETOMAR, retomadas);
+    const b = planejarRestauracao([aba(1, U1)], RETOMAR, retomadas);
+    expect(a.map((p) => p.retomada)).toEqual([U1, U2]);
+    expect(b[0]).toMatchObject({ args: ['-NoLogo'], retomada: null, sessaoClaude: null, faixa: null });
+    // Na mesma lista também.
+    expect(planejarRestauracao([aba(1, U1), aba(2, U1)], RETOMAR, new Set()).map((p) => p.retomada)).toEqual([U1, null]);
+  });
+
+  it('Tentar de novo mantém a sessão a retomar', () => {
+    expect(aoReiniciar({ sessaoClaude: U1 })).toEqual({ sessaoClaude: U1, faixa: 'sessao-a-retomar' });
+    expect(aoReiniciar({ sessaoClaude: null })).toEqual({ sessaoClaude: null, faixa: null });
+    expect(aoReiniciar({ sessaoClaude: 'x; calc' })).toEqual({ sessaoClaude: null, faixa: null });
+  });
+});
+
+describe('resolverClaude (R-19.6)', () => {
+  const area = mkdtempSync(join(tmpdir(), 'mimic-claude-'));
+  afterAll(() => rmSync(area, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+  const pasta = (nome: string, ...arquivos: string[]): string => {
+    const caminho = join(area, nome);
+    mkdirSync(caminho, { recursive: true });
+    for (const arquivo of arquivos) writeFileSync(join(caminho, arquivo), '');
+    return caminho;
+  };
+
+  it('CA-19.7: claude.cmd na pasta do projeto não é resolvido', async () => {
+    const projeto = pasta('projeto', 'claude.cmd');
+    const bin = pasta(join('projeto', 'node_modules', '.bin'), 'claude.cmd');
+    const real = pasta('real', 'claude.cmd');
+    expect(await resolverClaude([projeto, bin, '.', 'relativa', real].join(';'), [projeto])).toBe(join(real, 'claude.cmd'));
+    expect(await resolverClaude([projeto, bin].join(';'), [projeto])).toBeNull();
+  });
+
+  it('acha claude.exe, claude.cmd e claude.bat na ordem do PATH; pasta com o nome não conta', async () => {
+    const exe = pasta('com-exe', 'claude.exe', 'claude.cmd');
+    const bat = pasta('com-bat', 'claude.bat');
+    const falso = pasta(join('com-pasta', 'claude.exe'));
+    expect(await resolverClaude([falso, bat, exe].join(';'), [])).toBe(join(bat, 'claude.bat'));
+    expect(await resolverClaude([exe, bat].join(';'), [])).toBe(join(exe, 'claude.exe'));
+    expect(await resolverClaude(join(area, 'com-pasta'), [])).toBeNull();
+  });
+});
+
+describe('fila dos outros projetos (R-19.5)', () => {
+  it('os shells do projeto ativo sobem antes dos outros, um por vez', async () => {
+    const fila = new FilaDeUmPorVez();
+    const eventos: string[] = [];
+    const subir = (nome: string) => () =>
+      new Promise<void>((resolver) => {
+        eventos.push(`inicio ${nome}`);
+        setTimeout(() => {
+          eventos.push(`fim ${nome}`);
+          resolver();
+        }, 5);
+      });
+    const b1 = fila.vez(subir('b1'));
+    const b2 = fila.vez(() => subir('b2')().then(() => Promise.reject(new Error('falhou'))));
+    const c1 = fila.vez(subir('c1'));
+    await new Promise((resolver) => setTimeout(resolver, 20));
+    expect(eventos, 'nada da fila sobe antes de o ativo ficar pronto').toEqual([]);
+    eventos.push('ativo pronto');
+    fila.abrir();
+    await b1;
+    await expect(b2).rejects.toThrow('falhou');
+    await c1;
+    expect(eventos).toEqual(['ativo pronto', 'inicio b1', 'fim b1', 'inicio b2', 'fim b2', 'inicio c1', 'fim c1']);
+  });
+});
+
+/** O restaurador com o supervisor, os guardados e o serviço de projetos de mentira. */
+function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, AbaARestaurar[]>; confiaveis?: string[]; claude?: string | null }) {
+  const estado = { visao: opcoes.visao, confiaveis: new Set(opcoes.confiaveis ?? []) };
+  const abasVivas = new Map<string, { id: string; faixa: FaixaDaAba; sessaoClaude: string | null }[]>();
+  const retomadas = new Set<string>();
+  const chamadas: string[] = [];
+  const logs: [string, string][] = [];
+  const iniciados: (() => void)[] = [];
+  let proximo = 1;
+  const dependencias: DependenciasDoRestaurador = {
+    visao: () => estado.visao,
+    entrada: (id) => (opcoes.entradas[id] ? { abas: opcoes.entradas[id] } : undefined),
+    marcarRestaurado: (id) => chamadas.push(`marcar ${id}`),
+    restaurar: (id, abas, o) => {
+      chamadas.push(`restaurar ${id} retomar=${o.retomar} fila=${o.emFila}`);
+      const plano = planejarRestauracao(abas, o, retomadas);
+      const recriados = plano.map((p) => {
+        const terminal = { id: `t${proximo++}`, sessaoClaude: p.sessaoClaude, faixa: p.faixa };
+        return { terminal, iniciado: new Promise<void>((resolver) => iniciados.push(resolver)) };
+      });
+      abasVivas.set(id, recriados.map((r) => ({ ...r.terminal })));
+      return recriados;
+    },
+    abas: (id) => abasVivas.get(id) ?? [],
+    retomar: (terminalId) => {
+      chamadas.push(`retomar ${terminalId}`);
+      return Promise.resolve({ terminalId });
+    },
+    liberarFila: () => chamadas.push('liberar fila'),
+    confiavel: (id) => estado.confiaveis.has(id),
+    esperarConfianca: () => Promise.resolve(),
+    resolverClaude: () => Promise.resolve(opcoes.claude === undefined ? CLAUDE : opcoes.claude),
+    log: (codigo, texto) => logs.push([codigo, texto]),
+    erro: (erro) => {
+      throw erro;
+    },
+  };
+  return { restaurador: new RestauradorDeTerminais(dependencias), estado, chamadas, logs, iniciados, abasVivas };
+}
+
+const disponivel = (id: string) => ({ id, estado: 'disponivel' });
+
+describe('restaurador (R-19.5, R-19.6, D-309)', () => {
+  it('o ativo volta primeiro e retoma; os outros vão para a fila, liberada quando os shells do ativo ficam prontos', async () => {
+    const m = montar({ visao: { ativoId: 'b', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1, U1)], b: [aba(1, U2), aba(2)] }, confiaveis: ['a', 'b'] });
+    await m.restaurador.mudou();
+    expect(m.chamadas).toEqual(['restaurar b retomar=true fila=false', 'marcar b', 'restaurar a retomar=false fila=true', 'marcar a']);
+    m.iniciados[0]!();
+    await new Promise((resolver) => setTimeout(resolver, 0));
+    expect(m.chamadas).not.toContain('liberar fila');
+    m.iniciados[1]!();
+    await vi.waitFor(() => expect(m.chamadas).toContain('liberar fila'));
+    // `a` só retoma quando é ativado pela primeira vez, e uma vez só.
+    expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual([]);
+    m.estado.visao = { ...m.estado.visao, ativoId: 'a' };
+    await m.restaurador.mudou();
+    m.estado.visao = { ...m.estado.visao, ativoId: 'b' };
+    await m.restaurador.mudou();
+    m.estado.visao = { ...m.estado.visao, ativoId: 'a' };
+    await m.restaurador.mudou();
+    expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual(['retomar t3']);
+  });
+
+  it('projeto ativo indisponível: nada retoma até voltar', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [{ id: 'a', estado: 'indisponivel' }, disponivel('b')] }, entradas: { a: [aba(1, U1)], b: [aba(1, U2)] }, confiaveis: ['a', 'b'] });
+    await m.restaurador.mudou();
+    expect(m.chamadas).toEqual(['restaurar b retomar=false fila=true', 'marcar b']);
+    // A partida termina com o ativo fora: a fila dos outros não espera mais por ele, e ninguém retomou.
+    await m.restaurador.partidaConcluida();
+    expect(m.chamadas.at(-1)).toBe('liberar fila');
+    expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual([]);
+    // "Tentar de novo" com a pasta de volta: `a` volta e retoma, por ser o ativo.
+    m.estado.visao = { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] };
+    await m.restaurador.mudou();
+    expect(m.chamadas.slice(-2)).toEqual(['restaurar a retomar=true fila=false', 'marcar a']);
+  });
+
+  it('CA-19.11: voltar a indisponível e disponível de novo não duplica; recarregar a interface também não (CA-19.13)', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a')] }, entradas: { a: [aba(1), aba(2)] } });
+    await m.restaurador.mudou();
+    m.estado.visao = { ativoId: 'a', projetos: [{ id: 'a', estado: 'indisponivel' }] };
+    await m.restaurador.mudou();
+    m.estado.visao = { ativoId: 'a', projetos: [disponivel('a')] };
+    await m.restaurador.mudou();
+    await m.restaurador.mudou();
+    expect(m.chamadas.filter((c) => c.startsWith('restaurar'))).toEqual(['restaurar a retomar=false fila=false']);
+  });
+
+  it('sem confiança, nada retoma: nem na partida nem na ativação', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1, U1)], b: [aba(1, U2)] } });
+    await m.restaurador.mudou();
+    m.estado.visao = { ...m.estado.visao, ativoId: 'b' };
+    await m.restaurador.mudou();
+    expect(m.chamadas.filter((c) => c.startsWith('restaurar'))).toEqual(['restaurar a retomar=false fila=false', 'restaurar b retomar=false fila=true']);
+    expect(m.chamadas.filter((c) => c.startsWith('retomar'))).toEqual([]);
+    expect(m.abasVivas.get('a')![0]!.faixa).toBe('sessao-a-retomar');
+  });
+
+  it('projeto sem nada guardado vale como restaurado e, se é o ativo, libera a fila na hora', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { b: [aba(1)] } });
+    await m.restaurador.mudou();
+    expect(m.chamadas).toEqual(['marcar a', 'liberar fila', 'restaurar b retomar=false fila=true', 'marcar b']);
+  });
+
+  it('log terminais.restaurados só com contagens', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1, U1), aba(2, U2), aba(3, null, true)], b: [aba(4, U1)] }, confiaveis: ['a'] });
+    await m.restaurador.mudou();
+    expect(m.logs).toEqual([
+      ['terminais.restaurados', 'abas=3 retomadas=2'],
+      ['terminais.restaurados', 'abas=1 retomadas=0'],
+    ]);
+    const tudo = JSON.stringify(m.logs);
+    for (const proibido of [U1, U2, 'claude', 'Users', '\\']) expect(tudo).not.toContain(proibido);
+  });
+});
+
+describe('com terminais.json (CA-19.4, CA-19.13)', () => {
+  /** Os guardados de verdade sobre um armazém em memória: o que a partida seguinte leria. */
+  function guardadosDe(abas: AbaParaGuardar[], inicial: Record<string, { abaAtiva: number | null; abas: AbaARestaurar[] }> = {}) {
+    let gravado: { projetos: Record<string, { abaAtiva: number | null; abas: AbaARestaurar[] }> } = { projetos: inicial };
+    const guardados = new TerminaisGuardados({
+      armazem: {
+        alterar: (fn) => {
+          gravado = fn(gravado as never) as typeof gravado;
+        },
+        descarregar: () => Promise.resolve(),
+      },
+      abas: () => abas,
+      projetos: () => ['a'],
+      liberado: () => true,
+      congelarSessoes: () => undefined,
+      inicial: { versaoEsquema: 1, projetos: inicial as Record<string, EntradaGuardada> },
+    });
+    return { guardados, lido: () => gravado.projetos.a!.abas };
+  }
+
+  it('CA-19.4: a sessão limpa pelo Claude que saiu não retoma; a trocada retoma a nova', () => {
+    const limpa = guardadosDe([{ numero: 1, estado: 'vivo', sessaoClaude: null, emExecucao: false }], { a: { abaAtiva: 1, abas: [aba(1, U1)] } });
+    limpa.guardados.marcarRestaurado('a');
+    limpa.guardados.atualizar('a');
+    expect(planejarRestauracao(limpa.lido(), RETOMAR, new Set())[0]).toMatchObject({ args: ['-NoLogo'], retomada: null, faixa: null });
+    const trocada = guardadosDe([{ numero: 1, estado: 'vivo', sessaoClaude: U2, emExecucao: true }], { a: { abaAtiva: 1, abas: [aba(1, U1)] } });
+    trocada.guardados.marcarRestaurado('a');
+    trocada.guardados.atualizar('a');
+    expect(planejarRestauracao(trocada.lido(), RETOMAR, new Set())[0]!.retomada).toBe(U2);
+  });
+
+  it('CA-19.13: matar antes de os shells subirem mantém tudo; a aba retomada volta de novo na partida seguinte', () => {
+    const inicial = { a: { abaAtiva: 2, abas: [aba(1, U1), aba(2, null, true)] } };
+    const plano = planejarRestauracao(inicial.a.abas, RETOMAR, new Set());
+    // Ainda subindo: o que estava guardado fica.
+    const subindo = guardadosDe(plano.map((p) => ({ numero: p.numero, estado: 'iniciando', sessaoClaude: p.sessaoClaude, emExecucao: false })), inicial);
+    subindo.guardados.marcarRestaurado('a');
+    subindo.guardados.atualizar('a');
+    expect(subindo.lido()).toEqual(inicial.a.abas);
+    // De pé, com a sessão semeada na aba retomada (o Claude ainda não regravou o arquivo): continua guardada.
+    const vivas = guardadosDe(plano.map((p) => ({ numero: p.numero, estado: 'vivo', sessaoClaude: p.sessaoClaude, emExecucao: p.retomada !== null })), inicial);
+    vivas.guardados.marcarRestaurado('a');
+    vivas.guardados.atualizar('a');
+    expect(planejarRestauracao(vivas.lido(), RETOMAR, new Set()).map((p) => p.retomada)).toEqual([U1, null]);
+  });
+});

@@ -11,7 +11,7 @@ import { NOME_DA_VARIAVEL_DE_PROJETOS } from '../../../src/principal/canais/proj
 import { criarRegistro, type EventoDoIpc } from '../../../src/principal/canais/registrar';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarJuncao } from '../../apoio/disco-windows';
-import { argumentosParaPrograma, PASTA_DOS_PROGRAMAS } from '../../apoio/terminais-na-interface';
+import { argumentosParaPrograma, chamadasDoClaude, PASTA_DOS_PROGRAMAS, sessoesDoClaude } from '../../apoio/terminais-na-interface';
 
 type Resposta = { ok: true; valor: unknown } | { ok: false; erro: { codigo: string; mensagem: string } };
 
@@ -1286,6 +1286,87 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
       it('terminais.ativar: recurso-inexistente', async () => {
         const resposta = await chamar('terminais', 'ativar', { terminalId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+
+      // F-19 (R-19.6, R-19.7). Uma aba com a faixa "sessão a retomar" sem reabrir o Mimic: o substituto do Claude grava a sessão
+      // na pasta pessoal temporária, o shell é encerrado (a sessão fica, R-19.4) e o "Tentar de novo" leva a sessão e a faixa.
+      type AbaComFaixa = Aba & { faixa: string | null; ativa: boolean };
+      const comSessaoARetomar = async (): Promise<{ terminalId: string; numero: number; sessao: string }> => {
+        const antes = chamadasDoClaude(mimic.pastaPessoal).length;
+        const criado = await chamar('teste', 'criarTerminal', { args: ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'claude'] });
+        expect(criado.ok).toBe(true);
+        const id = (criado as { valor: { id: string } }).valor.id;
+        let sessao = '';
+        await expect
+          .poll(() => {
+            const chamada = chamadasDoClaude(mimic.pastaPessoal)[antes];
+            sessao = (chamada && sessoesDoClaude(mimic.pastaPessoal).find((s) => s.pid === chamada.pid)?.sessionId) ?? '';
+            return sessao;
+          }, { timeout: 30_000 })
+          .not.toBe('');
+        // A sessão chega à aba numa das verificações seguintes; o encerramento não a limpa.
+        await expect
+          .poll(() => mimic.app.evaluate((_electron, terminal) => (globalThis as unknown as { mimicTeste: { sessaoDoClaude(id: string): string | null } }).mimicTeste.sessaoDoClaude(terminal), id), { timeout: 15_000 })
+          .toBe(sessao);
+        expect(await chamar('teste', 'encerrarTerminal', { terminalId: id })).toEqual({ ok: true, valor: null });
+        await expect.poll(async () => (await abaDe(id))?.estado, { timeout: 30_000 }).toBe('encerrado');
+        const reiniciado = await chamar('terminais', 'reiniciar', { terminalId: id });
+        expect(reiniciado.ok).toBe(true);
+        const terminalId = (reiniciado as { valor: { terminalId: string } }).valor.terminalId;
+        await expect.poll(async () => ((await abaDe(terminalId)) as AbaComFaixa | undefined)?.faixa, { timeout: 10_000 }).toBe('sessao-a-retomar');
+        return { terminalId, numero: (await abaDe(terminalId))!.numero, sessao };
+      };
+
+      it('terminais.retomar: sucesso', async () => {
+        const { terminalId, numero, sessao } = await comSessaoARetomar();
+        let novo = '';
+        try {
+          const retomado = await chamar('terminais', 'retomar', { terminalId });
+          expect(retomado).toMatchObject({ ok: true, valor: { terminalId: expect.any(String) } });
+          novo = (retomado as { valor: { terminalId: string } }).valor.terminalId;
+          semVazamento(retomado, sessao);
+          const depois = (await abas()) as AbaComFaixa[];
+          expect(depois.map((a) => a.id)).not.toContain(terminalId);
+          expect(depois.find((a) => a.id === novo)).toMatchObject({ numero, faixa: null });
+          // O shell novo nasce com o comando que retoma: o substituto recebe `--resume <a sessão>`, uma vez.
+          await expect.poll(() => chamadasDoClaude(mimic.pastaPessoal).filter((c) => c.args.join(' ') === `--resume ${sessao}`).length, { timeout: 30_000 }).toBe(1);
+          // Cada sessão retoma uma vez por partida: a aba nova não tem mais faixa, e pedir de novo não abre outro shell.
+          falhou(await chamar('terminais', 'retomar', { terminalId: novo }), 'ENTRADA_INVALIDA');
+        } finally {
+          await fechar(novo || terminalId);
+        }
+      });
+      it('terminais.retomar: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'retomar', { terminalId: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.retomar: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'retomar', { terminalId: 'a', sessao: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.retomar: recurso-inexistente', async () => {
+        const resposta = await chamar('terminais', 'retomar', { terminalId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+
+      it('terminais.dispensarFaixa: sucesso', async () => {
+        const { terminalId } = await comSessaoARetomar();
+        try {
+          expect(await chamar('terminais', 'dispensarFaixa', { terminalId })).toEqual({ ok: true, valor: null });
+          expect(((await abaDe(terminalId)) as AbaComFaixa | undefined)?.faixa).toBeNull();
+        } finally {
+          await fechar(terminalId);
+        }
+      });
+      it('terminais.dispensarFaixa: entrada-invalida', async () => {
+        falhou(await chamar('terminais', 'dispensarFaixa', { terminalId: 3 }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.dispensarFaixa: campo-desconhecido', async () => {
+        falhou(await chamar('terminais', 'dispensarFaixa', { terminalId: 'a', faixa: 'rodava' }), 'ENTRADA_INVALIDA');
+      });
+      it('terminais.dispensarFaixa: recurso-inexistente', async () => {
+        const resposta = await chamar('terminais', 'dispensarFaixa', { terminalId: SENTINELA });
         falhou(resposta, 'NAO_ENCONTRADO');
         semVazamento(resposta);
       });

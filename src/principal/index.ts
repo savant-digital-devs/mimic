@@ -62,6 +62,8 @@ import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
 import { pathDeTeste } from './terminais/path-de-teste';
 import { TerminaisGuardados } from './terminais/guardados';
+import { resolverClaude } from './terminais/resolver-shell';
+import { RestauradorDeTerminais } from './terminais/restaurar';
 import { Supervisor } from './terminais/supervisor';
 import { pastaTemClaude } from './arquivos/existe-executavel';
 import { localizarClaude } from './kaiser/localizar-claude';
@@ -104,6 +106,10 @@ interface GanchosDeTeste {
   encerrarSessaoDoWindows(): void;
   /** O caminho do "Reiniciar" da atualização (D-278), sem o `app.relaunch`: o Mimic só sai. */
   reiniciarSemRelancar(): void;
+  /** O PID do shell de cada terminal (para o teste achar de que aba veio cada processo). */
+  pidsDosShells(): { id: string; pid: number }[];
+  /** A sessão do Claude que o principal leu para a aba (D-308), ou `null`. */
+  sessaoDoClaude(terminalId: string): string | null;
 }
 
 // Primeira coisa do principal: a pasta de dados do ambiente (antes do `ready` e da trava de instância).
@@ -293,6 +299,25 @@ if (instanciaDona) void app.whenReady().then(async () => {
     if (!valor) for (const projeto of servico.visao().projetos) reavaliarConfianca(projeto.id);
   });
   const confiavel = (projetoId: string): boolean => elevado === false && servico.confiavel(projetoId);
+  // F-19 (R-19.5, R-19.6, D-309): cada projeto, na primeira vez que fica disponível na partida, recria as abas guardadas; só o
+  // ativo retoma as sessões do Claude na partida (e só com confiança), os outros na primeira ativação. O `claude` é procurado no
+  // mesmo PATH dos terminais. Recarregar a interface não passa por aqui.
+  const restaurador = new RestauradorDeTerminais({
+    visao: () => servico.visao(),
+    entrada: (projetoId) => guardados.entrada(projetoId),
+    marcarRestaurado: (projetoId) => guardados.marcarRestaurado(projetoId),
+    restaurar: (projetoId, abas, opcoes) => supervisor.restaurar(projetoId, abas, opcoes),
+    abas: (projetoId) => supervisor.abas(projetoId),
+    retomar: (terminalId) => supervisor.retomar(terminalId),
+    liberarFila: () => supervisor.liberarFila(),
+    confiavel,
+    // A confiança vale "não" enquanto não se sabe se o Mimic roda como administrador: a retomada espera essa resposta.
+    esperarConfianca: () => administrador,
+    resolverClaude: () => resolverClaude(pathParaProgramas(), pastasDosTerminais.pastasDeProjeto()),
+    log: (codigo, estado) => registrar({ nivel: 'info', origem: 'terminais', codigo, dados: { estado } }),
+    erro: (erro) => registrarErro('terminais', 'terminais.restauracao-falhou', erro),
+  });
+  servico.aoMudar(() => void restaurador.mudou());
   // O que cada pasta tem e só roda com confiança (a faixa, o Tailwind e o ESLint): detectado só lendo, na primeira vez que o
   // projeto fica disponível e a cada ativação.
   const detectados = new Map<string, ItemDeConfianca[]>();
@@ -514,7 +539,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
           ambiente: () => ({ ...process.env, ...contas.variaveisDoKaiser() }),
           localizar: () => {
             const pastas = servico.visao().projetos.map((p) => servico.raizDe(p.id, p.pastaId)).filter((r): r is string => r !== null);
-            return localizarClaude(process.env.PATH ?? process.env.Path ?? '', pastas, process.env.USERPROFILE);
+            // O mesmo PATH dos terminais: no artefato de teste, o substituto vem antes e nenhum Claude real fica nele.
+            return localizarClaude(pathParaProgramas(), pastas, process.env.USERPROFILE);
           },
         });
         pararKaiser = () => novo.pararTodas();
@@ -576,6 +602,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     (erro: unknown) => registrarErro('projetos', 'projetos.partida_falhou', erro),
   );
+  // Todos verificados (ou a partida falhou): se o ativo não voltou, os shells dos outros projetos não esperam mais por ele (R-19.5).
+  void projetosIniciados.then(() => restaurador.partidaConcluida());
   registrarProtocoloApp(RAIZ_DA_INTERFACE);
   // Imagens do preview de Markdown (R-11.5, D-051): arquivo do projeto por outro esquema e outra origem, só de projeto
   // aberto e disponível, confinado à pasta dele, de tipo fechado e até 5 MiB.
@@ -650,6 +678,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
         setTimeout(() => app.quit(), 2000);
       },
       reiniciarSemRelancar: () => reiniciarParaAtualizar(null),
+      pidsDosShells: () => supervisor.pidsDosShells(),
+      sessaoDoClaude: (terminalId) => supervisor.sessaoDoClaude(terminalId),
     };
     (globalThis as { mimicTeste?: GanchosDeTeste }).mimicTeste = ganchos;
   }

@@ -29,6 +29,21 @@ export function entradasConfiaveisDoPath(path: string, pastasDeProjeto: readonly
 }
 
 /**
+ * O `claude` da retomada (R-19.6): o caminho absoluto do primeiro `claude.exe`, `claude.cmd` ou `claude.bat` numa entrada
+ * confiável do PATH (absoluta e fora das pastas de projeto), na ordem do PATH; `null` se não há. Um `claude.cmd` plantado num
+ * projeto nunca é o chamado (CA-19.7).
+ */
+export async function resolverClaude(path: string, pastasDeProjeto: readonly string[]): Promise<string | null> {
+  for (const entrada of entradasConfiaveisDoPath(path, pastasDeProjeto)) {
+    for (const nome of ['claude.exe', 'claude.cmd', 'claude.bat']) {
+      const caminho = join(entrada, nome);
+      if (await existeArquivo(caminho)) return caminho;
+    }
+  }
+  return null;
+}
+
+/**
  * Acha o shell do terminal: pwsh (PowerShell 7) se houver, senão o powershell do Windows.
  * Só entram entradas absolutas do PATH e que não estejam dentro de uma pasta de projeto: um pwsh.exe
  * plantado num projeto ou numa pasta relativa nunca é executado (a busca do Windows incluiria a pasta atual).

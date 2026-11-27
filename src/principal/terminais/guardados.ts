@@ -88,6 +88,11 @@ export class TerminaisGuardados {
     return true;
   }
 
+  /** O número da aba ativa que se conhece do projeto: a última avisada pela interface, ou a guardada; `null` se nenhuma. */
+  abaAtiva(projetoId: string): number | null {
+    return this.ativas.get(projetoId) ?? this.entrada(projetoId)?.abaAtiva ?? null;
+  }
+
   /** A aba `numero` é a ativa do projeto (vinda da interface). */
   ativar(projetoId: string, numero: number): void {
     if (this.estaCongelado || !this.podeGravar(projetoId)) return;

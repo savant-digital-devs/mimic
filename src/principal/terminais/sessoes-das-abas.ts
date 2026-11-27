@@ -58,6 +58,15 @@ export class SessoesDasAbas {
     this.ligar();
   }
 
+  /**
+   * A aba recriada na partida já começa com a sessão guardada (R-19.6): o Claude retomado leva um instante para regravar o
+   * arquivo, e a sessão que espera o botão tem de continuar guardada. Sem dono conhecido, nada a limpa até um arquivo valer.
+   */
+  semear(terminalId: string, sessao: string): void {
+    if (this.congelada) return;
+    this.abas.set(terminalId, { processos: [], sessao, dono: null, donoSaiuEm: null, congelada: false });
+  }
+
   /** Esquece a aba (fechada). */
   esquecer(terminalId: string): void {
     this.abas.delete(terminalId);

@@ -2,7 +2,18 @@
 // terminal de cada projeto, criar (só com o projeto, R-05.15), fechar, reiniciar e a porta de comunicação direta com o
 // processo de terminais. Shell, argumentos, pasta e ambiente nunca vêm da interface: saem do supervisor e do cadastro de
 // projetos. Cada mudança de um terminal publica a lista inteira das abas do projeto dele (`terminais.mudou`).
-import { terminaisAtivar, terminaisCriar, terminaisFechar, terminaisListar, terminaisMudou, terminaisPedirPorta, terminaisPortaConcedida, terminaisReiniciar } from '../../compartilhado/canais-terminais';
+import {
+  terminaisAtivar,
+  terminaisCriar,
+  terminaisDispensarFaixa,
+  terminaisFechar,
+  terminaisListar,
+  terminaisMudou,
+  terminaisPedirPorta,
+  terminaisPortaConcedida,
+  terminaisReiniciar,
+  terminaisRetomar,
+} from '../../compartilhado/canais-terminais';
 import { falha, ok } from '../../compartilhado/erros';
 import { LIMITE_DE_TERMINAIS_POR_PROJETO, type AbaDeTerminal } from '../../compartilhado/terminais/aba';
 import type { Registro } from '../canais/registrar';
@@ -15,10 +26,10 @@ import type { Supervisor } from './supervisor';
 export const PROJETO_PROVISORIO = 'provisorio';
 
 export interface DependenciasDosCanaisDeTerminais {
-  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'fechar' | 'conceder' | 'aoMudar'>;
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'dispensarFaixa' | 'fechar' | 'conceder' | 'aoMudar'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
-  /** A aba ativa de cada projeto vai para `terminais.json` (F-19). */
-  guardados: Pick<TerminaisGuardados, 'ativar'>;
+  /** A aba ativa de cada projeto vai para `terminais.json` (F-19), e a que o principal conhece volta em cada aba (`ativa`). */
+  guardados: Pick<TerminaisGuardados, 'ativar' | 'abaAtiva'>;
 }
 
 export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico, guardados }: DependenciasDosCanaisDeTerminais): void {
@@ -26,7 +37,13 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
   const avisarMudanca = registro.emissor(terminaisMudou);
 
   const projetoAberto = (projetoId: string) => servico.visao().projetos.find((p) => p.id === projetoId);
-  const abasDe = (projetoId: string): AbaDeTerminal[] => supervisor.abas(projetoId).slice(0, LIMITE_DE_TERMINAIS_POR_PROJETO).map(abaDoTerminal);
+  const abasDe = (projetoId: string): AbaDeTerminal[] => {
+    const ativa = guardados.abaAtiva(projetoId);
+    return supervisor
+      .abas(projetoId)
+      .slice(0, LIMITE_DE_TERMINAIS_POR_PROJETO)
+      .map((terminal) => abaDoTerminal(terminal, terminal.numero === ativa));
+  };
 
   /** A última lista publicada de cada projeto: mudança do terminal que não muda a aba (PID, aba já fechada) não vira evento. */
   const publicadas = new Map<string, string>();
@@ -91,6 +108,21 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
     const terminal = supervisor.obter(terminalId);
     if (!terminal) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
     guardados.ativar(terminal.projetoId, terminal.numero);
+    return ok(null);
+  });
+
+  registro.registrarCanal(terminaisRetomar, async ({ terminalId }) => {
+    const terminal = supervisor.obter(terminalId);
+    if (!terminal || !projetoAberto(terminal.projetoId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
+    // Só a aba com a faixa da sessão a retomar; o botão é o gesto da pessoa (R-19.6), e cada sessão retoma uma vez por partida.
+    if (terminal.faixa !== 'sessao-a-retomar') return falha('ENTRADA_INVALIDA', 'Esta aba não tem sessão do Claude a retomar.');
+    const novo = await supervisor.retomar(terminalId);
+    if (!novo) return falha('NAO_ENCONTRADO', 'Não foi possível retomar a sessão do Claude.');
+    return ok({ terminalId: acompanhar(novo) });
+  });
+
+  registro.registrarCanal(terminaisDispensarFaixa, ({ terminalId }) => {
+    if (!supervisor.dispensarFaixa(terminalId)) return falha('NAO_ENCONTRADO', 'Terminal não encontrado.');
     return ok(null);
   });
 

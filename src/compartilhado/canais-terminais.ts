@@ -5,7 +5,7 @@
 // direta com o processo de terminais (`terminais.pedirPorta`, D-045).
 import { z } from 'zod';
 import { definirCanal, definirEvento } from './definir';
-import { ESTADOS_DA_ABA, LIMITE_DE_TERMINAIS_POR_PROJETO, type AbaDeTerminal, type TerminaisDoProjeto } from './terminais/aba';
+import { ESTADOS_DA_ABA, FAIXAS_DA_ABA, LIMITE_DE_TERMINAIS_POR_PROJETO, type AbaDeTerminal, type TerminaisDoProjeto } from './terminais/aba';
 
 const identificador = z.string().min(1).max(128);
 
@@ -18,6 +18,8 @@ export const EsquemaAbaDeTerminal = z.strictObject({
   codigoSaida: z.number().int().nullable(),
   porQueda: z.boolean(),
   motivo: z.string().min(1).max(128).nullable(),
+  faixa: z.enum(FAIXAS_DA_ABA).nullable(),
+  ativa: z.boolean(),
 }) satisfies z.ZodType<AbaDeTerminal>;
 
 const ListaDeAbas = z.array(EsquemaAbaDeTerminal).max(LIMITE_DE_TERMINAIS_POR_PROJETO);
@@ -80,6 +82,28 @@ export const terminaisAtivar = definirCanal('terminais.ativar', z.strictObject({
   },
 });
 
+/**
+ * "Retomar sessão do Claude" (R-19.6): abre o shell da aba de novo, no mesmo lugar e com o mesmo número, já com o comando que
+ * retoma a sessão guardada. Só a aba que tem a faixa "Esta aba tinha uma sessão do Claude"; cada sessão retoma uma vez por
+ * partida. Devolve o id do terminal novo.
+ */
+export const terminaisRetomar = definirCanal('terminais.retomar', z.strictObject({ terminalId: identificador }), z.strictObject({ terminalId: identificador }), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: {
+    'projeto-inexistente': 'recebe só o terminal; o projeto é o dele',
+    'fora-do-projeto': SEM_ARQUIVO,
+  },
+});
+
+/** "Dispensar" (R-19.7): a faixa da aba some; a sessão do Claude guardada fica (só a retomada ou o fechamento a tiram). */
+export const terminaisDispensarFaixa = definirCanal('terminais.dispensarFaixa', z.strictObject({ terminalId: identificador }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: {
+    'projeto-inexistente': 'recebe só o terminal; o projeto é o dele',
+    'fora-do-projeto': 'não toca arquivos da pasta do projeto',
+  },
+});
+
 export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strictObject({ terminalId: identificador, pedidoId: identificador }), z.null(), {
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
   naoSeAplica: {
@@ -88,7 +112,7 @@ export const terminaisPedirPorta = definirCanal('terminais.pedirPorta', z.strict
   },
 });
 
-export const CANAIS_DE_TERMINAIS = [terminaisListar, terminaisCriar, terminaisFechar, terminaisReiniciar, terminaisAtivar, terminaisPedirPorta] as const;
+export const CANAIS_DE_TERMINAIS = [terminaisListar, terminaisCriar, terminaisFechar, terminaisReiniciar, terminaisAtivar, terminaisRetomar, terminaisDispensarFaixa, terminaisPedirPorta] as const;
 
 /** As abas de terminal de um projeto mudaram (criação, estado, em execução, fechamento): a lista inteira, na ordem. */
 export const terminaisMudou = definirEvento('terminais.mudou', EsquemaTerminaisDoProjeto);

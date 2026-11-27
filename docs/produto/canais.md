@@ -806,6 +806,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
   - recurso-inexistente: cria um terminal, não busca um existente
 
+### `terminais.dispensarFaixa`
+
+- API: `window.mimic.terminais.dispensarFaixa(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
+  - fora-do-projeto: não toca arquivos da pasta do projeto
+
 ### `terminais.fechar`
 
 - API: `window.mimic.terminais.fechar(entrada)`
@@ -821,7 +832,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.terminais.listar(entrada)`
 - Entrada: `{ projetoId: texto (1 a 128 caracteres) }`
-- Saída: `lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo } (até 64 itens)` (dentro de `Resultado`)
+- Saída: `lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo, faixa: "sessao-a-retomar" | "rodava" | nulo, ativa: verdadeiro ou falso } (até 64 itens)` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
 - Casos que não se aplicam:
@@ -842,6 +853,17 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `terminais.reiniciar`
 
 - API: `window.mimic.terminais.reiniciar(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
+- Saída: `{ terminalId: texto (1 a 128 caracteres) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: recebe só o terminal; o projeto é o dele
+  - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
+
+### `terminais.retomar`
+
+- API: `window.mimic.terminais.retomar(entrada)`
 - Entrada: `{ terminalId: texto (1 a 128 caracteres) }`
 - Saída: `{ terminalId: texto (1 a 128 caracteres) }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
@@ -919,7 +941,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 ### `terminais.mudou`
 
-- Dados: `{ projetoId: texto (1 a 128 caracteres), terminais: lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo } (até 64 itens) }`
+- Dados: `{ projetoId: texto (1 a 128 caracteres), terminais: lista de { id: texto (1 a 128 caracteres), numero: inteiro (1 a 100000), estado: "iniciando" | "vivo" | "encerrando" | "encerrado" | "falha-ao-iniciar", emExecucao: verdadeiro ou falso, codigoSaida: inteiro | nulo, porQueda: verdadeiro ou falso, motivo: texto (1 a 128 caracteres) | nulo, faixa: "sessao-a-retomar" | "rodava" | nulo, ativa: verdadeiro ou falso } (até 64 itens) }`
 - Entrega: `window.mimic.aoEvento.terminais.mudou(ouvinte)`
 
 ### `terminais.portaConcedida`

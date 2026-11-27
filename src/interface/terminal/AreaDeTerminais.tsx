@@ -140,6 +140,14 @@ export function AreaDeTerminais({ projeto, visivel, aoNovoTerminal, aoPedirTermi
     [armazem, loja],
   );
 
+  const retomar = useCallback(
+    async (terminalId: string) => {
+      const resultado = await armazem.retomar(terminalId);
+      if (!resultado.ok) loja.avisarErro(falhaAoCriarTerminal(motivoDoCodigo(resultado.codigo)));
+    },
+    [armazem, loja],
+  );
+
   // R-05.14: com o foco no terminal ou nas abas dele, Ctrl+Shift+W fecha a aba ativa e Ctrl+PageUp e Ctrl+PageDown trocam de aba.
   useEffect(() => {
     const ativaAgora = (): AbaNaTela | undefined => {
@@ -214,6 +222,7 @@ export function AreaDeTerminais({ projeto, visivel, aoNovoTerminal, aoPedirTermi
               focar={retrato.focoPara === aba.id}
               aoFocar={aoFocar}
               aoReiniciar={() => reiniciar(aba.id)}
+              aoRetomar={() => retomar(aba.id)}
             />
           )),
         )}

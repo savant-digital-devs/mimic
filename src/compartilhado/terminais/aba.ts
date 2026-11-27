@@ -7,6 +7,14 @@ import { nomeDoTerminal } from '../textos';
 export const ESTADOS_DA_ABA = ['iniciando', 'vivo', 'encerrando', 'encerrado', 'falha-ao-iniciar'] as const;
 export type EstadoDaAba = (typeof ESTADOS_DA_ABA)[number];
 
+/**
+ * Faixa acima do terminal de uma aba recriada na partida (F-19, R-19.6, R-19.7): a sessão do Claude que não retomou sozinha
+ * (sem confiança ou sem `claude` resolvido) ou o programa que rodava quando o Mimic fechou. Some ao retomar, ao dispensar e
+ * quando algo roda na aba.
+ */
+export const FAIXAS_DA_ABA = ['sessao-a-retomar', 'rodava'] as const;
+export type FaixaDaAba = (typeof FAIXAS_DA_ABA)[number] | null;
+
 export interface AbaDeTerminal {
   id: string;
   /** O N de "pwsh N": o menor número livre entre as abas do projeto (R-05.9). */
@@ -20,6 +28,14 @@ export interface AbaDeTerminal {
   porQueda: boolean;
   /** `<motivo>` da lista da spec, só em `falha-ao-iniciar`. */
   motivo: string | null;
+  /** Faixa da aba recriada na partida (R-19.6, R-19.7), ou `null`. */
+  faixa: FaixaDaAba;
+  /**
+   * É a aba ativa que o principal conhece para o projeto (a guardada em `terminais.json` ou a última que a interface avisou).
+   * A interface só a usa quando o projeto aparece na tela pela primeira vez (partida, recarga): as abas recriadas voltam com a
+   * ativa de antes, sem a interface escolher outra (R-19.5).
+   */
+  ativa: boolean;
 }
 
 /** Evento `terminais.mudou`: as abas do projeto, na ordem da barra de abas. */

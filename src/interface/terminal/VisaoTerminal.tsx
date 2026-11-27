@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { codigoDeSaida, falhaAoIniciarShell, PROCESSO_ENCERRADO, REINICIAR, TENTAR_DE_NOVO, TERMINAIS_ENCERRADOS_POR_FALHA } from '../../compartilhado/textos';
+import {
+  codigoDeSaida,
+  FAIXA_RODAVA,
+  FAIXA_SESSAO_DO_CLAUDE,
+  falhaAoIniciarShell,
+  PROCESSO_ENCERRADO,
+  REINICIAR,
+  RETOMAR_SESSAO_DO_CLAUDE,
+  TENTAR_DE_NOVO,
+  TERMINAIS_ENCERRADOS_POR_FALHA,
+} from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { tamanhoDaFonte } from '../estado/tamanho-da-fonte';
 import type { AbaNaTela } from './estado-dos-terminais';
@@ -18,6 +28,8 @@ interface Propriedades {
   aoFocar(): void;
   /** "Reiniciar" e "Tentar de novo": resolve quando o principal respondeu. */
   aoReiniciar(): Promise<void>;
+  /** "Retomar sessão do Claude" (R-19.6): resolve quando o principal respondeu. */
+  aoRetomar(): Promise<void>;
 }
 
 /**
@@ -26,7 +38,7 @@ interface Propriedades {
  * novo" (F-05, "Erros"). A sessão vive enquanto a aba existir, visível ou não: a saída do período está lá ao voltar
  * (R-05.3). Texto vindo do principal (motivo) e do programa entra sempre como texto.
  */
-export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, aoReiniciar }: Propriedades) {
+export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, aoReiniciar, aoRetomar }: Propriedades) {
   const caixa = useRef<HTMLDivElement>(null);
   const acao = useRef<HTMLButtonElement>(null);
   const sessao = useRef<SessaoDeTerminal | null>(null);
@@ -37,6 +49,7 @@ export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, 
   const cursorAgora = useRef(cursor);
   cursorAgora.current = cursor;
   const [reiniciando, setReiniciando] = useState(false);
+  const [retomando, setRetomando] = useState(false);
   const indicador = useDepoisDe(reiniciando, 200);
 
   const terminalId = aba.id;
@@ -89,6 +102,12 @@ export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, 
     void aoReiniciar().finally(() => setReiniciando(false));
   };
 
+  const retomar = () => {
+    if (retomando) return;
+    setRetomando(true);
+    void aoRetomar().finally(() => setRetomando(false));
+  };
+
   const botao = (rotulo: string, primario: boolean) => (
     <button
       ref={acao}
@@ -113,6 +132,17 @@ export function VisaoTerminal({ aba, cursor, visivel, servicos, focar, aoFocar, 
       aria-labelledby={`aba-do-terminal-${terminalId}`}
       data-estado={aba.estado}
     >
+      {/* Faixa da aba recriada na partida (R-19.6, R-19.7), acima do terminal; o texto é fixo. A tarefa 5 completa o anúncio e o Dispensar. */}
+      {aba.faixa !== null && !falhou && (
+        <div className="terminal-faixa" data-faixa={aba.faixa}>
+          <span className="terminal-faixa__linha">{aba.faixa === 'sessao-a-retomar' ? FAIXA_SESSAO_DO_CLAUDE : FAIXA_RODAVA}</span>
+          {aba.faixa === 'sessao-a-retomar' && (
+            <button type="button" className="botao" data-acao="retomar-sessao" aria-disabled={retomando || undefined} onClick={retomar}>
+              {RETOMAR_SESSAO_DO_CLAUDE}
+            </button>
+          )}
+        </div>
+      )}
       {/* A caixa recebe o foco da região (F6, Ctrl+') e o passa ao xterm; com a falha ao iniciar não há o que mostrar nela. */}
       <div
         ref={caixa}
