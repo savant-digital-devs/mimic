@@ -17,6 +17,9 @@
     "14": { "nome": "Inteligência: navegação, renomear, correções e formatar", "fechada": false, "auditoria": null },
     "15": { "nome": "Inteligência: YAML, Python e PowerShell", "fechada": false, "auditoria": null },
     "16": { "nome": "Inteligência: confiança na pasta, ESLint e Tailwind", "fechada": false, "auditoria": null },
-    "17": { "nome": "Fechamento da v1", "fechada": false, "auditoria": null }
+    "17": { "nome": "Fechamento da v1", "fechada": false, "auditoria": null },
+    "18": { "nome": "Workspaces", "fechada": false, "auditoria": null },
+    "19": { "nome": "Notificações", "fechada": false, "auditoria": null },
+    "20": { "nome": "Continuar", "fechada": false, "auditoria": null }
   }
 }

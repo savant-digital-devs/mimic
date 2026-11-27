@@ -60,7 +60,9 @@ import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
+import { pathDeTeste } from './terminais/path-de-teste';
 import { Supervisor } from './terminais/supervisor';
+import { pastaTemClaude } from './arquivos/existe-executavel';
 import { localizarClaude } from './kaiser/localizar-claude';
 import { criarKaiser } from './kaiser/sessoes-do-kaiser';
 import { criarMemoriaDeSessoes } from './dados/sessoes-do-kaiser';
@@ -76,6 +78,32 @@ import { apagarArquivo, apontarAtalho, executavelDaVersao, extrairVersao, limpar
 
 /** Identificador do aplicativo no Windows (AppUserModelID). */
 const ID_DO_APLICATIVO = 'br.com.mimic.app';
+
+/**
+ * PATH dos programas que os terminais rodam (e, no plano 20, onde o `claude` da retomada é procurado). Na cópia de uso diário,
+ * o PATH do Mimic. No artefato de teste, as pastas extras do apoio de teste (o substituto do Claude) vêm à frente e sai toda
+ * pasta do PATH com um Claude de verdade: nenhum teste chama o Claude real.
+ */
+function pathParaProgramas(): string {
+  const path = process.env.PATH ?? process.env.Path ?? '';
+  if (__MIMIC_TESTE__) return pathDeTeste(path, process.env.MIMIC_TESTE_PATH_EXTRA ?? '', pastaTemClaude);
+  return path;
+}
+
+/** O ambiente do Mimic com o PATH de `pathParaProgramas` (uma chave só, qualquer que seja a grafia de "Path"). */
+function ambienteParaProgramas(): NodeJS.ProcessEnv {
+  const ambiente: NodeJS.ProcessEnv = {};
+  for (const [nome, valor] of Object.entries(process.env)) if (nome.toUpperCase() !== 'PATH') ambiente[nome] = valor;
+  return { ...ambiente, Path: pathParaProgramas() };
+}
+
+/** Ganchos do artefato de teste que os testes chamam pelo `app.evaluate` do Playwright (`globalThis.mimicTeste`). */
+interface GanchosDeTeste {
+  /** Emite na janela o `query-session-end` e o `session-end` do Windows (desligar, reiniciar ou sair da sessão). */
+  encerrarSessaoDoWindows(): void;
+  /** O caminho do "Reiniciar" da atualização (D-278), sem o `app.relaunch`: o Mimic só sai. */
+  reiniciarSemRelancar(): void;
+}
 
 // Primeira coisa do principal: a pasta de dados do ambiente (antes do `ready` e da trava de instância).
 const pastaDados = prepararPastaDeDados();
@@ -150,6 +178,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     pastaDados: app.getPath('userData'),
     pastaDoProjeto: pastasDosTerminais.pastaDoProjeto,
     pastasDeProjeto: pastasDosTerminais.pastasDeProjeto,
+    ambienteBase: ambienteParaProgramas(),
   });
   supervisor.instalarEncerramento(app);
   // Ponto único de pasta, Explorer e link. No artefato de teste é o substituto (sem diálogo, Explorer nem navegador),
@@ -374,6 +403,11 @@ if (instanciaDona) void app.whenReady().then(async () => {
     join(dadosDoApp, 'atualizacao'),
     prepararPastaDeDownload,
   );
+  // "Reiniciar" da atualização (D-278): relança a versão instalada e sai. Sem executável (só o gancho de teste), só sai.
+  const reiniciarParaAtualizar = (executavel: string | null): void => {
+    if (executavel !== null) app.relaunch({ execPath: executavel, args: [] });
+    app.quit();
+  };
   const atualizacao = criarServicoDeAtualizacao({
     ligada: !__MIMIC_DEV__ && !__MIMIC_TESTE__ && __MIMIC_COMMIT__.length >= 7,
     commit: __MIMIC_COMMIT__,
@@ -388,10 +422,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       return executavel;
     },
     apagarDownload: apagarArquivo,
-    reiniciar: (executavel) => {
-      app.relaunch({ execPath: executavel, args: [] });
-      app.quit();
-    },
+    reiniciar: (executavel) => reiniciarParaAtualizar(executavel),
   });
   atualizacao.iniciar();
   encerrarObservacao = () => {
@@ -579,6 +610,18 @@ if (instanciaDona) void app.whenReady().then(async () => {
   };
   janela.on('query-session-end', sessaoEncerrando);
   janela.on('session-end', sessaoEncerrando);
+  if (__MIMIC_TESTE__) {
+    // O Windows não deixa um teste encerrar a sessão nem a atualização reiniciar sem relançar: os testes do plano 20 chamam estes.
+    const eventoDaSessao = () => ({ preventDefault: () => undefined, reasons: ['shutdown'] });
+    const ganchos: GanchosDeTeste = {
+      encerrarSessaoDoWindows: () => {
+        janela.emit('query-session-end', eventoDaSessao());
+        janela.emit('session-end', eventoDaSessao());
+      },
+      reiniciarSemRelancar: () => reiniciarParaAtualizar(null),
+    };
+    (globalThis as { mimicTeste?: GanchosDeTeste }).mimicTeste = ganchos;
+  }
   void Promise.all([projetosIniciados, primeiraCarga]).then(([, carregou]) => {
     if (carregou && !janela.isDestroyed()) {
       gerente.iniciar();

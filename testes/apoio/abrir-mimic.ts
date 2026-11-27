@@ -1,13 +1,21 @@
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { artefatoEmpacotado } from './artefato-empacotado';
 import { ambienteDaPastaLenta } from './pasta-lenta';
+import { descendentes, esperarSumirOuMatar, fotografar } from './processos';
+import { pathExtraDeTeste } from './terminais-na-interface';
 import { pastaTemporaria } from './temporaria';
 
 export interface OpcoesAbrirMimic {
   /** Reaproveita uma pasta de dados (para reiniciar o Mimic no mesmo teste). Sem ela, cria uma temporária. */
   pastaDados?: string;
+  /**
+   * Reaproveita uma pasta pessoal (USERPROFILE e HOME do Mimic e dos terminais). Sem ela, cria uma temporária: nenhum teste
+   * usa a pasta pessoal real. É nela que o substituto do Claude grava as sessões e o registro das chamadas.
+   */
+  pastaPessoal?: string;
   env?: Record<string, string>;
   artefato?: 'teste' | 'diario';
   /**
@@ -37,10 +45,32 @@ export interface MimicAberto {
   app: ElectronApplication;
   janela: Page;
   pastaDados: string;
+  pastaPessoal: string;
   requisicoesBarradas(): string[];
   /** Violações da política de conteúdo (evento securitypolicyviolation) como "diretiva endereço", todas, esperadas ou não. */
   violacoesDePolitica(): string[];
+  /** Fecha o Mimic e apaga as pastas que o apoio criou (nesta abertura ou numa anterior encerrada por `matar`). */
   fechar(): Promise<void>;
+  /**
+   * Mata o principal com `taskkill /F` (sem passar pelo encerramento), grava barradas e violações e espera o vigia encerrar as
+   * árvores de processos que o Mimic deixou (falha se sobrar alguma). Não apaga as pastas: a reabertura as reaproveita com
+   * `pastaDados` e `pastaPessoal`, e o `fechar()` dela é que as apaga.
+   */
+  matar(): Promise<void>;
+}
+
+/** Prazo para o vigia encerrar as árvores dos shells depois de o principal morrer. */
+const PRAZO_DAS_ARVORES_MS = 30_000;
+
+// Pastas criadas pelo apoio e ainda não apagadas, e quantas aberturas vivas usam cada uma: a pasta de uma abertura morta por
+// `matar` passa à que a reaproveita, e só é apagada quando a última que a usa fecha. Pasta passada pelo teste nunca é apagada aqui.
+const pastasDoApoio = new Set<string>();
+const usoDasPastas = new Map<string, number>();
+function usar(pasta: string, delta: number): number {
+  const uso = (usoDasPastas.get(pasta) ?? 0) + delta;
+  if (uso > 0) usoDasPastas.set(pasta, uso);
+  else usoDasPastas.delete(pasta);
+  return uso;
 }
 
 /** Arquivo onde cada `fechar()` deixa as requisições barradas; a preparação global confere no fim da suíte. */
@@ -68,15 +98,29 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   }
 
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
-  const criouPasta = opcoes.pastaDados === undefined;
   const pastaDados = opcoes.pastaDados ?? pastaTemporaria(`mimic-teste-${execucao}-`);
+  const pastaPessoal = opcoes.pastaPessoal ?? pastaTemporaria(`mimic-pessoal-${execucao}-`);
+  if (opcoes.pastaDados === undefined) pastasDoApoio.add(pastaDados);
+  if (opcoes.pastaPessoal === undefined) pastasDoApoio.add(pastaPessoal);
+  usar(pastaDados, 1);
+  usar(pastaPessoal, 1);
+  // As pastas conhecidas do Windows (AppData etc.) são expandidas de %USERPROFILE%: sem elas na pasta pessoal temporária, o
+  // Electron não acha o `appData` e o Mimic nem abre.
+  for (const pasta of [join('AppData', 'Roaming'), join('AppData', 'Local')]) mkdirSync(join(pastaPessoal, pasta), { recursive: true });
 
   const env: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(process.env)) {
     if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') env[chave] = valor;
   }
-  // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`.
-  Object.assign(env, ambienteDaPastaLenta(), opcoes.env, { MIMIC_PASTA_DADOS: pastaDados, MIMIC_EXECUCAO_TESTE: execucao });
+  // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`. A pasta pessoal
+  // temporária e as pastas à frente do PATH dos terminais (o substituto do Claude) valem sempre, por cima do `env` do teste.
+  Object.assign(env, ambienteDaPastaLenta(), opcoes.env, {
+    MIMIC_PASTA_DADOS: pastaDados,
+    MIMIC_EXECUCAO_TESTE: execucao,
+    USERPROFILE: pastaPessoal,
+    HOME: pastaPessoal,
+    MIMIC_TESTE_PATH_EXTRA: pathExtraDeTeste(pastaPessoal),
+  });
 
   const empacotado = opcoes.empacotado ? artefatoEmpacotado('teste') : undefined;
   const app = await electron.launch({
@@ -89,8 +133,32 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
 
   const barradas: string[] = [];
   const violacoes: string[] = [];
-  const apagarPasta = () => {
-    if (criouPasta) rmSync(pastaDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Solta as pastas desta abertura (uma vez); com `apagar`, apaga as do apoio que nenhuma outra abertura viva usa.
+  let soltas = false;
+  const soltarPastas = (apagar: boolean) => {
+    if (soltas) return;
+    soltas = true;
+    for (const pasta of new Set([pastaDados, pastaPessoal])) {
+      if (usar(pasta, -1) > 0 || !apagar || !pastasDoApoio.has(pasta)) continue;
+      pastasDoApoio.delete(pasta);
+      rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  };
+  // Barradas e violações inesperadas vão aos arquivos que a preparação global confere (uma vez, no fechar ou no matar).
+  let registradas = false;
+  const registrarOcorrencias = () => {
+    if (registradas) return;
+    registradas = true;
+    const politicaEsperada = opcoes.violacoesEsperadas ?? [];
+    const politicaInesperada = violacoes.filter((v) => !politicaEsperada.includes(v));
+    if (politicaInesperada.length > 0) {
+      appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes: politicaInesperada })}\n`);
+    }
+    const esperadas = opcoes.barradasEsperadas ?? [];
+    const inesperadas = barradas.filter((url) => !esperadas.some((prefixo) => url.startsWith(prefixo)));
+    if (inesperadas.length > 0) {
+      appendFileSync(ARQUIVO_BARRADAS, `${JSON.stringify({ pastaDados, barradas: inesperadas })}\n`);
+    }
   };
 
   let janela: Page;
@@ -137,31 +205,51 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
   } catch (erro) {
     // Nada pode ficar vivo nem em disco se a abertura falhar.
     await app.close().catch(() => undefined);
-    apagarPasta();
+    soltarPastas(true);
     throw erro;
   }
 
+  let morto = false;
   return {
     app,
     janela,
     pastaDados,
+    pastaPessoal,
     requisicoesBarradas: () => [...barradas],
     violacoesDePolitica: () => [...violacoes],
     async fechar() {
       try {
-        await app.close();
+        // Depois de `matar` não há o que fechar; as pastas ficam com quem as reaproveitou (ou somem aqui, se ninguém as usa).
+        if (!morto) await app.close();
       } finally {
-        const politicaEsperada = opcoes.violacoesEsperadas ?? [];
-        const politicaInesperada = violacoes.filter((v) => !politicaEsperada.includes(v));
-        if (politicaInesperada.length > 0) {
-          appendFileSync(ARQUIVO_VIOLACOES, `${JSON.stringify({ pastaDados, violacoes: politicaInesperada })}\n`);
-        }
-        const esperadas = opcoes.barradasEsperadas ?? [];
-        const inesperadas = barradas.filter((url) => !esperadas.some((prefixo) => url.startsWith(prefixo)));
-        if (inesperadas.length > 0) {
-          appendFileSync(ARQUIVO_BARRADAS, `${JSON.stringify({ pastaDados, barradas: inesperadas })}\n`);
-        }
-        apagarPasta();
+        registrarOcorrencias();
+        soltarPastas(true);
+      }
+    },
+    async matar() {
+      if (morto) return;
+      morto = true;
+      // O processo que o Playwright lança não é o principal: o electron.exe dele sobe o principal como filho. Mata-se o
+      // principal de verdade (o PID que ele mesmo informa); o lançador sai sozinho e entra na conta das sobras.
+      const lancador = app.process().pid;
+      const pid = await app.evaluate(() => process.pid);
+      if (lancador === undefined) throw new Error('matar: o processo do Mimic não tem PID');
+      // A árvore é fotografada antes: depois de o principal morrer, a cadeia de PID pai dos que sobram se perde.
+      const foto = fotografar();
+      const raiz = foto.find((p) => p.pid === lancador);
+      const arvore = raiz ? [raiz, ...descendentes(foto, raiz)] : [];
+      if (!arvore.some((p) => p.pid === pid)) throw new Error(`matar: o principal (PID ${pid}) não está na árvore do processo lançado (PID ${lancador})`);
+      const morte = spawnSync('taskkill', ['/F', '/PID', String(pid)], { encoding: 'utf8', windowsHide: true });
+      registrarOcorrencias();
+      soltarPastas(false);
+      if (morte.status !== 0) throw new Error(`matar: taskkill falhou (${String(morte.status)}): ${morte.stderr}`);
+      const sobras = await esperarSumirOuMatar(
+        arvore.map((p) => ({ pid: p.pid, criado: p.criado })),
+        PRAZO_DAS_ARVORES_MS,
+      );
+      if (sobras.length > 0) {
+        const nomes = sobras.map((sobra) => `${arvore.find((p) => p.pid === sobra.pid)?.nome ?? '?'} ${sobra.pid}`);
+        throw new Error(`matar: ${sobras.length} processo(s) do Mimic sobraram ${PRAZO_DAS_ARVORES_MS} ms depois (o vigia não encerrou): ${nomes.join(', ')}`);
       }
     },
   };

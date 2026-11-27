@@ -19,6 +19,7 @@ O plano 01 está escrito em detalhe e em execução. Cada plano seguinte é deta
 - **Parte 2 — Painel de task e PR** (fatia 11).
 - **Parte 3 — Inteligência de linguagem** (fatias 12 a 16): prova, TypeScript e JavaScript, navegação e correções, demais linguagens, confiança com ESLint e Tailwind.
 - **Fechamento da v1** (fatia 17).
+- **Depois da v1 — Workspaces, notificações e continuar** (fatias 18 a 20, D-310), na mesma release.
 
 Cada parte termina com a auditoria de entrega do que existe e uma cópia de uso diário atualizada.
 
@@ -41,6 +42,9 @@ Cada parte termina com a auditoria de entrega do que existe e uma cópia de uso 
 - 15 Inteligência: YAML, Python e PowerShell (cláusulas de CA-15.6 que não exigem confiança; fecha na 16).
 - 16 Inteligência: confiança na pasta, ESLint e Tailwind. Fecham: CA-15.6, CA-15.7, CA-15.11, CA-15.14, CA-15.23, CA-D.5, CA-D.6, CA-D.15.
 - 17 Fechamento da v1. Fecham: CA-G.1, CA-G.2, CA-G.3, CA-G.8, CA-G.13, CA-06.5, CA-06.7; roteiros manuais e de longa duração; auditoria final.
+- 18 Workspaces (F-17, `18a-workspaces.md`; numeração da D-310). Fecham: CA-17.1 a CA-17.34.
+- 19 Notificações (F-18; numeração da D-310). Fecham: CA-18.1 a CA-18.23.
+- 20 Continuar (F-19, `20-continuar.md`; feita antes da 18 e da 19, D-309). Fecham: CA-19.1 a CA-19.13.
 
 Enquanto a parte 3 não chega, o editor da parte 1 funciona com realce de sintaxe e sem inteligência de linguagem; a barra de status não mostra estado de servidor nem contagem de problemas, e os atalhos de F-15 não fazem nada.
 

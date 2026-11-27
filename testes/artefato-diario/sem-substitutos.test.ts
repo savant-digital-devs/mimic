@@ -31,3 +31,18 @@ describe('os substitutos do sistema não existem no artefato de uso diário', ()
     expect(codigoDoAplicativo(artefatoEmpacotado('diario'))).not.toContain(MARCA);
   });
 });
+
+// O PATH dos terminais com o substituto do Claude à frente (pathParaProgramas em src/principal/index.ts) e os ganchos do
+// principal que os testes chamam por `app.evaluate` (globalThis.mimicTeste) só existem com __MIMIC_TESTE__.
+const MARCAS_DO_PRINCIPAL = ['MIMIC_TESTE_PATH_EXTRA', 'encerrarSessaoDoWindows', 'reiniciarSemRelancar'];
+
+describe('o PATH de teste e os ganchos do principal não existem no artefato de uso diário', () => {
+  it.each(MARCAS_DO_PRINCIPAL)('controle positivo: o artefato de teste contém "%s"', (marca) => {
+    expect(codigoDoAplicativo(artefatoEmpacotado('teste'))).toContain(marca);
+  });
+
+  it('a cópia de uso diário não tem MIMIC_TESTE_PATH_EXTRA nem os ganchos de teste', () => {
+    const codigo = codigoDoAplicativo(artefatoEmpacotado('diario'));
+    expect(MARCAS_DO_PRINCIPAL.filter((marca) => codigo.includes(marca))).toEqual([]);
+  });
+});

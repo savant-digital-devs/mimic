@@ -6,7 +6,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 
 export const TIPOS_DE_CLAUSULA = Object.freeze(['unitario', 'integracao', 'e2e', 'entrada-real', 'artefato-diario', 'longo', 'manual']);
-export const NUMERO_DE_FATIAS = 17;
+export const NUMERO_DE_FATIAS = 20;
 /** Modo da verificação: "normal" (npm run verificar) não roda os grupos de TIPOS_SO_NA_ENTREGA; "entrega" roda tudo. */
 export const MODOS_DA_VERIFICACAO = Object.freeze(['normal', 'entrega']);
 export const TIPOS_SO_NA_ENTREGA = Object.freeze(['entrada-real', 'longo']);
@@ -15,11 +15,11 @@ const SEPARADOR = ' > ';
 // ---------------------------------------------------------------------------------------------------------------------------
 // Spec e índice
 
-/** IDs dos critérios de aceite da spec (linhas `- CA-xx.n texto`), na ordem em que aparecem, com o texto. */
+/** IDs dos critérios de aceite da spec (linhas `- CA-xx.n texto` ou `- CA-xx.n: texto`), na ordem em que aparecem, com o texto. */
 export function idsDaSpec(textoDaSpec) {
   const ids = new Map();
   for (const linha of textoDaSpec.replaceAll('\r\n', '\n').split('\n')) {
-    const achado = /^- (CA-[A-Z0-9]+\.\d+) (.*)$/.exec(linha);
+    const achado = /^- (CA-[A-Z0-9]+\.\d+):? (.*)$/.exec(linha);
     if (achado) ids.set(achado[1], achado[2]);
   }
   return ids;

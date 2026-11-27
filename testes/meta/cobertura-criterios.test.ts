@@ -10,6 +10,7 @@ import {
   lerEstadoDasFatias,
   lerFatiasFechadas,
   lerResultados,
+  NUMERO_DE_FATIAS,
   testesDoCodigo,
   TIPOS_DE_CLAUSULA,
   type Manifesto,
@@ -27,6 +28,10 @@ const spec = readFileSync(resolve('docs', 'produto', 'spec.md'), 'utf8');
 const indice = readFileSync(resolve('docs', 'produto', 'planos', '00-indice.md'), 'utf8');
 const manifesto = JSON.parse(readFileSync(resolve('testes', 'criterios.json'), 'utf8')) as Manifesto;
 const ARQUIVO_DE_ESTADO = resolve('docs', 'produto', 'planos', 'estado.json');
+// Contagens lidas dos próprios documentos, sem número fixo: toda linha de critério da spec (`- CA-xx.n`, com ou sem dois-pontos
+// depois do ID) e toda linha de fatia do índice (`- NN `).
+const LINHAS_DE_CRITERIO = spec.split(/\r?\n/).filter((linha) => /^- CA-[A-Z0-9]+\.\d+[: ]/.test(linha)).length;
+const FATIAS_NO_INDICE = [...indice.matchAll(/^- (\d{2}) /gm)].map((achado) => Number(achado[1]));
 
 const lerFonteDoRepositorio = (arquivo: string): string | null => {
   const caminho = resolve(RAIZ, arquivo);
@@ -36,14 +41,15 @@ const lerFonteDoRepositorio = (arquivo: string): string | null => {
 describe('CA-G.13: manifesto de critérios', () => {
   const ids = idsDaSpec(spec);
 
-  it('a spec tem os 218 critérios e o manifesto lista exatamente os mesmos IDs', () => {
-    expect(ids.size).toBe(218);
+  it('a spec tem um critério por linha de critério e o manifesto lista exatamente os mesmos IDs', () => {
+    expect(LINHAS_DE_CRITERIO).toBeGreaterThan(0);
+    expect(ids.size).toBe(LINHAS_DE_CRITERIO);
     expect(Object.keys(manifesto).filter((chave) => !chave.startsWith('_')).sort()).toEqual([...ids.keys()].sort());
   });
 
   it('fechaNaFatia de cada critério é a fatia do índice', () => {
     const doIndice = fatiasDoIndice(indice, ids);
-    expect(doIndice.size).toBe(218);
+    expect(doIndice.size).toBe(ids.size);
     const divergentes = [...doIndice].filter(([ca, fatia]) => manifesto[ca]?.fechaNaFatia !== fatia).map(([ca, fatia]) => `${ca}: índice ${fatia}, manifesto ${manifesto[ca]?.fechaNaFatia}`);
     expect(divergentes).toEqual([]);
   });
@@ -63,9 +69,10 @@ describe('CA-G.13: manifesto de critérios', () => {
     expect(parciais.map((c) => c.texto).join(' ')).toMatch(/R-01\.13/);
   });
 
-  it('estado.json tem as 17 fatias no formato definitivo', () => {
+  it('estado.json tem as fatias do índice, de 1 em diante, no formato definitivo', () => {
     const estado = lerEstadoDasFatias(readFileSync(ARQUIVO_DE_ESTADO, 'utf8'));
-    expect(Object.keys(estado.fatias).map(Number)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    expect(FATIAS_NO_INDICE).toEqual(Array.from({ length: NUMERO_DE_FATIAS }, (_, i) => i + 1));
+    expect(Object.keys(estado.fatias).map(Number)).toEqual(FATIAS_NO_INDICE);
     for (const [numero, fatia] of Object.entries(estado.fatias)) {
       if (fatia.fechada) expect(existsSync(resolve('docs', 'produto', fatia.auditoria!)), `fatia ${numero}: ${fatia.auditoria}`).toBe(true);
     }
@@ -269,8 +276,9 @@ describe('leitura das fontes, da spec, do índice e dos relatórios', () => {
   });
 
   it('idsDaSpec lê os critérios na ordem; fatiasDoIndice expande "a" pela ordem da spec', () => {
-    const ids = idsDaSpec('- CA-01.1 um\n- CA-01.2 dois\n- CA-01.3 três\n- CA-G.1 g\n');
+    const ids = idsDaSpec('- CA-01.1 um\n- CA-01.2 dois\n- CA-01.3: três, com dois-pontos\n- CA-G.1 g\n');
     expect([...ids.keys()]).toEqual(['CA-01.1', 'CA-01.2', 'CA-01.3', 'CA-G.1']);
+    expect(ids.get('CA-01.3')).toBe('três, com dois-pontos');
     const doIndice = fatiasDoIndice('- 01 A. Fecham: CA-G.1. Nascem aqui: CA-01.3.\n- 04 B (`x.md`). Fecham: CA-01.1 a CA-01.2; roteiros.\n', ids);
     expect([...doIndice]).toEqual([
       ['CA-G.1', 1],

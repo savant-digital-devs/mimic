@@ -59,9 +59,11 @@ export interface LinhaDaMatriz {
   parcial: string;
 }
 export const TIPOS_DE_CLAUSULA: readonly TipoDeClausula[];
+/** Fatias de 1 a 20 (00-indice.md; 18 a 20 pela D-310): estado.json e MIMIC_FATIA_FECHANDO não aceitam outro número. */
 export const NUMERO_DE_FATIAS: number;
 export const MODOS_DA_VERIFICACAO: readonly ModoDaVerificacao[];
 export const TIPOS_SO_NA_ENTREGA: readonly TipoDeClausula[];
+/** IDs dos critérios da spec (`- CA-xx.n texto` ou `- CA-xx.n: texto`), na ordem da spec, com o texto. */
 export function idsDaSpec(textoDaSpec: string): Map<string, string>;
 export function fatiasDoIndice(textoDoIndice: string, ids: Map<string, string>): Map<string, number>;
 export function lerEstadoDasFatias(texto: string): EstadoDasFatias;
