@@ -36,7 +36,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 
 ---
 
-### Tarefa 1: Commit da D-294 e apoio de testes
+### Task 1: Commit da D-294 e apoio de testes
 
 **Arquivos:**
 - Commit à parte do que já está no disco: `feat(casca): barra de título limpa e conta do GitHub na barra de status (D-294)` com `BarraDeTitulo.tsx`, `BarraDeStatus.tsx`, `barra-de-titulo.css`, `SeletorDoGithub.tsx`, `contas.css`.
@@ -57,7 +57,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 4:** `npx vitest run --project meta` → PASSA; `npm run lint && npm run tipos`.
 - [ ] **Passo 5: commit** `test(apoio): substituto do gh, pasta pessoal temporária e manifesto das fatias 18 e 19`.
 
-### Tarefa 2: Leitor de `perfis.conf` e conta do perfil
+### Task 2: Leitor de `perfis.conf` e conta do perfil
 
 **Arquivos:**
 - Criar: `src/compartilhado/identidade.ts`, `src/principal/identidade/perfis.ts`, `src/principal/identidade/conta-do-perfil.ts`
@@ -74,7 +74,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(identidade): leitor de perfis.conf e conta do perfil validada`.
 
-### Tarefa 3: Executor único do `gh` com três filas e pasta por pedido
+### Task 3: Executor único do `gh` com três filas e pasta por pedido
 
 **Arquivos:**
 - Modificar: `src/principal/github/executor-do-gh.ts`, `src/principal/github/pr-do-github.ts`, `src/principal/contexto/gerente-de-contexto.ts`, `src/principal/github/servico-de-contas-do-github.ts`, `src/principal/github/login-do-gh.ts`, `src/principal/canais/github.ts`, `src/compartilhado/canais-github.ts`, `src/principal/atualizacao/gh-da-atualizacao.ts`, `src/principal/index.ts`, `src/interface/modulos/SeletorDoGithub.tsx`, `src/interface/modulos/ContasDoGithub.tsx`, `testes/meta/inventario-canais.test.ts`, `testes/integracao/canais/matriz.test.ts` (casos de `github.*`), `src/principal/atualizacao/gh-argumentos.test.ts`, `src/principal/atualizacao/gh-contas.test.ts`
@@ -90,7 +90,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 4:** → PASSA; `npm run tipos`; `npx vitest run --project integracao testes/integracao/canais/matriz.test.ts`.
 - [ ] **Passo 5: commit** `refactor(github): executor único do gh com filas e pasta por pedido, sem troca de conta`.
 
-### Tarefa 4: Formato 5, migração, saneamento e visão
+### Task 4: Formato 5, migração, saneamento e visão
 
 **Arquivos:**
 - Criar: `src/compartilhado/workspaces.ts`
@@ -107,7 +107,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 4:** → PASSA; `npm run tipos`; `npx vitest run --project meta`.
 - [ ] **Passo 5: commit** `feat(dados): formato 5 com workspaces, migração e saneamento`.
 
-### Tarefa 5: Serviço: ativar, sucessão e mover
+### Task 5: Serviço: ativar, sucessão e mover
 
 **Arquivos:**
 - Modificar: `src/principal/projetos/servico.ts`, `src/compartilhado/canais-projetos.ts`, `src/principal/canais/projetos.ts`, `docs/produto/canais.md`, `testes/integracao/canais/matriz.test.ts`
@@ -120,7 +120,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(projetos): ativar, mover e configurar workspaces`.
 
-### Tarefa 6: Serviço: criar, adicionar, fechar, guardados, perfil e migração
+### Task 6: Serviço: criar, adicionar, fechar, guardados, perfil e migração
 
 **Arquivos:**
 - Criar: `src/principal/workspaces/classificar-pasta.ts`
@@ -134,7 +134,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(projetos): criar, adicionar e fechar workspaces, com perfil e migração`.
 
-### Tarefa 7: Procura de repositórios e manifesto do Kaiser
+### Task 7: Procura de repositórios e manifesto do Kaiser
 
 **Arquivos:**
 - Criar: `src/principal/workspaces/procura.ts`, `src/principal/workspaces/manifesto-do-kaiser.ts`, `src/principal/workspaces/resultados-de-procura.ts`
@@ -148,7 +148,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(workspaces): procura de repositórios e manifesto do Kaiser`.
 
-### Tarefa 8: Conta do perfil no terminal e no painel de PR
+### Task 8: Conta do perfil no terminal e no painel de PR
 
 **Arquivos:**
 - Modificar: `src/principal/terminais/ambiente.ts`, `src/principal/terminais/supervisor.ts`, `src/principal/terminais/entidade.ts` (`perfilDeOrigem`), `src/compartilhado/canais-terminais.ts` (`ListaDeAbas` ganha `perfilAnterior: boolean`), `src/principal/contexto/gerente-de-contexto.ts` (pasta do perfil do projeto), `src/principal/index.ts`
@@ -162,7 +162,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(terminais): conta do gh do perfil no terminal e no painel de PR`.
 
-### Tarefa 9: Identidade efetiva, gravação confirmada e remoção
+### Task 9: Identidade efetiva, gravação confirmada e remoção
 
 **Arquivos:**
 - Criar: `src/principal/identidade/identidade-efetiva.ts`, `src/principal/identidade/gravar-identidade.ts`, `src/principal/identidade/identidades-gravadas.ts`, `src/compartilhado/canais-identidade.ts`, `src/principal/canais/identidade.ts`
@@ -176,7 +176,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(identidade): identidade efetiva, gravação confirmada e remoção`.
 
-### Tarefa 10: Apoio de interface dos testes para workspaces
+### Task 10: Apoio de interface dos testes para workspaces
 
 **Arquivos:**
 - Modificar: `testes/apoio/projetos-na-interface.ts` (`abrirPelaInterface` passa por "Abrir pasta…" e "Adicionar a"/"Novo workspace" pelo caminho mais curto; `ativarProjeto` pelo seletor), `testes/apoio/montagens/barra-de-projetos.ts`, `montagens/projetos.ts`, `montagens/menu-do-projeto.ts`, `testes/apoio/configuracoes-do-projeto.ts`, `testes/apoio/barra-de-titulo.ts`
@@ -187,7 +187,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 3:** → o meta PASSA (os e2e que usam os ajudantes passam a valer depois das tarefas 11 e 12; até lá ficam marcados no `pulados.json` com o motivo "fatia 18 em andamento", e a tarefa 17 tira todos).
 - [ ] **Passo 4: commit** `test(apoio): ajudantes de interface para workspaces`.
 
-### Tarefa 11: Coluna da esquerda: ícone do Mimic, workspaces, módulos e pé
+### Task 11: Coluna da esquerda: ícone do Mimic, workspaces, módulos e pé
 
 **Arquivos:**
 - Criar: `src/interface/workspaces/ColunaDeWorkspaces.tsx`, `BotaoDeWorkspace.tsx`, `coluna.css`
@@ -202,7 +202,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): coluna de workspaces com o ícone do Mimic e os módulos`.
 
-### Tarefa 12: Seletor de projetos, menu do projeto, "Mimic Labs" e textos herdados
+### Task 12: Seletor de projetos, menu do projeto, "Mimic Labs" e textos herdados
 
 **Arquivos:**
 - Criar: `src/interface/workspaces/SeletorDeProjetos.tsx`, `seletor.css`
@@ -216,7 +216,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): seletor de projetos e barra de título Mimic Labs`.
 
-### Tarefa 13: Diálogo "Novo workspace" com a procura
+### Task 13: Diálogo "Novo workspace" com a procura
 
 **Arquivos:**
 - Criar: `src/interface/workspaces/DialogoNovoWorkspace.tsx`, `dialogos.css`
@@ -226,7 +226,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): diálogo Novo workspace com a procura`.
 
-### Tarefa 14: "Abrir pasta…", "Adicionar a", workspace vazio, configurações e fechar
+### Task 14: "Abrir pasta…", "Adicionar a", workspace vazio, configurações e fechar
 
 **Arquivos:**
 - Criar: `src/interface/workspaces/DialogoAdicionarA.tsx`, `ConfiguracoesDoWorkspace.tsx`, `WorkspaceVazio.tsx`
@@ -237,7 +237,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): abrir pasta, adicionar, workspace vazio, configurações e fechar`.
 
-### Tarefa 15: Identidade na barra, confirmação de perfil, tema e cor do workspace
+### Task 15: Identidade na barra, confirmação de perfil, tema e cor do workspace
 
 **Arquivos:**
 - Criar: `src/interface/workspaces/DialogoDoPerfil.tsx`, `src/interface/identidade/ItemDaIdentidade.tsx`
@@ -248,7 +248,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): identidade na barra de status, confirmação de perfil e tema do workspace`.
 
-### Tarefa 16: Marca de terminal e aviso de perfil anterior
+### Task 16: Marca de terminal e aviso de perfil anterior
 
 **Arquivos:**
 - Modificar: `src/interface/terminal/AbasDeTerminal.tsx`, `src/interface/casca/BarraDeStatus.tsx`, `docs/produto/tokens.md`, `src/compartilhado/textos.ts`
@@ -258,7 +258,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(terminal): marca do projeto e aviso de perfil anterior`.
 
-### Tarefa 17: Regressões das regras vigentes
+### Task 17: Regressões das regras vigentes
 
 **Arquivos (todos os que dependem da barra antiga, do título "Mimic", de "Abrir projeto" ou da conta por projeto):**
 - e2e: `testes/e2e/projetos/` (`barra-de-projetos`, `CA-01.1`, `CA-01.3`, `CA-01.4`, `CA-01.5`, `CA-01.6`, `CA-01.9`, `CA-01.10`, `CA-01.12`, `CA-07.1`, `CA-07.2`, `menu-do-projeto`, `tema-do-projeto`, `fechar-projeto`, `abrir-pela-tela-inicial`, `dados-somente-memoria`, `configuracoes-formulario`), `testes/e2e/arvore/*` (incl. `CA-C.2`, `CA-C.4`), `testes/e2e/casca/{regioes,tela-inicial,visoes}`, `testes/e2e/janela/barra-de-titulo`, `testes/e2e/git/branch-ao-trocar`, `testes/e2e/gerais/{CA-G.2-arvore,CA-G.9-dados}`, `testes/e2e/fundacao/abre-janela`
@@ -272,7 +272,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 3:** `npm run lint && npm run tipos && npx vitest run --project unitario --project meta --project integracao && npx playwright test` → PASSA inteiro.
 - [ ] **Passo 4: commit** `test: regras vigentes ajustadas aos workspaces`.
 
-### Tarefa 18: `npm run publicar`
+### Task 18: `npm run publicar`
 
 **Arquivos:** criar `scripts/publicar.mjs`; modificar `package.json`; testar `testes/integracao/scripts/publicar.test.ts`.
 
@@ -282,7 +282,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `build: npm run publicar monta o zip do lançamento só de build verificado`.
 
-### Tarefa 19: Carga, verificação da fatia e auditoria de entrega
+### Task 19: Carga, verificação da fatia e auditoria de entrega
 
 - [ ] **Passo 1: teste de carga** `testes/desempenho/CA-17.23.spec.ts` (`test.setTimeout(180_000)`): 6 workspaces com temas alternados, 25 projetos, 3 terminais em 5; troca entre workspaces de temas diferentes dentro das metas de CA-05.8; sem órfãos ao fechar.
 - [ ] **Passo 2:** `npm run verificar` inteiro (inclui a fotografia da pasta pessoal real, CA-17.34); falha é corrigida na tarefa dona, nunca relaxando o critério.

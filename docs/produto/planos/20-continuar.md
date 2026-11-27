@@ -32,7 +32,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 
 ---
 
-### Tarefa 1: Apoio de testes e manifesto
+### Task 1: Apoio de testes e manifesto
 
 **Arquivos:**
 - Criar: `testes/programas/claude-substituto.mjs`, `testes/programas/bin-claude/claude.cmd`
@@ -47,7 +47,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA (`npx vitest run --project meta`).
 - [ ] **Passo 5: commit** `test(apoio): substituto do claude, matar o Mimic e manifesto das fatias 18 a 20`.
 
-### Tarefa 2: Sessão do Claude de cada aba e observação no supervisor
+### Task 2: Sessão do Claude de cada aba e observação no supervisor
 
 **Arquivos:**
 - Modificar: `src/vigia/descendentes.ts`, `src/vigia/index.ts` (quando a lista do console de um shell observado muda, fotografa e manda `{ t: 'console', pid, processos: [{ pid, criado }] }`), o tipo `EventoDoVigia` (aceita a lista), `src/principal/terminais/observacao.ts` (`aoConsole`), `src/principal/terminais/supervisor.ts` (filtro de eventos; observar todo terminal que fica vivo, em `registrar`, tirando isso de `ipc.ts`), `src/principal/terminais/ipc.ts`, `src/principal/terminais/entidade.ts` (`sessaoClaude: string | null`)
@@ -61,7 +61,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(terminais): sessão do Claude de cada aba pelo arquivo do Claude Code`.
 
-### Tarefa 3: `terminais.json`, aba ativa e congelamento
+### Task 3: `terminais.json`, aba ativa e congelamento
 
 **Arquivos:**
 - Criar: `src/principal/terminais/guardados.ts`
@@ -75,7 +75,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(terminais): terminais.json com aba ativa, gravação por projeto e congelamento`.
 
-### Tarefa 4: Restauração, retomada e faixas no contrato
+### Task 4: Restauração, retomada e faixas no contrato
 
 **Arquivos:**
 - Modificar: `src/principal/terminais/supervisor.ts` (`restaurar`, `retomar`; `reiniciar` leva `sessaoClaude` e `aRetomar`), `src/principal/terminais/resolver-shell.ts` (`resolverClaude`: `claude.exe`, `claude.cmd` e `claude.bat`, só entradas de `entradasConfiaveisDoPath`), `src/principal/index.ts` (restaurar quando o projeto fica disponível pela primeira vez; retomada só no projeto ativo, os outros na primeira ativação; escalonamento; log `terminais.restaurados`), `src/compartilhado/terminais/aba.ts` e `src/compartilhado/canais-terminais.ts` (`AbaDeTerminal.faixa: 'sessao-a-retomar' | 'rodava' | null`; canais `terminais.retomar` e `terminais.dispensarFaixa`), `src/interface/terminal/estado-dos-terminais.ts` (abas restauradas não ativam visão nem pedem foco; aba ativa vinda do principal), `docs/produto/canais.md`, `testes/integracao/canais/matriz.test.ts`
@@ -88,7 +88,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA; `npx playwright test` inteiro (as reaberturas de outros testes agora recebem abas de volta; ajustar os que esperavam o contrário, listando cada um no relatório).
 - [ ] **Passo 5: commit** `feat(terminais): abas voltam na partida e o Claude retoma`.
 
-### Tarefa 5: Interface das faixas e opção "Continuar de onde parei"
+### Task 5: Interface das faixas e opção "Continuar de onde parei"
 
 **Arquivos:**
 - Modificar: `src/interface/terminal/VisaoTerminal.tsx` (faixas acima do terminal, `role="status"`, só a visível anunciada, "Dispensar", e a faixa do limite de 20 na área de terminais do projeto), `src/interface/terminal/AbasDeTerminal.tsx` (nome falado), `src/interface/configuracoes/PainelDeConfiguracoes.tsx` (interruptor com o apoio), `src/principal/dados/esquemas.ts` (configuração `continuar`, padrão ligado), `src/principal/terminais/guardados.ts` e `src/principal/index.ts` (desligar chama `esvaziar`, ligar grava na hora, desligado não restaura), `src/compartilhado/textos.ts`
@@ -98,7 +98,7 @@ Versão 2, revista pelas auditorias do `produto-arquiteto` e do `produto-qa` da 
 - [ ] **Passo 2:** → FALHA. **Passo 3:** implementar. **Passo 4:** → PASSA.
 - [ ] **Passo 5: commit** `feat(interface): faixas de retomada e opção Continuar de onde parei`.
 
-### Tarefa 6: Regressões, privacidade e verificação
+### Task 6: Regressões, privacidade e verificação
 
 **Arquivos:**
 - Modificar: `testes/e2e/projetos/CA-01.4.spec.ts` (shell novo com PID diferente; `setTimeout` explícito), `testes/criterios.json` (CA-01.4 reescrito)
