@@ -27,7 +27,6 @@ import {
   TAMANHO_DA_FONTE,
   TODOS_OS_TIPOS_EM_MATERIAL,
   TODOS_OS_TIPOS_EM_SYMBOLS,
-  versaoDoMimic,
 } from '../../compartilhado/textos';
 import { SecaoClickUp } from '../contexto/SecaoClickUp';
 import { configuracoesDoMimic } from '../estado/configuracoes';
@@ -39,6 +38,7 @@ import { enderecoNaFamilia, FAMILIAS, familiaEmUso, todosNaFamilia } from '../ic
 import licencaMaterial from '../icones/LICENCAS/material.txt?raw';
 import licencaSymbols from '../icones/LICENCAS/symbols.txt?raw';
 import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
+import { AtualizacaoNasConfiguracoes } from './AtualizacaoNasConfiguracoes';
 import './config-mimic.css';
 
 const NOME_DA_FAMILIA: Record<FamiliaDeIcones, string> = { symbols: FAMILIA_SYMBOLS, material: FAMILIA_MATERIAL };
@@ -234,10 +234,10 @@ export function PainelDeConfiguracoes() {
         {SOBRE}
       </h3>
       <div className="config-mimic__sobre" role="group" aria-labelledby={idDoSobre}>
+        {/* D-288: versão instalada e atualização manual. */}
+        <AtualizacaoNasConfiguracoes versaoDoPacote={versao} />
         <div className="config-mimic__linha">
-          <span className="config-mimic__rotulo" data-parte="versao">
-            {versao === null ? '' : versaoDoMimic(versao)}
-          </span>
+          <span className="config-mimic__rotulo">Logs</span>
           <button type="button" className="botao" data-acao="abrir-pasta-de-logs" onClick={abrirPastaDeLogs}>
             {ABRIR_PASTA_DE_LOGS}
           </button>

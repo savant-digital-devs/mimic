@@ -2636,3 +2636,12 @@ Decidido por: Eduardo ("a aba mostra todos os principais agentes e sua equipe co
 Decisão: a aba abre na visão "Equipes": cada equipe com o líder no topo e os capitães abaixo, com nome, papel e modelo; o clique num cartão abre a persona na visão "Editar personas" (a lista e o editor de antes). A equipe vem da chave `mimic` do frontmatter (`equipe` e `nivel`: lider, capitao ou base), escrita pelo gerador do Kaiser e mantida quando a persona é salva pelo Mimic. Nível `base` (os Maculados) e persona sem equipe não aparecem no organograma (ficam no editor); os capitães ficam centralizados. Foto: `claude.listar` devolve, para cada agente, a imagem de `agents/avatares/<nome>.png|jpg|jpeg|webp` (até 400 KB) como `data:`, e o cartão a mostra no lugar da inicial; a foto não se grava pela tela.
 Custo de reverter: baixo.
 Status: vigente
+
+## D-288 — Versão instalada e atualização manual nas Configurações
+Data: 2026-11-27
+Decidido por: Eduardo ("criar algo que mostre a versão e que me permita fazer uma atualização manual, porque do jeito que está agora não consigo"); a forma por Claude
+Contexto: a atualização só aparecia na barra de status quando havia algo a dizer (D-278), e a seção "Sobre" mostrava a versão do pacote (0.1.0), não a do lançamento. Quem não via o aviso não tinha onde conferir a versão nem pedir a atualização.
+Decisão: a seção "Sobre" das Configurações ganha a linha "Versão instalada": a versão do lançamento (ou a do pacote, marcada "build local, fora dos lançamentos"), a situação da atualização em uma frase (em dia, disponível com o tamanho, baixando, instalando, pronta, sem gh, sem login, sem acesso, falhou com o motivo) e os botões "Procurar atualização" e, quando cabe, "Baixar e instalar <versão>" ou "Reiniciar agora". Usa os mesmos canais da barra (atualizacao.estado e atualizacao.agir); "Procurar" é uma verificação pedida, então a falha aparece. A linha antiga "Versão 0.1.0" sai.
+Alternativas descartadas: instalar de um zip escolhido pela pessoa (fura a conferência do SHA-256 com o GitHub, D-278).
+Custo de reverter: baixo.
+Status: vigente

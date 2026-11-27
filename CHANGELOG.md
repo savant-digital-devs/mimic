@@ -45,7 +45,7 @@ Fechamento da casca da janela (fatia 02) e árvore de arquivos completa com íco
 
 ## [0.18.0-alpha.6] — 2026-11-27
 
-Pesquisa global, seletor do GitHub na barra de título e organograma das equipes (D-285 a D-287).
+Pesquisa global, seletor do GitHub na barra de título, organograma das equipes e atualização manual nas Configurações (D-285 a D-288).
 
 ### Adicionado
 
@@ -53,6 +53,7 @@ Pesquisa global, seletor do GitHub na barra de título e organograma das equipes
 - **Seletor do GitHub na barra de título:** mostra a conta ativa do `gh` e leva à tela de contas (D-285).
 - **Organograma das equipes** na aba Agentes e personas: cada equipe com o líder, os capitães e a foto de quem tem; a base (os Maculados) não aparece; cartão do Kaiser nas equipes que ele lidera (D-287).
 - Foto da persona lida do arquivo do agente (até 400 KB), pelo canal `claude.listar`.
+- **Versão instalada e atualização manual** nas Configurações (seção Sobre): a versão do lançamento, a situação da atualização e os botões "Procurar atualização", "Baixar e instalar" e "Reiniciar agora" (D-288).
 
 ### Alterado
 
