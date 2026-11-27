@@ -747,3 +747,38 @@
   margin: var(--espaco-2) 8px;
   color: var(--erro);
 }
+
+/* D-294: a conta do GitHub na barra de status, como item dela (sem pílula), com a lista abrindo para cima. */
+.botao-github-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.botao-github-status:hover,
+.botao-github-status[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+  color: var(--texto);
+}
+.botao-github-status:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+.botao-github-status .marca-github {
+  width: 13px;
+  height: 13px;
+}
+.popover-contas--acima {
+  top: auto;
+  bottom: calc(100% + 6px);
+  right: auto;
+  left: 0;
+}

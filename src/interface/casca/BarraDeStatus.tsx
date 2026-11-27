@@ -28,6 +28,8 @@ import { useInteligencia } from '../linguagem/usar-inteligencia';
 import { estadoDoTerminalEmTexto } from '../visoes/marcas';
 import { PainelDoGit } from '../git/PainelDoGit';
 import { ExtrasDeExemplo } from '../modulos/ExtrasDaBarraDeStatus';
+import { moduloAtivo } from '../modulos/modulos';
+import { SeletorDoGithub } from '../modulos/SeletorDoGithub';
 import { AtualizacaoNaBarra } from './AtualizacaoNaBarra';
 import { useItemAtivo } from './item-ativo';
 
@@ -124,6 +126,8 @@ export function BarraDeStatus({ ativo, seletor }: { ativo: ProjetoNaBarra; selet
     <footer ref={barra} className="barra-de-status" aria-label={REGIAO_BARRA_DE_STATUS} data-regiao="barra-de-status" data-nivel={nivel}>
       <BranchNaBarra projetoId={ativo.id} buscaAutomatica={ativo.confiavelDesde !== undefined} aoAbrir={ativo.estado === 'disponivel' ? () => setPainelDoGit((aberto) => !aberto) : undefined} />
       {painelDoGit && <PainelDoGit projeto={ativo} aoFechar={fecharPainelDoGit} />}
+      {/* D-294: a conta do GitHub em uso, ao lado da branch e das mudanças (saiu da barra de título). */}
+      {ativo.estado === 'disponivel' && <SeletorDoGithub local="status" projeto={{ id: ativo.id, nome: ativo.nome }} aoGerenciar={() => moduloAtivo.definir('consumo')} />}
       {naoSalvos > 0 && (
         <span className="barra-de-status__item" data-item="nao-salvos">
           {arquivosNaoSalvos(naoSalvos)}

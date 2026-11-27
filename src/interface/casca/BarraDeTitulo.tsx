@@ -1,14 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
-import { painelDoKaiser } from '../kaiser/conversas';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { moduloAtivo } from '../modulos/modulos';
 import { SeletorDeContas } from '../modulos/SeletorDeContas';
-import { SeletorDoGithub } from '../modulos/SeletorDoGithub';
 import { SinoDeNotificacoes } from '../modulos/SinoDeNotificacoes';
-import { pesquisaGlobal } from '../pesquisa/fonte-da-pesquisa';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
-import { ADMINISTRADOR, NOME_DO_APLICATIVO, PESQUISAR_NOS_ARQUIVOS, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
+import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
 import { Tooltip } from '../comum/Tooltip';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { useItemAtivo } from './item-ativo';
@@ -76,7 +72,6 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   // barra de status, D-180). Não coube quando o último elemento da identidade passa da caixa dela: os nomes já estão no
   // mínimo e não há mais o que encolher. Mede o elemento, e não a rolagem da caixa: a dica aberta de um nome cortado fica
   // para fora dela e não pode contar como falta de espaço.
-  const kaiserAberto = useSyncExternalStore(painelDoKaiser.assinar, () => painelDoKaiser.obter().aberto);
   const [nivel, setNivel] = useState(0);
   const [largura, setLargura] = useState(0);
   useLayoutEffect(() => {
@@ -116,10 +111,6 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   });
 
   const mostrarItem = ativo !== null && item !== null && nivel < NIVEL_SEM_ITEM;
-  const pesquisavel = ativo !== null && ativo.estado === 'disponivel';
-  const abrirPesquisa = () => {
-    if (ativo) pesquisaGlobal().abrir({ id: ativo.id, pastaId: ativo.pastaId });
-  };
 
   return (
     <header ref={barra} className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo" data-nivel={nivel}>
@@ -128,23 +119,10 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
         <span className="barra-de-titulo__marca sem-arrasto">{NOME_DO_APLICATIVO}</span>
         {administrador && <span className="barra-de-titulo__administrador sem-arrasto">{ADMINISTRADOR}</span>}
       </div>
-      {/* D-254: o projeto (e o arquivo ou terminal ativo) no centro da barra. D-286: é também a barra de pesquisa: o clique
-          em qualquer ponto dela abre a pesquisa global sobre a janela (a do Spotlight, D-276), como o Ctrl+P. */}
-      <div
-        className={pesquisavel ? 'barra-de-titulo__centro barra-de-titulo__centro--pesquisa sem-arrasto' : 'barra-de-titulo__centro'}
-        data-parte="centro"
-        onClick={pesquisavel ? abrirPesquisa : undefined}
-      >
+      {/* D-254: o projeto (e o arquivo ou terminal ativo) no centro da barra. D-294: só o nome, sem a pesquisa (Ctrl+P). */}
+      <div className="barra-de-titulo__centro" data-parte="centro">
         {ativo && (
           <>
-            {pesquisavel && (
-              <button type="button" className="barra-de-titulo__lupa" aria-label={`${PESQUISAR_NOS_ARQUIVOS} (Ctrl+P)`}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="6" />
-                  <path d="M20 20l-4.2-4.2" />
-                </svg>
-              </button>
-            )}
             <span className="barra-de-titulo__ponto" aria-hidden="true" />
             <NomeCortavel nome={ativo.nome} parte="projeto" longo={[...ativo.nome].length > CARACTERES_MINIMOS_DO_NOME} />
             {mostrarItem && (
@@ -155,29 +133,14 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
                 <NomeCortavel nome={item} parte="item" longo />
               </>
             )}
-            {pesquisavel && (
-              <kbd className="barra-de-titulo__atalho-pesquisa" aria-hidden="true">
-                Ctrl P
-              </kbd>
-            )}
           </>
         )}
       </div>
       <div className="barra-de-titulo__direita" data-parte="arrasto">
-        {/* D-259: o Kaiser, agente principal do Mimic, sempre à mão: abre "Perguntar ao Kaiser" sobre o projeto. */}
-        {comChip && ativo && (
-          <button type="button" className="botao-kaiser sem-arrasto" onClick={() => painelDoKaiser.alternar()} aria-pressed={kaiserAberto} aria-label="Conversa com o Kaiser (Ctrl+I)" title="Conversa com o Kaiser (Ctrl+I)">
-            <span className="botao-kaiser__coroa" aria-hidden="true">
-              <CoroaDoKaiser tamanho={18} />
-            </span>
-            Kaiser
-          </button>
-        )}
+        {/* D-294: o Kaiser fica só na barra lateral (D-262), sem botão aqui. */}
         {/* D-266: troca rápida de conta (Claude, Codex, Grok...) e o consumo (protótipo, só em dev). */}
         {/* D-277: as contas são reais e valem também no executável. */}
         {comChip && <SeletorDeContas aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
-        {/* D-285: as contas do GitHub (as do `gh`) ao lado das de IA. */}
-        {comChip && <SeletorDoGithub projeto={ativo ? { id: ativo.id, nome: ativo.nome } : null} aoGerenciar={() => moduloAtivo.definir('consumo')} />}
         {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
         {comChip && chip && (
           <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>

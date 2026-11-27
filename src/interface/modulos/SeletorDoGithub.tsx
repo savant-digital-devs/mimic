@@ -1,4 +1,4 @@
-// D-285: as contas do GitHub à mão, na barra de título, ao lado das contas de IA: a conta ativa do `gh`, trocar por um clique,
+// D-285: as contas do GitHub à mão (D-294: na barra de status, ao lado da branch): a conta ativa do `gh`, trocar por um clique,
 // a conta do projeto aberto e o caminho para a seção GitHub de Contas e consumo (conectar, sair, a conta de cada projeto).
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { EstadoDasContasDoGithub } from '../../compartilhado/canais-github';
@@ -15,7 +15,16 @@ export function MarcaDoGithub() {
   return <span className="marca-github" aria-hidden="true" />;
 }
 
-export function SeletorDoGithub({ projeto, aoGerenciar }: { projeto: { id: string; nome: string } | null; aoGerenciar: () => void }) {
+export function SeletorDoGithub({
+  projeto,
+  aoGerenciar,
+  local = 'titulo',
+}: {
+  projeto: { id: string; nome: string } | null;
+  aoGerenciar: () => void;
+  /** D-294: na barra de status o botão é um item da barra e a lista abre para cima. */
+  local?: 'titulo' | 'status';
+}) {
   const [estado, setEstado] = useState<EstadoDasContasDoGithub | null>(null);
   const [aberto, setAberto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -74,11 +83,11 @@ export function SeletorDoGithub({ projeto, aoGerenciar }: { projeto: { id: strin
   };
 
   return (
-    <div ref={raiz} className="seletor-contas sem-arrasto">
+    <div ref={raiz} className={local === 'status' ? 'seletor-contas seletor-contas--status barra-de-status__item' : 'seletor-contas sem-arrasto'} data-item={local === 'status' ? 'conta-do-github' : undefined}>
       <button
         ref={botao}
         type="button"
-        className="botao-conta botao-github"
+        className={local === 'status' ? 'botao-github-status' : 'botao-conta botao-github'}
         aria-haspopup="dialog"
         aria-expanded={aberto}
         aria-controls={aberto ? idDoPopover : undefined}
@@ -90,7 +99,7 @@ export function SeletorDoGithub({ projeto, aoGerenciar }: { projeto: { id: strin
       </button>
 
       {aberto && (
-        <div id={idDoPopover} className="popover-contas" role="dialog" aria-label="Contas do GitHub">
+        <div id={idDoPopover} className={local === 'status' ? 'popover-contas popover-contas--acima' : 'popover-contas'} role="dialog" aria-label="Contas do GitHub">
           <header className="popover-contas__topo">
             <span className="popover-contas__titulo">GitHub</span>
           </header>
