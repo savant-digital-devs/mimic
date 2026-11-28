@@ -52,6 +52,11 @@ test('CA-19.8: canários na saída, na linha de comando e no título fora de ter
     ]);
     await mostrar(primeiro.janela, comCanarios);
     await expect.poll(() => texto(primeiro.janela, comCanarios), { timeout: 30_000 }).toContain(canarios.saida);
+    // O título chegou ao Mimic (o pseudoterminal o manda como OSC 0, o xterm o entrega à aba): sem isto a cláusula do título
+    // passaria até sem proteção nenhuma. O título só vive na interface (o nome da aba); o principal nunca o recebe.
+    await expect
+      .poll(() => primeiro.janela.locator(`[data-aba-id="${comCanarios}"]`).getAttribute('aria-label'), { timeout: 30_000 })
+      .toContain(canarios.titulo);
     // Aba 2: o Claude (o substituto), com a sessão que vai ao arquivo e retoma na reabertura.
     const claude = await claudeNumaAba(primeiro);
     await expect

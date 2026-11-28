@@ -12,8 +12,9 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Fatia 20 (F-19, R-19.1, R-19.6, D-049): terminais.json adulterado em disco não faz nada rodar. Uma sessão "x; calc" vira nula
 // (a aba volta como shell comum), o número repetido é renumerado, o projeto que não está em projetos.json é descartado (nem
-// restaura nem retoma, e sai do arquivo na próxima gravação). Um claude.cmd canário na raiz do projeto confiável (a pasta atual
-// do shell) nunca é o chamado: a retomada usa o caminho absoluto do Claude resolvido fora das pastas de projeto.
+// restaura nem retoma, e sai do arquivo na próxima gravação). Um claude.cmd canário na raiz do projeto confiável nunca é o
+// chamado, nem com a raiz do projeto na frente do PATH dos terminais na reabertura: o que o barra é o filtro das pastas de
+// projeto no PATH (resolverClaude), e a retomada usa o caminho absoluto do Claude resolvido fora delas.
 
 /** Processos de apoio do console que podem aparecer sob o shell sem que nada tenha sido rodado. */
 const DO_CONSOLE = new Set(['conhost.exe', 'openconsole.exe']);
@@ -53,7 +54,8 @@ test('CA-19.7: terminais.json com "x; calc", número repetido e projeto desconhe
     const chamadasAntes = chamadasDoClaude(primeiro.pastaPessoal).length;
     const inicio = Date.now();
 
-    reaberto = await abrirMimic({ pastaDados, pastaPessoal: primeiro.pastaPessoal });
+    // A raiz do projeto (com o canário) à frente do PATH: sem o filtro das pastas de projeto, o canário seria o `claude` achado.
+    reaberto = await abrirMimic({ pastaDados, pastaPessoal: primeiro.pastaPessoal, pathNaFrente: [projeto.pasta] });
     const tela = reaberto.janela;
     await esperarPronto(tela);
     const abas = await esperarAbasVivas(tela, id, 2);
@@ -63,7 +65,8 @@ test('CA-19.7: terminais.json com "x; calc", número repetido e projeto desconhe
       [2, null],
     ]);
 
-    // Todas as abas prontas mais 3 s: só a sessão válida foi retomada, uma vez; a do projeto desconhecido nunca.
+    // Todas as abas prontas mais 3 s: só a sessão válida foi retomada, uma vez; a do projeto desconhecido nunca. (Ele nem é
+    // restaurado, por não estar em projetos.json: quem prova o descarte é a última gravação, abaixo, sem ele.)
     await expect.poll(() => retomadasDe(primeiro.pastaPessoal, claude.sessao).length, { timeout: 30_000 }).toBe(1);
     await dormir(3000);
     expect(chamadasDoClaude(primeiro.pastaPessoal).slice(chamadasAntes).map((c) => c.args)).toEqual([['--resume', claude.sessao]]);

@@ -16,6 +16,8 @@ export interface OpcoesAbrirMimic {
    * usa a pasta pessoal real. É nela que o substituto do Claude grava as sessões e o registro das chamadas.
    */
   pastaPessoal?: string;
+  /** Pastas postas à frente das do apoio no PATH dos terminais (MIMIC_TESTE_PATH_EXTRA), na ordem dada. */
+  pathNaFrente?: string[];
   env?: Record<string, string>;
   artefato?: 'teste' | 'diario';
   /**
@@ -119,7 +121,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
     MIMIC_EXECUCAO_TESTE: execucao,
     USERPROFILE: pastaPessoal,
     HOME: pastaPessoal,
-    MIMIC_TESTE_PATH_EXTRA: pathExtraDeTeste(pastaPessoal),
+    MIMIC_TESTE_PATH_EXTRA: [...(opcoes.pathNaFrente ?? []), pathExtraDeTeste(pastaPessoal)].join(';'),
   });
 
   const empacotado = opcoes.empacotado ? artefatoEmpacotado('teste') : undefined;
