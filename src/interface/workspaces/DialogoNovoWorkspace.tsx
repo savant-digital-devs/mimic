@@ -6,10 +6,12 @@ import { validarNome } from '../../compartilhado/projetos/regras';
 import {
   apoioDoPerfil,
   CANCELAR,
+  CANCELAR_A_PROCURA,
   CRIAR,
   DESCARTAR,
   DESCARTAR_O_NOVO_WORKSPACE,
   DESMARCAR_TODOS,
+  falhaAoCriarWorkspace,
   foraDeAnalise,
   MARCA_DE_OBRIGATORIO,
   MARCAR_TODOS,
@@ -29,6 +31,7 @@ import {
   ROTULO_TEMA,
 } from '../../compartilhado/textos';
 import { ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, type IconeDeWorkspace } from '../../compartilhado/workspaces';
+import { motivoDe } from '../../compartilhado/erros';
 import { Dialogo } from '../comum/Dialogo';
 import { Tooltip } from '../comum/Tooltip';
 import { configuracoesDoMimic } from '../estado/configuracoes';
@@ -112,6 +115,8 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
   const [procura, setProcura] = useState<EstadoDaProcura | null>(escolhaId === null ? null : { tipo: 'procurando', pastas: 0 });
   const [marcas, setMarcas] = useState<boolean[]>([]);
   const [criando, setCriando] = useState(false);
+  /** O principal recusou "Criar" (ou o canal falhou): a mensagem fica no diálogo até a próxima tentativa. */
+  const [falhaAoCriar, setFalhaAoCriar] = useState<string | null>(null);
   const criandoAgora = useRef(false);
   const [confirmando, setConfirmando] = useState(false);
   /** A pessoa mudou algo (nome, ícone, cor, tema, perfil ou marcas): Esc pergunta antes de descartar. */
@@ -239,6 +244,7 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
     }
     criandoAgora.current = true;
     setCriando(true);
+    setFalhaAoCriar(null);
     const indices = marcas.flatMap((marcada, i) => (marcada ? [i] : []));
     const pronta = procura?.tipo === 'pronta' ? procura.resultado : null;
     void window.mimic.workspaces
@@ -246,12 +252,17 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
       .then(
         (resposta) => {
           criandoAgora.current = false;
-          if (resposta.ok) aoFechar();
-          else setCriando(false);
+          if (resposta.ok) {
+            aoFechar();
+            return;
+          }
+          setCriando(false);
+          setFalhaAoCriar(falhaAoCriarWorkspace(motivoDe(resposta.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resposta.erro.codigo)));
         },
         () => {
           criandoAgora.current = false;
           setCriando(false);
+          setFalhaAoCriar(falhaAoCriarWorkspace(motivoDe('INESPERADO')));
         },
       );
   };
@@ -456,7 +467,7 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
                 <p className="novo-workspace__andamento" aria-live="polite">
                   <span className="indicador" aria-hidden="true" />
                   <span>{procurandoRepositorios(procura.pastas)}</span>
-                  <button type="button" className="botao" onClick={() => {
+                  <button type="button" className="botao" aria-label={CANCELAR_A_PROCURA} onClick={() => {
                       if (escolhaId !== null) void window.mimic.pastas.cancelarProcura({ escolhaId }).catch(() => undefined);
                     }}>
                     {CANCELAR}
@@ -494,7 +505,16 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
           )}
         </div>
 
+        {falhaAoCriar !== null && (
+          <p className="configuracoes__erro novo-workspace__falha" role="alert">
+            {falhaAoCriar}
+          </p>
+        )}
         <div className="dialogo__acoes novo-workspace__rodape">
+          {/* "Cancelar" faz o mesmo que Esc: sem alteração fecha; com alteração pergunta "Descartar o novo workspace?". */}
+          <button type="button" className="botao" data-acao="cancelar" aria-disabled={criando || undefined} onClick={pedirParaFechar}>
+            {CANCELAR}
+          </button>
           <button
             type="button"
             className="botao botao--primario"

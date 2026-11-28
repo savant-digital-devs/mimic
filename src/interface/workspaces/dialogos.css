@@ -21,6 +21,11 @@
 .novo-workspace__rodape {
   flex: none;
 }
+/* A falha de "Criar" fica fora do miolo que rola: sempre à vista, logo acima do rodapé. */
+.novo-workspace__falha {
+  flex: none;
+  margin: 0;
+}
 .novo-workspace__icones {
   display: grid;
   grid-template-columns: repeat(auto-fill, 32px);

@@ -37,8 +37,15 @@ describe('perfilPreSelecionado (R-17.9)', () => {
   const itens = [item('r1', 'acme/r1'), item('r2', 'acme/r2'), item('r3', 'outra/r3'), item('r4', null)];
 
   it('CA-17.22: o perfil cujo owner (sem distinguir caixa) casa com o dono da maioria dos marcados', () => {
-    expect(perfilPreSelecionado(itens, [true, true, true, true], perfis)).toBe('trabalho');
+    expect(perfilPreSelecionado(itens, [true, true, true, false], perfis)).toBe('trabalho');
     expect(perfilPreSelecionado(itens, [false, false, true, false], perfis)).toBe('pessoal');
+  });
+
+  it('CA-17.22: maioria é mais da metade dos marcados (os sem origin contam): 2 de 4 não pré-seleciona', () => {
+    expect(perfilPreSelecionado(itens, [true, true, true, true], perfis)).toBeNull();
+    expect(perfilPreSelecionado(itens, [true, false, false, true], perfis)).toBeNull();
+    const cinco = [item('a', 'acme/a'), item('b', 'acme/b'), item('c', 'outra/c'), item('d', null), item('e', null)];
+    expect(perfilPreSelecionado(cinco, [true, true, true, true, true], perfis)).toBeNull();
   });
 
   it('empate, nenhum dono que case, nada marcado ou sem perfil: Nenhum (null)', () => {

@@ -37,7 +37,8 @@ function donoDe(item: ItemAchado): string | null {
 
 /**
  * R-17.9: o perfil cujo `owner` (sem distinguir caixa) casa com o dono do `origin` da maioria dos repositórios marcados: o que
- * cobre mais marcados; empate entre perfis ou nenhum que case, "Nenhum" (`null`).
+ * cobre mais da metade dos marcados (os sem `origin` contam no total); empate, nenhum que chegue à maioria ou nenhum que case,
+ * "Nenhum" (`null`).
  */
 export function perfilPreSelecionado(itens: readonly ItemAchado[], marcas: readonly boolean[], perfis: readonly PerfilParaEscolha[]): string | null {
   const donos = itens.filter((_, i) => marcas[i] === true).map(donoDe);
@@ -54,7 +55,7 @@ export function perfilPreSelecionado(itens: readonly ItemAchado[], marcas: reado
       empate = false;
     } else if (casados === maior) empate = true;
   }
-  return empate ? null : melhor;
+  return empate || maior * 2 <= donos.length ? null : melhor;
 }
 
 const chaveDoNome = (nome: string): string => nome.trim().toLocaleLowerCase('pt-BR');

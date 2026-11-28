@@ -1950,6 +1950,20 @@
         "arquivo": "src/interface/workspaces/novo-workspace.test.ts",
         "titulo": "perfilPreSelecionado (R-17.9) > CA-17.22: o perfil cujo owner (sem distinguir caixa) casa com o dono da maioria dos marcados",
         "fatia": 18
+      },
+      {
+        "texto": "\"Cancelar\" do rodapé fecha sem alteração e pergunta com alteração, como Esc; \"Criar\" recusado pelo principal mostra o erro no diálogo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.22-rodape.spec.ts",
+        "titulo": "CA-17.22: Cancelar do rodapé fecha ou pergunta como Esc; Criar recusado mostra o erro no diálogo",
+        "fatia": 18
+      },
+      {
+        "texto": "a maioria é mais da metade dos marcados (os sem origin contam); 2 de 4 não pré-seleciona",
+        "tipo": "unitario",
+        "arquivo": "src/interface/workspaces/novo-workspace.test.ts",
+        "titulo": "perfilPreSelecionado (R-17.9) > CA-17.22: maioria é mais da metade dos marcados (os sem origin contam): 2 de 4 não pré-seleciona",
+        "fatia": 18
       }
     ]
   },

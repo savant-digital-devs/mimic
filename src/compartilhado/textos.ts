@@ -94,6 +94,8 @@ export const ABA_INICIANDO = 'iniciando';
 export const CONFIRMAR_ENCERRAR_TERMINAL = 'Há um programa em execução neste terminal. Encerrar?';
 export const ENCERRAR = 'Encerrar';
 export const CANCELAR = 'Cancelar';
+/** R-17.8: o nome falado do "Cancelar" da procura, distinto do "Cancelar" do rodapé do diálogo (que fecha). */
+export const CANCELAR_A_PROCURA = 'Cancelar a procura';
 /** R-05.11: linha da aba do shell que terminou sozinho, o código de saída (formato provisório) e a ação. */
 export const PROCESSO_ENCERRADO = 'Processo encerrado. Feche a aba ou abra um novo terminal';
 export const codigoDeSaida = (codigo: number): string => `Código de saída: ${codigo}`;
@@ -892,6 +894,8 @@ export const PERFIL_NENHUM = 'Nenhum';
 export const apoioDoPerfil = (caminho: string): string => `Nome e e-mail dos commits e conta do gh, lidos de ${caminho}`;
 export const nenhumPerfilEm = (caminho: string): string => `Nenhum perfil encontrado em ${caminho}`;
 export const NOME_DO_WORKSPACE_OBRIGATORIO = 'Informe um nome para o workspace';
+/** R-17.9: "Criar" que o principal recusou, no diálogo (modelo "Não foi possível <ação>: <motivo>"). */
+export const falhaAoCriarWorkspace = (motivo: string): string => `Não foi possível criar o workspace: ${motivo}`;
 /** F-17 (R-17.9): a lista dos repositórios achados pela procura. */
 export const REPOSITORIOS = 'Repositórios';
 export const MARCAR_TODOS = 'Marcar todos';

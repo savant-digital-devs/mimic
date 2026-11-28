@@ -24,9 +24,9 @@ test('CA-17.1: progresso e Cancelar; Marcar e Desmarcar todos; contagem de anali
     // Durante a procura: o andamento e "Cancelar". Cancelar para a procura; o diálogo fica, sem lista.
     let dialogo = await abrirPastaNoDialogo(janela, raiz);
     await expect(dialogo.getByText(/^Procurando repositórios… \d+ pastas?$/)).toBeVisible();
-    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await dialogo.getByRole('button', { name: 'Cancelar a procura' }).click();
     await expect(dialogo.getByText(/^Procurando repositórios…/)).toHaveCount(0);
-    await expect(dialogo.getByRole('button', { name: 'Cancelar' })).toHaveCount(0);
+    await expect(dialogo.getByRole('button', { name: 'Cancelar a procura' })).toHaveCount(0);
     await expect(linhasDaProcura(dialogo)).toHaveCount(0);
     // Esc sem nada alterado fecha, e nada é criado.
     await janela.keyboard.press('Escape');
