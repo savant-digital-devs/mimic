@@ -24,6 +24,7 @@ import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-gith
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
 import { ServicoDePerfis } from './identidade/perfis';
+import { pastasDoGh } from './identidade/conta-do-perfil';
 import { criarPastaDoMimic, inspecionarPastaDoGh, lerArquivoDePerfis, observarPerfis } from './identidade/disco-de-perfis';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
@@ -308,17 +309,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
     criarPasta: criarPastaDoMimic,
     registrar,
     pastaDeDados: pastaDados,
+    // A `userData` do Electron também é do Mimic: um `ghdir` dentro dela é recusado como dentro dos dados.
+    outrasPastasDoMimic: [app.getPath('userData')],
     pastaDoUsuario: pastaPessoal,
     pastasDeProjeto: () => [...pastasDosTerminais.pastasDeProjeto()],
   });
-  /** As pastas do `gh` a tentar na atualização: a padrão primeiro e a de cada perfil com `ghdir` válido agora. */
-  const pastasDosPerfis = (): Array<string | null> => {
-    const pastas: Array<string | null> = [null];
-    for (const perfil of perfis.lista()) {
-      if (perfil.ghdir !== null && perfis.pastaDaConta(perfil.nome) === perfil.ghdir && !pastas.includes(perfil.ghdir)) pastas.push(perfil.ghdir);
-    }
-    return pastas;
-  };
+  /** As pastas do `gh` a tentar na atualização: as mesmas das contas (a padrão primeiro). */
+  const pastasDosPerfis = (): Array<string | null> => pastasDoGh(perfis).map((g) => g.pasta);
   const gerenteDeContexto = criarGerenteDeContexto({
     servico,
     git: gerenteDeGit,

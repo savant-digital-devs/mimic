@@ -125,6 +125,8 @@ export interface ContextoDoGhdir {
   pastaDoUsuario: string;
   pastasDeProjeto: string[];
   pastaDeDados: string;
+  /** Outras pastas do Mimic que também recusam um `ghdir` dentro delas (a `userData` do Electron, quando difere). */
+  outrasPastasDoMimic?: string[];
   /** O caminho é ponto de reanálise (junção ou link simbólico). */
   eReanalise: boolean;
   existe: boolean;
@@ -146,7 +148,7 @@ export function validarGhdir(real: string, ctx: ContextoDoGhdir): ResultadoDoGhd
   if (!/^[A-Za-z]:\\/u.test(t)) return 'fora-do-usuario';
   if (ctx.eReanalise) return 'reanalise';
   if (!dentroDe(ctx.pastaDoUsuario, t) || chaveDe(t) === chaveDe(ctx.pastaDoUsuario)) return 'fora-do-usuario';
-  if (dentroDe(ctx.pastaDeDados, t)) return 'em-dados';
+  if ([ctx.pastaDeDados, ...(ctx.outrasPastasDoMimic ?? [])].some((p) => dentroDe(p, t))) return 'em-dados';
   if (ctx.pastasDeProjeto.some((p) => dentroDe(p, t))) return 'em-projeto';
   if (!ctx.existe) return 'inexistente';
   return 'ok';
@@ -176,6 +178,8 @@ export interface DependenciasDePerfis {
   criarPasta(caminho: string): void;
   registrar(evento: EventoDeLog): void;
   pastaDeDados: string;
+  /** Outras pastas do Mimic onde um `ghdir` é recusado como `em-dados`. */
+  outrasPastasDoMimic?: string[];
   pastaDoUsuario: string;
   pastasDeProjeto(): string[];
 }
@@ -245,6 +249,7 @@ export class ServicoDePerfis {
       pastaDoUsuario: this.deps.pastaDoUsuario,
       pastasDeProjeto: this.deps.pastasDeProjeto(),
       pastaDeDados: this.deps.pastaDeDados,
+      outrasPastasDoMimic: this.deps.outrasPastasDoMimic ?? [],
       eReanalise: existe && chaveDe(real) !== chaveDe(normal),
       existe,
     });

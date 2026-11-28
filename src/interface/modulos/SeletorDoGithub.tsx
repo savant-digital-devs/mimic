@@ -3,11 +3,13 @@
 // há troca de conta; a conta de cada projeto é a da pasta do `gh` do perfil do workspace.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { EstadoDasContasDoGithub } from '../../compartilhado/canais-github';
+import { TEXTOS_DO_GITHUB as T } from '../../compartilhado/textos';
 import './contas.css';
 
 type Resposta<T> = { ok: true; valor: T } | { ok: false; erro: { codigo: string; mensagem: string } };
 
-const ler = () => window.mimic.github.contas({}) as Promise<Resposta<EstadoDasContasDoGithub>>;
+// A barra só mostra a pasta padrão do `gh`: não roda o `gh` na pasta de cada perfil a cada 30 s.
+const ler = () => window.mimic.github.contas({ soPadrao: true }) as Promise<Resposta<EstadoDasContasDoGithub>>;
 
 /** A marca do GitHub, pintada com a cor do texto (máscara sobre o SVG de marcas/github.svg). */
 export function MarcaDoGithub() {
@@ -83,17 +85,17 @@ export function SeletorDoGithub({
         aria-haspopup="dialog"
         aria-expanded={aberto}
         aria-controls={aberto ? idDoPopover : undefined}
-        aria-label={ativa === null ? 'GitHub: nenhuma conta conectada' : `Conta do GitHub em uso: ${ativa.login}`}
+        aria-label={ativa === null ? T.semConta : T.contaEmUso(ativa.login)}
         onClick={() => (contas.length === 0 ? aoGerenciar() : setAberto((valor) => !valor))}
       >
         <MarcaDoGithub />
-        <span className="botao-conta__nome">{ativa === null ? 'Conectar GitHub' : ativa.login}</span>
+        <span className="botao-conta__nome">{ativa === null ? T.conectarGithub : ativa.login}</span>
       </button>
 
       {aberto && (
-        <div id={idDoPopover} className={local === 'status' ? 'popover-contas popover-contas--acima' : 'popover-contas'} role="dialog" aria-label="Contas do GitHub">
+        <div id={idDoPopover} className={local === 'status' ? 'popover-contas popover-contas--acima' : 'popover-contas'} role="dialog" aria-label={T.contasDoGithub}>
           <header className="popover-contas__topo">
-            <span className="popover-contas__titulo">GitHub</span>
+            <span className="popover-contas__titulo">{T.titulo}</span>
           </header>
           <div className="popover-contas__lista">
             <ul className="popover-contas__contas">
@@ -102,10 +104,10 @@ export function SeletorDoGithub({
                   <MarcaDoGithub />
                   <span className="conta-linha__texto">
                     <span className="conta-linha__nome">{conta.login}</span>
-                    {!conta.valida && <span className="conta-linha__estado">Login vencido: entre de novo em Gerenciar contas</span>}
+                    {!conta.valida && <span className="conta-linha__estado">{T.loginVencido}</span>}
                   </span>
                   <span className="conta-linha__marca" aria-hidden="true">
-                    {conta.ativa ? 'Em uso' : ''}
+                    {conta.ativa ? T.emUso : ''}
                   </span>
                 </li>
               ))}
@@ -118,7 +120,7 @@ export function SeletorDoGithub({
           </div>
           <footer className="popover-contas__pe">
             <button type="button" className="botao" onClick={gerenciar}>
-              Gerenciar contas…
+              {T.gerenciar}
             </button>
           </footer>
         </div>

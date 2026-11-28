@@ -15,3 +15,14 @@ export function contaDoPerfil(perfis: Pick<ServicoDePerfis, 'lista' | 'pastaDaCo
   const perfil = perfis.lista().find((p) => p.nome === nome);
   return { pasta: perfis.pastaDaConta(nome), ghuser: perfil?.ghuser ?? null, perfilAusente: perfil === undefined };
 }
+
+/** As pastas do `gh` das contas: a padrão (`perfil` nulo) primeiro e a de cada perfil com `ghdir` válido agora; pasta repetida fica no primeiro perfil. */
+export function pastasDoGh(perfis: Pick<ServicoDePerfis, 'lista' | 'pastaDaConta'>): Array<{ perfil: string | null; pasta: string | null }> {
+  const lista: Array<{ perfil: string | null; pasta: string | null }> = [{ perfil: null, pasta: null }];
+  for (const perfil of perfis.lista()) {
+    if (perfil.ghdir === null || perfis.pastaDaConta(perfil.nome) !== perfil.ghdir) continue;
+    if (lista.some((g) => g.pasta === perfil.ghdir)) continue;
+    lista.push({ perfil: perfil.nome, pasta: perfil.ghdir });
+  }
+  return lista;
+}

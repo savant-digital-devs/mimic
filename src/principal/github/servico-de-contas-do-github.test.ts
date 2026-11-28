@@ -38,6 +38,12 @@ describe('contas do GitHub por perfil (F-17)', () => {
     expect(t.chamadas.every((c) => c.fila === 'interativa')).toBe(true);
   });
 
+  it('a barra de status (soPadrao) consulta só a pasta padrão', async () => {
+    const t = montar();
+    expect((await t.servico.estado({ soPadrao: true })).perfis).toEqual([{ perfil: null, contas: [{ login: 'padrao', ativa: true, valida: true }] }]);
+    expect(t.chamadas).toEqual([{ operacao: 'contas-do-gh', pasta: null, fila: 'interativa' }]);
+  });
+
   it('conectar e sair vão à pasta do perfil; perfil que sumiu é recusado sem rodar o gh', async () => {
     const t = montar();
     await t.servico.conectar('savant');

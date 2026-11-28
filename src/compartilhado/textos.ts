@@ -798,3 +798,31 @@ export const resultadoDaGravacao = (gravados: readonly string[], falhas: readonl
 export const LAMPADA_DE_CORRECOES = 'Correções rápidas desta linha';
 /** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
 export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;
+/** D-281, D-285, F-17: as contas do GitHub (Contas e consumo, barra de status e as mensagens do serviço das contas). */
+export const TEXTOS_DO_GITHUB = {
+  titulo: 'GitHub',
+  semGh: 'O Mimic usa as contas do GitHub CLI (gh). Instale o gh para ver e conectar contas do GitHub aqui.',
+  nota: 'As contas logadas no gh, pela pasta do gh de cada perfil do git. Cada workspace usa a conta da pasta do perfil dele, sem trocar a conta dos outros.',
+  pastaPadrao: 'Pasta padrão do gh',
+  perfil: (nome: string): string => `Perfil ${nome}`,
+  semContas: 'Nenhuma conta do GitHub nesta pasta ainda.',
+  ativa: 'ativa',
+  entreDeNovo: 'entre de novo',
+  sairDestaConta: 'Sair desta conta',
+  manter: 'Manter',
+  sair: 'Sair',
+  abrindoLogin: 'Abrindo o login do GitHub…',
+  colarCodigo: (endereco: string): readonly [string, string] => [`No navegador, em ${endereco}, cole o código `, ' e autorize. A conta aparece aqui sozinha.'],
+  cancelar: 'Cancelar',
+  conectar: '+ Conectar conta do GitHub',
+  semConta: 'GitHub: nenhuma conta conectada',
+  contaEmUso: (login: string): string => `Conta do GitHub em uso: ${login}`,
+  conectarGithub: 'Conectar GitHub',
+  contasDoGithub: 'Contas do GitHub',
+  loginVencido: 'Login vencido: entre de novo em Gerenciar contas',
+  emUso: 'Em uso',
+  gerenciar: 'Gerenciar contas…',
+  ghNaoInstalado: 'O GitHub CLI (gh) não está instalado.',
+  ghNaoRespondeu: 'O gh não respondeu.',
+  loginNaoTerminou: 'O login no GitHub não terminou. Tente de novo.',
+} as const;

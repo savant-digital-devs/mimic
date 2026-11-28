@@ -3,7 +3,8 @@
 // perfil escolhido. Nunca troca a conta ativa (`gh auth switch`) nem pede token: a conta de cada projeto é a da pasta do
 // perfil do workspace dele.
 import type { EstadoDasContasDoGithub } from '../../compartilhado/canais-github';
-import { perfilNaoEncontrado } from '../../compartilhado/textos';
+import { perfilNaoEncontrado, TEXTOS_DO_GITHUB } from '../../compartilhado/textos';
+import { pastasDoGh } from '../identidade/conta-do-perfil';
 import type { ServicoDePerfis } from '../identidade/perfis';
 import { registrar } from '../log/log';
 import { lerContasDoGh } from './contas-do-gh';
@@ -19,15 +20,16 @@ export interface DependenciasDasContasDoGithub {
 }
 
 export interface ServicoDeContasDoGithub {
-  estado(): Promise<EstadoDasContasDoGithub>;
+  /** `soPadrao`: só a pasta padrão do `gh` (a barra de status), sem rodar o `gh` em cada pasta de perfil. */
+  estado(opcoes?: { soPadrao?: boolean }): Promise<EstadoDasContasDoGithub>;
   /** `perfil` nulo: a pasta padrão do `gh`. */
   sair(perfil: string | null, login: string): Promise<void>;
   conectar(perfil: string | null): Promise<void>;
   cancelar(): void;
 }
 
-const MENSAGEM_DO_GH = (erro: string): string => erro.split('\n').find((l) => l.trim() !== '')?.trim().slice(0, 200) ?? 'O gh não respondeu.';
-const SEM_GH = 'O GitHub CLI (gh) não está instalado.';
+const MENSAGEM_DO_GH = (erro: string): string => erro.split('\n').find((l) => l.trim() !== '')?.trim().slice(0, 200) ?? TEXTOS_DO_GITHUB.ghNaoRespondeu;
+const SEM_GH = TEXTOS_DO_GITHUB.ghNaoInstalado;
 /** O teto de grupos do contrato: a pasta padrão e até 63 perfis com pasta própria. */
 const MAXIMO_DE_GRUPOS = 64;
 
@@ -35,17 +37,6 @@ export function criarServicoDeContasDoGithub(deps: DependenciasDasContasDoGithub
   let conectando: EstadoDasContasDoGithub['conectando'] = null;
   let login: LoginEmAndamento | null = null;
   let erro: string | null = null;
-
-  /** Os grupos: a pasta padrão e cada perfil com `ghdir` válido agora (pasta repetida fica no primeiro perfil). */
-  function grupos(): Array<{ perfil: string | null; pasta: string | null }> {
-    const lista: Array<{ perfil: string | null; pasta: string | null }> = [{ perfil: null, pasta: null }];
-    for (const perfil of deps.perfis.lista()) {
-      if (perfil.ghdir === null || deps.perfis.pastaDaConta(perfil.nome) !== perfil.ghdir) continue;
-      if (lista.some((g) => g.pasta === perfil.ghdir)) continue;
-      lista.push({ perfil: perfil.nome, pasta: perfil.ghdir });
-    }
-    return lista.slice(0, MAXIMO_DE_GRUPOS);
-  }
 
   /** A pasta do `gh` do perfil; perfil que sumiu ou ficou inválido é recusado (nada roda na pasta vazia). */
   function pastaDe(perfil: string | null): { ok: true; pasta: string | null } | { ok: false } {
@@ -59,11 +50,12 @@ export function criarServicoDeContasDoGithub(deps: DependenciasDasContasDoGithub
   }
 
   return {
-    async estado() {
+    async estado(opcoes = {}) {
       const gh = await deps.localizarGh();
       if (gh === null) return { gh: 'sem-gh', perfis: [], conectando, erro };
       const perfis: EstadoDasContasDoGithub['perfis'] = [];
-      for (const grupo of grupos()) {
+      const grupos = opcoes.soPadrao === true ? [{ perfil: null, pasta: null }] : pastasDoGh(deps.perfis).slice(0, MAXIMO_DE_GRUPOS);
+      for (const grupo of grupos) {
         const contas = lerContasDoGh(await deps.executar(gh, { operacao: 'contas-do-gh' }, { pasta: grupo.pasta, fila: 'interativa' }));
         perfis.push({ perfil: grupo.perfil, contas: contas.slice(0, 20) });
       }
@@ -80,7 +72,7 @@ export function criarServicoDeContasDoGithub(deps: DependenciasDasContasDoGithub
       const resposta = await deps.executar(gh, { operacao: 'sair-da-conta-do-gh', login: alvo }, { pasta: destino.pasta, fila: 'interativa' });
       registrar({ nivel: 'info', origem: 'github', codigo: 'github.sair-da-conta-do-gh', dados: { estado: resposta.tipo === 'saiu' ? resposta.codigo : resposta.tipo } });
       if (resposta.tipo === 'saiu' && resposta.codigo === 0) erro = null;
-      else erro = resposta.tipo === 'saiu' ? MENSAGEM_DO_GH(resposta.erro) : 'O gh não respondeu.';
+      else erro = resposta.tipo === 'saiu' ? MENSAGEM_DO_GH(resposta.erro) : TEXTOS_DO_GITHUB.ghNaoRespondeu;
     },
     async conectar(perfil) {
       if (login !== null) return;
@@ -102,7 +94,7 @@ export function criarServicoDeContasDoGithub(deps: DependenciasDasContasDoGithub
           registrar({ nivel: 'info', origem: 'github', codigo: 'github.login', dados: { estado: resultado } });
           login = null;
           conectando = null;
-          if (resultado === 'falhou') erro = 'O login no GitHub não terminou. Tente de novo.';
+          if (resultado === 'falhou') erro = TEXTOS_DO_GITHUB.loginNaoTerminou;
         },
       });
     },

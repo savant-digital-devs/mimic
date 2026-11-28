@@ -9,7 +9,7 @@ export interface DependenciasDosCanaisDoGithub {
 }
 
 export function instalarIpcDoGithub(registro: Registro, deps: DependenciasDosCanaisDoGithub): void {
-  registro.registrarCanal(githubContas, async () => ok(await deps.servico.estado()));
+  registro.registrarCanal(githubContas, async (pedido) => ok(await deps.servico.estado({ soPadrao: pedido.soPadrao === true })));
   registro.registrarCanal(githubAgir, async (pedido) => {
     if (pedido.acao === 'sair') await deps.servico.sair(pedido.perfil, pedido.login);
     else if (pedido.acao === 'conectar') await deps.servico.conectar(pedido.perfil);

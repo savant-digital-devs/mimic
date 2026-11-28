@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Perfil } from '../../compartilhado/identidade';
-import { contaDoPerfil } from './conta-do-perfil';
+import { contaDoPerfil, pastasDoGh } from './conta-do-perfil';
 
 const perfil = (nome: string, ghuser: string | null): Perfil => ({ nome, nomeDoAutor: nome, email: `${nome}@exemplo.com`, ghuser, ghdir: null, owners: [] });
 const vazio = 'C:\\dados\\gh-vazio';
@@ -17,5 +17,15 @@ describe('conta do perfil', () => {
   it('perfil válido leva a pasta e o login esperado; sumido cai na pasta vazia', () => {
     expect(contaDoPerfil(perfis, 'a')).toEqual({ pasta: 'C:\\u\\gh-a', ghuser: 'conta-a', perfilAusente: false });
     expect(contaDoPerfil(perfis, 'sumiu')).toEqual({ pasta: vazio, ghuser: null, perfilAusente: true });
+  });
+
+  it('pastas do gh: a padrão primeiro, só ghdir válido agora, sem repetir pasta', () => {
+    const comPasta = (nome: string, ghdir: string): Perfil => ({ ...perfil(nome, null), ghdir });
+    const lista = [perfil('sem', null), comPasta('b', 'C:\\u\\gh-b'), comPasta('c', 'C:\\u\\gh-b'), comPasta('d', 'C:\\u\\gh-d')];
+    const pastaDaConta = (nome: string | null) => (nome === 'd' ? vazio : (lista.find((p) => p.nome === nome)?.ghdir ?? null));
+    expect(pastasDoGh({ lista: () => lista, pastaDaConta })).toEqual([
+      { perfil: null, pasta: null },
+      { perfil: 'b', pasta: 'C:\\u\\gh-b' },
+    ]);
   });
 });

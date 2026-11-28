@@ -40,7 +40,8 @@ const SEM_PROJETO = {
   'fora-do-projeto': 'não recebe caminho',
 } as const;
 
-export const githubContas = definirCanal('github.contas', z.strictObject({}), EstadoDasContasDoGithub, {
+/** `soPadrao`: só a pasta padrão do `gh` (a barra de status); sem ele, a padrão e a de cada perfil (Contas e consumo). */
+export const githubContas = definirCanal('github.contas', z.strictObject({ soPadrao: z.literal(true).optional() }), EstadoDasContasDoGithub, {
   casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
   naoSeAplica: { ...SEM_PROJETO, 'recurso-inexistente': 'sem contas é lista vazia' },
 });

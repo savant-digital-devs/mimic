@@ -909,9 +909,12 @@ describe('contrato entre processos, no artefato de teste', () => {
     describe('github', () => {
       it('github.contas: sucesso', async () => {
         expect(await chamar('github', 'contas', {})).toEqual({ ok: true, valor: { gh: 'sem-gh', perfis: [], conectando: null, erro: null } });
+        // A barra de status pede só a pasta padrão do `gh`.
+        expect(await chamar('github', 'contas', { soPadrao: true })).toEqual({ ok: true, valor: { gh: 'sem-gh', perfis: [], conectando: null, erro: null } });
       });
       it('github.contas: entrada-invalida', async () => {
         falhou(await chamar('github', 'contas', null), 'ENTRADA_INVALIDA');
+        falhou(await chamar('github', 'contas', { soPadrao: false }), 'ENTRADA_INVALIDA');
       });
       it('github.contas: campo-desconhecido', async () => {
         falhou(await chamar('github', 'contas', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');

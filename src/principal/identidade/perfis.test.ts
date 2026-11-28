@@ -123,6 +123,7 @@ describe('perfis.conf', () => {
     expect(validarGhdir('C:\\Users\\teste\\.config\\gh-a', ctx)).toBe('ok');
     expect(validarGhdir('C:\\Users\\teste\\projetos\\app\\.gh', ctx)).toBe('em-projeto');
     expect(validarGhdir('C:\\Users\\teste\\projetos\\app', ctx)).toBe('em-projeto');
+    expect(validarGhdir('C:\\Users\\teste\\AppData\\Roaming\\Mimic\\gh', { ...ctx, outrasPastasDoMimic: ['C:\\Users\\teste\\AppData\\Roaming\\Mimic'] })).toBe('em-dados');
     expect(validarGhdir('\\\\servidor\\share\\gh', ctx)).toBe('unc');
     expect(validarGhdir('//servidor/share/gh', ctx)).toBe('unc');
     expect(validarGhdir('\\\\?\\UNC\\servidor\\share', ctx)).toBe('unc');

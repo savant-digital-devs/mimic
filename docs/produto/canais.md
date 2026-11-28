@@ -497,7 +497,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `github.contas`
 
 - API: `window.mimic.github.contas(entrada)`
-- Entrada: `{}`
+- Entrada: `{ soPadrao?: true }`
 - Saída: `{ gh: "ok" | "sem-gh", perfis: lista de { perfil: texto (1 a 200 caracteres) | nulo, contas: lista de { login: texto (1 a 39 caracteres), ativa: verdadeiro ou falso, valida: verdadeiro ou falso } (até 20 itens) } (até 64 itens), conectando: { perfil: texto (1 a 200 caracteres) | nulo, codigo: texto (até 20 caracteres), endereco: texto (até 100 caracteres) } | nulo, erro: texto (até 300 caracteres) | nulo }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
