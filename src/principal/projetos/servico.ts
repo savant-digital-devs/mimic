@@ -366,9 +366,14 @@ export class ServicoDeProjetos {
     return null;
   }
 
-  /** O workspace aberto cuja pasta-raiz é esta (pelo caminho gravado, sem caixa). */
+  /**
+   * O workspace aberto cuja pasta-raiz é esta (pelo caminho gravado, sem caixa). A raiz que é a própria pasta de um projeto
+   * (aberto, ou fechado e lembrado; o "Novo workspace" de pasta única grava a pasta como raiz) não conta: ela é a pasta do
+   * projeto, que R-01.3 ativa e R-01.8 devolve com nome e cor.
+   */
   private raizAberta(r: PastaVerificada): string | null {
     const nova = this.referenciaVerificada(r);
+    if (this.dados.projetos.some((p) => this.relacaoCom(nova, p) === 'igual')) return null;
     const casa = (raiz: string) => [nova.caminho, nova.chave].includes(comparavel(raiz));
     return this.dados.workspaces.find((w) => w.aberto && w.pastaRaiz !== null && casa(w.pastaRaiz))?.id ?? null;
   }

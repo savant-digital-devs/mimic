@@ -135,6 +135,21 @@ describe('classificar no serviço (R-17.7, mudança de R-01.4)', () => {
     expect(await m.servico.classificar('C:\\livre')).toEqual({ tipo: 'projeto' });
     expect(m.alterar).not.toHaveBeenCalled();
   });
+
+  it('a raiz que é a própria pasta de um projeto do workspace (aberto ou fechado) classifica como a pasta do projeto (R-01.3, R-01.8)', async () => {
+    // O "Novo workspace" de pasta única grava a pasta como raiz (D-315, item 7): reabrir a pasta do projeto ativa o projeto
+    // aberto (CA-01.3) ou o devolve ao workspace com nome e cor lembrados (CA-01.10), em vez de só ativar o workspace.
+    const m = await montar({
+      workspaces: [workspace('w1', { pastaRaiz: 'C:\\x', ultimoProjetoAtivoId: 'y' }), workspace('w2', { pastaRaiz: 'C:\\loja' }), workspace('w3', { pastaRaiz: 'C:\\casa' })],
+      projetos: [projeto('x', 'w1'), projeto('y', 'w1'), projeto('loja', 'w2', { aberto: false }), projeto('dentro', 'w3')],
+      ativo: 'y',
+      workspaceAtivo: 'w1',
+    });
+    expect(await m.servico.classificar('C:\\X')).toEqual({ tipo: 'projeto' });
+    expect(await m.servico.classificar('C:\\loja')).toEqual({ tipo: 'projeto' });
+    // A raiz que não é pasta de projeto nenhum continua ativando o workspace (CA-17.25).
+    expect(await m.servico.classificar('C:\\casa')).toEqual({ tipo: 'raiz-aberta', workspaceId: 'w3' });
+  });
 });
 
 describe('adicionarProjeto ("Adicionar a", R-17.7)', () => {
