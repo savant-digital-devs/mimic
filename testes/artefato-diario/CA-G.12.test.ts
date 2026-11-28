@@ -28,7 +28,7 @@ function codigoDoAplicativo(artefato: ArtefatoEmpacotado): string {
 // `atraso-tecla` é o gancho da interface (caixa de texto de teste); `MIMIC_TESTE_PASTAS_LENTAS` é a pasta lenta da sonda e do
 // principal (D-128); `segurarArvore` é a comporta da árvore mínima na ponte de teste (D-132); `MIMIC_TESTE_PATH_EXTRA` são as
 // pastas que vão à frente do PATH dos terminais (o substituto do Claude, plano 20).
-const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas', 'simularAvisoNovo', 'MIMIC_TESTE_PASTAS_LENTAS', 'segurarArvore', 'MIMIC_TESTE_PATH_EXTRA'];
+const MARCAS_DE_TESTE = ['__mimicBloqueios', 'mimicTeste', 'teste.lerRelativo', 'teste.criarTerminal', 'lerRelativo', 'MIMIC_PROJETOS_DE_TESTE', 'atraso-tecla', 'teste.sistemaProximaPasta', 'sistemaChamadas', 'simularAvisoNovo', 'MIMIC_TESTE_PASTAS_LENTAS', 'segurarArvore', 'MIMIC_TESTE_PATH_EXTRA', 'MIMIC_TESTE_GH'];
 
 const pastas: string[] = [];
 afterEach(() => {

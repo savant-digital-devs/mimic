@@ -23,7 +23,7 @@ import { ehRepositorio } from '../compartilhado/git/estado';
 import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-github';
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarArquivoDoGithubDosProjetos } from './dados/github-dos-projetos';
-import { criarExecutorDoGh } from './github/executor-do-gh';
+import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
 import { criarServicoDoEditor } from './editor/servico-do-editor';
@@ -60,7 +60,7 @@ import { testeDeFumacaDosNativos } from './nativos/teste-de-fumaca';
 import { criarSistema } from './sistema/sistema';
 import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
-import { pathDeTeste } from './terminais/path-de-teste';
+import { pastaDosProgramasDeTeste, pathDeTeste } from './terminais/path-de-teste';
 import { TerminaisGuardados } from './terminais/guardados';
 import { congelamentoDaSessaoDoWindows } from './terminais/sessao-do-windows';
 import { resolverClaude } from './terminais/resolver-shell';
@@ -94,6 +94,22 @@ function pathParaProgramas(): string {
   return path;
 }
 
+/**
+ * O `gh` que o Mimic roda. Na cópia de uso diário, o `gh.exe` do PATH. No artefato de teste, o `gh` de verdade nunca roda: sem a
+ * variável de teste do `gh` ligada conta como não instalado e, com ela, é o substituto da pasta de programas de teste (o node
+ * embutido no Electron com ELECTRON_RUN_AS_NODE, o script à frente dos argumentos e o arquivo do registro das chamadas).
+ */
+async function localizarGhDoMimic(pastasDeProjeto: readonly string[]): Promise<ProgramaDoGh | null> {
+  if (!__MIMIC_TESTE__) return resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDeProjeto);
+  const pasta = pastaDosProgramasDeTeste(process.env.MIMIC_TESTE_PATH_EXTRA ?? '');
+  if (process.env.MIMIC_TESTE_GH !== '1' || pasta === null) return null;
+  return {
+    arquivo: process.execPath,
+    prefixo: [join(pasta, 'gh-substituto.mjs')],
+    env: { ELECTRON_RUN_AS_NODE: '1', ...(process.env.MIMIC_TESTE_GH_REGISTRO ? { MIMIC_TESTE_GH_REGISTRO: process.env.MIMIC_TESTE_GH_REGISTRO } : {}) },
+  };
+}
+
 /** O ambiente do Mimic com o PATH de `pathParaProgramas` (uma chave só, qualquer que seja a grafia de "Path"). */
 function ambienteParaProgramas(): NodeJS.ProcessEnv {
   const ambiente: NodeJS.ProcessEnv = {};
@@ -116,6 +132,12 @@ interface GanchosDeTeste {
 // Primeira coisa do principal: a pasta de dados do ambiente (antes do `ready` e da trava de instância).
 const pastaDados = prepararPastaDeDados();
 iniciarLog(pastaDados);
+// Só do artefato de teste: o Electron acha "home" e "appData" pelo Windows e não pelo ambiente; os testes (pasta pessoal
+// temporária, USERPROFILE e APPDATA) os põem lá, para nada que pergunte ao Electron cair na pasta pessoal real.
+if (__MIMIC_TESTE__) {
+  if (process.env.USERPROFILE) app.setPath('home', process.env.USERPROFILE);
+  if (process.env.APPDATA) app.setPath('appData', process.env.APPDATA);
+}
 
 // A trava é por pasta de dados, pedida antes de ler qualquer dado. A segunda instância sai sem abrir nada.
 const instanciaDona = pedirInstanciaUnica(() => registrar({ nivel: 'info', origem: 'instancia', codigo: 'instancia.foco_pedido' }));
@@ -279,7 +301,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     remoto: criarLeitorDeRemoto(),
     prs: criarLeitorDePr({
       executar: criarExecutorDoGh(),
-      resolver: (pastasDeProjeto) => (__MIMIC_TESTE__ ? Promise.resolve(null) : resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDeProjeto)),
+      resolver: (pastasDeProjeto) => localizarGhDoMimic(pastasDeProjeto),
       // O caminho de arquivo da PR passa pelo mesmo confinamento do editor (R-16.8): link ou junção para fora conta como fora.
       situacaoDoArquivo: async (raiz, relativo) => {
         const local = await localizarArquivo(raiz, relativo);
@@ -394,7 +416,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // D-281: as contas do GitHub (as do `gh`) e a conta de cada projeto. No artefato de teste não há `gh`.
   const contasDoGithub = criarServicoDeContasDoGithub({
     executar: criarExecutorDoGh(),
-    localizarGh: () => (__MIMIC_TESTE__ ? Promise.resolve(null) : resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDosTerminais.pastasDeProjeto())),
+    localizarGh: () => localizarGhDoMimic(pastasDosTerminais.pastasDeProjeto()),
     arquivo: criarArquivoDoGithubDosProjetos(pastaDados),
     iniciarLogin: iniciarLoginDoGh,
     abrirNoNavegador: (endereco) => void sistema.abrirLink(endereco),
@@ -456,7 +478,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
   };
   const ghDaAtualizacao = criarGhDaAtualizacao(
     criarExecutorDoGh(),
-    () => resolverNoPath('gh.exe', process.env.PATH ?? '', pastasDosProjetos()),
+    () => localizarGhDoMimic(pastasDosProjetos()),
     join(dadosDoApp, 'atualizacao'),
     prepararPastaDeDownload,
   );

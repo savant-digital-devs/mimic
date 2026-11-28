@@ -25,7 +25,7 @@ import { validarRelativo } from '../arquivos/confinar';
 import { linha, lista, nomeDePessoa, objeto, texto } from '../contexto/task-do-clickup';
 import { registrar } from '../log/log';
 import type { RemotoDoProjeto } from '../git/remoto';
-import type { ExecutorDoGh, RespostaDoGh } from './executor-do-gh';
+import type { ExecutorDoGh, ProgramaDoGh, RespostaDoGh } from './executor-do-gh';
 
 export type LeituraDaPr =
   | { tipo: 'situacao'; situacao: Exclude<SituacaoDaPr, 'ok'> }
@@ -46,7 +46,7 @@ export interface LeitorDePr {
 export interface DependenciasDoLeitorDePr {
   executar: ExecutorDoGh;
   /** O `gh.exe` por caminho absoluto, fora das pastas de projeto; `null` sem `gh` instalado. */
-  resolver(pastasDeProjeto: readonly string[]): Promise<string | null>;
+  resolver(pastasDeProjeto: readonly string[]): Promise<ProgramaDoGh | null>;
   /** O arquivo existe dentro do projeto? Passa pelo confinamento (link ou junção para fora conta como fora). */
   situacaoDoArquivo(raiz: string, relativo: string): Promise<'existe' | 'nao-existe' | 'fora-do-projeto'>;
 }

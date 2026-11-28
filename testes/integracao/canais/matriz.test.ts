@@ -31,7 +31,8 @@ describe('contrato entre processos, no artefato de teste', () => {
     writeFileSync(join(raiz, 'ok.txt'), 'conteudo do arquivo');
     writeFileSync(join(fora, 'segredo.txt'), SEGREDO);
     criarJuncao(join(raiz, 'atalho'), fora);
-    mimic = await abrirMimic({ env: { [NOME_DA_VARIAVEL_DE_PROJETOS]: JSON.stringify({ proj: { pasta: raiz } }) } });
+    // MIMIC_TESTE_GH=0: sem o substituto do `gh`, as contas do GitHub vêm com `sem-gh` (o resto vale o padrão do apoio).
+    mimic = await abrirMimic({ env: { [NOME_DA_VARIAVEL_DE_PROJETOS]: JSON.stringify({ proj: { pasta: raiz } }), MIMIC_TESTE_GH: '0' } });
   }, 120_000);
 
   afterAll(async () => {

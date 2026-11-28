@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { pastaTemClaude } from '../arquivos/existe-executavel';
-import { pathDeTeste } from './path-de-teste';
+import { pastaDosProgramasDeTeste, pathDeTeste } from './path-de-teste';
 
 // Os "Claude" aqui são arquivos vazios: nada é executado.
 const area = mkdtempSync(join(tmpdir(), 'mimic-path-de-teste-'));
@@ -40,5 +40,14 @@ describe('pathDeTeste', () => {
     mkdirSync(join(comPasta, 'claude'));
     expect(pastaTemClaude(comPasta)).toBe(false);
     expect(pastaTemClaude(join(area, 'nao-existe'))).toBe(false);
+  });
+});
+
+describe('pastaDosProgramasDeTeste', () => {
+  it('acha a pasta testes\\programas entre as extras e nada sem ela', () => {
+    const programas = 'C:\\repo\\testes\\programas';
+    expect(pastaDosProgramasDeTeste(`${programas}\\bin-claude;${programas};D:\\node`)).toBe(programas);
+    expect(pastaDosProgramasDeTeste(`${programas}\\bin-claude;D:\\node`)).toBeNull();
+    expect(pastaDosProgramasDeTeste('')).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { artefatoEmpacotado } from './artefato-empacotado';
 import { ambienteDaPastaLenta } from './pasta-lenta';
+import { ambienteDaPastaPessoal, criarPastaPessoal, VARIAVEIS_REAIS_QUE_SAEM, type PastaPessoal } from './pasta-pessoal';
 import { descendentes, esperarSumirOuMatar, fotografar } from './processos';
 import { pathExtraDeTeste } from './terminais-na-interface';
 import { pastaTemporaria } from './temporaria';
@@ -12,10 +13,11 @@ export interface OpcoesAbrirMimic {
   /** Reaproveita uma pasta de dados (para reiniciar o Mimic no mesmo teste). Sem ela, cria uma temporária. */
   pastaDados?: string;
   /**
-   * Reaproveita uma pasta pessoal (USERPROFILE e HOME do Mimic e dos terminais). Sem ela, cria uma temporária: nenhum teste
-   * usa a pasta pessoal real. É nela que o substituto do Claude grava as sessões e o registro das chamadas.
+   * A pasta pessoal (`criarPastaPessoal`: HOME, USERPROFILE, AppData, ~/.config, .gitconfig, perfis.conf e as contas do `gh`), ou
+   * só a raiz de uma já usada (`MimicAberto.pastaPessoal`, para reabrir no mesmo teste). Sem ela, cria uma vazia: nenhum teste
+   * usa a pasta pessoal real. É nela que os substitutos do Claude e do `gh` gravam sessões e registros de chamadas.
    */
-  pastaPessoal?: string;
+  pastaPessoal?: PastaPessoal | string;
   /** Pastas postas à frente das do apoio no PATH dos terminais (MIMIC_TESTE_PATH_EXTRA), na ordem dada. */
   pathNaFrente?: string[];
   env?: Record<string, string>;
@@ -101,26 +103,29 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
 
   const execucao = process.env.MIMIC_EXECUCAO_TESTE ?? `avulsa-${process.pid}`;
   const pastaDados = opcoes.pastaDados ?? pastaTemporaria(`mimic-teste-${execucao}-`);
-  const pastaPessoal = opcoes.pastaPessoal ?? pastaTemporaria(`mimic-pessoal-${execucao}-`);
+  // Pasta passada pelo teste nunca é apagada aqui; a criada aqui sim (no `fechar`). Só a raiz (reabertura) vale a mesma pasta.
+  const dada = typeof opcoes.pastaPessoal === 'string' ? { raiz: opcoes.pastaPessoal, env: ambienteDaPastaPessoal(opcoes.pastaPessoal) } : opcoes.pastaPessoal;
+  const pessoal = dada ?? (await criarPastaPessoal());
+  const pastaPessoal = pessoal.raiz;
   if (opcoes.pastaDados === undefined) pastasDoApoio.add(pastaDados);
-  if (opcoes.pastaPessoal === undefined) pastasDoApoio.add(pastaPessoal);
+  if (dada === undefined) pastasDoApoio.add(pastaPessoal);
   usar(pastaDados, 1);
   usar(pastaPessoal, 1);
-  // As pastas conhecidas do Windows (AppData etc.) são expandidas de %USERPROFILE%: sem elas na pasta pessoal temporária, o
-  // Electron não acha o `appData` e o Mimic nem abre.
+  // As pastas conhecidas do Windows (AppData etc.) são expandidas de %USERPROFILE%: sem elas na pasta pessoal, o Electron não
+  // acha o `appData` e o Mimic nem abre.
   for (const pasta of [join('AppData', 'Roaming'), join('AppData', 'Local')]) mkdirSync(join(pastaPessoal, pasta), { recursive: true });
 
   const env: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(process.env)) {
-    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') env[chave] = valor;
+    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE' && !VARIAVEIS_REAIS_QUE_SAEM.includes(chave.toUpperCase())) env[chave] = valor;
   }
-  // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`. A pasta pessoal
-  // temporária e as pastas à frente do PATH dos terminais (o substituto do Claude) valem sempre, por cima do `env` do teste.
-  Object.assign(env, ambienteDaPastaLenta(), opcoes.env, {
+  // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`, e `MIMIC_TESTE_GH` (o
+  // substituto do `gh` ligado por padrão) também. A pasta pessoal temporária e as pastas à frente do PATH dos terminais (os
+  // substitutos do Claude e do `gh`) valem sempre, por cima do `env` do teste.
+  const { MIMIC_TESTE_GH, ...daPastaPessoal } = pessoal.env;
+  Object.assign(env, ambienteDaPastaLenta(), { MIMIC_TESTE_GH }, opcoes.env, daPastaPessoal, {
     MIMIC_PASTA_DADOS: pastaDados,
     MIMIC_EXECUCAO_TESTE: execucao,
-    USERPROFILE: pastaPessoal,
-    HOME: pastaPessoal,
     MIMIC_TESTE_PATH_EXTRA: [...(opcoes.pathNaFrente ?? []), pathExtraDeTeste(pastaPessoal)].join(';'),
   });
 

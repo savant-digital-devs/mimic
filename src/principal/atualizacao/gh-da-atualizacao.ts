@@ -4,7 +4,7 @@
 // contas logadas no `gh` e lembra, enquanto o Mimic está aberto, a que funcionou; o download usa a mesma conta.
 import { join } from 'node:path';
 import { lerContasDoGh } from '../github/contas-do-gh';
-import type { ExecutorDoGh, RespostaDoGh } from '../github/executor-do-gh';
+import type { ExecutorDoGh, ProgramaDoGh, RespostaDoGh } from '../github/executor-do-gh';
 import type { Lancamento } from './lancamentos';
 import type { RespostaDoGhParaAtualizacao } from './servico-de-atualizacao';
 
@@ -21,12 +21,12 @@ export function traduzirResposta(resposta: RespostaDoGh): RespostaDoGhParaAtuali
   return { tipo: 'falhou' };
 }
 
-export function criarGhDaAtualizacao(executar: ExecutorDoGh, localizarGh: () => Promise<string | null>, pastaDeDownload: string, prepararPasta: (pasta: string) => Promise<void>) {
+export function criarGhDaAtualizacao(executar: ExecutorDoGh, localizarGh: () => Promise<ProgramaDoGh | null>, pastaDeDownload: string, prepararPasta: (pasta: string) => Promise<void>) {
   /** A conta que enxergou os lançamentos (`undefined`: a ativa do `gh`). */
   let contaQueFunciona: string | undefined;
 
   /** A ordem das tentativas: a que funcionou da última vez, a ativa e as outras logadas. */
-  async function contasParaTentar(gh: string): Promise<Array<string | undefined>> {
+  async function contasParaTentar(gh: ProgramaDoGh): Promise<Array<string | undefined>> {
     const contas = lerContasDoGh(await executar(gh, { operacao: 'contas-do-gh' }));
     const outras = contas.filter((c) => !c.ativa && c.valida).map((c) => c.login);
     const ordem: Array<string | undefined> = [contaQueFunciona, undefined, ...outras];

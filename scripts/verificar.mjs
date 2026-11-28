@@ -1,7 +1,8 @@
 // Verificação única do Mimic. Roda as etapas em ordem e para na primeira que falhar.
 // `--entrega` acrescenta repetições dos grupos instáveis e a ordem embaralhada no Vitest.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { hashDaPasta } from './apoio/hash.mjs';
 import { problemasDeRelatorios } from './apoio/relatorios.mjs';
@@ -67,6 +68,42 @@ function conferirPulados() {
   return true;
 }
 
+// Fotografia da pasta pessoal REAL (D-312, plano 18a): nenhum teste lê nem grava nela (abrirMimic usa uma pasta pessoal temporária
+// e todo git e gh de teste usam o ambiente dela). A primeira etapa fotografa o que um teste que escapasse tocaria e a última
+// compara: nome, tamanho e data de cada arquivo de `~/.gitconfig`, `~/.config/gh*`, `%APPDATA%\GitHub CLI` e `~/.config/git`.
+function pastasPessoaisReais() {
+  const casa = homedir();
+  const configuracao = join(casa, '.config');
+  const pastasDoGh = existsSync(configuracao) ? readdirSync(configuracao).filter((nome) => /^gh/i.test(nome)).map((nome) => join(configuracao, nome)) : [];
+  return [join(casa, '.gitconfig'), join(configuracao, 'git'), ...pastasDoGh, join(process.env.APPDATA ?? join(casa, 'AppData', 'Roaming'), 'GitHub CLI')];
+}
+
+function fotografarPessoal(caminho, foto = {}) {
+  if (!existsSync(caminho)) return foto;
+  const info = statSync(caminho);
+  foto[caminho] = info.isDirectory() ? 'pasta' : `${info.size}|${info.mtimeMs}`;
+  if (info.isDirectory()) for (const nome of readdirSync(caminho)) fotografarPessoal(join(caminho, nome), foto);
+  return foto;
+}
+
+const fotografiaPessoal = () => pastasPessoaisReais().reduce((foto, pasta) => fotografarPessoal(pasta, foto), {});
+let pessoalAntes = {};
+
+function fotografarPessoalAntes() {
+  pessoalAntes = fotografiaPessoal();
+  console.log(`pasta pessoal real fotografada (${Object.keys(pessoalAntes).length} itens em ~/.gitconfig, ~/.config/gh*, GitHub CLI).`);
+  return true;
+}
+
+function conferirPessoalIntacta() {
+  const depois = fotografiaPessoal();
+  const mudou = [...new Set([...Object.keys(pessoalAntes), ...Object.keys(depois)])].filter((chave) => pessoalAntes[chave] !== depois[chave]);
+  if (mudou.length === 0) return true;
+  console.error('A pasta pessoal real mudou durante a verificação (algum teste a tocou):');
+  for (const caminho of mudou.slice(0, 20)) console.error(`- ${caminho}`);
+  return false;
+}
+
 function git(...argumentos) {
   const resultado = spawnSync('git', argumentos, { encoding: 'utf8' });
   return resultado.status === 0 ? resultado.stdout.trim() : '';
@@ -110,6 +147,7 @@ function relatoriosEsperados() {
 }
 
 const etapas = [
+  { nome: 'fotografia da pasta pessoal real', executar: fotografarPessoalAntes },
   { nome: 'lint', executar: () => npmRun('lint') },
   { nome: 'tipos', executar: () => npmRun('tipos') },
   { nome: 'licenças', executar: () => npmRun('licencas') },
@@ -159,6 +197,7 @@ const etapas = [
         { MIMIC_COBERTURA_RELATORIOS: '1', MIMIC_COBERTURA_MODO: entrega ? 'entrega' : 'normal' },
       ),
   },
+  { nome: 'pasta pessoal real intacta', executar: conferirPessoalIntacta },
   { nome: 'registro da verificação', executar: gravarVerificado },
 ];
 

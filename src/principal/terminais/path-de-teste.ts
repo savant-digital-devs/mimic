@@ -8,3 +8,15 @@ export function pathDeTeste(path: string, extra: string, temClaude: (pasta: stri
   const restantes = path.split(';').filter((pasta) => pasta.trim() !== '' && !temClaude(pasta.replaceAll('"', '')));
   return [...daFrente, ...restantes].join(';');
 }
+
+/**
+ * Só do artefato de teste: a pasta de `testes/programas` entre as extras (o `gh.cmd` dos terminais mora nela, e o script do
+ * substituto do `gh` que o executor roda fica ao lado), ou `null` se o apoio não a passou.
+ */
+export function pastaDosProgramasDeTeste(extra: string): string | null {
+  const achada = extra
+    .split(';')
+    .map((pasta) => pasta.trim().replaceAll('"', ''))
+    .find((pasta) => /[\\/]testes[\\/]programas[\\/]?$/i.test(pasta));
+  return achada ?? null;
+}

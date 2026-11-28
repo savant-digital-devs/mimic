@@ -50,7 +50,19 @@ export type RespostaDoGh =
   | { tipo: 'falhou' };
 
 /** `conta`: o login de uma conta do `gh` que não é a ativa (D-281); sem ela, vale a conta ativa. */
-export type ExecutorDoGh = (gh: string, pedido: PedidoAoGh, conta?: string) => Promise<RespostaDoGh>;
+export type ExecutorDoGh = (gh: ProgramaDoGh, pedido: PedidoAoGh, conta?: string) => Promise<RespostaDoGh>;
+
+/**
+ * O `gh` a rodar: o caminho do `gh.exe` ou, no artefato de teste, o programa que o substitui (o node dos testes com o script do
+ * substituto em `prefixo`, que vem antes dos argumentos, e as variáveis de ambiente a mais em `env`).
+ */
+export type ProgramaDoGh = string | { arquivo: string; prefixo?: readonly string[]; env?: Readonly<Record<string, string>> };
+
+/** O arquivo, os argumentos (com o prefixo à frente) e as variáveis a mais de uma chamada ao programa. */
+export function chamadaDoGh(programa: ProgramaDoGh, args: readonly string[]): { arquivo: string; args: string[]; env: Record<string, string> } {
+  if (typeof programa === 'string') return { arquivo: programa, args: [...args], env: {} };
+  return { arquivo: programa.arquivo, args: [...(programa.prefixo ?? []), ...args], env: { ...programa.env } };
+}
 
 const CAMPOS_DA_LISTA = 'number,createdAt,state,isDraft,headRefName';
 const CAMPOS_DA_PR =
@@ -147,7 +159,7 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
   /** Um `gh` por vez, para todos os projetos (o limitador único de R-16.5 do lado do GitHub). */
   let fila: Promise<unknown> = Promise.resolve();
 
-  const executar = (gh: string, pedido: PedidoInterno, token?: string): Promise<RespostaDoGh> =>
+  const executar = (programa: ProgramaDoGh, pedido: PedidoInterno, token?: string): Promise<RespostaDoGh> =>
     new Promise<RespostaDoGh>((resolver) => {
       const args = argumentosDoGh(pedido);
       if (args === null) {
@@ -170,11 +182,12 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
         resolver(resposta);
       }
       try {
-        const env = ambienteDoGh(ambiente(), gh);
+        const chamada = chamadaDoGh(programa, args);
+        const env = { ...ambienteDoGh(ambiente(), chamada.arquivo), ...chamada.env };
         if (token !== undefined) env.GH_TOKEN = token;
         // Pasta de trabalho neutra: a do Windows, que nunca é repositório nem pasta de projeto (CA-16.15).
         const cwd = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows';
-        filho = subir(gh, args, { cwd, env }, (erro, saida, saidaDeErro) => {
+        filho = subir(chamada.arquivo, chamada.args, { cwd, env }, (erro, saida, saidaDeErro) => {
           if (!erro) return responder({ tipo: 'saiu', codigo: 0, saida, erro: saidaDeErro });
           if (typeof erro.code === 'number') return responder({ tipo: 'saiu', codigo: erro.code, saida, erro: saidaDeErro });
           if (erro.code === 'ENOENT') return responder({ tipo: 'nao-encontrado' });
@@ -188,7 +201,7 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
     });
 
   /** D-281: roda como `conta`: pede o token dela ao `gh` e o passa só a este processo. */
-  const executarComo = async (gh: string, pedido: PedidoAoGh, conta: string | undefined): Promise<RespostaDoGh> => {
+  const executarComo = async (gh: ProgramaDoGh, pedido: PedidoAoGh, conta: string | undefined): Promise<RespostaDoGh> => {
     if (conta === undefined) return executar(gh, pedido);
     const resposta = await executar(gh, { operacao: 'token-da-conta', login: conta });
     if (resposta.tipo !== 'saiu' || resposta.codigo !== 0) return resposta;

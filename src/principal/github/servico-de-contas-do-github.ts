@@ -5,14 +5,14 @@ import type { EstadoDasContasDoGithub } from '../../compartilhado/canais-github'
 import type { ArquivoDoGithubDosProjetos } from '../dados/github-dos-projetos';
 import { registrar } from '../log/log';
 import { lerContasDoGh, type ContaDoGh } from './contas-do-gh';
-import type { ExecutorDoGh } from './executor-do-gh';
+import type { ExecutorDoGh, ProgramaDoGh } from './executor-do-gh';
 import { ENDERECO_DO_LOGIN, type AoLogin, type LoginEmAndamento } from './login-do-gh';
 
 export interface DependenciasDasContasDoGithub {
   executar: ExecutorDoGh;
-  localizarGh(): Promise<string | null>;
+  localizarGh(): Promise<ProgramaDoGh | null>;
   arquivo: ArquivoDoGithubDosProjetos;
-  iniciarLogin(gh: string, avisos: AoLogin): LoginEmAndamento;
+  iniciarLogin(gh: ProgramaDoGh, avisos: AoLogin): LoginEmAndamento;
   abrirNoNavegador(endereco: string): void;
 }
 
@@ -35,7 +35,7 @@ export function criarServicoDeContasDoGithub(deps: DependenciasDasContasDoGithub
   let login: LoginEmAndamento | null = null;
   let erro: string | null = null;
 
-  async function contas(): Promise<{ gh: string | null; contas: ContaDoGh[] }> {
+  async function contas(): Promise<{ gh: ProgramaDoGh | null; contas: ContaDoGh[] }> {
     const gh = await deps.localizarGh();
     if (gh === null) return { gh, contas: [] };
     return { gh, contas: lerContasDoGh(await deps.executar(gh, { operacao: 'contas-do-gh' })) };

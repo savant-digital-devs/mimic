@@ -2,7 +2,7 @@
 // único e o endereço (github.com/login/device), o Mimic mostra os dois e abre o navegador, e o `gh` espera a pessoa
 // autorizar e grava o login no cofre do Windows. O Mimic nunca vê o token. Mesmo ambiente limpo e pasta neutra do executor.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { ambienteDoGh } from './executor-do-gh';
+import { ambienteDoGh, chamadaDoGh, type ProgramaDoGh } from './executor-do-gh';
 
 export const LIMITE_DO_LOGIN_MS = 15 * 60_000;
 export const ENDERECO_DO_LOGIN = 'https://github.com/login/device';
@@ -22,11 +22,12 @@ export function codigoDoLogin(texto: string): string | null {
   return /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/.exec(texto)?.[1] ?? null;
 }
 
-export function iniciarLoginDoGh(gh: string, avisos: AoLogin): LoginEmAndamento {
+export function iniciarLoginDoGh(gh: ProgramaDoGh, avisos: AoLogin): LoginEmAndamento {
   // Sem pergunta (GH_PROMPT_DISABLED): com --web o `gh` só escreve o código e espera a autorização no navegador.
-  const env = ambienteDoGh(process.env, gh);
+  const chamada = chamadaDoGh(gh, ['auth', 'login', '--hostname', 'github.com', '--web', '--git-protocol', 'https', '--skip-ssh-key']);
+  const env = { ...ambienteDoGh(process.env, chamada.arquivo), ...chamada.env };
   const cwd = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows';
-  let filho: ChildProcess | null = spawn(gh, ['auth', 'login', '--hostname', 'github.com', '--web', '--git-protocol', 'https', '--skip-ssh-key'], { cwd, env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let filho: ChildProcess | null = spawn(chamada.arquivo, chamada.args, { cwd, env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let terminou = false;
   let codigoVisto = false;
   let cancelado = false;

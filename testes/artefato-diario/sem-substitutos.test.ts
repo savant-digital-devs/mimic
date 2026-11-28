@@ -34,7 +34,10 @@ describe('os substitutos do sistema não existem no artefato de uso diário', ()
 
 // O PATH dos terminais com o substituto do Claude à frente (pathParaProgramas em src/principal/index.ts) e os ganchos do
 // principal que os testes chamam por `app.evaluate` (globalThis.mimicTeste) só existem com __MIMIC_TESTE__.
-const MARCAS_DO_PRINCIPAL = ['MIMIC_TESTE_PATH_EXTRA', 'encerrarSessaoDoWindows', 'reiniciarSemRelancar'];
+// O substituto do `gh` (MIMIC_TESTE_GH e o script que o executor roda) segue a mesma regra. MIMIC_TESTE_PERFIS (o caminho do
+// `perfis.conf` de teste) só entra no principal com o leitor de perfis (tarefa 3 do plano 18a): até lá vale só a ausência.
+const MARCAS_DO_PRINCIPAL = ['MIMIC_TESTE_PATH_EXTRA', 'encerrarSessaoDoWindows', 'reiniciarSemRelancar', 'MIMIC_TESTE_GH', 'gh-substituto'];
+const MARCAS_QUE_ENTRAM_DEPOIS = ['MIMIC_TESTE_PERFIS'];
 
 describe('o PATH de teste e os ganchos do principal não existem no artefato de uso diário', () => {
   it.each(MARCAS_DO_PRINCIPAL)('controle positivo: o artefato de teste contém "%s"', (marca) => {
@@ -44,5 +47,12 @@ describe('o PATH de teste e os ganchos do principal não existem no artefato de 
   it('a cópia de uso diário não tem MIMIC_TESTE_PATH_EXTRA nem os ganchos de teste', () => {
     const codigo = codigoDoAplicativo(artefatoEmpacotado('diario'));
     expect(MARCAS_DO_PRINCIPAL.filter((marca) => codigo.includes(marca))).toEqual([]);
+  });
+
+  it('a cópia de uso diário ignora MIMIC_TESTE_GH, MIMIC_TESTE_PERFIS e não tem o PATH do substituto', () => {
+    const codigo = codigoDoAplicativo(artefatoEmpacotado('diario'));
+    // Nenhuma das três variáveis é lida, nem o PATH extra que leva o `gh.cmd` aos terminais, nem o script do substituto.
+    expect(['MIMIC_TESTE_GH', 'MIMIC_TESTE_GH_REGISTRO', 'MIMIC_TESTE_PERFIS', 'MIMIC_TESTE_PATH_EXTRA', 'gh-substituto'].filter((marca) => codigo.includes(marca))).toEqual([]);
+    expect(MARCAS_QUE_ENTRAM_DEPOIS.filter((marca) => codigo.includes(marca))).toEqual([]);
   });
 });

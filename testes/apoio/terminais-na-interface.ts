@@ -11,7 +11,8 @@ export const PASTA_DOS_PROGRAMAS = resolve('testes', 'programas');
 export const PASTA_DO_CLAUDE_SUBSTITUTO = resolve('testes', 'programas', 'bin-claude');
 
 /**
- * Pastas que o artefato de teste põe à frente do PATH dos terminais (MIMIC_TESTE_PATH_EXTRA): o substituto do Claude e uma
+ * Pastas que o artefato de teste põe à frente do PATH dos terminais (MIMIC_TESTE_PATH_EXTRA): o substituto do Claude, a pasta dos
+ * programas de teste (o `gh.cmd`, o substituto do `gh`) e uma
  * pasta com o node dos testes (ligação para este node.exe, ou cópia se a ligação falhar). O node vai junto porque o principal
  * tira do PATH toda pasta com um Claude, e o node do sistema pode morar numa delas (o nvm põe o claude do npm ao lado do node).
  */
@@ -26,7 +27,7 @@ export function pathExtraDeTeste(pastaPessoal: string): string {
       copyFileSync(process.execPath, node);
     }
   }
-  return `${PASTA_DO_CLAUDE_SUBSTITUTO};${pastaDoNode}`;
+  return `${PASTA_DO_CLAUDE_SUBSTITUTO};${PASTA_DOS_PROGRAMAS};${pastaDoNode}`;
 }
 
 /** O que o substituto grava em `<pasta pessoal>\.claude\sessions\<pid>.json`. */
