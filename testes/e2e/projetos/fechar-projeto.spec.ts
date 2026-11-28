@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { FECHAR_PROJETO } from '../../../src/compartilhado/textos';
 import { abrirComProjetos, abrirMenu } from '../../apoio/configuracoes-do-projeto';
-import { abrirDaTelaInicial, areaDoIndisponivel, arvore, botaoDoIndisponivel, focoDentroDe, icones, itensDaArvore, projetosDaBarra, telaInicial } from '../../apoio/projetos-na-interface';
+import { abrirDaTelaInicial, areaDoIndisponivel, arvore, botaoDoIndisponivel, focoDentroDe, icones, itensDaArvore, projetosDaBarra, quantosProjetosAbertos, telaInicial } from '../../apoio/projetos-na-interface';
 import { doisQuadros, regiaoComFoco } from '../../apoio/visoes';
 
 // Plano 03, tarefa 14 (foco de revisão 3; D-104, D-134 (4), D-135): fechar ou remover o projeto ativo ativa o seguinte;
@@ -76,7 +76,7 @@ test('fechar o único mostra a tela inicial com o foco em "Abrir projeto"', asyn
   try {
     const { janela } = aberto;
     await fecharPeloMenu(janela, 0);
-    await expect(icones(janela)).toHaveCount(0);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(0);
     await expect(telaInicial(janela)).toBeVisible();
     await expect(abrirDaTelaInicial(janela)).toBeFocused();
     await expect(janela).toHaveTitle('Mimic Labs');

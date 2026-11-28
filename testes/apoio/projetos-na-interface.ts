@@ -22,7 +22,10 @@ export const seletorDeProjetos = (janela: Page): Locator => janela.locator('[rol
 export const opcoesDoSeletor = (janela: Page): Locator => janela.getByRole('listbox').getByRole('option');
 /** Nome antigo da coluna, mantido para os testes que ainda a chamam de barra. */
 export const barra = colunaDeWorkspaces;
-/** Os projetos do workspace ativo: opções da lista do seletor (os ícones de projeto saíram da coluna, R-17.1). */
+/**
+ * Os projetos do workspace ativo: opções da lista do seletor (os ícones de projeto saíram da coluna, R-17.1). Só existem com a
+ * lista aberta: para "nenhum projeto aberto", use `quantosProjetosAbertos` (a visão do principal), nunca `toHaveCount(0)` aqui.
+ */
 export const icones = opcoesDoSeletor;
 export const telaInicial = (janela: Page): Locator => janela.getByRole('main', { name: 'Tela inicial' });
 export const areaPrincipal = (janela: Page): Locator => janela.getByRole('main', { name: 'Área principal' });
@@ -54,14 +57,31 @@ export async function seletoresAbertos(janela: Page): Promise<number> {
   return (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta').length;
 }
 
-/** O diálogo da pasta escolhida, se aparecer em pouco tempo (recusa e aviso não abrem diálogo). */
+/** Atributo que marca os avisos já na tela antes de uma ação: o que vier sem ele nasceu depois dela. */
+const MARCA_DE_AVISO_ANTIGO = 'data-aviso-anterior-do-teste';
+
+/** Marca os avisos (`alert`) que já estão na tela, para `dialogoQueApareceu` só aceitar os que vierem depois. */
+async function marcarAvisosAntigos(janela: Page): Promise<void> {
+  await janela.evaluate((marca) => {
+    for (const aviso of document.querySelectorAll('[role="alert"]')) aviso.setAttribute(marca, '');
+  }, MARCA_DE_AVISO_ANTIGO);
+}
+
+/**
+ * O diálogo da pasta escolhida, se aparecer; `null` se em vez dele aparece um aviso novo (recusa, aviso) ou nada em 4 s (a procura
+ * de repositórios pode levar até 3 s, R-17.8). O diálogo é olhado primeiro a cada volta, e só conta o aviso que nasceu depois de
+ * `marcarAvisosAntigos`: uma recusa antiga ainda na tela não faz o ajudante pular o diálogo.
+ */
 async function dialogoQueApareceu(janela: Page): Promise<Locator | null> {
   const dialogo = dialogoDaPasta(janela);
-  const apareceu = await Promise.race([
-    dialogo.first().waitFor({ timeout: 1_500 }).then(() => true),
-    janela.getByRole('alert').first().waitFor({ timeout: 1_500 }).then(() => false),
-  ]).catch(() => false);
-  return apareceu ? dialogo : null;
+  const avisoNovo = janela.locator(`[role="alert"]:not([${MARCA_DE_AVISO_ANTIGO}])`);
+  const limite = Date.now() + 4_000;
+  while (Date.now() < limite) {
+    if (await dialogo.first().isVisible()) return dialogo;
+    if ((await avisoNovo.count()) > 0) return (await dialogo.first().isVisible()) ? dialogo : null;
+    await new Promise((resolver) => setTimeout(resolver, 50));
+  }
+  return null;
 }
 
 /**
@@ -77,6 +97,7 @@ export async function abrirPelaInterface(mimic: MimicAberto, pasta: string | nul
 /** O mesmo de `abrirPelaInterface`, só com a janela (as montagens de estado não têm o Mimic aberto inteiro). */
 export async function escolherPasta(janela: Page, pasta: string | null): Promise<void> {
   const antes = await seletoresAbertos(janela);
+  await marcarAvisosAntigos(janela);
   await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
   await janela.keyboard.press('Control+O');
   await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
@@ -98,6 +119,7 @@ export async function abrirWorkspaceCom(mimic: MimicAberto, pastas: string[], no
   const [primeira, ...outras] = pastas;
   if (primeira === undefined) throw new Error('abrirWorkspaceCom pede ao menos uma pasta');
   const antes = await seletoresAbertos(janela);
+  await marcarAvisosAntigos(janela);
   await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), primeira);
   await janela.keyboard.press('Control+O');
   await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
@@ -187,6 +209,13 @@ export async function projetosDaBarra(janela: Page): Promise<ProjetoDaBarra[]> {
   return lidos.map(({ rotulo, ...resto }) => ({ iniciais: '', nome: rotulo.split(',')[0]!, ...resto }));
 }
 
+
+/** Quantos projetos estão abertos, pela visão do principal (`projetos.listar`). */
+export async function quantosProjetosAbertos(janela: Page): Promise<number> {
+  const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
+  if (!resposta.ok) throw new Error('projetos.listar falhou');
+  return resposta.valor.projetos.length;
+}
 
 /** O id do projeto aberto com este caminho de exibição, pelo principal. */
 export async function idDoProjeto(janela: Page, caminho: string): Promise<string> {

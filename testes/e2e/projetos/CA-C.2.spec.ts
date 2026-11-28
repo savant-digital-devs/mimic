@@ -9,7 +9,7 @@ import {
   areaDoIndisponivel,
   botaoDoIndisponivel,
   gravarProjetos,
-  icones,
+  quantosProjetosAbertos,
   itensDaArvore,
   projetoNoPrincipal,
   projetosDaBarra,
@@ -82,7 +82,7 @@ test('CA-C.2: "Remover da lista" tira o projeto e, ao abrir a mesma pasta, volta
   const { janela } = caso.mimic;
   try {
     await botaoDoIndisponivel(janela, 'remover').click();
-    await expect(icones(janela)).toHaveCount(0);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(0);
     // O único projeto saiu: a tela inicial, com o foco em "Abrir projeto" (D-104).
     await expect(telaInicial(janela)).toBeVisible();
     await expect(abrirDaTelaInicial(janela)).toBeFocused();
@@ -110,7 +110,7 @@ test('CA-C.2: abrir uma pasta sem permissão de leitura mostra "Não foi possív
     const texto = semLeitura(pasta);
     expect(texto).toBe(`Não foi possível ler ${pasta}: acesso negado`);
     await expect(janela.getByRole('alert').filter({ hasText: texto }).locator('.aviso__texto')).toHaveText(texto);
-    await expect(icones(janela)).toHaveCount(0);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(0);
     await expect(telaInicial(janela)).toBeVisible();
     const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));
     expect(visao).toEqual({ ok: true, valor: { projetos: [], ativoId: null } });
