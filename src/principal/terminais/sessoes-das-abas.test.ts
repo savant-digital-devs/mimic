@@ -105,6 +105,35 @@ describe('SessoesDasAbas', () => {
     expect(sessoes.sessao('t1')).toBe(A);
   });
 
+  it('D-314: descongelar volta a ler e a limpar, com o console visto durante o congelamento, e religa o tique', async () => {
+    let ligados = 0;
+    const comRelogio = new SessoesDasAbas({
+      ler: async (pid) => arquivos.get(pid) ?? 'ausente',
+      agora: () => instante,
+      relogio: () => {
+        ligados++;
+        return () => undefined;
+      },
+    });
+    arquivos.set(10, { sessionId: A });
+    comRelogio.console('t1', [{ pid: 10, criado: 5 }]);
+    await comRelogio.tique();
+    comRelogio.congelar();
+    // Durante o congelamento o Claude da aba sai e outro começa noutra aba: nada muda até descongelar.
+    comRelogio.console('t1', []);
+    arquivos.set(20, { sessionId: B });
+    comRelogio.console('t2', [{ pid: 20, criado: 6 }]);
+    await comRelogio.tique();
+    expect([comRelogio.sessao('t1'), comRelogio.sessao('t2')]).toEqual([A, null]);
+    comRelogio.descongelar();
+    expect(ligados).toBe(2);
+    await comRelogio.tique();
+    expect(comRelogio.sessao('t2')).toBe(B);
+    instante += 3000;
+    await comRelogio.tique();
+    expect(comRelogio.sessao('t1')).toBeNull();
+  });
+
   it('aba que caiu sem pedido (queda do processo de terminais, shell que saiu) mantém a sessão depois de 3 s', async () => {
     arquivos.set(10, { sessionId: A });
     sessoes.console('t1', [{ pid: 10, criado: 5 }]);
@@ -122,5 +151,123 @@ describe('SessoesDasAbas', () => {
     await sessoes.tique();
     sessoes.esquecer('t1');
     expect(sessoes.sessao('t1')).toBeNull();
+  });
+
+  it('R-19.10: arquivos ilegíveis viram só a contagem, avisada quando ela muda (nunca o uuid nem o pid)', async () => {
+    const contagens: unknown[][] = [];
+    const comLog = new SessoesDasAbas({
+      ler: async (pid) => arquivos.get(pid) ?? 'ausente',
+      agora: () => instante,
+      relogio: () => () => undefined,
+      ilegiveis: (...args) => contagens.push(args),
+    });
+    arquivos.set(10, 'ilegivel');
+    arquivos.set(11, 'ilegivel');
+    arquivos.set(20, { sessionId: A });
+    comLog.console('t1', [
+      { pid: 10, criado: 5 },
+      { pid: 11, criado: 6 },
+    ]);
+    comLog.console('t2', [{ pid: 20, criado: 7 }]);
+    await comLog.tique();
+    await comLog.tique();
+    expect(contagens).toEqual([[2]]);
+    arquivos.set(11, { sessionId: B });
+    await comLog.tique();
+    expect(contagens).toEqual([[2], [1]]);
+    arquivos.set(10, { sessionId: B });
+    await comLog.tique();
+    arquivos.set(10, 'ilegivel');
+    await comLog.tique();
+    expect(contagens).toEqual([[2], [1], [1]]);
+  });
+
+  describe('I-1: retomada que não registra sessão', () => {
+    it('o Claude retomado sai sem nunca gravar o arquivo: a sessão semeada é limpa 3 s depois de o console esvaziar', async () => {
+      sessoes.semear('t1', A, true);
+      sessoes.observado('t1');
+      sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+      sessoes.console('t1', []);
+      instante += 2999;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+      instante += 1;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBeNull();
+      expect(mudancas).toEqual([['t1', null]]);
+    });
+
+    it('o Claude retomado cai antes de ser visto no console: a sessão é limpa 15 s depois de a observação começar', async () => {
+      sessoes.semear('t1', A, true);
+      sessoes.observado('t1');
+      instante += 14_999;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+      instante += 1;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBeNull();
+    });
+
+    it('sem observação confirmada (vigia desligado), nada limpa a sessão semeada', async () => {
+      sessoes.semear('t1', A, true);
+      instante += 60_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+    });
+
+    it('um processo de volta no console antes do prazo adia a limpeza', async () => {
+      sessoes.semear('t1', A, true);
+      sessoes.observado('t1');
+      sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+      await sessoes.tique();
+      sessoes.console('t1', []);
+      instante += 2000;
+      await sessoes.tique();
+      sessoes.console('t1', [{ pid: 11, criado: 6 }]);
+      instante += 10_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+    });
+
+    it('o dono confirmado pelo arquivo volta à regra de sempre (e o Claude que segue rodando não perde a sessão)', async () => {
+      sessoes.semear('t1', A, true);
+      sessoes.observado('t1');
+      arquivos.set(10, { sessionId: A });
+      sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+      await sessoes.tique();
+      instante += 60_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+      // Com o dono confirmado, o arquivo sumir não muda nada; só o dono sair do console limpa.
+      arquivos.delete(10);
+      instante += 60_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+    });
+
+    it('a sessão que espera o botão (semeada sem retomar) fica guardada com o console vazio', async () => {
+      sessoes.semear('t1', A);
+      sessoes.observado('t1');
+      sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+      await sessoes.tique();
+      sessoes.console('t1', []);
+      instante += 60_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+    });
+
+    it('depois de congelar, a retomada que falhou não limpa nada', async () => {
+      sessoes.semear('t1', A, true);
+      sessoes.observado('t1');
+      sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+      await sessoes.tique();
+      sessoes.console('t1', []);
+      sessoes.congelar();
+      instante += 60_000;
+      await sessoes.tique();
+      expect(sessoes.sessao('t1')).toBe(A);
+    });
   });
 });

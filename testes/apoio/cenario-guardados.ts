@@ -24,7 +24,14 @@ const atual = (): Supervisor => {
 
 const dormir = (ms: number): Promise<void> => new Promise((resolver) => setTimeout(resolver, ms));
 
-export async function iniciar(opcoes: { pastaProjeto: string; pastaDosDados: string }): Promise<void> {
+/** O ambiente do processo com `pastas` à frente do PATH (uma chave só, qualquer que seja a grafia de "Path"). */
+function comPathNaFrente(pastas: string[]): NodeJS.ProcessEnv {
+  const chave = Object.keys(process.env).find((nome) => nome.toUpperCase() === 'PATH') ?? 'Path';
+  const resto = Object.fromEntries(Object.entries(process.env).filter(([nome]) => nome.toUpperCase() !== 'PATH'));
+  return { ...resto, [chave]: [...pastas, process.env[chave] ?? ''].join(';') };
+}
+
+export async function iniciar(opcoes: { pastaProjeto: string; pastaDosDados: string; pathNaFrente?: string[] }): Promise<void> {
   arquivo = join(opcoes.pastaDosDados, 'terminais.json');
   const armazem = new Armazem(arquivo, EsquemaTerminaisGuardados, TerminaisGuardadosPadrao, VERSAO_TERMINAIS, MIGRACOES_TERMINAIS);
   const lido = await armazem.ler();
@@ -34,6 +41,7 @@ export async function iniciar(opcoes: { pastaProjeto: string; pastaDosDados: str
     pastasDeProjeto: () => [opcoes.pastaProjeto],
     caminhoTerminais: process.env.MIMIC_TERMINAIS_CJS,
     caminhoVigia: process.env.MIMIC_VIGIA_CJS,
+    ...(opcoes.pathNaFrente ? { ambienteBase: comPathNaFrente(opcoes.pathNaFrente) } : {}),
   });
   const sv = supervisor;
   guardados = new TerminaisGuardados({
@@ -45,6 +53,7 @@ export async function iniciar(opcoes: { pastaProjeto: string; pastaDosDados: str
       ordem.push('sessoes-congeladas');
       sv.congelarSessoes();
     },
+    descongelarSessoes: () => sv.descongelarSessoes(),
     inicial: lido.valor,
   });
   const g = guardados;
@@ -72,6 +81,25 @@ export function abrirAba(): { id: string; numero: number } {
   return { id: terminal.id, numero: terminal.numero };
 }
 
+/**
+ * Recria abas guardadas como na partida (Supervisor.restaurar): com `claude`, as que têm sessão já nascem retomando; sem, ficam
+ * com a faixa e o botão. Devolve o id de cada aba e espera os shells subirem.
+ */
+export async function restaurar(abas: { numero: number; sessaoClaude: string | null; rodando: boolean }[], claude: string | null): Promise<string[]> {
+  const recriados = atual().restaurar(PROJETO, abas, { retomar: claude !== null, claude });
+  guardados?.marcarRestaurado(PROJETO);
+  await Promise.allSettled(recriados.map((r) => r.iniciado));
+  return recriados.map((r) => r.terminal.id);
+}
+
+/** "Retomar sessão do Claude" (o botão): devolve o id da aba nova, ou null se não retomou. */
+export async function retomar(id: string): Promise<string | null> {
+  const novo = await atual().retomar(id);
+  if (!novo) return null;
+  await novo.iniciado.catch(() => undefined);
+  return novo.terminal.id;
+}
+
 export function ativar(numero: number): void {
   guardados?.ativar(PROJETO, numero);
 }
@@ -94,13 +122,14 @@ export function noArquivo(): unknown {
 }
 
 /** Espera o arquivo satisfazer o teste (que roda aqui, por nome) e devolve em quantos ms isso aconteceu, ou null no prazo. */
-export async function esperarNoArquivo(condicao: 'aba-criada' | 'sessao' | 'rodando', prazoMs: number): Promise<number | null> {
+export async function esperarNoArquivo(condicao: 'aba-criada' | 'sessao' | 'rodando' | 'sem-sessao', prazoMs: number): Promise<number | null> {
   const inicio = Date.now();
   while (Date.now() - inicio < prazoMs) {
     const abas = ((noArquivo() as { projetos?: Record<string, { abas: { sessaoClaude: string | null; rodando: boolean }[] }> } | null)?.projetos?.[PROJETO]?.abas ?? []) as { sessaoClaude: string | null; rodando: boolean }[];
     if (condicao === 'aba-criada' && abas.length > 0) return Date.now() - inicio;
     if (condicao === 'sessao' && abas.some((a) => a.sessaoClaude !== null)) return Date.now() - inicio;
     if (condicao === 'rodando' && abas.some((a) => a.rodando)) return Date.now() - inicio;
+    if (condicao === 'sem-sessao' && abas.length > 0 && abas.every((a) => a.sessaoClaude === null)) return Date.now() - inicio;
     await dormir(50);
   }
   return null;

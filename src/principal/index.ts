@@ -62,6 +62,7 @@ import { criarSistemaDeTeste } from './sistema/sistema-de-teste';
 import { criarPastasDosTerminais } from './terminais/pastas';
 import { pathDeTeste } from './terminais/path-de-teste';
 import { TerminaisGuardados } from './terminais/guardados';
+import { congelamentoDaSessaoDoWindows } from './terminais/sessao-do-windows';
 import { resolverClaude } from './terminais/resolver-shell';
 import { RestauradorDeTerminais } from './terminais/restaurar';
 import { Supervisor } from './terminais/supervisor';
@@ -223,6 +224,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     projetos: () => servico.visao().projetos.map((p) => p.id),
     liberado: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId && p.estado === 'disponivel'),
     congelarSessoes: () => supervisor.congelarSessoes(),
+    descongelarSessoes: () => supervisor.descongelarSessoes(),
     inicial: dados.inicial.terminais,
     somenteMemoria: dados.avisoDosTerminais === 'versao-mais-nova' || dados.avisoDosTerminais === 'ilegivel',
     // R-19.8: desligado, nada volta na partida (a entrada lida é ignorada).
@@ -668,15 +670,26 @@ if (instanciaDona) void app.whenReady().then(async () => {
   janela.webContents.on('render-process-gone', interfaceSaiu);
   // R-13.3: a sessão do Windows está terminando (desligar, reiniciar, sair). Sem diálogo: a interface grava já as cópias de
   // recuperação, os dados do Mimic vão ao disco e a janela fecha sem passar pela pergunta. O Windows dá poucos segundos.
+  // Antes de tudo, nos dois eventos: o Windows encerra os processos do Claude logo depois, e isso não pode mudar o arquivo
+  // (R-19.4). O `query-session-end` é só a pergunta: sem `session-end` nem `before-quit` em 10 s, descongela (D-314).
+  const congelamentoDaSessao = congelamentoDaSessaoDoWindows({
+    congelar: () => guardados.congelar('sessao-do-windows'),
+    descongelar: () => guardados.descongelar(),
+  });
+  app.on('before-quit', () => congelamentoDaSessao.saindo());
   const sessaoEncerrando = (): void => {
-    // Antes de tudo: o Windows encerra os processos do Claude logo depois, e isso não pode mudar o arquivo (R-19.4).
-    guardados.congelar('sessao-do-windows');
     instalado.sessaoEncerrando();
     if (interfaceNoAr) avisosDoFechamento?.sessaoEncerrando();
     void dados.descarregar().catch(() => undefined);
   };
-  janela.on('query-session-end', sessaoEncerrando);
-  janela.on('session-end', sessaoEncerrando);
+  janela.on('query-session-end', () => {
+    congelamentoDaSessao.consulta();
+    sessaoEncerrando();
+  });
+  janela.on('session-end', () => {
+    congelamentoDaSessao.fim();
+    sessaoEncerrando();
+  });
   if (__MIMIC_TESTE__) {
     // O Windows não deixa um teste encerrar a sessão nem a atualização reiniciar sem relançar: os testes do plano 20 chamam estes.
     const eventoDaSessao = () => ({ preventDefault: () => undefined, reasons: ['shutdown'] });

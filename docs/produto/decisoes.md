@@ -2872,3 +2872,12 @@ Decisão:
 - Automação de code review e processo "Regras do repositório": só depois das notificações simples.
 - O plano das Notificações simples vai direto ao código, sem a auditoria dos agentes produto-*.
 Status: vigente
+
+## D-314 — "Continuar": o desligamento do Windows cancelado descongela `terminais.json`
+Data: 2026-11-27
+Decidido por: Claude (revisão final da fatia 20, I-2)
+Decisão (ajusta R-19.4): o `query-session-end` continua congelando `terminais.json` e a leitura das sessões do Claude na hora (o Windows encerra o Claude logo depois). Se em 10 segundos não vier o `session-end` nem o `before-quit`, o Mimic descongela: a gravação do arquivo e a leitura das sessões voltam ao normal, o estado daquele instante é gravado na hora e o log registra `terminais.descongelado`. O próximo pedido (outro `query-session-end`, o `session-end`, o `before-quit` ou o "Reiniciar" da atualização) congela de novo. Depois do `session-end` ou do `before-quit`, o congelamento vale até o fim.
+Alternativas descartadas: congelar para sempre no `query-session-end`, como R-19.4 dizia ao pé da letra; congelar só no `session-end` (o Windows já pode ter encerrado o Claude entre os dois eventos, e a sessão seria limpa).
+Motivo: o `query-session-end` é só a pergunta do Windows. Com o desligamento cancelado (outro programa vetou, ou a pessoa clicou em "Cancelar"), o Mimic continuava aberto com o arquivo congelado pelo resto da execução: abas criadas, fechadas e sessões novas daí em diante se perdiam sem aviso, e a próxima abertura voltava ao estado do desligamento cancelado.
+Custo de reverter: baixo (tirar o prazo de `sessao-do-windows.ts`).
+Status: vigente

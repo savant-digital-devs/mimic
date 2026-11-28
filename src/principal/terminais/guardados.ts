@@ -29,6 +29,8 @@ export interface DependenciasDosGuardados {
   liberado(projetoId: string): boolean;
   /** Congela a leitura das sessões do Claude, no mesmo passo síncrono (R-19.4). */
   congelarSessoes(): void;
+  /** Volta a ler as sessões do Claude (D-314: a sessão do Windows que não terminou). */
+  descongelarSessoes(): void;
   /** O que foi lido de `terminais.json`. */
   inicial: TerminaisGuardadosDados;
   /** Versão mais nova ou arquivo ilegível: nada é restaurado e nenhum arquivo é tocado (R-19.9); só vale em memória. */
@@ -60,8 +62,8 @@ export class TerminaisGuardados {
     if (ligado === this.ligado) return;
     this.ligado = ligado;
     if (!ligado) {
+      // A aba ativa avisada pela interface fica em memória: religar grava as abas abertas com ela (não há o que esquecer no disco).
       this.projetos = {};
-      this.ativas.clear();
       await this.dependencias.armazem.esvaziar();
       return;
     }
@@ -117,7 +119,12 @@ export class TerminaisGuardados {
 
   /** A aba `numero` é a ativa do projeto (vinda da interface). */
   ativar(projetoId: string, numero: number): void {
-    if (!this.ligado || this.estaCongelado || !this.podeGravar(projetoId)) return;
+    if (this.estaCongelado) return;
+    if (!this.ligado) {
+      this.ativas.set(projetoId, numero);
+      return;
+    }
+    if (!this.podeGravar(projetoId)) return;
     this.ativas.set(projetoId, numero);
     this.atualizar(projetoId);
   }
@@ -142,6 +149,19 @@ export class TerminaisGuardados {
     this.estaCongelado = true;
     void this.dependencias.armazem.descarregar().catch(() => undefined);
     registrar({ nivel: 'info', origem: 'terminais', codigo: 'terminais.congelado', dados: { estado: motivo } });
+  }
+
+  /**
+   * D-314: o `query-session-end` congelou e nem o `session-end` nem o `before-quit` vieram (o desligamento foi cancelado). Volta a
+   * gravar, com as sessões do Claude lidas de novo, e grava na hora o estado de agora; o próximo pedido congela de novo.
+   */
+  descongelar(): void {
+    if (!this.estaCongelado) return;
+    this.estaCongelado = false;
+    this.dependencias.descongelarSessoes();
+    for (const projetoId of this.dependencias.projetos()) this.atualizar(projetoId);
+    void this.dependencias.armazem.descarregar().catch(() => undefined);
+    registrar({ nivel: 'info', origem: 'terminais', codigo: 'terminais.descongelado' });
   }
 
   congelado(): boolean {

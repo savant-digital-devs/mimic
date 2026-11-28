@@ -31,18 +31,20 @@ async function montar(opcoes: { inicial?: unknown; abas?: Record<string, AbaPara
   const lido = await armazem.ler();
   const estado = { abas: opcoes.abas ?? {}, liberados: new Set(opcoes.liberados ?? ['a', 'b']) };
   const congelarSessoes = vi.fn();
+  const descongelarSessoes = vi.fn();
   const guardados = new TerminaisGuardados({
     armazem,
     abas: (id) => estado.abas[id] ?? [],
     projetos: () => Object.keys(estado.abas),
     liberado: (id) => estado.liberados.has(id),
     congelarSessoes,
+    descongelarSessoes,
     inicial: lido.valor,
     somenteMemoria: opcoes.somenteMemoria ?? false,
     continuar: opcoes.continuar ?? true,
   });
   const noDisco = () => JSON.parse(readFileSync(arquivo, 'utf8')) as { projetos: Record<string, { abaAtiva: number | null; abas: Record<string, unknown>[] }>; [campo: string]: unknown };
-  return { armazem, guardados, estado, congelarSessoes, noDisco };
+  return { armazem, guardados, estado, congelarSessoes, descongelarSessoes, noDisco };
 }
 
 describe('leitura de terminais.json (R-19.1)', () => {
@@ -230,6 +232,39 @@ describe('congelamento (R-19.4)', () => {
     await armazem.descarregar();
     expect(noDisco().projetos.a).toEqual(lidas);
   });
+
+  it('D-314: descongelar volta a gravar, grava o estado de agora na hora e descongela as sessões; o próximo pedido congela de novo', async () => {
+    const { guardados, estado, armazem, congelarSessoes, descongelarSessoes, noDisco } = await montar({ abas: { a: [viva(1, U1, true)] } });
+    guardados.congelar('sessao-do-windows');
+    estado.abas.a = [viva(1, U1, true), viva(2)];
+    guardados.atualizar('a');
+    await armazem.descarregar();
+    expect(noDisco().projetos.a!.abas).toHaveLength(1);
+    const descarregar = vi.spyOn(armazem, 'descarregar');
+    guardados.descongelar();
+    expect(guardados.congelado()).toBe(false);
+    expect(descongelarSessoes).toHaveBeenCalledTimes(1);
+    expect(descarregar).toHaveBeenCalledTimes(1);
+    await descarregar.mock.results[0]!.value;
+    expect(noDisco().projetos.a!.abas.map((aba) => aba.numero)).toEqual([1, 2]);
+    estado.abas.a = [viva(2)];
+    guardados.atualizar('a');
+    await armazem.descarregar();
+    expect(noDisco().projetos.a!.abas.map((aba) => aba.numero)).toEqual([2]);
+    guardados.congelar('sair');
+    expect(guardados.congelado()).toBe(true);
+    expect(congelarSessoes).toHaveBeenCalledTimes(2);
+    estado.abas.a = [];
+    guardados.atualizar('a');
+    await armazem.descarregar();
+    expect(noDisco().projetos.a!.abas.map((aba) => aba.numero)).toEqual([2]);
+  });
+
+  it('descongelar sem estar congelado não faz nada', async () => {
+    const { guardados, descongelarSessoes } = await montar({ abas: { a: [viva(1)] } });
+    guardados.descongelar();
+    expect(descongelarSessoes).not.toHaveBeenCalled();
+  });
 });
 
 describe('Continuar de onde parei (R-19.8)', () => {
@@ -251,6 +286,21 @@ describe('Continuar de onde parei (R-19.8)', () => {
   it('CA-19.9: iniciado desligado, a entrada lida é ignorada', async () => {
     const { guardados } = await montar({ inicial: guardada, abas: { a: [viva(1)] }, continuar: false });
     expect(guardados.entrada('a')).toBeUndefined();
+  });
+
+  it('desligar e religar mantém a aba ativa (a avisada antes e a avisada com a opção desligada)', async () => {
+    const { armazem, guardados, noDisco } = await montar({ inicial: guardada, abas: { a: [viva(1), viva(2), viva(3)] } });
+    guardados.marcarRestaurado('a');
+    guardados.atualizar('a');
+    guardados.ativar('a', 2);
+    await guardados.definirLigado(false);
+    await guardados.definirLigado(true);
+    expect(noDisco().projetos.a!.abaAtiva).toBe(2);
+    await guardados.definirLigado(false);
+    guardados.ativar('a', 3);
+    await guardados.definirLigado(true);
+    expect(noDisco().projetos.a!.abaAtiva).toBe(3);
+    await armazem.descarregar();
   });
 
   it('CA-19.9: religar grava na hora as abas abertas', async () => {

@@ -171,7 +171,7 @@ describe('fila dos outros projetos (R-19.5)', () => {
 });
 
 /** O restaurador com o supervisor, os guardados e o serviço de projetos de mentira. */
-function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, AbaARestaurar[]>; confiaveis?: string[]; claude?: string | null }) {
+function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, AbaARestaurar[]>; confiaveis?: string[]; claude?: string | null; restaurarFalhaEm?: string }) {
   const estado = { visao: opcoes.visao, confiaveis: new Set(opcoes.confiaveis ?? []) };
   const abasVivas = new Map<string, { id: string; faixa: FaixaDaAba; sessaoClaude: string | null }[]>();
   const retomadas = new Set<string>();
@@ -185,6 +185,7 @@ function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, Ab
     marcarRestaurado: (id) => chamadas.push(`marcar ${id}`),
     restaurar: (id, abas, o) => {
       chamadas.push(`restaurar ${id} retomar=${o.retomar} fila=${o.emFila}`);
+      if (id === opcoes.restaurarFalhaEm) throw new Error('falha síncrona');
       const plano = planejarRestauracao(abas, o, retomadas);
       const recriados = plano.map((p) => {
         const terminal = { id: `t${proximo++}`, sessaoClaude: p.sessaoClaude, faixa: p.faixa };
@@ -210,7 +211,8 @@ function montar(opcoes: { visao: VisaoParaRestaurar; entradas: Record<string, Ab
     resolverClaude: () => Promise.resolve(opcoes.claude === undefined ? CLAUDE : opcoes.claude),
     log: (codigo, texto) => logs.push([codigo, texto]),
     erro: (erro) => {
-      throw erro;
+      if (opcoes.restaurarFalhaEm === undefined) throw erro;
+      chamadas.push(`erro ${(erro as Error).message}`);
     },
   };
   return { restaurador: new RestauradorDeTerminais(dependencias), estado, chamadas, logs, iniciados, abasVivas, retomadas };
@@ -292,6 +294,14 @@ describe('restaurador (R-19.5, R-19.6, D-309)', () => {
     expect(m.chamadas).toEqual(['marcar a', 'liberar fila', 'restaurar b retomar=false fila=true', 'marcar b']);
   });
 
+  it('restaurar que lança no projeto ativo: ele vale como restaurado, a fila dos outros é liberada e os outros voltam', async () => {
+    const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1)], b: [aba(1)] }, restaurarFalhaEm: 'a' });
+    await m.restaurador.mudou();
+    expect(m.chamadas).toEqual(['restaurar a retomar=false fila=false', 'erro falha síncrona', 'marcar a', 'liberar fila', 'restaurar b retomar=false fila=true', 'marcar b']);
+    await m.restaurador.partidaConcluida();
+    expect(m.chamadas.filter((c) => c === 'liberar fila')).toHaveLength(1);
+  });
+
   it('log terminais.restaurados só com contagens', async () => {
     const m = montar({ visao: { ativoId: 'a', projetos: [disponivel('a'), disponivel('b')] }, entradas: { a: [aba(1, U1), aba(2, U2), aba(3, null, true)], b: [aba(4, U1)] }, confiaveis: ['a'] });
     await m.restaurador.mudou();
@@ -320,6 +330,7 @@ describe('com terminais.json (CA-19.4, CA-19.13)', () => {
       projetos: () => ['a'],
       liberado: () => true,
       congelarSessoes: () => undefined,
+      descongelarSessoes: () => undefined,
       inicial: { versaoEsquema: 1, projetos: inicial as Record<string, EntradaGuardada> },
     });
     return { guardados, lido: () => gravado.projetos.a!.abas };

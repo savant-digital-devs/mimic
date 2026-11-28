@@ -235,22 +235,32 @@ export class RestauradorDeTerminais {
     }
   }
 
-  /** Síncrono do começo ao fim: entre ler a entrada e reservar as abas nada mais entra (números e ordem de uma vez). */
+  /**
+   * Síncrono do começo ao fim: entre ler a entrada e reservar as abas nada mais entra (números e ordem de uma vez). Se algo
+   * lança no meio, o erro vai ao log, o projeto vale como restaurado (não fica preso na entrada lida) e, se é o ativo, a fila
+   * dos outros projetos é liberada na hora: nenhum shell de outro projeto fica esperando para sempre.
+   */
   private restaurarProjeto(projetoId: string, ehAtivo: boolean, claude: string | null): void {
     this.restaurados.add(projetoId);
     if (ehAtivo) this.tiveramAVez.add(projetoId);
-    const abas = this.dependencias.entrada(projetoId)?.abas ?? [];
-    if (abas.length === 0) {
+    let esperarOsShells = false;
+    try {
+      const abas = this.dependencias.entrada(projetoId)?.abas ?? [];
+      if (abas.length === 0) return;
+      const retomar = ehAtivo && this.dependencias.confiavel(projetoId) && claude !== null;
+      const recriados = this.dependencias.restaurar(projetoId, abas, { retomar, claude: retomar ? claude : null, emFila: !ehAtivo });
+      const retomadas = recriados.filter((r) => r.terminal.sessaoClaude !== null && r.terminal.faixa === null).length;
+      if (ehAtivo) {
+        void Promise.allSettled(recriados.map((r) => r.iniciado)).then(() => this.liberarFila());
+        esperarOsShells = true;
+      }
+      this.dependencias.log('terminais.restaurados', `abas=${recriados.length} retomadas=${retomadas}`);
+    } catch (erro) {
+      this.dependencias.erro(erro);
+    } finally {
       this.dependencias.marcarRestaurado(projetoId);
-      if (ehAtivo) this.liberarFila();
-      return;
+      if (ehAtivo && !esperarOsShells) this.liberarFila();
     }
-    const retomar = ehAtivo && this.dependencias.confiavel(projetoId) && claude !== null;
-    const recriados = this.dependencias.restaurar(projetoId, abas, { retomar, claude: retomar ? claude : null, emFila: !ehAtivo });
-    this.dependencias.marcarRestaurado(projetoId);
-    const retomadas = recriados.filter((r) => r.terminal.sessaoClaude !== null && r.terminal.faixa === null).length;
-    this.dependencias.log('terminais.restaurados', `abas=${recriados.length} retomadas=${retomadas}`);
-    if (ehAtivo) void Promise.allSettled(recriados.map((r) => r.iniciado)).then(() => this.liberarFila());
   }
 
   /** Primeira ativação de um projeto restaurado fora da vez (D-309): as abas com sessão a retomar retomam, se há confiança. */

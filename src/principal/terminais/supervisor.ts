@@ -69,6 +69,8 @@ interface ExtrasDaAba {
   sessaoClaude?: string | null;
   faixa?: FaixaDaAba;
   emFila?: boolean;
+  /** O shell nasce com o comando que retoma `sessaoClaude`: se o Claude nunca registrar a sessão, ela sai (R-19.6). */
+  retomando?: boolean;
 }
 
 /** Erro de `criar` com o código do motivo que a aba mostra ("Não foi possível iniciar o PowerShell: <motivo>"). */
@@ -168,6 +170,7 @@ export class Supervisor {
         relogio.unref();
         return () => clearInterval(relogio);
       },
+      ilegiveis: (contagem) => this.log('aviso', 'terminais.sessao-ilegivel', { estado: String(contagem) }),
     });
     this.observacao.aoConsole((id, processos) => this.sessoes.console(id, processos));
     this.sessoes.aoMudar((id, sessao) => {
@@ -180,6 +183,8 @@ export class Supervisor {
     this.observacao.aoEmExecucao((id, valor) => {
       const registro = this.registros.get(id);
       if (!registro || registro.fechada) return;
+      // O primeiro aviso do vigia confirma que o console da aba é observado (a retomada que falha só é vista daí).
+      if (registro.terminal.estado === 'vivo') this.sessoes.observado(id);
       const emExecucao = valor && registro.terminal.estado === 'vivo';
       // Algo rodou na aba: a faixa da restauração some (R-19.7); a sessão guardada fica.
       const tirarFaixa = emExecucao && registro.terminal.faixa !== null;
@@ -198,6 +203,11 @@ export class Supervisor {
   /** Daqui em diante nenhuma sessão é limpa nem trocada: o estado de agora é o que vai para o disco. Síncrono. */
   congelarSessoes(): void {
     this.sessoes.congelar();
+  }
+
+  /** D-314: a sessão do Windows não terminou; as sessões voltam a ser lidas e limpas. */
+  descongelarSessoes(): void {
+    if (!this.encerrado) this.sessoes.descongelar();
   }
 
   /** PID do processo de terminais, se estiver de pé. */
@@ -289,7 +299,7 @@ export class Supervisor {
     if (cortadas > 0) this.cortadas.set(projetoId, cortadas);
     const plano = planejarRestauracao(abas, opcoes, this.retomadas, this.abas(projetoId).map((t) => t.numero));
     const abertos = plano.map((aba) =>
-      this.registrar(projetoId, aba.numero, this.proximaOrdem++, aba.args, { sessaoClaude: aba.sessaoClaude, faixa: aba.faixa, emFila: opcoes.emFila ?? false }, false),
+      this.registrar(projetoId, aba.numero, this.proximaOrdem++, aba.args, { sessaoClaude: aba.sessaoClaude, faixa: aba.faixa, emFila: opcoes.emFila ?? false, retomando: aba.retomada !== null }, false),
     );
     for (const { terminal } of abertos) {
       const registro = this.registros.get(terminal.id);
@@ -334,7 +344,7 @@ export class Supervisor {
     antigo.terminal.emExecucao = false;
     this.sessoes.esquecer(id);
     void antigo.fim.then(() => this.registros.delete(id));
-    const novo = this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, args, { sessaoClaude: sessao, faixa: null });
+    const novo = this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, args, { sessaoClaude: sessao, faixa: null, retomando: true });
     const { estado } = antigo.terminal;
     if (estado === 'iniciando' || estado === 'vivo') void this.encerrar(id);
     return novo;
@@ -372,7 +382,7 @@ export class Supervisor {
     const registro: Registro = { terminal, fim, concluir, desde: Date.now() - FOLGA_DE_RELOGIO_MS, ordem, fechada: false, naFila: extras.emFila ?? false };
     this.registros.set(id, registro);
     // A sessão guardada vale desde já: o Claude retomado leva um instante para regravar o arquivo dele.
-    if (terminal.sessaoClaude !== null) this.sessoes.semear(id, terminal.sessaoClaude);
+    if (terminal.sessaoClaude !== null) this.sessoes.semear(id, terminal.sessaoClaude, extras.retomando ?? false);
     if (avisar) this.notificar(terminal);
     const iniciado = registro.naFila
       ? this.fila.vez(() => {
@@ -577,7 +587,7 @@ export class Supervisor {
     }
   }
 
-  private log(nivel: 'info' | 'erro', codigo: string, dados: DadosDeLog = {}): void {
+  private log(nivel: 'info' | 'aviso' | 'erro', codigo: string, dados: DadosDeLog = {}): void {
     try {
       registrar({ nivel, origem: 'terminais', codigo, dados });
     } catch {
