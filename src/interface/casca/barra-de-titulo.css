@@ -167,7 +167,8 @@
   font-weight: var(--peso-forte);
 }
 .barra-de-titulo__direita {
-  min-width: 0;
+  /* R-06.12: a faixa livre de arrasto nunca fica abaixo de 48 px, também quando as contas e o sino já saíram (F-17). */
+  min-width: 48px;
   display: flex;
   align-items: center;
   justify-content: flex-end;

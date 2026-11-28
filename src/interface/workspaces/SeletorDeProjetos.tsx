@@ -8,12 +8,22 @@ import { ConfiguracoesDoProjeto } from '../projetos/ConfiguracoesDoProjeto';
 import { abreOMenu } from '../projetos/menu-do-projeto';
 import { MenuDoProjeto } from '../projetos/MenuDoProjeto';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
+import { reservaDaBarra } from '../foco/precedencia';
 import { seletorDeProjetos } from './abrir-seletor';
 import { comFiltro, descreverOpcoes, filtrarOpcoes, indiceDaBusca, indiceDaTeclaNaLista, type OpcaoDescrita } from './seletor';
 import './seletor.css';
 
 /** A busca pela digitação junta as teclas que chegam com menos deste intervalo entre elas (ms). */
 const INTERVALO_DA_BUSCA_MS = 700;
+
+/**
+ * D-135 (item 1), R-06.9: "Fechar projeto", "Remover da lista" ou "Mover para…" pelo menu tira o projeto da lista e o menu
+ * devolve o foco ao seletor. Quando quem sai é o projeto ativo, o explorador do novo ativo é outro (outro seletor) e o combobox
+ * focado sai da página: o seletor recém-montado põe o foco no combobox dele e marca a reserva da barra, que vence a volta à
+ * região lembrada do novo ativo (como fazia a barra de ícones antes de F-17). Vale uma vez e por pouco tempo.
+ */
+const VALIDADE_DO_FOCO_AO_SAIR_MS = 2_000;
+let focoAoSair: number | null = null;
 
 interface Propriedades {
   /**
@@ -61,6 +71,18 @@ export function SeletorDeProjetos({ flutuante }: Propriedades) {
   /** Quem recebe o foco de volta com Esc (o terminal, no Ctrl+Shift+O; o próprio combobox, no clique). */
   const origem = useRef<HTMLElement | null>(null);
   const busca = useRef({ texto: '', ate: 0 });
+
+  // D-135 (item 1): o seletor do novo ativo, montado depois de o ativo sair pelo menu, recebe o foco que caiu no corpo.
+  useLayoutEffect(() => {
+    if (flutuante || focoAoSair === null) return;
+    const valido = performance.now() - focoAoSair <= VALIDADE_DO_FOCO_AO_SAIR_MS;
+    focoAoSair = null;
+    const foco = document.activeElement;
+    if (!valido || (foco && foco !== document.body && foco.isConnected)) return;
+    combobox.current?.focus();
+    reservaDaBarra.registrar(loja.obter().projetos.ativoId);
+    // Só na montagem.
+  }, []);
 
   const [aberta, setAberta] = useState(flutuante);
   const [filtro, setFiltro] = useState('');
@@ -380,7 +402,13 @@ export function SeletorDeProjetos({ flutuante }: Propriedades) {
             fecharLista(false);
             seletorDeProjetos.configuracoes.abrir(projetoDoMenu.id, flutuante ? null : deOnde);
           }}
-          aoSairDaBarra={() => fecharLista(true)}
+          aoSairDaBarra={(pedido) => {
+            focoAoSair = performance.now();
+            fecharLista(true);
+            void pedido.then((aceito) => {
+              if (!aceito) focoAoSair = null;
+            });
+          }}
           aoFechar={() => setMenu(null)}
         />
       )}
