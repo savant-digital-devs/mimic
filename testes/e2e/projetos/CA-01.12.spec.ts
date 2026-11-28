@@ -84,15 +84,22 @@ test('CA-01.12: em 800 × 500 a lista do seletor rola até o nono e o "+" ("Abri
     await expect.poll(() => naVistaDaLista(janela, opcoesDoSeletor(janela).nth(8))).toBe(true);
     const caixaDaLista = (await listaDoSeletor(janela).boundingBox())!;
     expect(caixaDaLista.y + caixaDaLista.height).toBeLessThanOrEqual(altura);
+    // A lista rola de fato: o conteúdo passa da altura visível dela (não basta crescer até caber).
+    const medidas = () => listaDoSeletor(janela).evaluate((e) => ({ conteudo: e.scrollHeight, visivel: e.clientHeight, topo: e.scrollTop }));
+    const aberta = await medidas();
+    expect(aberta.conteudo).toBeGreaterThan(aberta.visivel);
 
     // As setas levam o destaque ao primeiro e de volta ao nono, sempre na vista (a lista rola com o destaque, R-17.4; no campo
     // de filtro, Home e End são do texto).
     for (let i = 0; i < 8; i++) await janela.keyboard.press('ArrowUp');
     await expect(opcoesDoSeletor(janela).nth(0)).toHaveAttribute('data-destacada', 'true');
     await expect.poll(() => naVistaDaLista(janela, opcoesDoSeletor(janela).nth(0))).toBe(true);
+    await expect.poll(async () => (await medidas()).topo).toBe(0);
     for (let i = 0; i < 8; i++) await janela.keyboard.press('ArrowDown');
     await expect(opcoesDoSeletor(janela).nth(8)).toHaveAttribute('data-destacada', 'true');
     await expect.poll(() => naVistaDaLista(janela, opcoesDoSeletor(janela).nth(8))).toBe(true);
+    // Para pôr o nono na vista a lista rolou para baixo.
+    await expect.poll(async () => (await medidas()).topo).toBeGreaterThan(0);
     await janela.keyboard.press('Escape');
     await expect(opcoesDoSeletor(janela)).toHaveCount(0);
 

@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TOKENS } from '../../../src/compartilhado/estilo/tokens';
 import { hexDe } from '../../apoio/barra-de-titulo';
+import { colunaDeWorkspaces, seletorDeProjetos } from '../../apoio/projetos-na-interface';
 import { argumentosParaPrograma, criarTerminal, esperarPonte, mostrar, PASTA_DOS_PROGRAMAS } from '../../apoio/terminais-na-interface';
 import { abrirComDados, arvore, doisQuadros, interfaceGravada, opcaoDaVisao, regiaoComFoco } from '../../apoio/visoes';
 
-// Plano 03, tarefa 12, passo 3 (cláusula antecipada de CA-D.4; R-06.8, R-06.9, R-06.13, R-06.15). Regiões e foco só com
-// o teclado: F6 e Shift+F6 percorrem as regiões na ordem da janela, a partir da barra de título; Ctrl+Shift+E, B e J e
+// Plano 03, tarefa 12, passo 3 (cláusula antecipada de CA-D.4; R-06.8, R-06.9, R-06.13, R-06.15), com a coluna de workspaces
+// e o seletor de projetos da F-17 e o seletor de visão na barra de status (D-254). Regiões e foco só com o teclado: F6 e
+// Shift+F6 percorrem as regiões na ordem da janela, a partir da barra de título; Ctrl+Shift+E, B e J e
 // Ctrl+' movem o foco junto com a visão e a árvore; trocar de projeto devolve o foco ao lugar em que ele estava.
 
 /** Anel duplo do elemento com foco (R-06.16): contorno claro `--foco` de 2 px e sombra escura `--foco-interno`. */
@@ -28,30 +30,50 @@ async function conferirAnel(janela: Page, onde: string): Promise<void> {
   expect(coresDaSombra(anel.sombra), onde).toContain(TOKENS['--foco-interno']);
 }
 
-test('CA-D.4: só com o teclado, F6 percorre barra de título, barra de projetos, árvore e área visível, com o anel de foco', async () => {
+test('CA-D.4: só com o teclado, F6 percorre barra de título, coluna de workspaces, explorador (com o seletor de projetos), área visível e barra de status, com o anel de foco', async () => {
   const { mimic, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
   try {
     await expect(arvore(janela).getByRole('treeitem').first()).toBeVisible();
-    const ordem = ['barra-de-titulo', 'barra-de-projetos', 'arvore', 'editor'];
+    // F-17 (R-17.1, R-17.4): a região "barra-de-projetos" é a coluna de workspaces; D-254: o seletor de visão fica na barra de
+    // status, a última região do F6.
+    const ordem = ['barra-de-titulo', 'barra-de-projetos', 'arvore', 'editor', 'barra-de-status'];
     for (const esperada of [...ordem, ordem[0]!]) {
       await janela.keyboard.press('F6');
       await expect.poll(() => regiaoComFoco(janela)).toBe(esperada);
       await conferirAnel(janela, `F6 até ${esperada}`);
     }
-    // Na barra de título, o foco entra pela opção escolhida do seletor.
-    await expect(opcaoDaVisao(janela, 'Editor')).toBeFocused();
+    // Na coluna, o foco entra pelo botão do workspace ativo.
+    await janela.keyboard.press('F6');
+    await expect(colunaDeWorkspaces(janela).locator('[aria-current="true"]')).toBeFocused();
+    // Shift+F6 dá a volta: da barra de título à barra de status (onde fica o seletor de visão, D-254).
+    await janela.keyboard.press('Shift+F6');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-titulo');
+    await janela.keyboard.press('Shift+F6');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-status');
+    await expect(janela.getByRole('contentinfo', { name: 'Barra de status' }).getByRole('radiogroup', { name: 'Visão' })).toBeVisible();
 
     // Shift+F6 percorre ao contrário, dando a volta.
-    for (const esperada of ['editor', 'arvore', 'barra-de-projetos', 'barra-de-titulo']) {
+    for (const esperada of ['editor', 'arvore', 'barra-de-projetos', 'barra-de-titulo', 'barra-de-status']) {
       await janela.keyboard.press('Shift+F6');
       await expect.poll(() => regiaoComFoco(janela)).toBe(esperada);
       await conferirAnel(janela, `Shift+F6 até ${esperada}`);
     }
 
-    // Com a árvore escondida, F6 pula da barra de projetos para a área visível.
+    // O seletor de projetos (R-17.4) é do explorador: com o foco nele, F6 vai à área visível e Shift+F6 à coluna.
+    await seletorDeProjetos(janela).focus();
+    expect(await regiaoComFoco(janela)).toBe('arvore');
+    await janela.keyboard.press('F6');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('editor');
+    await seletorDeProjetos(janela).focus();
+    await janela.keyboard.press('Shift+F6');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-projetos');
+
+    // Com a árvore escondida, F6 pula da coluna de workspaces para a área visível.
     await janela.keyboard.press('Control+Shift+KeyB');
     await expect(arvore(janela)).toHaveCount(0);
+    await janela.keyboard.press('Shift+F6');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-titulo');
     await janela.keyboard.press('F6');
     await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-projetos');
     await janela.keyboard.press('F6');
@@ -100,7 +122,7 @@ test('Ctrl+Shift+J duas vezes volta a Editor com o foco nele', async () => {
   const { mimic, limpar } = await abrirComDados('3-projetos');
   const { janela } = mimic;
   try {
-    // Até o editor pelo teclado: F6 da barra de título passa pela barra de projetos e pela árvore.
+    // Até o editor pelo teclado: F6 da barra de título passa pela coluna de workspaces e pelo explorador.
     for (let i = 0; i < 4; i++) await janela.keyboard.press('F6');
     await expect.poll(() => regiaoComFoco(janela)).toBe('editor');
 
@@ -157,8 +179,9 @@ test('com o foco no terminal, F6 e Ctrl+\' são do Mimic e não vão ao programa
     await janela.locator('main [data-regiao="terminal"] .xterm-helper-textarea').focus();
     expect(await regiaoComFoco(janela)).toBe('terminal');
 
+    // Do terminal (a última da área), F6 vai à barra de status (D-254) e Shift+F6 volta a ele.
     await janela.keyboard.press('F6');
-    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-titulo');
+    await expect.poll(() => regiaoComFoco(janela)).toBe('barra-de-status');
     await janela.keyboard.press('Shift+F6');
     await expect.poll(() => regiaoComFoco(janela)).toBe('terminal');
     await janela.keyboard.press("Control+'");

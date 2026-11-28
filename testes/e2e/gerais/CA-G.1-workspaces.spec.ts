@@ -174,9 +174,19 @@ test('CA-G.1: com workspaces e o substituto do gh, só os destinos nomeados', as
     expect(mimic.requisicoesBarradas()).toEqual([]);
     expect(vistas).toEqual([]);
 
+    // As contas do `gh` de cada perfil (a tela de contas, `github.contas`): o Mimic chama o `gh` com a pasta de cada perfil.
+    const contas = await janela.evaluate(() => window.mimic.github.contas({}));
+    expect(contas.ok).toBe(true);
+    expect(mimic.requisicoesBarradas()).toEqual([]);
+
     // Todo `gh` foi o substituto (registrado), com a pasta de um perfil, a padrão ou a pasta vazia do Mimic; nunca troca de conta
-    // nem pede token, nem fala com outro host.
+    // nem pede token, nem fala com outro host. O registro não pode estar vazio: sem chamada nenhuma, nada aqui seria conferido.
     const chamadas = chamadasDoGh(pastaPessoal.env.MIMIC_TESTE_GH_REGISTRO!);
+    expect(chamadas.length).toBeGreaterThan(0);
+    // Pelo menos uma chamada com a pasta de cada perfil (os dois workspaces usados), cada uma com a do perfil certo.
+    const comPasta = (pasta: string) => chamadas.filter((c) => c.GH_CONFIG_DIR?.toLowerCase() === pasta.toLowerCase());
+    expect(comPasta(pastaDoTrabalho).length).toBeGreaterThan(0);
+    expect(comPasta(pastaDoPessoal).length).toBeGreaterThan(0);
     const permitidas = [pastaDoTrabalho, pastaDoPessoal, pastaDoGh(pastaPessoal.raiz, 'padrao')];
     expect(chamadasForaDoNomeado(chamadas, permitidas, pastaDados)).toEqual([]);
     expect(mimic.violacoesDePolitica()).toEqual([]);
