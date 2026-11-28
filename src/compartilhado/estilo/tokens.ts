@@ -102,6 +102,76 @@ export const DERIVADOS: Record<string, Derivado> = {
   '--projeto-inativo-fundo': { base: '--projeto-inativo-base', proporcao: 0.3 },
 };
 
+/**
+ * D-292 e R-17.16: os temas da janela (o do workspace ativo). Cada um troca só as cores daqui (o resto é o de TOKENS);
+ * `derivados` são superfícies do tema que já levam a cor do workspace (Free tinge o painel). src/interface/estilo/temas.css
+ * declara os mesmos valores e um teste compara os dois. Os nomes são os de `TEMAS_DO_PROJETO` (sem importar de lá: este módulo
+ * não depende de outro).
+ */
+export type NomeDoTema = 'padrao' | 'trabalho' | 'free' | 'pessoal';
+
+export const TEMAS: Record<NomeDoTema, { cores: Record<string, string>; derivados: Record<string, Derivado> }> = {
+  padrao: { cores: {}, derivados: {} },
+  trabalho: {
+    cores: {
+      '--fundo': '#0a0c10',
+      '--campo': '#080a0d',
+      '--painel': '#0e1117',
+      '--dialogo': '#12161d',
+      '--elevado': '#151a22',
+      '--sobre': '#181e27',
+      '--linha-atual': '#151a22',
+      '--projeto-inativo-base': '#12161d',
+      '--linha': '#1d2430',
+      '--borda-dialogo': '#2b3442',
+      '--texto': '#e6eaf0',
+      '--esmaecido': '#9aa4b2',
+      '--fraco': '#8a94a2',
+      '--foco-interno': '#0a0c10',
+    },
+    derivados: {},
+  },
+  free: {
+    cores: {
+      '--fundo': '#0a0812',
+      '--campo': '#08060f',
+      '--dialogo': '#14101f',
+      '--elevado': '#171226',
+      '--sobre': '#1b152c',
+      '--linha-atual': '#171226',
+      '--projeto-inativo-base': '#15111f',
+      '--linha': '#241d36',
+      '--borda-dialogo': '#352a50',
+      // CA-17.30: a alça do padrão (#5f6169) dá 2,99:1 sobre o painel do Free com o neutro; um tom acima volta aos 3:1.
+      '--alca': '#62646c',
+      '--texto': '#efeaf9',
+      '--esmaecido': '#aba3bf',
+      '--fraco': '#968dab',
+      '--foco-interno': '#0a0812',
+    },
+    derivados: { '--painel': { base: '#0f0c19', proporcao: 0.03 } },
+  },
+  pessoal: {
+    cores: {
+      '--fundo': '#0d0a08',
+      '--campo': '#0a0806',
+      '--painel': '#13100d',
+      '--dialogo': '#18140f',
+      '--elevado': '#1b1611',
+      '--sobre': '#201a14',
+      '--linha-atual': '#1b1611',
+      '--projeto-inativo-base': '#18140f',
+      '--linha': '#2a221a',
+      '--borda-dialogo': '#3a3026',
+      '--texto': '#f2ece4',
+      '--esmaecido': '#b2a799',
+      '--fraco': '#9c9184',
+      '--foco-interno': '#0d0a08',
+    },
+    derivados: {},
+  },
+};
+
 /** Tipografia (R-06.6, D-071): Sora na interface, JetBrains Mono no código e no terminal, embutidas. */
 export const TIPOGRAFIA: Record<string, string> = {
   '--fonte-interface': "'Sora', system-ui, 'Segoe UI', sans-serif",
@@ -187,13 +257,17 @@ export function cssDoDerivado(derivado: Derivado): string {
   return `color-mix(in srgb, var(--pc) ${Math.round(derivado.proporcao * 1000) / 10}%, var(${derivado.base}))`;
 }
 
-/** Resolve `#rrggbb`, `--pc` (a cor dada) ou um token fixo ou derivado para #rrggbb minúsculo. */
-export function resolverCor(referencia: string, pc: string): string {
+/**
+ * Resolve `#rrggbb`, `--pc` (a cor dada) ou um token fixo ou derivado para #rrggbb minúsculo, no tema dado (sem tema, o
+ * padrão): o tema troca as superfícies e o texto, e os derivados da cor saem das superfícies do tema (temas.css).
+ */
+export function resolverCor(referencia: string, pc: string, tema: NomeDoTema = 'padrao'): string {
   if (referencia.startsWith('#')) return `#${canais(referencia).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   if (referencia === '--pc') return resolverCor(pc, pc);
-  const fixo = TOKENS[referencia];
+  const doTema = TEMAS[tema];
+  const derivado = doTema.derivados[referencia] ?? (doTema.cores[referencia] ? undefined : DERIVADOS[referencia]);
+  if (derivado) return misturar(resolverCor(pc, pc), resolverCor(derivado.base, pc, tema), derivado.proporcao);
+  const fixo = doTema.cores[referencia] ?? TOKENS[referencia];
   if (fixo) return resolverCor(fixo, pc);
-  const derivado = DERIVADOS[referencia];
-  if (derivado) return misturar(resolverCor(pc, pc), resolverCor(derivado.base, pc), derivado.proporcao);
   throw new Error(`Token de cor desconhecido: ${referencia}`);
 }

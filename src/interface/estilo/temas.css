@@ -1,13 +1,33 @@
 /*
- * D-292: os temas por projeto. O <html> recebe `data-tema` do projeto ativo (Casca) e o tema troca as superfícies, o texto,
- * as fontes e os raios; a cor do projeto (--pc) continua o destaque em todos. Sem `data-tema` (ou 'padrao') valem os tokens
- * de tokens.css. Fontes: só as embutidas (Sora, JetBrains Mono) e as do Windows (Segoe UI Variable, Bahnschrift, Cascadia),
- * com as embutidas de reserva; nada vem da rede.
+ * D-292 e R-17.16: os temas do workspace. O <html> recebe `data-tema` do workspace ativo (Casca) e o tema troca as
+ * superfícies, o texto, as fontes e os raios; a cor do workspace (--pc) continua o destaque em todos. Sem `data-tema` (ou
+ * 'padrao') valem os tokens de tokens.css. As cores daqui são as de TEMAS (src/compartilhado/estilo/tokens.ts), de onde a
+ * barra de título calcula o fundo e os controles da janela; temas.test.ts compara os dois. Fontes: só as embutidas (Sora,
+ * JetBrains Mono) e as do Windows (Segoe UI Variable, Bahnschrift, Cascadia), com as embutidas de reserva; nada vem da rede.
  */
 
 /* O fundo das áreas grandes (casca, área principal, telas dos módulos): liso no padrão; os temas põem luz nele. */
 :root {
   --ambiente: var(--fundo);
+}
+
+/*
+ * As amostras do campo "Tema" (configurações e "Novo workspace"): cada uma pinta o tema que representa, qualquer que seja o
+ * tema ativo, com cores fixas do próprio tema (fundo, painel e linha; um teste confere que são cores do tema).
+ */
+:root {
+  --amostra-padrao-fundo: #08080a;
+  --amostra-padrao-painel: #0d0d10;
+  --amostra-padrao-linha: #1c1c21;
+  --amostra-trabalho-fundo: #0a0c10;
+  --amostra-trabalho-painel: #0e1117;
+  --amostra-trabalho-linha: #1d2430;
+  --amostra-free-fundo: #0a0812;
+  --amostra-free-painel: #14101f;
+  --amostra-free-linha: #352a50;
+  --amostra-pessoal-fundo: #0d0a08;
+  --amostra-pessoal-painel: #18140f;
+  --amostra-pessoal-linha: #3a3026;
 }
 
 /* Trabalho: sóbrio e frio, cantos retos, fonte do sistema. Para o dia a dia de cliente. */
@@ -48,6 +68,7 @@
   --projeto-inativo-base: #15111f;
   --linha: #241d36;
   --borda-dialogo: #352a50;
+  --alca: #62646c;
   --texto: #efeaf9;
   --esmaecido: #aba3bf;
   --fraco: #968dab;

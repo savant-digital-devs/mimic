@@ -139,16 +139,17 @@
   overflow-wrap: anywhere;
 }
 
-/* D-292: o tema do projeto. Cada amostra pinta uma janelinha com as superfícies, a fonte e os raios do próprio tema. */
+/* D-292 e R-17.16: o campo "Tema" do workspace. Cada amostra pinta uma janelinha com as superfícies (tokens de temas.css),
+   a fonte e os raios do próprio tema. */
 .configuracoes__temas {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--espaco-4);
 }
 .amostra-de-tema {
-  --amostra-fundo: #08080a;
-  --amostra-painel: #0d0d10;
-  --amostra-linha: #1c1c21;
+  --amostra-fundo: var(--amostra-padrao-fundo);
+  --amostra-painel: var(--amostra-padrao-painel);
+  --amostra-linha: var(--amostra-padrao-linha);
   --amostra-raio: 6px;
   --amostra-fonte: 'Sora', system-ui, sans-serif;
   display: flex;
@@ -171,22 +172,22 @@
   box-shadow: 0 0 0 1px var(--pc);
 }
 .amostra-de-tema[data-tema-amostra='trabalho'] {
-  --amostra-fundo: #0a0c10;
-  --amostra-painel: #0e1117;
-  --amostra-linha: #1d2430;
+  --amostra-fundo: var(--amostra-trabalho-fundo);
+  --amostra-painel: var(--amostra-trabalho-painel);
+  --amostra-linha: var(--amostra-trabalho-linha);
   --amostra-raio: 3px;
   --amostra-fonte: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
 }
 .amostra-de-tema[data-tema-amostra='free'] {
-  --amostra-fundo: #0a0812;
-  --amostra-painel: #14101f;
-  --amostra-linha: #352a50;
+  --amostra-fundo: var(--amostra-free-fundo);
+  --amostra-painel: var(--amostra-free-painel);
+  --amostra-linha: var(--amostra-free-linha);
   --amostra-raio: 10px;
 }
 .amostra-de-tema[data-tema-amostra='pessoal'] {
-  --amostra-fundo: #0d0a08;
-  --amostra-painel: #18140f;
-  --amostra-linha: #3a3026;
+  --amostra-fundo: var(--amostra-pessoal-fundo);
+  --amostra-painel: var(--amostra-pessoal-painel);
+  --amostra-linha: var(--amostra-pessoal-linha);
   --amostra-raio: 8px;
   --amostra-fonte: 'Bahnschrift', 'Sora', sans-serif;
 }

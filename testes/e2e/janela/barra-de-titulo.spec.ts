@@ -58,14 +58,14 @@ test('o fundo calculado da barra é corDaBarraDeTitulo(cor).fundo, sem projeto e
   const semProjeto = await abrirMimic();
   try {
     await expect(barraDeTitulo(semProjeto.janela)).toBeVisible();
-    await expect.poll(() => fundoDaBarra(semProjeto.janela)).toBe(corDaBarraDeTitulo(null).fundo);
+    await expect.poll(() => fundoDaBarra(semProjeto.janela)).toBe(corDaBarraDeTitulo(null, 'padrao').fundo);
   } finally {
     await semProjeto.fechar();
   }
   const { mimic, limpar } = await abrirComProjetos([{ nome: 'Loja', cor: 'c3' }]);
   try {
     await expect(nomeDoProjeto(mimic.janela)).toHaveText('Loja');
-    await expect.poll(() => fundoDaBarra(mimic.janela)).toBe(corDaBarraDeTitulo('c3').fundo);
+    await expect.poll(() => fundoDaBarra(mimic.janela)).toBe(corDaBarraDeTitulo('c3', 'padrao').fundo);
   } finally {
     await limpar();
   }
@@ -218,7 +218,7 @@ test('setTitleBarOverlay recebe a cor do projeto ativo ao trocar de projeto', as
     const corNova = (await janela.evaluate(() => document.documentElement.dataset['cor'] ?? null)) as CorDeProjeto | null;
     expect(corNova).not.toBeNull();
     expect(corNova).not.toBe('c1');
-    const esperada = corDaBarraDeTitulo(corNova);
+    const esperada = corDaBarraDeTitulo(corNova, 'padrao');
     await expect.poll(async () => (await chamadas()).at(-1)).toEqual({ color: esperada.fundo, symbolColor: esperada.simbolo, height: 38 });
     // A interface pinta o mesmo valor.
     await expect.poll(() => fundoDaBarra(janela)).toBe(esperada.fundo);

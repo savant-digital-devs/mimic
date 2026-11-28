@@ -1817,7 +1817,15 @@
   },
   "CA-17.11": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "dois projetos do mesmo workspace: alternar não muda a cor da barra de título; dois workspaces de cores e temas diferentes: muda a cor, o data-tema e os controles da janela",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.11.spec.ts",
+        "titulo": "CA-17.11: mesmo workspace não muda a cor; diferentes mudam cor, data-tema e os controles da janela",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.12": {
     "fechaNaFatia": 18,
@@ -2101,7 +2109,36 @@
   },
   "CA-17.30": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "contraste de texto, ícones e foco conferido por cálculo para as 8 cores em cada um dos 4 temas",
+        "tipo": "unitario",
+        "arquivo": "src/compartilhado/barra-de-titulo.test.ts",
+        "titulo": "CA-17.30: contraste das 8 cores nos 4 temas e fundo da barra por tema > cada par de PARES atinge o mínimo para as 8 cores e o neutro em cada um dos 4 temas",
+        "fatia": 18
+      },
+      {
+        "texto": "a barra de título usa o fundo do tema ativo, com o símbolo dos controles a 4,5:1",
+        "tipo": "unitario",
+        "arquivo": "src/compartilhado/barra-de-titulo.test.ts",
+        "titulo": "CA-17.30: contraste das 8 cores nos 4 temas e fundo da barra por tema > o fundo da barra é --pc a 4 % sobre o --painel do tema, e o símbolo dos controles é o --esmaecido do tema com 4,5:1",
+        "fatia": 18
+      },
+      {
+        "texto": "cada tema dá à barra um fundo próprio para a mesma cor",
+        "tipo": "unitario",
+        "arquivo": "src/compartilhado/barra-de-titulo.test.ts",
+        "titulo": "CA-17.30: contraste das 8 cores nos 4 temas e fundo da barra por tema > a mesma cor dá um fundo próprio em cada tema; o padrão é o de antes dos temas",
+        "fatia": 18
+      },
+      {
+        "texto": "os controles nativos da janela usam o fundo e o símbolo do tema",
+        "tipo": "unitario",
+        "arquivo": "src/principal/janela/barra-de-titulo.test.ts",
+        "titulo": "CA-17.30: contraste das 8 cores nos 4 temas e fundo da barra por tema > os controles da janela usam o fundo e o símbolo do tema, com 4,5:1, e mudam com o tema",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.31": {
     "fechaNaFatia": 18,

@@ -24,7 +24,6 @@ import { estadoDoContexto } from '../contexto/fonte-do-contexto';
 import type { AcoesDoProjeto } from './acoes-do-projeto';
 import { ajustarEntrada, confirmarNome, contadorDoCampo, mensagemDoErro, textoNoLugarDaQuebra } from './campo-do-nome';
 import { proximaCorPelaTecla } from './menu-do-projeto';
-import { TemaDoProjeto } from './TemaDoProjeto';
 import './configuracoes-do-projeto.css';
 
 const NOME_DO_MODELO: Readonly<Record<ModeloDeTask, string>> = { 'tipo-identificador': MODELO_TIPO_IDENTIFICADOR, nenhum: MODELO_NENHUM };
@@ -89,7 +88,8 @@ interface Propriedades {
  * campo ou com Enter, depois de `validarNome`. Vazio ou só espaços: "Informe um nome para o projeto", o digitado fica, o foco
  * volta ao campo e o nome anterior continua. O campo limpa o que entra e não passa de 40 caracteres visíveis (D-109). Esc
  * fecha sem gravar o nome em edição. Nada aqui muda a tela por conta própria: nome e cor chegam pela `projetos.mudou`.
- * "Task na branch" (fatia 11) vem depois da cor; "Confiar nesta pasta" (fatia 16, R-15.8) vem por último.
+ * "Task na branch" (fatia 11) vem depois da cor; "Confiar nesta pasta" (fatia 16, R-15.8) vem por último. O tema não é do
+ * projeto: é do workspace (R-17.16), nas configurações dele.
  */
 export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFocoA, aoFechar }: Propriedades) {
   const idDoCampo = useId();
@@ -302,8 +302,6 @@ export function ConfiguracoesDoProjeto({ projeto, coresEmUso, acoes, devolverFoc
           })}
         </div>
       </div>
-
-      <TemaDoProjeto projeto={projeto} />
 
       <TaskNaBranch projetoId={projeto.id} />
 

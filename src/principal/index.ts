@@ -600,12 +600,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
       ),
       // R-17.9: os perfis do campo "Perfil do git" do diálogo "Novo workspace".
       perfis,
-      // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
+      // A cada `projetos.mudou`, os controles da janela ganham a cor e o tema do workspace ativo, também vazio (R-17.6,
+      // R-17.16); sem workspace, o neutro no padrão — D-123.
       aoMudarProjetos: (visao) => {
         const janela = janelaAtual();
         if (!janela) return;
-        const ativo = visao.projetos.find((p) => p.id === visao.ativoId);
-        aplicarCorDaBarraDeTitulo(janela, ativo?.cor ?? null);
+        const workspace = visao.workspaces.find((w) => w.id === visao.workspaceAtivoId);
+        aplicarCorDaBarraDeTitulo(janela, workspace?.cor ?? null, workspace?.tema ?? 'padrao');
       },
     },
     arvore: { servico, gerente, sistema, avisos, sonda, tipoDeUnidade },
@@ -811,9 +812,10 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // R-16.5: ao voltar (janela restaurada ou mostrada de novo), uma atualização, se alguma volta do intervalo foi perdida.
   janela.on('restore', () => gerenteDeContexto.janelaVoltou());
   janela.on('show', () => gerenteDeContexto.janelaVoltou());
-  // Controles da janela na cor do projeto ativo (D-123). Sem o serviço de projetos ligado ainda, começa neutra; quem
-  // publicar `projetos.mudou` (tarefa 8) chama de novo com a cor do ativo a cada troca do ativo ou da cor dele.
-  aplicarCorDaBarraDeTitulo(janela, null);
+  // Controles da janela na cor e no tema do workspace ativo (D-123, R-17.16): já os da carga (a janela nasce neutra, no
+  // padrão) e, a cada `projetos.mudou`, de novo com os do workspace ativo.
+  const workspaceInicial = servico.visao().workspaces.find((w) => w.id === servico.visao().workspaceAtivoId);
+  aplicarCorDaBarraDeTitulo(janela, workspaceInicial?.cor ?? null, workspaceInicial?.tema ?? 'padrao');
 });
 
 app.on('window-all-closed', () => {

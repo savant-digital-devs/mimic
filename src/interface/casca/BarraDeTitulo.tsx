@@ -6,6 +6,7 @@ import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
 import { ADMINISTRADOR, MARCA_DA_BARRA_DE_TITULO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
 import { Tooltip } from '../comum/Tooltip';
 import type { ProjetoNaBarra } from '../estado/contrato';
+import type { WorkspaceNaBarra } from '../../compartilhado/projetos/visao';
 import { useItemAtivo } from './item-ativo';
 import './barra-de-titulo.css';
 
@@ -28,8 +29,11 @@ const NIVEL_SEM_ITEM = 6;
 
 interface Propriedades {
   ativo: ProjetoNaBarra | null;
-  /** F-17 (R-17.3): o nome do workspace ativo, para o título da janela com o workspace vazio; `null` sem workspace. */
-  workspace?: string | null;
+  /**
+   * F-17: o workspace ativo; `null` sem workspace. O nome entra no título da janela com o workspace vazio (R-17.3); a cor e o
+   * tema dele tingem a barra (R-17.16), como os controles da janela.
+   */
+  workspace?: Pick<WorkspaceNaBarra, 'nome' | 'cor' | 'tema'> | null;
   /** F-17 (R-17.3): clicar no nome do projeto abre o seletor de projetos (R-17.4). */
   aoEscolherProjeto?: () => void;
   administrador: boolean;
@@ -54,24 +58,26 @@ interface Propriedades {
  * controles da janela são os do sistema, desenhados pelo Electron sobre a faixa da direita (`titleBarOverlay`); a barra
  * reserva essa faixa por `env(titlebar-area-*)`. A barra arrasta a janela (`app-region: drag`) na faixa livre de pelo menos
  * 48 px; marca, nomes e seletor não arrastam. O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos
- * controles (`corDaBarraDeTitulo`). O título da janela (R-17.3) sai daqui, do mesmo item que a barra mostra; o principal o
+ * controles (`corDaBarraDeTitulo`, pela cor e pelo tema do workspace ativo, R-17.16). O título da janela (R-17.3) sai daqui, do mesmo item que a barra mostra; o principal o
  * recebe como título da janela do Windows.
  */
 export function BarraDeTitulo({ ativo, workspace = null, aoEscolherProjeto, administrador, seletor, chip, chaveDoChip }: Propriedades) {
   const barra = useRef<HTMLElement>(null);
   const identidade = useRef<HTMLDivElement>(null);
   const direita = useRef<HTMLDivElement>(null);
-  const cor = ativo?.cor ?? null;
+  const cor = workspace?.cor ?? null;
+  const tema = workspace?.tema ?? 'padrao';
   useLayoutEffect(() => {
     // Propriedade pelo CSSOM, não atributo `style`: a política de conteúdo não aceita estilo em linha.
-    barra.current?.style.setProperty('--barra-titulo', corDaBarraDeTitulo(cor).fundo);
-  }, [cor]);
+    barra.current?.style.setProperty('--barra-titulo', corDaBarraDeTitulo(cor, tema).fundo);
+  }, [cor, tema]);
 
   const item = useItemAtivo(ativo).nome;
   const nome = ativo?.nome ?? null;
+  const nomeDoWorkspace = workspace?.nome ?? null;
   useEffect(() => {
-    document.title = tituloDaJanela(workspace, nome, item);
-  }, [workspace, nome, item]);
+    document.title = tituloDaJanela(nomeDoWorkspace, nome, item);
+  }, [nomeDoWorkspace, nome, item]);
 
   // D-254: o seletor de visão foi para a barra de status; o chip continua aqui, com projeto disponível.
   const comSeletor = ativo !== null && ativo.estado === 'disponivel' && seletor !== undefined;

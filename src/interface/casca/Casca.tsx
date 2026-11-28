@@ -47,8 +47,8 @@ interface Propriedades {
 /**
  * A casca do mockup (R-06.5): barra de título (38 px), barra de projetos (54 px), árvore, área principal e barra de status
  * (26 px). Sem projeto ativo, a tela inicial ocupa o lugar da árvore, da área principal e da barra de status. Escuta o
- * teclado da janela para os atalhos (atalhos.ts), põe a cor do projeto ativo no <html> (`data-cor`, que define `--pc`;
- * sem projeto, o neutro de tokens.css). O título da janela é da BarraDeTitulo, junto do arquivo ou terminal ativo.
+ * teclado da janela para os atalhos (atalhos.ts), põe a cor e o tema do workspace ativo no <html> (`data-cor`, que define
+ * `--pc`, e `data-tema`; sem workspace, o neutro de tokens.css). O título da janela é da BarraDeTitulo, junto do arquivo ou terminal ativo.
  */
 export function Casca({ caixaDeTeste }: Propriedades) {
   const loja = useLoja();
@@ -58,15 +58,17 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   // O workspace das configurações abertas; o que foi fechado com elas abertas as leva junto.
   const configuracoesDoWorkspace = estado.configuracoesDoWorkspace === null ? null : (estado.projetos.workspaces.find((w) => w.id === estado.configuracoesDoWorkspace!.workspaceId) ?? null);
 
-  const cor = ativo?.cor ?? null;
+  // R-17.16: a cor do workspace ativo (também vazio, R-17.6) no <html>, que define `--pc`; sem workspace, o neutro. A cor do
+  // projeto é só marca (seletor, aba de terminal, dica).
+  const cor = workspaceAtivo?.cor ?? null;
   useEffect(() => {
     const raiz = document.documentElement;
     if (cor) raiz.dataset['cor'] = cor;
     else delete raiz.dataset['cor'];
   }, [cor]);
 
-  // D-292: o tema do projeto ativo no <html> (temas.css); sem projeto ou no padrão, os tokens de tokens.css.
-  const tema = ativo?.interface.tema ?? 'padrao';
+  // D-292 e R-17.16: o tema do workspace ativo no <html> (temas.css); sem workspace ou no padrão, os tokens de tokens.css.
+  const tema = workspaceAtivo?.tema ?? 'padrao';
   useEffect(() => {
     const raiz = document.documentElement;
     if (tema !== 'padrao') raiz.dataset['tema'] = tema;
@@ -210,7 +212,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     <div className="casca">
       <BarraDeTitulo
         ativo={ativo}
-        workspace={workspaceAtivo?.nome ?? null}
+        workspace={workspaceAtivo}
         aoEscolherProjeto={() => seletorDeProjetos.abrir()}
         administrador={estado.administrador}
         chip={ativo ? (corte) => <ChipDeContexto projeto={ativo} corte={corte} /> : undefined}

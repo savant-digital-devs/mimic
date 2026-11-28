@@ -57,7 +57,7 @@ export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
     // maximizar, fechar e o menu de encaixe) desenhados sobre a área da interface. Começa neutra; o principal troca a cor
     // pelo projeto ativo com `aplicarCorDaBarraDeTitulo`. Em tela cheia o Electron esconde a sobreposição.
     titleBarStyle: 'hidden',
-    titleBarOverlay: sobreposicaoDaBarraDeTitulo(null),
+    titleBarOverlay: sobreposicaoDaBarraDeTitulo(null, 'padrao'),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,

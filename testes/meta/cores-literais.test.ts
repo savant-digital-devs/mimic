@@ -9,9 +9,12 @@ import { describe, expect, it } from 'vitest';
 
 const RAIZ = resolve('src', 'interface');
 
-/** Os arquivos de tokens (e os testes de contraste deles, que calculam sobre valores literais). */
+/**
+ * Os arquivos de tokens (e os testes de contraste deles, que calculam sobre valores literais). temas.css é o de tokens dos temas
+ * (R-17.16): as cores dele são as de TEMAS, conferidas por estilo/temas.test.ts.
+ */
 const PERMITIDOS = new Set(
-  ['estilo/tokens.css', 'estilo/tokens.ts', 'estilo/pares-de-contraste.ts', 'estilo/CA-06.4.test.ts', 'estilo/CA-06.14.test.ts'].map((c) => c.split('/').join(sep)),
+  ['estilo/tokens.css', 'estilo/temas.css', 'estilo/tokens.ts', 'estilo/pares-de-contraste.ts', 'estilo/CA-06.4.test.ts', 'estilo/CA-06.14.test.ts'].map((c) => c.split('/').join(sep)),
 );
 
 // Os 148 nomes de cor do CSS (CSS Color 4). `transparent` e `currentColor` não são cor literal e ficam de fora.

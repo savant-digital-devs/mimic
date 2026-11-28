@@ -41,7 +41,7 @@ test('CA-07.2: trocar a cor do projeto ativo muda --pc e a barra de título no m
     await expect(opcaoDeCor(janela, PALETA.c1.nome)).toHaveAttribute('aria-checked', 'true');
     await opcaoDeCor(janela, PALETA.c4.nome).click();
 
-    const esperada = corDaBarraDeTitulo('c4');
+    const esperada = corDaBarraDeTitulo('c4', 'padrao');
     await expect(opcaoDeCor(janela, PALETA.c4.nome)).toHaveAttribute('aria-checked', 'true');
     await expect(opcaoDeCor(janela, PALETA.c1.nome)).toHaveAttribute('aria-checked', 'false');
     await expect.poll(() => janela.evaluate(() => document.documentElement.dataset['cor'])).toBe('c4');

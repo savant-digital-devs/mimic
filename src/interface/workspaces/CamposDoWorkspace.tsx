@@ -8,7 +8,6 @@ import { Tooltip } from '../comum/Tooltip';
 import { configuracoesDoMimic } from '../estado/configuracoes';
 import { enderecoDoIcone } from '../icones/catalogo';
 import { proximaCorPelaTecla } from '../projetos/menu-do-projeto';
-import { NOME_DO_TEMA } from '../projetos/TemaDoProjeto';
 
 // Os campos de ícone, cor e tema de um workspace (F-17, R-17.9, R-17.10), iguais no diálogo "Novo workspace" e nas
 // configurações do workspace: grupos de opções (`radiogroup`) com uma só opção na tabulação, setas que andam e escolhem (como
@@ -120,6 +119,14 @@ export function CampoDaCor({ valor, aoEscolher }: Campo<CorDeProjeto>) {
     </div>
   );
 }
+
+/** D-292: o nome e o texto de apoio de cada tema, nas amostras do campo. */
+export const NOME_DO_TEMA: Record<TemaDoProjeto, { nome: string; apoio: string }> = {
+  padrao: { nome: 'Padrão', apoio: 'O Mimic de sempre' },
+  trabalho: { nome: 'Trabalho', apoio: 'Sóbrio, frio, cantos retos' },
+  free: { nome: 'Free', apoio: 'Violeta, brilho, criativo' },
+  pessoal: { nome: 'Pessoal', apoio: 'Quente e acolhedor' },
+};
 
 /** Tema: Padrão, Trabalho, Free e Pessoal, com a amostra. */
 export function CampoDoTema({ valor, aoEscolher }: Campo<TemaDoProjeto>) {
