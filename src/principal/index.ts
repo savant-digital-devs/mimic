@@ -239,7 +239,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
     avisar: (aviso) => avisos.acrescentar(aviso),
     novoId: () => randomUUID(),
     // R-17.19: na primeira partida depois da migração, o perfil de "Geral" é o que casa com todas as contas da D-281 dos
-    // projetos que a migração pôs nele. Só é chamado em `iniciar`, lá embaixo, depois de os perfis serem lidos.
+    // projetos que a migração pôs nele. Só é chamado em `iniciar`, lá embaixo: `ServicoDePerfis` lê o `perfis.conf` de forma
+    // síncrona no construtor (perfis.test.ts, CA-17.13), e ele é construído antes de `servico.iniciar()`.
     perfilPreSelecionadoDaMigracao: () => {
       const doGeral = dados.inicial.projetos.projetos.filter((p) => p.aberto && p.workspaceId === ID_DO_WORKSPACE_GERAL).map((p) => p.id);
       return perfilDasContasDaMigracao(perfis.lista(), lerContasDaD281(pastaDados, doGeral));

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EventoDeLog } from '../log/log';
+import { perfilDasContasDaMigracao } from './conta-do-perfil';
 import { casaOwner, donoDoRemoto, lerPerfis, ServicoDePerfis, validarGhdir, type DependenciasDePerfis, type LeituraDoArquivo } from './perfis';
 
 const USUARIO = 'C:\\Users\\teste';
@@ -200,6 +201,14 @@ describe('dono do remoto', () => {
 describe('serviço de perfis', () => {
   const ARQUIVO = '[perfil "a"]\nemail = a@b.c\nghdir = ~/.config/gh-a\n[perfil "b"]\nemail = b@b.c\n';
   const PASTA_A = `${USUARIO}\\.config\\gh-a`;
+
+  it('CA-17.13 (serviço): a lista está pronta logo depois do construtor, sem evento do disco, para a pré-seleção da migração na partida', () => {
+    const b = banco('[perfil "savant"]\nemail = e@savant.com\nghuser = eduardo-savant\n');
+    // Nenhum aviso do disco chega: a leitura é a do construtor.
+    const servico = new ServicoDePerfis({ ...b.deps, observar: () => () => undefined });
+    expect(servico.lista().map((p) => p.nome)).toEqual(['savant']);
+    expect(perfilDasContasDaMigracao(servico.lista(), ['Eduardo-Savant'])).toBe('savant');
+  });
 
   it('pastaDaConta de perfil inválido ou sumido é gh-vazio', () => {
     const b = banco(`${ARQUIVO}[perfil "ruim"]\nnome = x\n`, [PASTA_A]);

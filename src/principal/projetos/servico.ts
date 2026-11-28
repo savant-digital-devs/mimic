@@ -286,8 +286,9 @@ export class ServicoDeProjetos {
       };
       mudou = true;
     }
-    if (mudou) this.gravar(valor, false);
-    else this.dados = valor;
+    // Gravação que falha na partida: o saneado e a migração valem em memória, como em somente memória; o aviso sai uma vez
+    // nesta execução (a próxima partida, com o aviso ainda pendente no disco, tenta de novo).
+    if (!mudou || !this.gravar(valor, false)) this.dados = valor;
     if (avisarMigracao) this.deps.avisar({ nivel: 'aviso', texto: AVISO_DA_MIGRACAO_PARA_WORKSPACES });
 
     this.escolhaDaPartidaPendente = true;
@@ -384,13 +385,12 @@ export class ServicoDeProjetos {
         this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(r.exibicao, recusa) });
         return ok(null);
       }
-      this.reencontrar(existente.id, r);
-      this.ativarInterno(existente.id);
+      if (!this.reencontrar(existente.id, r) || !this.ativarInterno(existente.id)) return falha('INESPERADO');
       void this.avisarUnidade(r.chave);
       return ok({ projetoId: existente.id });
     }
     if (existente) {
-      this.ativarInterno(existente.id);
+      if (!this.ativarInterno(existente.id)) return falha('INESPERADO');
       return ok({ projetoId: existente.id });
     }
     const motivo = this.motivoDeRecusa(r.chave, nova);
@@ -431,8 +431,11 @@ export class ServicoDeProjetos {
       };
     }
     this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
+    if (!this.gravar(this.comAtivo({ ...base, projetos: [...base.projetos.filter((p) => p.id !== projeto.id), projeto] }, projeto.id))) {
+      this.vivos.delete(projeto.id);
+      return falha('INESPERADO');
+    }
     this.usuarioTrocou = true;
-    this.gravar(this.comAtivo({ ...base, projetos: [...base.projetos.filter((p) => p.id !== projeto.id), projeto] }, projeto.id));
     // Fora da fila: o aviso da D-110 é informativo e não segura abrir (até 2 s de `powershell.exe`).
     void this.avisarUnidade(r.chave);
     return ok({ projetoId: projeto.id });
@@ -453,20 +456,23 @@ export class ServicoDeProjetos {
       this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(r.exibicao, motivo) });
       return ok(undefined);
     }
-    this.reencontrar(id, r);
+    if (!this.reencontrar(id, r)) return falha('INESPERADO');
     void this.avisarUnidade(r.chave);
     return ok(undefined);
   }
 
   /** Grava a pasta verificada como a nova pasta do projeto (caminho e última chave) e o deixa disponível. */
-  private reencontrar(id: string, r: Extract<ResultadoDaVerificacao, { estado: 'disponivel' }>): void {
+  private reencontrar(id: string, r: Extract<ResultadoDaVerificacao, { estado: 'disponivel' }>): boolean {
     const vivo = this.vivos.get(id);
+    const antes = vivo ? { ...vivo } : undefined;
     if (vivo) Object.assign(vivo, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
-    this.alterarProjeto(id, (p) => {
+    const gravou = this.alterarProjeto(id, (p) => {
       const [primeira, ...demais] = p.pastas;
       if (!primeira) return p;
       return { ...p, pastas: [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] };
     });
+    if (!gravou && vivo && antes) Object.assign(vivo, antes);
+    return gravou;
   }
 
   /**
@@ -491,16 +497,21 @@ export class ServicoDeProjetos {
 
   ativar(id: string): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
-    this.ativarInterno(id);
-    return Promise.resolve(ok(undefined));
+    return Promise.resolve(this.ativarInterno(id) ? ok(undefined) : falha('INESPERADO'));
   }
 
   /** Fecha (R-01.8, D-104, M-4, R-17.5): tira da barra e grava primeiro; os terminais encerram em segundo plano. */
   fechar(id: string): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
-    if (this.dados.projetoAtivoId === id) this.usuarioTrocou = true;
+    // A visão emitida pela gravação já não tem o projeto: o vivo sai antes e volta se a gravação falhar (nada fecha).
+    const eraAtivo = this.dados.projetoAtivoId === id;
+    const vivo = this.vivos.get(id);
     this.vivos.delete(id);
-    this.gravar(this.semProjeto(this.dados, id));
+    if (!this.gravar(this.semProjeto(this.dados, id))) {
+      if (vivo) this.vivos.set(id, vivo);
+      return Promise.resolve(falha('INESPERADO'));
+    }
+    if (eraAtivo) this.usuarioTrocou = true;
     void this.encerrarTerminais(id);
     return Promise.resolve(ok(undefined));
   }
@@ -520,14 +531,15 @@ export class ServicoDeProjetos {
     const dele = base.projetos.filter((p) => p.aberto && this.workspaceDe(base, p) === id);
     const alvo = dele.find((p) => p.id === workspace.ultimoProjetoAtivoId) ?? dele[0] ?? null;
     if (base === this.dados && base.workspaceAtivoId === id && base.projetoAtivoId === (alvo?.id ?? null)) return Promise.resolve(ok(undefined));
-    this.usuarioTrocou = true;
-    this.escolhaDaPartidaPendente = false;
-    this.gravar({
+    const gravou = this.gravar({
       ...base,
       workspaceAtivoId: id,
       projetoAtivoId: alvo?.id ?? null,
       workspaces: base.workspaces.map((w) => (w.id === id && alvo ? { ...w, ultimoProjetoAtivoId: alvo.id } : w)),
     });
+    if (!gravou) return Promise.resolve(falha('INESPERADO'));
+    this.usuarioTrocou = true;
+    this.escolhaDaPartidaPendente = false;
     return Promise.resolve(ok(undefined));
   }
 
@@ -576,7 +588,7 @@ export class ServicoDeProjetos {
     const definidos = Object.fromEntries(Object.entries({ ...resto, nome: nomeValido }).filter(([, v]) => v !== undefined)) as Partial<WorkspaceGravado>;
     const novo: WorkspaceGravado = { ...atual, ...definidos };
     if ((Object.keys(definidos) as (keyof WorkspaceGravado)[]).every((chave) => novo[chave] === atual[chave])) return Promise.resolve(ok(undefined));
-    this.gravar({ ...base, workspaces: base.workspaces.map((w) => (w.id === id ? novo : w)) });
+    if (!this.gravar({ ...base, workspaces: base.workspaces.map((w) => (w.id === id ? novo : w)) })) return Promise.resolve(falha('INESPERADO'));
     return Promise.resolve(ok(undefined));
   }
 
@@ -792,7 +804,8 @@ export class ServicoDeProjetos {
    * "Manter restrito" (R-15.8, R-01.7): reaberta, a pasta começa restrita e a faixa volta.
    */
   removerDaLista(id: string): Promise<Resultado<void>> {
-    if (this.aberto(id)) this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: undefined, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }), false);
+    if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
+    if (!this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: undefined, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }), false)) return Promise.resolve(falha('INESPERADO'));
     return this.fechar(id);
   }
 
@@ -826,7 +839,7 @@ export class ServicoDeProjetos {
     const vivo = this.vivos.get(id);
     if (!this.aberto(id) || !vivo || vivo.estado !== 'disponivel' || vivo.chave === null) return falha('NAO_ENCONTRADO');
     const chave = vivo.chave;
-    this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta, i) => (i === 0 ? { ...pasta, confianca: { chave, desde: agora.toISOString() } } : pasta)) }));
+    if (!this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta, i) => (i === 0 ? { ...pasta, confianca: { chave, desde: agora.toISOString() } } : pasta)) }))) return falha('INESPERADO');
     registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.confianca', dados: { estado: 'concedida' } });
     return ok(undefined);
   }
@@ -834,7 +847,7 @@ export class ServicoDeProjetos {
   /** Revogar: apaga a confiança gravada. Quem ouve `aoMudar` encerra os servidores do projeto. */
   revogarConfianca(id: string): Resultado<void> {
     if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
-    this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }));
+    if (!this.alterarProjeto(id, (p) => ({ ...p, pastas: p.pastas.map((pasta) => ({ ...pasta, confianca: undefined })) }))) return falha('INESPERADO');
     registrar({ nivel: 'info', origem: 'projetos', codigo: 'projetos.confianca', dados: { estado: 'revogada' } });
     return ok(undefined);
   }
@@ -842,24 +855,21 @@ export class ServicoDeProjetos {
   /** "Manter restrito" da faixa: lembrado no projeto (CA-D.5). */
   manterRestrito(id: string): Resultado<void> {
     if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
-    this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: true }));
-    return ok(undefined);
+    return this.alterarProjeto(id, (p) => ({ ...p, manterRestrito: true })) ? ok(undefined) : falha('INESPERADO');
   }
 
   renomear(id: string, nome: string): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
     const validado = validarNome(typeof nome === 'string' ? nome : '');
     if (!validado.ok) return Promise.resolve(falha('ENTRADA_INVALIDA'));
-    this.alterarProjeto(id, (p) => ({ ...p, nomeExibicao: validado.nome }));
-    return Promise.resolve(ok(undefined));
+    return Promise.resolve(this.alterarProjeto(id, (p) => ({ ...p, nomeExibicao: validado.nome })) ? ok(undefined) : falha('INESPERADO'));
   }
 
   /** Qualquer cor da paleta, mesmo a de outro projeto (R-07.3). */
   mudarCor(id: string, cor: CorDeProjeto): Promise<Resultado<void>> {
     if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
     if (!(CORES_DE_PROJETO as readonly string[]).includes(cor)) return Promise.resolve(falha('ENTRADA_INVALIDA'));
-    this.alterarProjeto(id, (p) => ({ ...p, cor }));
-    return Promise.resolve(ok(undefined));
+    return Promise.resolve(this.alterarProjeto(id, (p) => ({ ...p, cor })) ? ok(undefined) : falha('INESPERADO'));
   }
 
   /** Grava visão, árvore, divisória e largura da árvore sem avisar os ouvintes: a interface já mudou na hora (D-108). */
@@ -868,7 +878,7 @@ export class ServicoDeProjetos {
     const lido = ParcialDaInterface.safeParse(parcial);
     if (!lido.success) return Promise.resolve(falha('ENTRADA_INVALIDA'));
     const { arvore, ...resto } = lido.data;
-    this.alterarProjeto(
+    const gravou = this.alterarProjeto(
       id,
       (p) => {
         const novaArvore = { ...p.interface.arvore };
@@ -878,7 +888,7 @@ export class ServicoDeProjetos {
       },
       false,
     );
-    return Promise.resolve(ok(undefined));
+    return Promise.resolve(gravou ? ok(undefined) : falha('INESPERADO'));
   }
 
   // ——— Task na branch (F-16, R-16.1) ———
@@ -892,8 +902,7 @@ export class ServicoDeProjetos {
   definirModeloDaTask(id: string, modelo: ModeloDeTask): Resultado<void> {
     if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
     if (!(MODELOS_DE_TASK as readonly string[]).includes(modelo)) return falha('ENTRADA_INVALIDA');
-    this.alterarProjeto(id, (p) => ({ ...p, task: { ...p.task, modelo } }));
-    return ok(undefined);
+    return this.alterarProjeto(id, (p) => ({ ...p, task: { ...p.task, modelo } })) ? ok(undefined) : falha('INESPERADO');
   }
 
   /**
@@ -903,7 +912,7 @@ export class ServicoDeProjetos {
   vincularTask(id: string, branch: string, taskId: string | null): Resultado<void> {
     if (!this.aberto(id)) return falha('NAO_ENCONTRADO');
     if (!branchAceita(branch) || (taskId !== null && !identificadorValido(taskId))) return falha('ENTRADA_INVALIDA');
-    this.alterarProjeto(
+    const gravou = this.alterarProjeto(
       id,
       (p) => {
         // A branch vai para o fim do mapa: com o teto de vínculos, os que saem são os mexidos há mais tempo.
@@ -913,7 +922,7 @@ export class ServicoDeProjetos {
       },
       false,
     );
-    return ok(undefined);
+    return gravou ? ok(undefined) : falha('INESPERADO');
   }
 
   /** R-16.1: vínculo de branch que não existe mais é limpo. `existentes` são as branches locais de agora. Sem eco. */
@@ -1024,8 +1033,10 @@ export class ServicoDeProjetos {
   private fecharPorConflito(id: string): void {
     const indice = this.dados.projetos.findIndex((p) => p.id === id);
     this.acusar(`projetos[${indice}].aberto`);
+    const vivo = this.vivos.get(id);
     this.vivos.delete(id);
-    this.gravar(this.semProjeto(this.dados, id), false);
+    // Sem a gravação, o projeto continua aberto como estava (a próxima partida resolve o conflito de novo, D-115).
+    if (!this.gravar(this.semProjeto(this.dados, id), false) && vivo) this.vivos.set(id, vivo);
   }
 
   /**
@@ -1154,12 +1165,13 @@ export class ServicoDeProjetos {
     return typeof id === 'string' ? this.dados.projetos.find((p) => p.id === id && p.aberto) : undefined;
   }
 
-  private ativarInterno(id: string): void {
+  private ativarInterno(id: string): boolean {
     // Ativar o próprio ativo não é troca: a escolha da partida (R-01.7) continua valendo.
-    if (this.dados.projetoAtivoId === id) return;
+    if (this.dados.projetoAtivoId === id) return true;
+    if (!this.gravar(this.comAtivo(this.dados, id))) return false;
     this.usuarioTrocou = true;
     this.escolhaDaPartidaPendente = false;
-    this.gravar(this.comAtivo(this.dados, id));
+    return true;
   }
 
   /** O workspace aberto de um projeto aberto: o dele, ou o primeiro aberto (R-17.20); `null` sem workspace aberto. */
@@ -1234,8 +1246,8 @@ export class ServicoDeProjetos {
     };
   }
 
-  private alterarProjeto(id: string, fn: (p: ProjetoGravado) => ProjetoGravado, emitir = true): void {
-    this.gravar({ ...this.dados, projetos: this.dados.projetos.map((p) => (p.id === id ? fn(p) : p)) }, emitir);
+  private alterarProjeto(id: string, fn: (p: ProjetoGravado) => ProjetoGravado, emitir = true): boolean {
+    return this.gravar({ ...this.dados, projetos: this.dados.projetos.map((p) => (p.id === id ? fn(p) : p)) }, emitir);
   }
 
   /**

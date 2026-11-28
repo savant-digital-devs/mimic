@@ -372,3 +372,64 @@ describe('migração: perfil e aviso único (R-17.19)', () => {
     }
   });
 });
+
+describe('gravação que falha não tem efeito', () => {
+  const falharUma = (alterar: ReturnType<typeof vi.fn>) =>
+    alterar.mockImplementationOnce(() => {
+      throw new Error('disco cheio');
+    });
+
+  it('fechar: INESPERADO, o projeto continua aberto e disponível, e nenhum terminal encerra', async () => {
+    const m = await geralEOutro();
+    const antes = JSON.stringify(m.servico.visao());
+    falharUma(m.alterar);
+    expect(await m.servico.fechar('a2')).toMatchObject({ ok: false, erro: { codigo: 'INESPERADO' } });
+    expect(JSON.stringify(m.servico.visao())).toBe(antes);
+    expect(m.servico.raizDe('a2', 'a2-pasta')).toBe('C:\\a2');
+    await new Promise((pronto) => setTimeout(pronto, 10));
+    expect(m.encerrados).toEqual([]);
+    // Sem falha, fecha como sempre.
+    expect(await m.servico.fechar('a2')).toEqual({ ok: true, valor: undefined });
+    await vi.waitFor(() => expect(m.encerrados).toEqual(['t-a2']));
+  });
+
+  it('abrir e adicionar: INESPERADO, nenhum projeto novo nem vivo, e o ativo não muda', async () => {
+    const m = await geralEOutro();
+    const antes = JSON.stringify(m.servico.visao());
+    falharUma(m.alterar);
+    expect(await m.servico.abrirCaminho('C:\\nova')).toMatchObject({ ok: false, erro: { codigo: 'INESPERADO' } });
+    falharUma(m.alterar);
+    expect(await m.servico.adicionarProjeto('C:\\nova', 'w2')).toMatchObject({ ok: false, erro: { codigo: 'INESPERADO' } });
+    // A pasta de um aberto que não é o ativo: ativar falha junto.
+    falharUma(m.alterar);
+    expect(await m.servico.abrirCaminho('C:\\b1')).toMatchObject({ ok: false, erro: { codigo: 'INESPERADO' } });
+    expect(JSON.stringify(m.servico.visao())).toBe(antes);
+    expect(m.servico.raizDe('novo1', 'novo2')).toBeNull();
+    expect(await m.servico.abrirCaminho('C:\\nova')).toMatchObject({ ok: true, valor: { projetoId: expect.any(String) } });
+  });
+
+  it('partida: a gravação que falha deixa o saneado e a migração em memória e o aviso sai uma vez', async () => {
+    const alterar = vi.fn(() => {
+      throw new Error('disco cheio');
+    });
+    const avisos: Array<Omit<Aviso, 'id'>> = [];
+    const servico = new ServicoDeProjetos({
+      armazem: { alterar },
+      inicial: { ...ProjetosPadrao, projetoAtivoId: 'sumiu', workspaceAtivoId: 'geral', workspaces: [workspace('geral', { nome: 'Geral' })], projetos: [projeto('a1', 'geral')], avisoDeWorkspacesPendente: true },
+      descartados: [],
+      somenteMemoria: false,
+      sonda: { verificar: (c) => Promise.resolve(disponivel(c)) },
+      tipoDeUnidade: () => Promise.resolve('fixa'),
+      chaveDaPastaDeDados: 'c:\\dados-do-mimic',
+      terminais: { listar: () => [], encerrar: () => Promise.resolve() } as unknown as DependenciasDoServico['terminais'],
+      avisar: (aviso) => void avisos.push(aviso),
+      novoId: () => 'id',
+      perfilPreSelecionadoDaMigracao: () => 'savant',
+    });
+    await servico.iniciar();
+    expect(alterar).toHaveBeenCalled();
+    // O ativo gravado que não existe foi trocado (saneamento) e "Geral" tem o perfil, só em memória.
+    expect(servico.visao()).toMatchObject({ ativoId: 'a1', workspaces: [{ id: 'geral', perfil: 'savant' }] });
+    expect(avisos.filter((a) => a.texto === AVISO_DA_MIGRACAO_PARA_WORKSPACES)).toHaveLength(1);
+  });
+});
