@@ -40,26 +40,30 @@ function fsFalso(caminhos: string[], semAcesso: string[] = []) {
   }
   const bloqueadas = new Set(semAcesso.map((r) => win32.join(RAIZ, r).toLowerCase()));
   const listadas: string[] = [];
+  /** Cada caminho que o `fs` recebeu, em qualquer método. */
+  const tocados: string[] = [];
   const fs: SistemaDeArquivosDaProcura = {
+    tipo: async (caminho) => {
+      tocados.push(caminho);
+      if (filhos.has(caminho.toLowerCase())) return 'pasta';
+      return filhos.get(win32.dirname(caminho).toLowerCase())?.get(win32.basename(caminho)) ?? 'ausente';
+    },
     listar: async (pasta) => {
       listadas.push(pasta);
+      tocados.push(pasta);
       if (bloqueadas.has(pasta.toLowerCase())) throw Object.assign(new Error('sem acesso'), { code: 'EPERM' });
       const mapa = filhos.get(pasta.toLowerCase());
       if (!mapa) throw Object.assign(new Error('não existe'), { code: 'ENOENT' });
       return [...mapa].map(([nome, tipo]) => ({ nome, tipo }));
     },
     git: async (pasta) => {
+      tocados.push(pasta);
       if (bloqueadas.has(pasta.toLowerCase())) throw Object.assign(new Error('sem acesso'), { code: 'EPERM' });
       const tipo = filhos.get(pasta.toLowerCase())?.get('.git');
       return tipo === undefined ? 'ausente' : tipo === 'pasta' ? 'pasta' : 'outro';
     },
   };
-  /** Caminho real falso: o próprio caminho, se existe (pasta ou arquivo). */
-  const existe = (caminho: string): boolean => {
-    const pai = filhos.get(win32.dirname(caminho).toLowerCase());
-    return filhos.has(caminho.toLowerCase()) || (pai?.has(win32.basename(caminho)) ?? false);
-  };
-  return { fs, listadas, existe };
+  return { fs, listadas, tocados };
 }
 
 const opcoes = (partes: Partial<OpcoesDaProcura> = {}): OpcoesDaProcura => ({ teto: 2_000, prazoMs: 3_000, sinal: new AbortController().signal, aoAvancar: () => undefined, ...partes });
@@ -78,21 +82,25 @@ const DE_DEV = Array.from({ length: 10 }, (_, i) => win32.join(RAIZ, 'dev', `rep
 /** Manifesto no formato real do Kaiser: `dev` absoluto, com barras normais, dentro da raiz. */
 const manifesto = (devs: unknown[]): string => JSON.stringify({ raiz: 'C:/k', projetos: devs.map((dev, i) => ({ nome: `p${i}`, dev })) });
 
-const resolverDe = (existe: (c: string) => boolean) => (raiz: string) => (relativo: string) => {
-  const caminho = win32.join(raiz, relativo);
-  return existe(caminho) ? caminho : null;
+/** Nenhum caminho fora da raiz, UNC ou com `..` chegou ao `fs` (nenhuma conexão de rede sai, CA-17.2). */
+const soDentroDaRaiz = (tocados: string[]) => {
+  for (const caminho of tocados) {
+    expect(caminho.toLowerCase().startsWith(`${RAIZ.toLowerCase()}`), caminho).toBe(true);
+    expect(caminho, caminho).not.toMatch(/^[\\/]{2}/);
+    expect(caminho.split('\\'), caminho).not.toContain('..');
+  }
 };
 
 describe('procura de repositórios (R-17.8)', () => {
   it('CA-17.1: dev e analise → só os 10 de dev e a contagem; worktree não conta; sem manifesto, os mesmos', async () => {
-    const { fs, existe } = fsFalso(KAISER);
+    const { fs } = fsFalso(KAISER);
     const sem = await procurarRepositorios(RAIZ, fs, opcoes());
     // Os 10 de dev/ e o solto na raiz; outra/aninhado fica de fora (só dev/ desce); os 3 de analise/ são contados.
     expect(sem).toEqual({ repositorios: [...DE_DEV, win32.join(RAIZ, 'Solto')].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())), foraDeAnalise: 3, pulados: 0, parouNoTeto: false });
 
     // Com o manifesto do Kaiser (os 10 de dev): exatamente os mesmos 10, e a contagem de analise/ continua.
     const texto = manifesto(DE_DEV.map((p) => p.replaceAll('\\', '/')));
-    const com = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto }), resolverReal: resolverDe(existe) });
+    const com = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto }) });
     expect(com).toEqual({ repositorios: DE_DEV, foraDeAnalise: 3, pulados: 0, parouNoTeto: false, manifestoInvalido: false });
     const ausente = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ausente' }) });
     expect(ausente.repositorios.filter((p) => p.includes('\\dev\\'))).toEqual(DE_DEV);
@@ -103,37 +111,28 @@ describe('procura de repositórios (R-17.8)', () => {
   });
 
   it('CA-17.2: entradas hostis não entram e são contadas; manifesto quebrado → vale a procura; resolverReal nunca recebe UNC nem absoluto', async () => {
-    const { fs, existe } = fsFalso([...KAISER, 'dev/sem-git/', 'fora@']);
-    const pedidos: string[] = [];
-    const espiao = (raiz: string) => (relativo: string) => {
-      pedidos.push(relativo);
-      // `fora` é uma junção para fora da raiz: o caminho real dela sai da raiz.
-      if (relativo === 'fora') return 'C:\\Windows';
-      return resolverDe(existe)(raiz)(relativo);
-    };
+    // `fora` é uma junção (para fora da raiz): nunca é seguida.
+    const { fs, tocados } = fsFalso([...KAISER, 'dev/sem-git/', 'fora@']);
     const texto = manifesto(['..\\..\\Windows', 'C:\\', '\\\\host\\x', '//host/x', 'dev/nao-existe', 'dev/repo1', 'dev\\repo1', 'dev/sem-git', 'fora', 'C:/outra/dev/repo2', 'D:dev', 'dev/repo2:fluxo', 42, null]);
-    const r = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto }), resolverReal: espiao });
+    const r = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto }) });
     expect(r.repositorios).toEqual([win32.join(RAIZ, 'dev', 'repo1')]);
     // 14 entradas, 1 aceita: as outras 13 puladas e contadas.
     expect(r.pulados).toBe(13);
     expect(r.manifestoInvalido).toBe(false);
-    // Nenhuma entrada que sai da raiz chega a `resolverReal` (nem UNC: nenhuma conexão de rede).
-    expect(pedidos.length).toBeGreaterThan(0);
-    for (const pedido of pedidos) {
-      expect(pedido).not.toMatch(/^[\\/]{2}|^[a-z]:|^[\\/]/i);
-      expect(pedido.split('\\')).not.toContain('..');
-    }
+    // Nada fora da raiz, UNC ou com `..` chega ao `fs` (nenhuma conexão de rede); nada abaixo da junção.
+    soDentroDaRaiz(tocados);
+    expect(tocados.filter((c) => c.toLowerCase().startsWith(`${RAIZ.toLowerCase()}\\fora\\`))).toEqual([]);
 
     // Manifesto quebrado (JSON inválido, ou sem a lista): ignorado, vale a procura.
     for (const quebrado of ['{ "projetos": [', '[]', '{"projetos": {}}', '']) {
-      const q = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto: quebrado }), resolverReal: espiao });
+      const q = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto: quebrado }) });
       expect(q.manifestoInvalido, quebrado).toBe(true);
       expect(q.repositorios.filter((p) => p.includes('\\dev\\'))).toEqual(DE_DEV);
     }
   });
 
   it('CA-17.32: 300 KiB ou 250 entradas → ignorado com aviso', async () => {
-    const { fs, existe } = fsFalso(KAISER);
+    const { fs } = fsFalso(KAISER);
     const grande = manifesto([DE_DEV[0]!.replaceAll('\\', '/')]).replace('"raiz"', `"x": "${'a'.repeat(300 * 1024)}", "raiz"`);
     const muitas = manifesto(Array.from({ length: 250 }, (_, i) => `dev/repo${i % 10}`));
     const duzentas = manifesto(Array.from({ length: 200 }, (_, i) => `dev/repo${i % 10}`));
@@ -142,7 +141,6 @@ describe('procura de repositórios (R-17.8)', () => {
       criarProcuraDoPrincipal({
         fs,
         lerManifesto: async () => leitura,
-        resolverReal: resolverDe(existe),
         caminhoReal: async (c) => c,
         repositorioDe: async () => null,
         resultados: new ResultadosDeProcura(() => 'r1'),
@@ -196,6 +194,54 @@ describe('procura de repositórios (R-17.8)', () => {
   it('pasta sem permissão durante a procura é pulada e contada', async () => {
     const { fs } = fsFalso(['a/.git/', 'b/c/.git/', 'trancada/x/.git/', 'b/fechada/'], ['trancada', 'b\\fechada']);
     expect(await procurarRepositorios(RAIZ, fs, opcoes())).toEqual({ repositorios: [win32.join(RAIZ, 'a'), win32.join(RAIZ, 'b', 'c')], foraDeAnalise: 0, pulados: 2, parouNoTeto: false });
+  });
+
+  it('CA-17.3 @tempo: leitura que não termina não segura a procura: o prazo e o Cancelar resolvem logo, com o que achou', async () => {
+    const { fs } = fsFalso(['a/.git/', 'lenta/', 'z/.git/', 'grupo/lenta2/', 'grupo/b/.git/']);
+    // `lenta` (pasta numa unidade fora do ar, ou com 500 mil itens) nunca responde; `grupo\lenta2` também não, no `.git`.
+    const nunca = new Promise<never>(() => undefined);
+    const preso: SistemaDeArquivosDaProcura = {
+      ...fs,
+      listar: (p) => (p.endsWith('\\lenta') ? nunca : fs.listar(p)),
+      git: (p) => (p.endsWith('\\lenta2') ? nunca : fs.git(p)),
+    };
+    const inicio = Date.now();
+    const r = await procurarRepositorios(RAIZ, preso, opcoes({ prazoMs: 200 }));
+    expect(Date.now() - inicio).toBeLessThan(1_000);
+    expect(r).toEqual({ repositorios: [win32.join(RAIZ, 'a'), win32.join(RAIZ, 'grupo', 'b'), win32.join(RAIZ, 'z')], foraDeAnalise: 0, pulados: 0, parouNoTeto: true });
+
+    // Cancelar com a leitura presa: rejeita em seguida, sem esperar a leitura nem o prazo.
+    const controle = new AbortController();
+    const procura = procurarRepositorios(RAIZ, preso, opcoes({ sinal: controle.signal, prazoMs: 60_000 }));
+    setTimeout(() => controle.abort(), 50);
+    const cancelou = Date.now();
+    await expect(procura).rejects.toThrow();
+    expect(Date.now() - cancelou).toBeLessThan(1_000);
+
+    // O manifesto também: entrada cuja pasta não responde não segura a procura.
+    const manifestoPreso: SistemaDeArquivosDaProcura = { ...fs, tipo: (c) => (c.endsWith('\\lenta') ? nunca : fs.tipo(c)) };
+    const comManifesto = Date.now();
+    const m = await procurarNaPasta(RAIZ, opcoes({ prazoMs: 200 }), { fs: manifestoPreso, lerManifesto: async () => ({ tipo: 'ok', texto: manifesto(['lenta', 'a']) }) });
+    expect(Date.now() - comManifesto).toBeLessThan(1_000);
+    expect(m).toMatchObject({ repositorios: [win32.join(RAIZ, 'a')], pulados: 1, parouNoTeto: true });
+  });
+
+  it('CA-17.3: a fila da profundidade 2 não passa do teto', async () => {
+    const { fs } = fsFalso(Array.from({ length: 5_000 }, (_, i) => `grande/f${i}/`));
+    let gits = 0;
+    const r = await procurarRepositorios(RAIZ, { ...fs, git: (p) => ((gits += 1), fs.git(p)) }, opcoes({ teto: 100 }));
+    expect(r.parouNoTeto).toBe(true);
+    expect(gits).toBe(99);
+  });
+
+  it('CA-17.2: junção do manifesto para um caminho de rede (\\\\host\\share) não é seguida nem resolvida', async () => {
+    // `dev\rede` e `atalho` são pontos de reanálise (o alvo seria `\\host\share`): o `fs` só os vê com `tipo` (lstat, que não
+    // segue), e nada abaixo deles é tocado.
+    const { fs, tocados } = fsFalso(['dev/repo1/.git/', 'dev/rede@', 'atalho@']);
+    const r = await procurarNaPasta(RAIZ, opcoes(), { fs, lerManifesto: async () => ({ tipo: 'ok', texto: manifesto(['dev/rede', 'dev/rede/sub', 'atalho/repo', 'dev/repo1']) }) });
+    expect(r).toMatchObject({ repositorios: [win32.join(RAIZ, 'dev', 'repo1')], pulados: 3, manifestoInvalido: false });
+    soDentroDaRaiz(tocados);
+    expect(tocados.filter((c) => /\\rede\\|\\atalho\\/i.test(c))).toEqual([]);
   });
 
   it('donoDoRemoto do item com SSH e caixa diferente', () => {

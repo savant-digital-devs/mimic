@@ -50,12 +50,10 @@ function relativoDaRaiz(raiz: string, entrada: string): string | null {
 }
 
 /**
- * As entradas aceitas (caminhos reais, na ordem do manifesto, sem repetição) e quantas foram puladas. `raiz` é o caminho
- * real da pasta escolhida; `resolverReal(relativo)` dá o caminho real de `raiz\relativo`, ou `null` quando não existe. O
- * caminho real precisa ficar dentro da raiz (uma junção que leva para fora é pulada). Se é repositório e se passa pela R-01.4
- * fica com quem chama.
+ * Primeira fase, só texto: o relativo de cada entrada (na ordem do manifesto), ou `null` na entrada recusada pelo texto.
+ * Manifesto inválido (acima de 256 KiB, JSON quebrado, sem a lista, acima de 200 entradas) devolve `null`.
  */
-export function lerManifestoDoKaiser(raiz: string, texto: string, resolverReal: (relativo: string) => string | null): { entradas: string[]; puladas: number } | null {
+export function relativosDoManifesto(raiz: string, texto: string): Array<string | null> | null {
   if (Buffer.byteLength(texto, 'utf8') > TAMANHO_MAXIMO_DO_MANIFESTO) return null;
   let lido: unknown;
   try {
@@ -66,22 +64,22 @@ export function lerManifestoDoKaiser(raiz: string, texto: string, resolverReal: 
   if (typeof lido !== 'object' || lido === null || Array.isArray(lido)) return null;
   const projetos = (lido as { projetos?: unknown }).projetos;
   if (!Array.isArray(projetos) || projetos.length > MAXIMO_DE_ENTRADAS_DO_MANIFESTO) return null;
+  return (projetos as unknown[]).map((projeto) => {
+    const dev = typeof projeto === 'object' && projeto !== null ? (projeto as { dev?: unknown }).dev : undefined;
+    return typeof dev === 'string' ? relativoDaRaiz(raiz, dev) : null;
+  });
+}
 
+/**
+ * Segunda fase: dos caminhos reais (na ordem; `null` = recusado ou inexistente), ficam os que estão dentro da raiz, sem ser a
+ * própria raiz, sem repetição (pela chave real). O resto é pulado e contado.
+ */
+export function aceitarEntradas(raiz: string, reais: ReadonlyArray<string | null>): { entradas: string[]; puladas: number } {
   const chaveDaRaiz = chaveDeCaminhoReal(raiz);
   const vistas = new Set<string>();
   const entradas: string[] = [];
   let puladas = 0;
-  for (const projeto of projetos as unknown[]) {
-    const dev = typeof projeto === 'object' && projeto !== null ? (projeto as { dev?: unknown }).dev : undefined;
-    const relativo = typeof dev === 'string' ? relativoDaRaiz(raiz, dev) : null;
-    let real: string | null = null;
-    if (relativo !== null) {
-      try {
-        real = resolverReal(relativo);
-      } catch {
-        real = null;
-      }
-    }
+  for (const real of reais) {
     const chave = real === null ? null : chaveDeCaminhoReal(real);
     if (real === null || chave === null || chave === chaveDaRaiz || !estaDentro(chaveDaRaiz, chave) || vistas.has(chave)) {
       puladas += 1;
@@ -91,4 +89,25 @@ export function lerManifestoDoKaiser(raiz: string, texto: string, resolverReal: 
     entradas.push(real);
   }
   return { entradas, puladas };
+}
+
+/**
+ * As entradas aceitas (caminhos reais, na ordem do manifesto, sem repetição) e quantas foram puladas. `raiz` é o caminho
+ * real da pasta escolhida; `resolverReal(relativo)` dá o caminho real de `raiz\relativo`, ou `null` quando não existe. O
+ * caminho real precisa ficar dentro da raiz (uma junção que leva para fora é pulada). Se é repositório e se passa pela R-01.4
+ * fica com quem chama. A procura do principal usa as duas fases com a resolução assíncrona, sem seguir ponto de reanálise
+ * (`procurarNaPasta`, em `procura.ts`).
+ */
+export function lerManifestoDoKaiser(raiz: string, texto: string, resolverReal: (relativo: string) => string | null): { entradas: string[]; puladas: number } | null {
+  const relativos = relativosDoManifesto(raiz, texto);
+  if (relativos === null) return null;
+  const reais = relativos.map((relativo) => {
+    if (relativo === null) return null;
+    try {
+      return resolverReal(relativo);
+    } catch {
+      return null;
+    }
+  });
+  return aceitarEntradas(raiz, reais);
 }

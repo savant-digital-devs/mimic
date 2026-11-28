@@ -4,14 +4,13 @@
 // Kaiser válido, a lista é a dele. O `fs` é injetado (`SistemaDeArquivosDaProcura`) para os testes com milhares de pastas;
 // o real só usa chamadas assíncronas, e o processo principal continua respondendo durante a procura. Nada vai ao log.
 import { lstat, readdir, readFile } from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
 import { win32 } from 'node:path';
 import { partesDoRemoto } from '../git/remoto';
 import { donoDoRemoto } from '../identidade/perfis';
 import { falha, ok, type Resultado } from '../../compartilhado/erros';
 import { AVISO_DO_MANIFESTO_INVALIDO } from '../../compartilhado/textos';
 import { resolverCanonico } from '../arquivos/canonico';
-import { lerManifestoDoKaiser, TAMANHO_MAXIMO_DO_MANIFESTO } from './manifesto-do-kaiser';
+import { aceitarEntradas, relativosDoManifesto, TAMANHO_MAXIMO_DO_MANIFESTO } from './manifesto-do-kaiser';
 import { montarItens, type ProcuraFeita, type ResultadosDeProcura, type SituacaoDaPasta } from './resultados-de-procura';
 
 export type TipoDeEntrada = 'pasta' | 'arquivo' | 'link';
@@ -21,6 +20,8 @@ export interface SistemaDeArquivosDaProcura {
   listar(pasta: string): Promise<Array<{ nome: string; tipo: TipoDeEntrada }>>;
   /** O que é o `.git` da pasta: `pasta` (repositório), `outro` (arquivo de worktree, link) ou `ausente`. Rejeita sem acesso. */
   git(pasta: string): Promise<'pasta' | 'outro' | 'ausente'>;
+  /** O que é o caminho, sem seguir ponto de reanálise (`lstat`): um link nunca é resolvido, nem o alvo dele tocado. */
+  tipo(caminho: string): Promise<TipoDeEntrada | 'ausente'>;
 }
 
 export interface OpcoesDaProcura {
@@ -50,95 +51,152 @@ const PARALELAS = 8;
 
 const entra = (e: { nome: string; tipo: TipoDeEntrada }): boolean => e.tipo === 'pasta' && !e.nome.startsWith('.') && e.nome.toLowerCase() !== 'node_modules';
 
-/** Roda `fazer` sobre os itens com até `PARALELAS` ao mesmo tempo, parando quando `parar()` diz. */
-async function emParalelo<T>(itens: readonly T[], parar: () => boolean, fazer: (item: T) => Promise<void>): Promise<void> {
-  let proximo = 0;
-  const trabalhador = async (): Promise<void> => {
-    while (proximo < itens.length && !parar()) await fazer(itens[proximo++]!);
-  };
-  await Promise.all(Array.from({ length: Math.min(PARALELAS, itens.length) }, trabalhador));
+/** O que `Limite.esperar` devolve quando o prazo passou ou a procura foi cancelada antes de a E/S terminar. */
+const PAROU = Symbol('parou');
+
+/**
+ * O prazo e o cancelamento valem também com uma leitura em andamento (pasta numa unidade fora do ar, antivírus, pasta com
+ * milhões de itens): cada E/S corre contra o limite, e quem espera segue em frente quando ele chega. A E/S que ficou para trás
+ * termina sozinha, e o resultado dela é ignorado.
+ */
+interface Limite {
+  readonly passou: Promise<typeof PAROU>;
+  esperar<T>(io: Promise<T>): Promise<T | typeof PAROU>;
+  encerrar(): void;
 }
+
+function criarLimite(fim: number, sinal: AbortSignal): Limite {
+  let soltar: () => void = () => undefined;
+  const passou = new Promise<typeof PAROU>((resolver) => (soltar = () => resolver(PAROU)));
+  const relogio = setTimeout(soltar, Math.max(0, fim - Date.now()));
+  sinal.addEventListener('abort', soltar, { once: true });
+  return {
+    passou,
+    esperar: (io) => Promise.race([io, passou]),
+    encerrar: () => {
+      clearTimeout(relogio);
+      sinal.removeEventListener('abort', soltar);
+    },
+  };
+}
+
+/** Uma pasta a olhar: da profundidade 1 (listada) ou 2 (só o `.git`). */
+type ItemDaFila = { profundidade: 1; entrada: { nome: string; tipo: TipoDeEntrada } } | { profundidade: 2; caminho: string; deAnalise: boolean };
 
 /**
  * A procura de R-17.8. Repositório é a pasta cujo `.git` é pasta (worktree, com `.git` arquivo, não conta); a própria raiz não
- * entra, e a procura não desce dentro de um repositório. Cancelada pelo `sinal`, rejeita com o motivo do sinal.
+ * entra, e a procura não desce dentro de um repositório. Uma fila só, com até `PARALELAS` leituras ao mesmo tempo: uma pasta
+ * presa não impede as outras. Teto e prazo param a procura com o que ela achou; cancelada pelo `sinal`, rejeita com o motivo
+ * do sinal, sem esperar a E/S em andamento. A fila nunca passa do teto.
  */
 export async function procurarRepositorios(raiz: string, fs: SistemaDeArquivosDaProcura, opcoes: OpcoesDaProcura): Promise<ResultadoDaProcura> {
   const { sinal } = opcoes;
+  sinal.throwIfAborted();
   const fim = Date.now() + opcoes.prazoMs;
+  const limite = criarLimite(fim, sinal);
   let olhadas = 0;
   let pulados = 0;
   let parouNoTeto = false;
   const repositorios: string[] = [];
   let foraDeAnalise = 0;
-
-  sinal.throwIfAborted();
-  /** Reserva uma pasta do teto; `false` quando o teto ou o prazo acabou (ou a procura foi cancelada). */
-  const reservar = (): boolean => {
-    if (sinal.aborted) return false;
-    if (olhadas >= opcoes.teto || Date.now() > fim) {
-      parouNoTeto = true;
-      return false;
-    }
-    olhadas += 1;
-    opcoes.aoAvancar(olhadas);
+  const passouDoPrazo = (): boolean => {
+    if (Date.now() <= fim) return false;
+    parouNoTeto = true;
     return true;
   };
-  const acabou = (): boolean => sinal.aborted || parouNoTeto;
 
-  let daRaiz;
   try {
-    daRaiz = await fs.listar(raiz);
-  } catch {
+    const daRaiz = await limite.esperar(fs.listar(raiz)).catch(() => null);
     sinal.throwIfAborted();
-    return { repositorios: [], foraDeAnalise: 0, pulados: 1, parouNoTeto: false };
+    if (daRaiz === PAROU) return { repositorios: [], foraDeAnalise: 0, pulados: 0, parouNoTeto: true };
+    if (daRaiz === null) return { repositorios: [], foraDeAnalise: 0, pulados: 1, parouNoTeto: false };
+    const nivel1 = daRaiz.filter(entra);
+    const dev = nivel1.find((e) => e.nome.toLowerCase() === 'dev');
+    const analise = nivel1.find((e) => e.nome.toLowerCase() === 'analise');
+    const doKaiser = dev !== undefined && analise !== undefined;
+
+    const fila: ItemDaFila[] = nivel1.slice(0, opcoes.teto).map((entrada) => ({ profundidade: 1, entrada }));
+    if (nivel1.length > opcoes.teto) parouNoTeto = true;
+    let proximo = 0;
+    /** Entra na fila só o que ainda cabe no teto (as pastas olhadas mais as que esperam). */
+    const enfileirar = (item: ItemDaFila): boolean => {
+      if (olhadas + (fila.length - proximo) >= opcoes.teto) {
+        parouNoTeto = true;
+        return false;
+      }
+      fila.push(item);
+      return true;
+    };
+
+    const olhar = async (item: ItemDaFila): Promise<void> => {
+      if (item.profundidade === 1) {
+        const caminho = win32.join(raiz, item.entrada.nome);
+        const filhas = await limite.esperar(fs.listar(caminho)).catch(() => null);
+        if (filhas === PAROU) return;
+        if (filhas === null) {
+          pulados += 1;
+          return;
+        }
+        const ehDev = item.entrada === dev;
+        const ehAnalise = item.entrada === analise;
+        if (filhas.some((f) => f.nome === '.git' && f.tipo === 'pasta')) {
+          if (!(doKaiser && (ehDev || ehAnalise))) repositorios.push(caminho);
+          return;
+        }
+        // Com `dev/` e `analise/`, só eles descem (os soltos na raiz já entraram na profundidade 1).
+        if (doKaiser && !ehDev && !ehAnalise) return;
+        for (const filha of filhas) {
+          if (entra(filha) && !enfileirar({ profundidade: 2, caminho: win32.join(caminho, filha.nome), deAnalise: doKaiser && ehAnalise })) break;
+        }
+        return;
+      }
+      const git = await limite.esperar(fs.git(item.caminho)).catch(() => null);
+      if (git === PAROU) return;
+      if (git === null) {
+        pulados += 1;
+        return;
+      }
+      if (git !== 'pasta') return;
+      if (item.deAnalise) foraDeAnalise += 1;
+      else repositorios.push(item.caminho);
+    };
+
+    await new Promise<void>((terminar) => {
+      let ativos = 0;
+      let terminou = false;
+      const acabar = () => {
+        if (terminou) return;
+        terminou = true;
+        terminar();
+      };
+      void limite.passou.then(acabar);
+      const puxar = (): void => {
+        while (!terminou && ativos < PARALELAS && proximo < fila.length && !sinal.aborted && !passouDoPrazo()) {
+          if (olhadas >= opcoes.teto) {
+            parouNoTeto = true;
+            break;
+          }
+          const item = fila[proximo++]!;
+          olhadas += 1;
+          opcoes.aoAvancar(olhadas);
+          ativos += 1;
+          void olhar(item).finally(() => {
+            ativos -= 1;
+            puxar();
+          });
+        }
+        if (ativos === 0) acabar();
+      };
+      puxar();
+    });
+
+    sinal.throwIfAborted();
+    if (proximo < fila.length) parouNoTeto = true;
+    passouDoPrazo();
+    return { repositorios: [...repositorios].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())), foraDeAnalise, pulados, parouNoTeto };
+  } finally {
+    limite.encerrar();
   }
-  const nivel1 = daRaiz.filter(entra);
-  const dev = nivel1.find((e) => e.nome.toLowerCase() === 'dev');
-  const analise = nivel1.find((e) => e.nome.toLowerCase() === 'analise');
-  const doKaiser = dev !== undefined && analise !== undefined;
-
-  // Profundidade 1: cada pasta é listada (a listagem diz se ela é repositório e dá as filhas da profundidade 2).
-  const nivel2: Array<{ caminho: string; deAnalise: boolean }> = [];
-  await emParalelo(nivel1, acabou, async (entrada) => {
-    if (!reservar()) return;
-    const caminho = win32.join(raiz, entrada.nome);
-    let filhas;
-    try {
-      filhas = await fs.listar(caminho);
-    } catch {
-      pulados += 1;
-      return;
-    }
-    const ehDev = entrada === dev;
-    const ehAnalise = entrada === analise;
-    if (filhas.some((f) => f.nome === '.git' && f.tipo === 'pasta')) {
-      if (!(doKaiser && (ehDev || ehAnalise))) repositorios.push(caminho);
-      return;
-    }
-    // Com `dev/` e `analise/`, só eles descem (os soltos na raiz já entraram na profundidade 1).
-    if (doKaiser && !ehDev && !ehAnalise) return;
-    for (const filha of filhas.filter(entra)) nivel2.push({ caminho: win32.join(caminho, filha.nome), deAnalise: doKaiser && ehAnalise });
-  });
-
-  // Profundidade 2: basta o `.git` de cada uma.
-  await emParalelo(nivel2, acabou, async ({ caminho, deAnalise }) => {
-    if (!reservar()) return;
-    let git;
-    try {
-      git = await fs.git(caminho);
-    } catch {
-      pulados += 1;
-      return;
-    }
-    if (git !== 'pasta') return;
-    if (deAnalise) foraDeAnalise += 1;
-    else repositorios.push(caminho);
-  });
-
-  sinal.throwIfAborted();
-  repositorios.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
-  return { repositorios, foraDeAnalise, pulados, parouNoTeto };
 }
 
 const semAcesso = (erro: unknown): boolean => {
@@ -156,6 +214,15 @@ export const SISTEMA_DE_ARQUIVOS_DA_PROCURA: SistemaDeArquivosDaProcura = {
     try {
       const s = await lstat(win32.join(pasta, '.git'));
       return s.isDirectory() && !s.isSymbolicLink() ? 'pasta' : 'outro';
+    } catch (erro) {
+      if (semAcesso(erro)) throw erro;
+      return 'ausente';
+    }
+  },
+  async tipo(caminho) {
+    try {
+      const s = await lstat(caminho);
+      return s.isSymbolicLink() ? 'link' : s.isDirectory() ? 'pasta' : 'arquivo';
     } catch (erro) {
       if (semAcesso(erro)) throw erro;
       return 'ausente';
@@ -222,45 +289,73 @@ export async function lerArquivoDoManifesto(raiz: string): Promise<LeituraDoMani
   }
 }
 
-/** O caminho real de `raiz\relativo`, ou `null` (o relativo já foi conferido pelo leitor do manifesto: não sai da raiz). */
-export const resolverRealNaRaiz =
-  (raiz: string) =>
-  (relativo: string): string | null => {
-    try {
-      return win32.normalize(realpathSync.native(win32.join(raiz, relativo)));
-    } catch {
-      return null;
-    }
-  };
+/**
+ * O caminho de `raiz\relativo` quando cada segmento é pasta comum: um ponto de reanálise no caminho (junção, link simbólico,
+ * inclusive um que levaria a `\\host\share`) faz a entrada ser pulada sem ser resolvida, então nenhum alvo de link é tocado e
+ * nenhuma conexão de rede sai (CA-17.2). Sem links no caminho, o caminho real é o próprio. `null`: pulada; `PAROU`: o limite
+ * chegou antes. O relativo já foi conferido pelo texto (não sai da raiz, não é UNC nem absoluto).
+ */
+async function caminhoSemLinks(raiz: string, relativo: string, fs: SistemaDeArquivosDaProcura, limite: Limite): Promise<string | null | typeof PAROU> {
+  let atual = raiz;
+  for (const segmento of relativo.split('\\')) {
+    atual = win32.join(atual, segmento);
+    const tipo = await limite.esperar(fs.tipo(atual)).catch(() => 'ausente' as const);
+    if (tipo === PAROU) return PAROU;
+    if (tipo !== 'pasta') return null;
+  }
+  return atual;
+}
 
 export interface DependenciasDaProcuraNaPasta {
   fs?: SistemaDeArquivosDaProcura;
   lerManifesto?: (raiz: string) => Promise<LeituraDoManifesto>;
-  resolverReal?: (raiz: string) => (relativo: string) => string | null;
 }
 
-/** A procura com o manifesto: `manifestoInvalido` pede o aviso; as entradas do manifesto que não são repositório são puladas. */
+/**
+ * A procura com o manifesto, dentro de um só prazo e do mesmo cancelamento: `manifestoInvalido` pede o aviso; as entradas do
+ * manifesto que têm link no caminho, que não existem ou que não são repositório são puladas e contadas. Entrada que o prazo
+ * alcança também é pulada, com `parouNoTeto`.
+ */
 export async function procurarNaPasta(
   raiz: string,
   opcoes: OpcoesDaProcura,
   deps: DependenciasDaProcuraNaPasta = {},
 ): Promise<ResultadoDaProcura & { manifestoInvalido: boolean }> {
   const fs = deps.fs ?? SISTEMA_DE_ARQUIVOS_DA_PROCURA;
+  const fim = Date.now() + opcoes.prazoMs;
   const procura = await procurarRepositorios(raiz, fs, opcoes);
-  const arquivo = await (deps.lerManifesto ?? lerArquivoDoManifesto)(raiz);
-  if (arquivo.tipo === 'ausente') return { ...procura, manifestoInvalido: false };
-  const manifesto = arquivo.tipo === 'ok' ? lerManifestoDoKaiser(raiz, arquivo.texto, (deps.resolverReal ?? resolverRealNaRaiz)(raiz)) : null;
-  if (manifesto === null) return { ...procura, manifestoInvalido: true };
-  const repositorios: string[] = [];
-  let puladas = manifesto.puladas;
-  for (const entrada of manifesto.entradas) {
+  const limite = criarLimite(fim, opcoes.sinal);
+  try {
+    const arquivo = await limite.esperar((deps.lerManifesto ?? lerArquivoDoManifesto)(raiz));
     opcoes.sinal.throwIfAborted();
-    const git = await fs.git(entrada).catch(() => 'sem-acesso' as const);
-    if (git === 'pasta') repositorios.push(entrada);
-    else puladas += 1;
+    if (arquivo === PAROU || arquivo.tipo === 'ausente') return { ...procura, manifestoInvalido: false };
+    const relativos = arquivo.tipo === 'ok' ? relativosDoManifesto(raiz, arquivo.texto) : null;
+    if (relativos === null) return { ...procura, manifestoInvalido: true };
+    let parou = false;
+    const reais = await Promise.all(
+      relativos.map(async (relativo) => {
+        if (relativo === null) return null;
+        const caminho = await caminhoSemLinks(raiz, relativo, fs, limite);
+        if (caminho === PAROU) parou = true;
+        return caminho === PAROU ? null : caminho;
+      }),
+    );
+    opcoes.sinal.throwIfAborted();
+    const manifesto = aceitarEntradas(raiz, reais);
+    const gits = await Promise.all(manifesto.entradas.map((entrada) => limite.esperar(fs.git(entrada)).catch(() => 'sem-acesso' as const)));
+    opcoes.sinal.throwIfAborted();
+    const repositorios: string[] = [];
+    let puladas = manifesto.puladas;
+    manifesto.entradas.forEach((entrada, i) => {
+      if (gits[i] === PAROU) parou = true;
+      if (gits[i] === 'pasta') repositorios.push(entrada);
+      else puladas += 1;
+    });
+    // A lista é a do manifesto; a procura continua dando a contagem de `analise/` e as pastas sem permissão.
+    return { repositorios, foraDeAnalise: procura.foraDeAnalise, pulados: procura.pulados + puladas, parouNoTeto: parou, manifestoInvalido: false };
+  } finally {
+    limite.encerrar();
   }
-  // A lista é a do manifesto; a procura continua dando a contagem de `analise/` e as pastas sem permissão.
-  return { repositorios, foraDeAnalise: procura.foraDeAnalise, pulados: procura.pulados + puladas, parouNoTeto: false, manifestoInvalido: false };
 }
 
 export interface DependenciasDaProcuraDoPrincipal extends DependenciasDaProcuraNaPasta {

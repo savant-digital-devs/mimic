@@ -1620,6 +1620,20 @@
         "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
         "titulo": "manifesto do Kaiser (R-17.8) > CA-17.2 (manifesto): manifesto quebrado é inválido",
         "fatia": 18
+      },
+      {
+        "texto": "junção do manifesto para um caminho de rede não é seguida nem resolvida: nada fora da raiz ou UNC chega ao fs",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.2: junção do manifesto para um caminho de rede (\\hostshare) não é seguida nem resolvida",
+        "fatia": 18
+      },
+      {
+        "texto": "entrada do manifesto atrás de uma junção real é pulada sem seguir a junção",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/workspaces/procura-real.test.ts",
+        "titulo": "CA-17.3 > CA-17.2: entrada do manifesto atrás de uma junção real é pulada sem seguir a junção",
+        "fatia": 18
       }
     ]
   },
@@ -1645,6 +1659,20 @@
         "tipo": "integracao",
         "arquivo": "testes/integracao/workspaces/procura-real.test.ts",
         "titulo": "CA-17.3 > CA-17.3 @tempo: Cancelar no meio da procura real para em seguida",
+        "fatia": 18
+      },
+      {
+        "texto": "leitura que não termina não segura a procura: o prazo e o Cancelar resolvem logo, com o que achou (também no manifesto)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.3 @tempo: leitura que não termina não segura a procura: o prazo e o Cancelar resolvem logo, com o que achou",
+        "fatia": 18
+      },
+      {
+        "texto": "a fila da profundidade 2 não passa do teto",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.3: a fila da profundidade 2 não passa do teto",
         "fatia": 18
       }
     ]

@@ -71,6 +71,17 @@ describe('CA-17.3', () => {
     expect(r).toEqual({ repositorios: [join(raiz, '1-api'), join(raiz, '1-grupo', 'web')], foraDeAnalise: 0, pulados: 0, parouNoTeto: false });
   });
 
+  it('CA-17.2: entrada do manifesto atrás de uma junção real é pulada sem seguir a junção', async () => {
+    const kaiser = join(base, 'kaiser');
+    mkdirSync(join(kaiser, 'dev', 'ok', '.git'), { recursive: true });
+    mkdirSync(join(kaiser, 'analise'));
+    symlinkSync(fora, join(kaiser, 'dev', 'junta'), 'junction');
+    const devs = ['dev/ok', 'dev/junta', 'dev/junta/secreto1'].map((dev) => ({ dev }));
+    writeFileSync(join(kaiser, 'projetos.json'), JSON.stringify({ projetos: devs }));
+    const r = await procurarNaPasta(kaiser, { teto: TETO_DA_PROCURA, prazoMs: PRAZO_DA_PROCURA_MS, sinal: new AbortController().signal, aoAvancar: () => undefined });
+    expect(r).toEqual({ repositorios: [join(kaiser, 'dev', 'ok')], foraDeAnalise: 0, pulados: 2, parouNoTeto: false, manifestoInvalido: false });
+  });
+
   it('CA-17.3 @tempo: Cancelar no meio da procura real para em seguida', async () => {
     const controle = new AbortController();
     const inicio = performance.now();
