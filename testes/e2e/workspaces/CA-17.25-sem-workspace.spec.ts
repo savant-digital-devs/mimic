@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
 import { abrirDaTelaInicial, telaInicial } from '../../apoio/projetos-na-interface';
+import { regiaoComFoco } from '../../apoio/visoes';
 import { ativosNoPrincipal, dialogoNovoWorkspace, escolherSemConfirmar, visaoNoPrincipal } from '../../apoio/workspaces-na-interface';
 
 // Plano 18a, tarefa 14 (F-17, R-17.7, CA-17.25): sem workspace nenhum, a pasta que vira projeto vai direto ao diálogo "Novo
@@ -34,6 +35,10 @@ test('CA-17.25: sem workspace nenhum vai ao Novo workspace', async () => {
     expect(projeto!.workspaceId).toBe(visao.workspaces[0]!.id);
     await expect.poll(() => ativosNoPrincipal(janela)).toEqual({ workspace: visao.workspaces[0]!.id, projeto: projeto!.id });
     await expect(telaInicial(janela)).toHaveCount(0);
+    // R-06.9 (D-135, item 3): o "Abrir pasta…" da tela inicial saiu da tela; o foco vai à árvore do projeto novo, nunca ao corpo.
+    await expect.poll(() => regiaoComFoco(janela)).toBe('arvore');
+    // R-17.20: uma gravação só, com a pasta escolhida como raiz do workspace.
+    expect(visao.workspaces[0]!.pastaRaiz?.toLowerCase()).toBe(repositorio.pasta.toLowerCase());
   } finally {
     await mimic.fechar();
     await repositorio.limpar();

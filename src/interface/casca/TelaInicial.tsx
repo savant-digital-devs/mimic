@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { ABRA_UMA_PASTA, REGIAO_TELA_INICIAL } from '../../compartilhado/textos';
+import { marcarSeOFocoSai } from '../foco/foco-que-saiu';
 import { ganchoTeste } from '../terminal/gancho-teste';
 import { BotaoAbrirProjeto } from './BotaoAbrirProjeto';
 import './tela-inicial.css';
@@ -18,6 +19,13 @@ export function TelaInicial() {
     // O quadro seguinte ao da montagem é o primeiro com a tela pintada.
     const quadro = requestAnimationFrame(() => ganchoTeste.marcarPronto());
     return () => cancelAnimationFrame(quadro);
+  }, []);
+
+  // Saindo da tela com o foco em "Abrir pasta…" (Ctrl+N para um workspace com projetos, o projeto aberto): a área principal que
+  // entra no lugar leva o foco ao projeto (R-06.9), em vez de deixá-lo no corpo da página.
+  useLayoutEffect(() => {
+    const elemento = botao.current;
+    return () => marcarSeOFocoSai(elemento);
   }, []);
 
   return (

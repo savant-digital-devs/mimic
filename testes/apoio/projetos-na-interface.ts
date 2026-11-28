@@ -21,7 +21,7 @@ export const botoesDeWorkspace = (janela: Page): Locator => colunaDeWorkspaces(j
 /** O botão do workspace pelo id. */
 export const botaoDoWorkspace = (janela: Page, workspaceId: string): Locator => colunaDeWorkspaces(janela).locator(`button[data-workspace-id="${workspaceId}"]`);
 /** O seletor de projetos do topo do explorador (R-17.4). */
-export const seletorDeProjetos = (janela: Page): Locator => janela.locator('[role=combobox][aria-label="Projeto"]');
+export const seletorDeProjetos = (janela: Page): Locator => janela.locator('[role=combobox][data-foco="seletor-de-projetos"]');
 /** As opções da lista do seletor (só existem com a lista aberta). */
 export const opcoesDoSeletor = (janela: Page): Locator => janela.getByRole('listbox').getByRole('option');
 /** Nome antigo da coluna, mantido para os testes que ainda a chamam de barra. */
@@ -338,7 +338,7 @@ export async function imagensEstranhas(janela: Page): Promise<string[]> {
   return janela.locator('img').evaluateAll((imagens) => {
     const atributosDoIcone = new Set(['class', 'src', 'alt', 'draggable', 'width', 'height']);
     const doMimic = (img: Element): boolean => {
-      if (img.matches('.barra-de-titulo__icone, .tela-inicial__icone, .coluna-de-workspaces__icone')) return img.getAttributeNames().every((a) => !a.startsWith('on'));
+      if (img.matches('.tela-inicial__icone, .coluna-de-workspaces__icone')) return img.getAttributeNames().every((a) => !a.startsWith('on'));
       // O ícone do workspace (R-17.1): da biblioteca embutida, dentro do botão dele na coluna.
       if (img.getAttribute('class') === 'botao-de-workspace__icone')
         return (

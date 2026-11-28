@@ -25,8 +25,10 @@ test('CA-17.9: indicadores nas opções; escolher troca árvore, abas e terminai
     // No topo do explorador, antes do nome da pasta e da lupa, com o projeto ativo.
     const seletor = seletorDeProjetos(janela);
     await expect(seletor).toHaveCount(1);
-    await expect(arvore(janela).locator('[role="combobox"][aria-label="Projeto"]')).toHaveCount(1);
+    await expect(arvore(janela).locator('[role="combobox"][data-foco="seletor-de-projetos"]')).toHaveCount(1);
     await expect(seletor).toContainText('Hiperbanco 1');
+    // O nome acessível diz o rótulo e o projeto atual (o leitor de tela ouve "Projeto Hiperbanco 1", não só "Projeto").
+    await expect(seletor).toHaveAccessibleName('Projeto Hiperbanco 1');
     await expect(seletor).toHaveAttribute('aria-expanded', 'false');
     const [ySeletor, yNome] = await Promise.all([seletor.evaluate((e) => e.getBoundingClientRect().top), nomeDaPastaNaArvore(janela).evaluate((e) => e.getBoundingClientRect().top)]);
     expect(ySeletor).toBeLessThan(yNome);

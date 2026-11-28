@@ -32,6 +32,8 @@ test('CA-17.12 @terminal: indicador de execução no botão', async () => {
     await expect(casa).toHaveAttribute('data-execucao', '1', { timeout: 30_000 });
     await expect(casa.locator('[data-marca="em-execucao"]')).toHaveCount(1);
     await expect(casa).toHaveAccessibleName(`Casa · 1 projeto · Ctrl+2, ${INDICADOR}`);
+    // Enter troca de workspace (não abre menu): o botão não se anuncia como botão de menu.
+    await expect(casa).not.toHaveAttribute('aria-haspopup', /.*/);
     await casa.hover();
     await expect(casa.locator('xpath=..').getByRole('tooltip')).toContainText(INDICADOR);
     await expect(botaoDoWorkspace(janela, 'w1')).not.toHaveAttribute('data-execucao', /.*/);

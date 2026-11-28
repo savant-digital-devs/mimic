@@ -26,7 +26,7 @@ test('CA-17.9 @terminal: Ctrl+Shift+O com foco no terminal e com a árvore escon
     await janela.keyboard.press('Control+Shift+O');
     await expect(flutuante(janela)).toBeVisible();
     await expect(opcoesDoSeletor(janela)).toHaveCount(2);
-    await expect(flutuante(janela).locator('[role="combobox"][aria-label="Projeto"]')).toBeFocused();
+    await expect(flutuante(janela).locator('[role="combobox"][data-foco="seletor-de-projetos"]')).toBeFocused();
     const fundoDaBarra = await barraDeTitulo(janela).evaluate((b) => b.getBoundingClientRect().bottom);
     const topo = await flutuante(janela).evaluate((f) => f.getBoundingClientRect().top);
     expect(topo).toBeGreaterThanOrEqual(fundoDaBarra - 1);
@@ -43,7 +43,7 @@ test('CA-17.9 @terminal: Ctrl+Shift+O com foco no terminal e com a árvore escon
     await janela.keyboard.press('Control+Shift+O');
     await expect(opcoesDoSeletor(janela)).toHaveCount(2);
     await expect(flutuante(janela)).toHaveCount(0);
-    await expect(arvore(janela).locator('[role="combobox"][aria-label="Projeto"]')).toBeFocused();
+    await expect(arvore(janela).locator('[role="combobox"][data-foco="seletor-de-projetos"]')).toBeFocused();
     await janela.keyboard.press('Escape');
     await expect(opcoesDoSeletor(janela)).toHaveCount(0);
     await expect(entrada).toBeFocused();

@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { pastaTemporaria } from '../../apoio/temporaria';
+import { regiaoComFoco } from '../../apoio/visoes';
 import { abrirPastaNoDialogo, linhasDaProcura, repositorioDaProcura, visaoNoPrincipal } from '../../apoio/workspaces-na-interface';
 
 // Plano 18a, tarefa 13 (F-17, R-17.8, R-17.9, CA-17.1 no diálogo): "Abrir pasta…" numa pasta com repositórios abre o diálogo
@@ -60,6 +61,8 @@ test('CA-17.1: progresso e Cancelar; Marcar e Desmarcar todos; contagem de anali
     expect(visao.workspaces.map((w) => w.nome)).toEqual([basename(raiz)]);
     expect(visao.workspaceAtivoId).toBe(visao.workspaces[0]!.id);
     expect(visao.projetos.map((p) => p.nome).sort()).toEqual(['r01', 'r02', 'r03', 'r04', 'r05', 'r06', 'r07', 'r08', 'r09']);
+    // R-06.9 (D-135, item 3): primeira abertura, a tela inicial saiu da tela; o foco vai à árvore do ativo, nunca ao corpo.
+    await expect.poll(() => regiaoComFoco(janela)).toBe('arvore');
   } finally {
     await mimic.fechar();
     await rm(raiz, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

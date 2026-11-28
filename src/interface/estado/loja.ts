@@ -3,7 +3,8 @@
 // retrato inteiro, então o mesmo retrato é o mesmo objeto. Nada fica no armazenamento do navegador (D-049): a fonte da verdade é o
 // principal, e a visão e a divisória são aplicadas aqui na hora e gravadas em segundo plano (D-108).
 import { motivoDe, type Resultado } from '../../compartilhado/erros';
-import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
+import { cargaDaInterfaceFalhou, falhaAoAtivarWorkspace } from '../../compartilhado/textos';
+import { avisandoFalha } from './avisando-falha';
 import type { Aviso, InterfaceDoProjeto, ParcialDaInterface, VisaoDosProjetos } from './contrato';
 import { DURACAO_DO_AVISO_MS } from './contrato';
 import type { FonteDaLoja } from './fonte';
@@ -128,11 +129,16 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
   };
   const ativarWorkspaceNoPrincipal = async (workspaceId: string): Promise<void> => {
     if (!estado.projetos.workspaces.some((w) => w.id === workspaceId)) return;
-    try {
-      await fonte.ativarWorkspace({ workspaceId });
-    } catch {
-      // Canal que falha: a coluna continua mostrando o ativo que o principal publicou.
-    }
+    // A recusa (a gravação que falhou, CA-17.31) e o canal que falha viram aviso de erro; a coluna continua mostrando o ativo
+    // que o principal publicou.
+    await avisandoFalha((texto) => avisarErroLocal(texto), () => fonte.ativarWorkspace({ workspaceId }), falhaAoAtivarWorkspace);
+  };
+  /** O aviso de erro da interface (o mesmo de `avisarErro`). Só é chamado depois de a loja estar montada. */
+  const avisarErroLocal = (texto: string, acao?: AcaoDoAviso): void => {
+    avisosLocais += 1;
+    const id = `interface:erro-${avisosLocais}`;
+    locais.add(id);
+    acrescentarAviso(acao ? { id, nivel: 'erro', texto, acao } : { id, nivel: 'erro', texto });
   };
   const ouvintes = new Set<() => void>();
   const desligar: Array<() => void> = [];
@@ -389,10 +395,7 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
     },
 
     avisarErro(texto, acao) {
-      avisosLocais += 1;
-      const id = `interface:erro-${avisosLocais}`;
-      locais.add(id);
-      acrescentarAviso(acao ? { id, nivel: 'erro', texto, acao } : { id, nivel: 'erro', texto });
+      avisarErroLocal(texto, acao);
     },
 
     avisar(texto, acao) {

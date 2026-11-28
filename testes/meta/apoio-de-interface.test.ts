@@ -37,7 +37,7 @@ describe('apoio de interface dos testes (F-17)', () => {
     const apoio = readFileSync(resolve('testes', 'apoio', 'projetos-na-interface.ts'), 'utf8');
     for (const nome of ['abrirWorkspaceCom', 'ativarProjetoPeloSeletor', 'menuDoProjeto', 'janelaDoMimic']) expect(apoio, nome).toMatch(new RegExp(`export (async )?function ${nome}\\(|export const ${nome} =`));
     expect(apoio).toContain('nav[aria-label="Workspaces"]');
-    expect(apoio).toContain('[role=combobox][aria-label="Projeto"]');
+    expect(apoio).toContain('[role=combobox][data-foco="seletor-de-projetos"]');
     expect(apoio).toContain('Mimic Labs');
   });
 });

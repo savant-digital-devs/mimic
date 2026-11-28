@@ -1,7 +1,7 @@
 /*
  * Barra de título (.tb do mockup): 38 px, fundo --barra-titulo (o hexadecimal de corDaBarraDeTitulo, posto pela
  * BarraDeTitulo; antes disso, o derivado --titulo-fundo de tokens.css, que dá a mesma cor). A barra arrasta a janela;
- * ícone, nomes e seletor não (.sem-arrasto). À direita, a faixa dos controles do sistema (titleBarOverlay, D-123) fica
+ * marca, nomes e seletor não (.sem-arrasto). À direita, a faixa dos controles do sistema (titleBarOverlay, D-123) fica
  * livre: a barra só ocupa a área que o Electron informa por env(titlebar-area-x) e env(titlebar-area-width), mais a
  * folga de 6 px antes dos controles, como no mockup (.wc). Sem a sobreposição (tela cheia, navegador), a área é a largura toda.
  */
@@ -27,7 +27,7 @@
   app-region: no-drag;
 }
 
-/* Ícone, "Mimic" e "Administrador" nunca encolhem; o nome do projeto e o do arquivo ou terminal, sim (R-06.12). */
+/* A marca "Mimic Labs" e "Administrador" nunca encolhem; o nome do projeto e o do arquivo ou terminal, sim (R-06.12). */
 .barra-de-titulo__identidade {
   flex: 0 1 auto;
   /* Item flex com texto nowrap dentro: sem min-width: 0 o mínimo seria o nome inteiro e ele nunca ganharia reticências. */
@@ -35,12 +35,6 @@
   display: flex;
   align-items: center;
   gap: var(--espaco-5);
-}
-.barra-de-titulo__icone {
-  display: block;
-  flex: none;
-  width: 20px;
-  height: 20px;
 }
 .barra-de-titulo__marca {
   flex: none;
@@ -118,7 +112,7 @@
 
 /*
  * D-254: três colunas, com o projeto no centro de verdade (as laterais têm a mesma fração). A marca do Mimic ganha
- * destaque (ícone de 24 px, nome maior); o ponto na cor do projeto marca o projeto ativo no centro.
+ * destaque (nome maior); o ponto na cor do projeto marca o projeto ativo no centro.
  */
 .barra-de-titulo {
   display: grid;
@@ -129,11 +123,6 @@
 }
 .barra-de-titulo__identidade {
   gap: 9px;
-}
-.barra-de-titulo__icone {
-  width: 24px;
-  height: 24px;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--pc) 35%, transparent));
 }
 .barra-de-titulo__marca {
   font-size: 14px;

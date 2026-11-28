@@ -19,7 +19,8 @@ import { regiaoDoElemento, type Regiao } from '../estado/regiao';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { focarRegiao, regioesFocaveis } from '../foco/focar';
 import { cumprirFocoPendente, haFocoPendente, pedirFoco } from '../foco/foco-pendente';
-import { focoAoTrocarDeProjeto, focoQuandoSomeOElemento, reservaDaBarra } from '../foco/precedencia';
+import { consumirFocoQueSaiu } from '../foco/foco-que-saiu';
+import { focoAoTrocarDeProjeto, focoQuandoSomeOElemento, pedidoAoAbrir, reservaDaBarra } from '../foco/precedencia';
 import { aoAlternarDividir, aoAlternarEditorETerminal, ladoAoEntrarEm, ladoDaRegiao, proximaRegiao } from '../foco/regioes';
 import { pesquisaGlobal } from '../pesquisa/fonte-da-pesquisa';
 import { PainelDePesquisa } from '../pesquisa/PainelDePesquisa';
@@ -159,6 +160,20 @@ export function AreaPrincipal({ ativo }: Propriedades) {
     });
     if (pedido) pedirFoco(pedido);
   });
+
+  // R-06.9 (D-135, itens 3 e 4): a área montou no lugar de uma tela que saiu com o elemento focado (o workspace vazio depois de
+  // Ctrl+N, a tela inicial): o foco, que ficou no corpo da página, vai à região lembrada do projeto ativo, senão à árvore (ou à
+  // visão na tela). Um pedido já feito (abrir, criar) vence; na abertura do Mimic nada muda.
+  const montagem = useRef({ ativo, arvoreNaTela, ladosNaTela });
+  useEffect(() => {
+    if (!consumirFocoQueSaiu() || haFocoPendente()) return;
+    const foco = document.activeElement;
+    if (foco && foco !== document.body && foco.isConnected) return;
+    const { ativo: projeto, arvoreNaTela: arvore, ladosNaTela: lados } = montagem.current;
+    const lembrados = loja.obter().memoriaDeFoco.get(projeto.id)?.porRegiao ?? {};
+    const pedido = focoAoTrocarDeProjeto({ focoPostoPelaBarra: false, lembrado: loja.obter().focoPorProjeto.get(projeto.id) ?? null, lembrados, ladosNaTela: lados, arvoreNaTela: arvore });
+    pedirFoco(pedido ?? pedidoAoAbrir(lembrados));
+  }, [loja]);
 
   // D-135, item 4: o elemento com o foco saiu da área (a árvore com o projeto que ficou indisponível, a área do indisponível
   // com "Tentar de novo" ou "Localizar pasta" que deu certo): o foco vai ao destino novo, não fica no corpo da página. Um

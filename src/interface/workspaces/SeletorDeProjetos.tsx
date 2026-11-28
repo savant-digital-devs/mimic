@@ -280,7 +280,8 @@ export function SeletorDeProjetos({ flutuante }: Propriedades) {
           type="button"
           role="combobox"
           className="seletor-de-projetos__campo"
-          aria-label={ROTULO_DO_SELETOR_DE_PROJETOS}
+          // O nome acessível diz o rótulo e o projeto atual ("Projeto api"): `aria-label` esconderia o valor do leitor de tela.
+          aria-labelledby={`${idBase}-rotulo ${idBase}-nome`}
           aria-haspopup="listbox"
           aria-expanded={aberta}
           aria-controls={aberta ? idDaLista : undefined}
@@ -289,8 +290,13 @@ export function SeletorDeProjetos({ flutuante }: Propriedades) {
           onClick={() => (aberta ? fecharLista(false) : abrirLista(combobox.current))}
           onKeyDown={aoTeclar}
         >
+          <span id={`${idBase}-rotulo`} className="seletor-de-projetos__rotulo">
+            {ROTULO_DO_SELETOR_DE_PROJETOS}
+          </span>
           {ativo && <span className="seletor-de-projetos__cor" data-cor={ativo.cor} data-marca="cor" aria-hidden="true" />}
-          <span className="seletor-de-projetos__nome">{ativo?.nome ?? ''}</span>
+          <span id={`${idBase}-nome`} className="seletor-de-projetos__nome">
+            {ativo?.nome ?? ''}
+          </span>
           <svg className="seletor-de-projetos__seta" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>

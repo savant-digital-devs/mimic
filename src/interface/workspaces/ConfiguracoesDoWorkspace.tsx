@@ -20,6 +20,7 @@ import {
   NOME_DO_WORKSPACE_OBRIGATORIO,
   PERFIL_NENHUM,
   perfilNaoEncontrado,
+  perfisNaoLidos,
   PROJETOS_DO_WORKSPACE,
   ROTULO_NOME_DO_WORKSPACE,
   ROTULO_PERFIL_DO_GIT,
@@ -86,6 +87,8 @@ export function ConfiguracoesDoWorkspace({ workspace, devolverFocoA, aoFechar }:
   const [erroDoNome, setErroDoNome] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [perfis, setPerfis] = useState<PerfisLidos | null>(null);
+  /** `perfis.listar` falhou: o motivo fica sob o campo (R-17.14), e o perfil atual continua escolhido. */
+  const [falhaDosPerfis, setFalhaDosPerfis] = useState<string | null>(null);
   const [adicionando, setAdicionando] = useState(false);
   const adicionandoAgora = useRef(false);
 
@@ -97,9 +100,13 @@ export function ConfiguracoesDoWorkspace({ workspace, devolverFocoA, aoFechar }:
     let vivo = true;
     void window.mimic.perfis.listar({}).then(
       (resposta) => {
-        if (vivo && resposta.ok) setPerfis(resposta.valor);
+        if (!vivo) return;
+        if (resposta.ok) setPerfis(resposta.valor);
+        else setFalhaDosPerfis(perfisNaoLidos(motivoDe(resposta.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resposta.erro.codigo)));
       },
-      () => undefined,
+      () => {
+        if (vivo) setFalhaDosPerfis(perfisNaoLidos(motivoDe('INESPERADO')));
+      },
     );
     return () => {
       vivo = false;
@@ -250,6 +257,8 @@ export function ConfiguracoesDoWorkspace({ workspace, devolverFocoA, aoFechar }:
                 {workspace.perfil}
               </option>
             )}
+            {/* Enquanto a lista não chega (ou se a leitura falhou), o perfil atual continua o escolhido, nunca "Nenhum". */}
+            {perfis === null && workspace.perfil !== null && <option value={workspace.perfil}>{workspace.perfil}</option>}
             {listaDePerfis.map((p) => (
               <option key={p.nome} value={p.nome}>
                 {p.nome}
@@ -259,6 +268,11 @@ export function ConfiguracoesDoWorkspace({ workspace, devolverFocoA, aoFechar }:
           {perfilSumiu && workspace.perfil !== null && (
             <p id={`${idDoApoio}-sumiu`} className="configuracoes__erro">
               {perfilNaoEncontrado(workspace.perfil)}
+            </p>
+          )}
+          {falhaDosPerfis !== null && (
+            <p className="configuracoes__erro" role="alert">
+              {falhaDosPerfis}
             </p>
           )}
           {perfis !== null && perfis.caminho !== '' && (

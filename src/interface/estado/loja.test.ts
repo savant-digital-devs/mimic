@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
-import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
+import { cargaDaInterfaceFalhou, falhaAoAtivarWorkspace } from '../../compartilhado/textos';
 import type { Aviso, InterfaceDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from './contrato';
 import type { FonteDaLoja, PastaEscolhida } from './fonte';
 import { criarLoja } from './loja';
@@ -312,6 +312,13 @@ describe('loja da interface', () => {
     expect(falsa.fonte.ativarWorkspace).toHaveBeenCalledTimes(1);
     falsa.fonte.ativarWorkspace.mockRejectedValueOnce(new Error('canal caiu'));
     await expect(loja.ativarWorkspace('w2')).resolves.toBeUndefined();
+    expect(loja.obter().avisos.map((a) => [a.nivel, a.texto])).toEqual([['erro', falhaAoAtivarWorkspace(motivoDe('INESPERADO'))]]);
+    // A gravação que falhou no principal (CA-17.31) também aparece; NAO_ENCONTRADO é corrida com outro fechamento: sem aviso.
+    falsa.fonte.ativarWorkspace.mockResolvedValueOnce(falha('DISCO_CHEIO'));
+    await loja.ativarWorkspace('w2');
+    falsa.fonte.ativarWorkspace.mockResolvedValueOnce(falha('NAO_ENCONTRADO'));
+    await loja.ativarWorkspace('w2');
+    expect(loja.obter().avisos.map((a) => a.texto)).toEqual([falhaAoAtivarWorkspace(motivoDe('INESPERADO')), falhaAoAtivarWorkspace(motivoDe('DISCO_CHEIO'))]);
   });
 
   it('ativar projeto que a tela não conhece não vai ao principal; canal que rejeita ou devolve erro não quebra a tela', async () => {

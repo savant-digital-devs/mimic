@@ -1,8 +1,9 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { workspaceSemProjetos } from '../../compartilhado/textos';
 import type { WorkspaceNaBarra } from '../../compartilhado/projetos/visao';
 import { BotaoAbrirProjeto } from '../casca/BotaoAbrirProjeto';
 import { configuracoesDoMimic } from '../estado/configuracoes';
+import { marcarSeOFocoSai } from '../foco/foco-que-saiu';
 import { enderecoDoIcone } from '../icones/catalogo';
 import { ganchoTeste } from '../terminal/gancho-teste';
 import '../casca/tela-inicial.css';
@@ -26,6 +27,13 @@ export function WorkspaceVazio({ workspace }: { workspace: WorkspaceNaBarra }) {
     return () => cancelAnimationFrame(quadro);
     // O foco inicial é o da chegada a este workspace vazio, não o de cada mudança de nome.
   }, [workspace.id]);
+
+  // Saindo da tela com o foco em "Abrir pasta…" (Ctrl+N para um workspace com projetos, o projeto aberto): a área principal que
+  // entra no lugar leva o foco ao projeto (R-06.9), em vez de deixá-lo no corpo da página.
+  useLayoutEffect(() => {
+    const elemento = botao.current;
+    return () => marcarSeOFocoSai(elemento);
+  }, []);
 
   return (
     <main className="tela-inicial" aria-label={titulo} data-parte="workspace-vazio" data-cor={workspace.cor}>

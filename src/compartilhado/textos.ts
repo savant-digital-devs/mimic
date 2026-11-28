@@ -131,7 +131,6 @@ export const falhaAoColarNoTerminal = (motivo: string): string => `Não foi poss
 export const falhaAoAbrirLink = (motivo: string): string => `Não foi possível abrir o link: ${motivo}`;
 
 // Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
-export const NOME_DO_APLICATIVO = 'Mimic';
 /** F-17 (R-17.3): a marca da barra de título, à esquerda e sempre visível, no lugar do ícone e de "Mimic" (D-076). */
 export const MARCA_DA_BARRA_DE_TITULO = 'Mimic Labs';
 /**
@@ -142,12 +141,10 @@ export const tituloDaJanela = (workspace: string | null, projeto: string | null,
   if (projeto !== null) return item === null ? `${projeto} — ${MARCA_DA_BARRA_DE_TITULO}` : `${item} — ${projeto} — ${MARCA_DA_BARRA_DE_TITULO}`;
   return workspace === null ? MARCA_DA_BARRA_DE_TITULO : `${workspace} — ${MARCA_DA_BARRA_DE_TITULO}`;
 };
-export const ABRIR_PROJETO = 'Abrir projeto';
 /** RG-5 e R-06.12: o Mimic iniciado como administrador mostra isto na barra de título. */
 export const ADMINISTRADOR = 'Administrador';
 export const FECHAR = 'Fechar';
 export const REGIAO_BARRA_DE_TITULO = 'Barra de título';
-export const REGIAO_PROJETOS = 'Projetos';
 export const REGIAO_ARVORE = 'Árvore de arquivos';
 export const REGIAO_AREA_PRINCIPAL = 'Área principal';
 export const REGIAO_BARRA_DE_STATUS = 'Barra de status';
@@ -848,6 +845,8 @@ export const TODOS_OS_PROJETOS = 'Todos os projetos';
 export const SO_ESTE_PROJETO = 'Só este projeto';
 /** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
 export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;
+/** F-17 (R-17.14): o aviso dos perfis que não puderam ser lidos (aqui, a lista do diálogo que não veio do principal). */
+export const perfisNaoLidos = (motivo: string): string => `Os perfis do git não puderam ser lidos: ${motivo}`;
 /** D-281, D-285, F-17: as contas do GitHub (Contas e consumo, barra de status e as mensagens do serviço das contas). */
 export const TEXTOS_DO_GITHUB = {
   titulo: 'GitHub',
@@ -924,6 +923,8 @@ export const NENHUM_PROJETO_NO_WORKSPACE = 'Nenhum projeto aberto neste workspac
 export const falhaAoConfigurarWorkspace = (motivo: string): string => `Não foi possível mudar o workspace: ${motivo}`;
 export const falhaAoFecharWorkspace = (motivo: string): string => `Não foi possível fechar o workspace: ${motivo}`;
 export const falhaAoMoverProjeto = (motivo: string): string => `Não foi possível mover o projeto: ${motivo}`;
+/** F-17 (R-17.5): ativar o workspace (clique, Ctrl+N) que o principal recusou, por exemplo a gravação que falhou (CA-17.31). */
+export const falhaAoAtivarWorkspace = (motivo: string): string => `Não foi possível ativar o workspace: ${motivo}`;
 export const falhaAoFecharProjeto = 'Não foi possível fechar o projeto';
 /**
  * F-17 (R-17.15): a confirmação única de fechar o workspace, com as pendências de F-14 de todos os projetos dele. Sem projeto

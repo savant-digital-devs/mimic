@@ -10,7 +10,6 @@ import {
   DESCARTAR,
   DESCARTAR_O_NOVO_WORKSPACE,
   DESMARCAR_TODOS,
-  falhaAoAdicionarProjeto,
   falhaAoCriarWorkspace,
   foraDeAnalise,
   MARCA_DE_OBRIGATORIO,
@@ -235,10 +234,13 @@ export function DialogoNovoWorkspace({ escolhaId, pasta = null, aoFechar }: Prop
     const indices = marcas.flatMap((marcada, i) => (marcada ? [i] : []));
     const pronta = procura?.tipo === 'pronta' ? procura.resultado : null;
     const motivo = (resultado: Resultado<unknown> | null) => motivoDe(resultado === null || resultado.ok || resultado.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resultado.erro.codigo);
+    // R-17.7, R-17.20: a pasta escolhida que vira projeto vai junto, pela escolha guardada no principal: o workspace e o projeto
+    // nascem numa gravação só, e se a pasta não entra nada é criado (o motivo fica no diálogo).
+    const itens = pasta !== null && escolhaId !== null ? { escolhaId } : pronta ? { resultadoId: pronta.resultadoId, indices } : undefined;
     void (async () => {
-      let criado: Resultado<{ workspaceId: string }> | null;
+      let criado: Resultado<{ workspaceId: string; pulados: number }> | null;
       try {
-        criado = await window.mimic.workspaces.criar({ nome: validado.nome, icone, cor, tema, perfil, ...(pronta ? { itens: { resultadoId: pronta.resultadoId, indices } } : {}) });
+        criado = await window.mimic.workspaces.criar({ nome: validado.nome, icone, cor, tema, perfil, ...(itens ? { itens } : {}) });
       } catch {
         criado = null;
       }
@@ -248,20 +250,12 @@ export function DialogoNovoWorkspace({ escolhaId, pasta = null, aoFechar }: Prop
         setFalhaAoCriar(falhaAoCriarWorkspace(motivo(criado)));
         return;
       }
-      // R-17.7: a pasta escolhida vira o primeiro projeto do workspace novo (que o principal já ativou). Se não entrar, o
-      // workspace fica vazio e o motivo aparece (a recusa de R-01.4 já saiu com o aviso do principal).
-      if (pasta !== null && escolhaId !== null) {
-        let adicionado: Resultado<{ projetoId: string } | null> | null;
-        try {
-          adicionado = await window.mimic.projetos.adicionarA({ escolhaId, workspaceId: criado.valor.workspaceId });
-        } catch {
-          adicionado = null;
-        }
-        if (adicionado === null || !adicionado.ok) loja.avisarErro(falhaAoAdicionarProjeto(motivo(adicionado)));
-        else if (adicionado.valor !== null) {
-          focoNoProjeto.current = true;
-          focarProjetoAberto(loja, adicionado.valor.projetoId);
-        }
+      // R-06.9 (D-135, itens 3 e 4): o workspace nasceu com projeto (a pasta, ou alguma marcada que entrou): o foco vai à árvore
+      // do projeto ativo, e não à origem, que pode já ter saído da tela (a tela inicial, o workspace vazio).
+      const comProjeto = itens !== undefined && ('escolhaId' in itens || itens.indices.length > criado.valor.pulados);
+      if (comProjeto) {
+        focoNoProjeto.current = true;
+        focarProjetoAberto(loja, loja.obter().projetos.ativoId ?? '');
       }
       criandoAgora.current = false;
       aoFechar();

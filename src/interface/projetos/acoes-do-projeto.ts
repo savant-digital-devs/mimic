@@ -5,6 +5,8 @@ import { useMemo } from 'react';
 import type { ApiMimic } from '../../compartilhado/canais';
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import type { Resultado } from '../../compartilhado/erros';
+import { falhaAoMoverProjeto } from '../../compartilhado/textos';
+import { avisandoFalha } from '../estado/avisando-falha';
 import { coordenadorDoFechamento } from '../fechamento/fonte-do-fechamento';
 import { useLoja } from '../estado/usar-loja';
 
@@ -32,14 +34,18 @@ async function feito(chamada: () => Promise<Resultado<unknown>>): Promise<boolea
   }
 }
 
-export function acoesDoPrincipal(api: ApiMimic): AcoesDoProjeto {
+/**
+ * As ações pelo `window.mimic`. "Mover para…" (R-17.10) não tem aviso do principal quando a gravação falha (CA-17.31): a recusa
+ * vira o aviso de erro com o motivo, por `avisarErro`, como nas configurações do workspace.
+ */
+export function acoesDoPrincipal(api: ApiMimic, avisarErro: (texto: string) => void = () => undefined): AcoesDoProjeto {
   return {
     renomear: (projetoId, nome) => feito(() => api.projetos.renomear({ projetoId, nome })),
     mudarCor: (projetoId, cor) => feito(() => api.projetos.mudarCor({ projetoId, cor })),
     mostrarNoExplorer: (projetoId) => feito(() => api.projetos.mostrarNoExplorer({ projetoId })),
     fechar: (projetoId) => feito(() => api.projetos.fechar({ projetoId })),
     removerDaLista: (projetoId) => feito(() => api.projetos.removerDaLista({ projetoId })),
-    moverPara: (projetoId, workspaceId) => feito(() => api.projetos.moverPara({ projetoId, workspaceId })),
+    moverPara: (projetoId, workspaceId) => avisandoFalha(avisarErro, () => api.projetos.moverPara({ projetoId, workspaceId }), falhaAoMoverProjeto),
     tentarDeNovo: (projetoId) => feito(() => api.projetos.tentarDeNovo({ projetoId })),
     localizarPasta: (projetoId) => feito(() => api.projetos.localizarPasta({ projetoId })),
   };
@@ -57,5 +63,5 @@ export function comRegrasDeFechamento(acoes: AcoesDoProjeto, pedir: (projetoId: 
 /** As ações ligadas ao `window.mimic` gerado pelo preload; fechar e remover da lista passam pelo coordenador do fechamento. */
 export function useAcoesDoProjeto(): AcoesDoProjeto {
   const loja = useLoja();
-  return useMemo(() => comRegrasDeFechamento(acoesDoPrincipal(window.mimic), (projetoId, acao) => coordenadorDoFechamento(loja).pedir({ tipo: 'projeto', projetoId, acao })), [loja]);
+  return useMemo(() => comRegrasDeFechamento(acoesDoPrincipal(window.mimic, (texto) => loja.avisarErro(texto)), (projetoId, acao) => coordenadorDoFechamento(loja).pedir({ tipo: 'projeto', projetoId, acao })), [loja]);
 }

@@ -2,10 +2,10 @@
 // um de cada, ligados às funções fixas de `window.mimic` (nunca um canal pelo nome), ao armazém do editor, ao salvamento
 // automático, aos terminais e à loja (os nomes dos projetos e os avisos).
 import type { ApiMimic } from '../../compartilhado/canais';
-import { motivoDe, type Resultado } from '../../compartilhado/erros';
 import { falhaAoFecharProjeto, falhaAoFecharWorkspace, falhaAoGuardarCopia } from '../../compartilhado/textos';
 import { criarCopiasNaInterface, type CopiasNaInterface } from '../editor/copias-de-recuperacao';
 import { estadoDoEditor, salvamentoDoEditor } from '../editor/fonte-do-editor';
+import { avisandoFalha } from '../estado/avisando-falha';
 import type { Loja } from '../estado/loja';
 import { motivoDoCodigo } from '../terminal/servicos-da-sessao';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
@@ -21,30 +21,13 @@ const feito = (chamada: Promise<{ ok: boolean }>): Promise<boolean> =>
     () => false,
   );
 
-/**
- * Fechar o workspace ou um projeto que o principal recusou: o aviso de erro na interface, com o motivo (a gravação que falhou
- * não fecha nada, CA-17.31). `NAO_ENCONTRADO` é corrida com outro fechamento (já saiu da barra): sem aviso.
- */
-function avisandoFalha(loja: Loja, chamada: Promise<Resultado<unknown>>, texto: (motivo: string) => string): Promise<boolean> {
-  return chamada.then(
-    (resposta) => {
-      if (!resposta.ok && resposta.erro.codigo !== 'NAO_ENCONTRADO') loja.avisarErro(texto(motivoDe(resposta.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resposta.erro.codigo)));
-      return resposta.ok;
-    },
-    () => {
-      loja.avisarErro(texto(motivoDe('INESPERADO')));
-      return false;
-    },
-  );
-}
-
 function executarNoPrincipal(api: ApiMimic, loja: Loja): (alvo: AlvoDoFechamento) => Promise<boolean> {
   return (alvo) => {
     // O principal apaga as cópias de recuperação e fecha a janela; encerrar os terminais e gravar os dados é dele (R-14.4).
     if (alvo.tipo === 'mimic') return feito(api.fechamento.confirmar({}));
     // F-17 (R-17.15): uma gravação fecha o workspace e os projetos dele; os terminais encerram depois, no principal.
-    if (alvo.tipo === 'workspace') return avisandoFalha(loja, api.workspaces.fechar({ workspaceId: alvo.workspaceId }), falhaAoFecharWorkspace);
-    if (alvo.acao === 'fechar') return avisandoFalha(loja, api.projetos.fechar({ projetoId: alvo.projetoId }), (motivo) => `${falhaAoFecharProjeto}: ${motivo}`);
+    if (alvo.tipo === 'workspace') return avisandoFalha(loja.avisarErro, () => api.workspaces.fechar({ workspaceId: alvo.workspaceId }), falhaAoFecharWorkspace);
+    if (alvo.acao === 'fechar') return avisandoFalha(loja.avisarErro, () => api.projetos.fechar({ projetoId: alvo.projetoId }), (motivo) => `${falhaAoFecharProjeto}: ${motivo}`);
     // O resultado chega pela `projetos.mudou`; a recusa do "Remover da lista", pela lista de avisos do principal (D-134).
     return feito(api.projetos.removerDaLista({ projetoId: alvo.projetoId }));
   };

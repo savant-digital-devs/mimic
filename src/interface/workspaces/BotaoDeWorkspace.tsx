@@ -46,7 +46,6 @@ export const BotaoDeWorkspace = forwardRef<HTMLButtonElement, Propriedades>(func
         aria-keyshortcuts={workspace.atalho?.aria}
         aria-busy={verificando || undefined}
         tabIndex={tabulavel ? 0 : -1}
-        aria-haspopup="menu"
         onClick={aoAtivar}
         onFocus={aoFocar}
         onContextMenu={(evento) => {
