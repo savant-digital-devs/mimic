@@ -81,19 +81,32 @@ describe('AvisosDoAgente', () => {
     avisos.status(T1, 'waiting');
     instante = 5000;
     avisos.status(T1, 'waiting');
+    expect(avisos.avisos()).toEqual([{ id: 'a1', terminalId: 't1', projetoId: 'p1', quando: 5000, lido: false }]);
+    // busy tira; o aviso novo de busy->idle, seguido de waiting, também continua um só (só o horário muda).
     avisos.status(T1, 'busy');
-    // busy tira; um waiting depois de um aviso ativo de busy->idle só atualiza o horário.
+    expect(avisos.avisos()).toEqual([]);
     avisos.status(T1, 'idle');
+    expect(avisos.avisos()).toEqual([{ id: 'a2', terminalId: 't1', projetoId: 'p1', quando: 5000, lido: false }]);
     instante = 9000;
     avisos.status(T1, 'waiting');
     expect(avisos.avisos()).toEqual([{ id: 'a2', terminalId: 't1', projetoId: 'p1', quando: 9000, lido: false }]);
   });
 
-  it('marcarLido marca só o aviso que existe; null não tira o aviso', () => {
+  it('status null (o Claude saiu, a sessão foi limpa) tira o aviso do terminal', () => {
+    avisos.status(T1, 'waiting');
+    avisos.status(T2, 'waiting');
+    const antes = mudancas;
+    avisos.status(T1, null);
+    expect(avisos.avisos().map((a) => a.terminalId)).toEqual(['t2']);
+    expect(mudancas).toBe(antes + 1);
+    avisos.status(T1, null);
+    expect(mudancas).toBe(antes + 1);
+  });
+
+  it('marcarLido marca só o aviso que existe', () => {
     avisos.status(T1, 'waiting');
     expect(avisos.marcarLido('a1')).toBe(true);
     expect(avisos.marcarLido('zzz')).toBe(false);
-    avisos.status(T1, null);
     expect(avisos.avisos()).toEqual([{ id: 'a1', terminalId: 't1', projetoId: 'p1', quando: 1000, lido: true }]);
     const desligar = avisos.aoMudar(() => {
       throw new Error('desligado');

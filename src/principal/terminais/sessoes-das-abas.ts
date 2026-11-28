@@ -51,6 +51,15 @@ const PRAZO_DE_LIMPAR_MS = 3000;
 /** A retomada cujo Claude nem chegou a ser visto no console (caiu antes da primeira fotografia): prazo contado da observação. */
 const PRAZO_SEM_PROCESSO_MS = 15_000;
 
+/** Um ouvinte que lança não impede os outros nem interrompe o tique (o erro dele não diz nada sobre as sessões). */
+function chamar(ouvinte: () => void): void {
+  try {
+    ouvinte();
+  } catch {
+    // Ignorado de propósito: quem ouve trata (e registra) os próprios erros.
+  }
+}
+
 export class SessoesDasAbas {
   private readonly abas = new Map<string, Aba>();
   private readonly ouvintes: ((terminalId: string, sessao: string | null) => void)[] = [];
@@ -213,10 +222,10 @@ export class SessoesDasAbas {
   private mudarStatus(id: string, aba: Aba, status: EstadoDoAgente | null): void {
     if (aba.status === status) return;
     aba.status = status;
-    for (const ouvinte of this.ouvintesDoAgente) ouvinte(id, status);
+    for (const ouvinte of this.ouvintesDoAgente) chamar(() => ouvinte(id, status));
   }
 
   private avisar(id: string, sessao: string | null): void {
-    for (const ouvinte of this.ouvintes) ouvinte(id, sessao);
+    for (const ouvinte of this.ouvintes) chamar(() => ouvinte(id, sessao));
   }
 }

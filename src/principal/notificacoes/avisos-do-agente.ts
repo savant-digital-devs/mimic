@@ -1,7 +1,7 @@
 // "Agente aguardando" (D-316, decisão 1; no lugar do BEL e do OSC de R-18.2): um terminal fora da tela cujo Claude passa a
 // `waiting`, ou de `busy` para `idle` (o turno terminou), ganha um aviso. Um aviso por terminal, só em memória. O aviso some
-// quando o terminal fica visível com a janela em foco, quando o `status` volta a `busy`, quando o terminal encerra ou fecha e
-// quando o projeto fecha. "Fora da tela": não é o terminal visível, ou a janela está sem foco.
+// quando o terminal fica visível com a janela em foco, quando o `status` volta a `busy` ou vai a `null` (o Claude saiu),
+// quando o terminal encerra ou fecha e quando o projeto fecha. "Fora da tela": não é o terminal visível, ou a janela está sem foco.
 import type { EstadoDoAgente } from '../arquivos/sessoes-do-claude';
 
 export interface AvisoDoAgente {
@@ -31,7 +31,8 @@ export class AvisosDoAgente {
   status(terminal: { id: string; projetoId: string }, status: EstadoDoAgente | null): void {
     const anterior = this.estados.get(terminal.id)?.status ?? null;
     this.estados.set(terminal.id, { projetoId: terminal.projetoId, status });
-    if (status === 'busy') {
+    // `busy` (o turno voltou a rodar) e `null` (o Claude saiu, a sessão foi limpa) tiram o aviso.
+    if (status === 'busy' || status === null) {
       if (this.ativos.delete(terminal.id)) this.avisar();
       return;
     }

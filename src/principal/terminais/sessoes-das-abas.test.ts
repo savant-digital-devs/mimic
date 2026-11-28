@@ -320,4 +320,32 @@ describe('SessoesDasAbas', () => {
     sessoes.esquecer('t3');
     expect(agente.at(-1)).toEqual(['t3', 'busy']);
   });
+
+  it('um ouvinte que lança não impede os outros nem quebra o tique', async () => {
+    const agente: [string, EstadoDoAgente | null][] = [];
+    sessoes.aoMudar(() => {
+      throw new Error('ouvinte da sessão');
+    });
+    sessoes.aoAgente(() => {
+      throw new Error('ouvinte do agente');
+    });
+    sessoes.aoAgente((id, status) => agente.push([id, status]));
+    arquivos.set(10, { sessionId: A, status: 'waiting' });
+    arquivos.set(20, { sessionId: B, status: 'busy' });
+    sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+    sessoes.console('t2', [{ pid: 20, criado: 6 }]);
+    await expect(sessoes.tique()).resolves.toBeUndefined();
+    expect(mudancas).toEqual([
+      ['t1', A],
+      ['t2', B],
+    ]);
+    expect(agente).toEqual([
+      ['t1', 'waiting'],
+      ['t2', 'busy'],
+    ]);
+    sessoes.console('t1', []);
+    instante += 3000;
+    await expect(sessoes.tique()).resolves.toBeUndefined();
+    expect(agente.at(-1)).toEqual(['t1', null]);
+  });
 });
