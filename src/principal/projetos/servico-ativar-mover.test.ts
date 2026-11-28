@@ -230,7 +230,7 @@ describe('configurarWorkspace (R-17.10)', () => {
     expect(await m.servico.configurarWorkspace('w1', { nome: `  ${nome40}  ` })).toEqual({ ok: true, valor: undefined });
     expect(m.servico.visao().workspaces[0]?.nome).toBe(nome40);
     expect(m.alterar).toHaveBeenCalledTimes(1);
-    for (const nome of ['n'.repeat(41), '', '   ', '\u200b']) {
+    for (const nome of ['n'.repeat(41), '', '   ', '\u200b', '\u0007\u0001\u001b', '\u202e\u0000']) {
       expect(await m.servico.configurarWorkspace('w1', { nome })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
     }
     expect(m.servico.visao().workspaces[0]?.nome).toBe(nome40);

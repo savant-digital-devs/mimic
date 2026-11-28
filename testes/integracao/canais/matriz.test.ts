@@ -1516,7 +1516,7 @@ describe('contrato entre processos, no artefato de teste', () => {
           falhou(await chamar('arvore', 'listarPasta', item(42)), 'ENTRADA_INVALIDA');
           falhou(await chamar('arvore', 'listarPasta', { projetoId, pastaId: '', relativo: '' }), 'ENTRADA_INVALIDA');
           // Só relativo: absoluto, subida de pasta e caminho de rede não passam (D-050).
-          for (const relativo of [join(base, 'fora'), '..\\fora', '\\\\192.0.2.1\\x', 'C:/x']) {
+          for (const relativo of [join(base, 'fora'), '..\\fora', '\\\\192.0.2.1\\x', 'C:']) {
             const resposta = await chamar('arvore', 'listarPasta', item(relativo));
             falhou(resposta, 'ENTRADA_INVALIDA');
             semVazamento(resposta, SEGREDO);
