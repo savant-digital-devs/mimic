@@ -55,7 +55,7 @@ async function recusada(aberto: ComProjeto, pasta: string, texto: string): Promi
   return projetosDaBarra(janela);
 }
 
-const SO_A_LOJA: ProjetoDaBarra[] = [{ iniciais: 'LO', nome: 'loja', cor: 'c1', ativo: true, estado: 'disponivel' }];
+const SO_A_LOJA: ProjetoDaBarra[] = [{ iniciais: '', nome: 'loja', cor: 'c1', ativo: true, estado: 'disponivel' }];
 
 test('CA-01.9: a raiz de um disco é recusada com a mensagem e o motivo, e a barra não muda', async () => {
   const aberto = await comProjetoAberto();

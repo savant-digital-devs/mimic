@@ -161,6 +161,21 @@ export async function ativarProjetoPeloSeletor(janela: Page, nome: string): Prom
   await expect(seletorDeProjetos(janela)).toContainText(nome);
 }
 
+/**
+ * Escolhe o projeto da posição `indice` no seletor (R-17.4), como o clique no ícone da barra de antes: abre a lista (a do topo do
+ * explorador, ou a flutuante com a árvore fora da tela), clica a opção e espera ela fechar e o projeto ficar selecionado.
+ */
+export async function ativarProjetoNaPosicao(janela: Page, indice: number): Promise<void> {
+  await abrirListaDoSeletor(janela);
+  const id = await opcoesDoSeletor(janela).nth(indice).getAttribute('data-projeto-id');
+  await opcoesDoSeletor(janela).nth(indice).click();
+  await expect(opcoesDoSeletor(janela)).toHaveCount(0);
+  await expect.poll(async () => {
+    const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
+    return resposta.ok ? resposta.valor.ativoId : null;
+  }).toBe(id);
+}
+
 /** O menu do projeto `nome` (R-17.4): botão direito na opção da lista do seletor; devolve o menu aberto. */
 export async function menuDoProjeto(janela: Page, nome: string): Promise<Locator> {
   await seletorDeProjetos(janela).click();
@@ -201,12 +216,23 @@ export interface ProjetoDaBarra {
 }
 
 /**
+ * Abre a lista do seletor de projetos: a do topo do explorador, ou, com a árvore fora da tela (projeto ativo indisponível, árvore
+ * escondida, módulo na tela), a do seletor flutuante por Ctrl+Shift+O (R-17.4). Espera as opções.
+ */
+export async function abrirListaDoSeletor(janela: Page): Promise<void> {
+  if ((await opcoesDoSeletor(janela).count()) > 0) return;
+  if (await seletorDeProjetos(janela).isVisible()) await seletorDeProjetos(janela).click();
+  else await janela.keyboard.press('Control+Shift+O');
+  await opcoesDoSeletor(janela).first().waitFor();
+}
+
+/**
  * Os projetos do workspace ativo como a pessoa os vê no seletor, na ordem: nome (do nome falado "<nome>, <indicadores>"), cor
- * (`data-cor`), ativo (`aria-selected`) e estado (`data-estado`). Abre a lista, lê e a fecha com Esc.
+ * (`data-cor`), ativo (`aria-selected`) e estado (`data-estado`). Abre a lista (`abrirListaDoSeletor`), lê e a fecha com Esc.
  */
 export async function projetosDaBarra(janela: Page): Promise<ProjetoDaBarra[]> {
   const aberta = (await opcoesDoSeletor(janela).count()) > 0;
-  if (!aberta) await seletorDeProjetos(janela).click();
+  if (!aberta) await abrirListaDoSeletor(janela);
   const lidos = await opcoesDoSeletor(janela).evaluateAll((opcoes) =>
     opcoes.map((o) => ({
       rotulo: o.getAttribute('aria-label') ?? '',
@@ -215,7 +241,10 @@ export async function projetosDaBarra(janela: Page): Promise<ProjetoDaBarra[]> {
       estado: o.getAttribute('data-estado') ?? '',
     })),
   );
-  if (!aberta) await janela.keyboard.press('Escape');
+  if (!aberta) {
+    await janela.keyboard.press('Escape');
+    await expect(opcoesDoSeletor(janela)).toHaveCount(0);
+  }
   return lidos.map(({ rotulo, ...resto }) => ({ iniciais: '', nome: rotulo.split(',')[0]!, ...resto }));
 }
 

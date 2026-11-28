@@ -9,12 +9,14 @@ import {
   contadorDoNome,
   dialogoDeConfiguracoes,
   erroDoNome,
-  iconesDaBarra,
   nomeNoPrincipal,
   projetosNoDisco,
   type AbertoComProjetos,
 } from '../../apoio/configuracoes-do-projeto';
-import { arvore, imagensEstranhas } from '../../apoio/projetos-na-interface';
+import { arvore, imagensEstranhas, seletorDeProjetos } from '../../apoio/projetos-na-interface';
+
+/** O nome do projeto ativo no seletor de projetos (R-17.4; os ícones com as iniciais saíram da coluna, plano 18a, tarefa 17). */
+const nomeNoSeletor = (janela: Page) => seletorDeProjetos(janela).locator('.seletor-de-projetos__nome');
 
 // Matriz de formulários da fatia 02 (00-indice.md, "Fechamento de cada fatia", item 3; auditoria I21): o único formulário da
 // fatia é o nome de exibição das configurações do projeto (R-07.3, D-109). Um teste por linha, cada um no manifesto
@@ -83,7 +85,7 @@ test('CA-07.3: matriz de formulários — 1 caractere: aceito', async () => {
     await expect(contadorDoNome(aberto.janela)).toHaveText('1/40');
     await aberto.janela.keyboard.press('Tab');
     await esperarNome(aberto, 'x');
-    await expect(iconesDaBarra(aberto.janela).nth(0)).toHaveText('X');
+    await expect(nomeNoSeletor(aberto.janela)).toHaveText('x');
     await expect(erroDoNome(aberto.janela)).toBeHidden();
   } finally {
     await aberto.limpar();
@@ -172,8 +174,9 @@ test('CA-07.3: matriz de formulários — HTML: gravado e mostrado como texto, s
     await expect(contadorDoNome(aberto.janela)).toHaveText(`${[...new Intl.Segmenter('pt-BR', { granularity: 'grapheme' }).segment(html)].length}/40`);
     await aberto.janela.keyboard.press('Tab');
     await esperarNome(aberto, html);
-    await expect(iconesDaBarra(aberto.janela).nth(0)).toHaveText('IM');
-    // Nenhuma imagem nasceu do nome: só as do próprio Mimic (os ícones da barra de título e os de arquivo da árvore), nenhuma
+    await expect(nomeNoSeletor(aberto.janela)).toHaveText(html);
+    await expect(seletorDeProjetos(aberto.janela).locator('img')).toHaveCount(0);
+    // Nenhuma imagem nasceu do nome: só as do próprio Mimic (os da coluna e os ícones de arquivo da árvore), nenhuma
     // com `src=x` nem `onerror`; a árvore mostra o nome no rótulo do topo como texto.
     await expect(arvore(aberto.janela).locator('.arvore__rotulo')).toHaveText(html);
     await expect(arvore(aberto.janela).locator('.arvore__rotulo *')).toHaveCount(0);
@@ -226,7 +229,8 @@ test('CA-07.3: matriz de formulários — Esc no meio da edição: o diálogo fe
     await campoDoNome(aberto.janela).fill('Outro nome');
     await aberto.janela.keyboard.press('Escape');
     await expect(dialogoDeConfiguracoes(aberto.janela)).toBeHidden();
-    await expect(iconesDaBarra(aberto.janela).nth(0)).toBeFocused();
+    // O foco volta à origem do menu que abriu o diálogo: o seletor de projetos (R-06.9, R-17.4).
+    await expect(seletorDeProjetos(aberto.janela)).toBeFocused();
     await expect(nomeNaBarra(aberto.janela)).toHaveText('Loja');
     await aberto.janela.waitForTimeout(1_000);
     expect(await nomeNoPrincipal(aberto.janela)).toBe('Loja');
@@ -244,7 +248,7 @@ test('CA-07.3: matriz de formulários — sair do campo com Tab: o nome vale e o
     await esperarNome(aberto, 'Mercado');
     // Espaços das pontas removidos também no campo.
     await expect(campoDoNome(aberto.janela)).toHaveValue('Mercado');
-    await expect(dialogoDeConfiguracoes(aberto.janela).getByRole('radio', { checked: true })).toBeFocused();
+    await expect(dialogoDeConfiguracoes(aberto.janela).getByRole('radiogroup', { name: 'Cor' }).getByRole('radio', { checked: true })).toBeFocused();
   } finally {
     await aberto.limpar();
   }

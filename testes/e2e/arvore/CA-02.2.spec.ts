@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { contarLeituras, esperarFoco, linhaDoNome, linhaDoRelativo, tipoDoIcone } from '../../apoio/arvore-na-interface';
+import { contarLeituras, esperarFoco, esperarObservacao, linhaDoNome, linhaDoRelativo, tipoDoIcone } from '../../apoio/arvore-na-interface';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarProjeto, type ProjetoDeTeste } from '../../apoio/projeto-de-teste';
 import { abrirPelaInterface, itensDaArvore } from '../../apoio/projetos-na-interface';
@@ -20,6 +20,9 @@ async function abrirProjeto(): Promise<{ projeto: ProjetoDeTeste; mimic: MimicAb
   const mimic = await abrirMimic();
   await abrirPelaInterface(mimic, projeto.pasta);
   await expect(itensDaArvore(mimic.janela).first()).toBeVisible();
+  // A pasta entra por "Abrir pasta…" e "Novo workspace" (R-17.7): a observação liga depois do diálogo, e a releitura da
+  // ligação não pode contar como leitura das pastas abertas pelo teste.
+  await esperarObservacao(mimic.janela, 'ativa');
   return { projeto, mimic, janela: mimic.janela };
 }
 

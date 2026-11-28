@@ -7,7 +7,8 @@ import { escolherPasta } from '../projetos-na-interface';
 import { pastaTemporaria } from '../temporaria';
 
 // Estados de tela da barra de projetos (plano 03, tarefa 11). `preparar` recebe a janela de um Mimic recém-aberto; os
-// projetos entram por "Abrir projeto" da barra, com o seletor de teste (`proximaPasta`), cada um numa pasta nova.
+// projetos entram por "Abrir pasta…" (o primeiro cria o workspace, os outros entram nele por "Adicionar a", R-17.7), com o
+// seletor de teste (`proximaPasta`), cada um numa pasta nova.
 
 /** Pastas criadas pelas montagens; apagadas quando o processo de teste termina (o Mimic aberto as usa como projeto). */
 const criadas = new Set<string>();
@@ -51,7 +52,7 @@ registrarEstado(2, 'barra-3-projetos', async (janela) => {
   await abrirProjetosPelaBarra(janela, 3);
 });
 
-/** Nove projetos: a lista rola e o nono (o último aberto) é o ativo; "Abrir projeto" continua no pé (R-01.13). */
+/** Nove projetos no mesmo workspace: o seletor ganha o filtro (R-17.4) e o nono (o último aberto) é o ativo. */
 registrarEstado(2, 'barra-9-projetos', async (janela) => {
   await abrirProjetosPelaBarra(janela, 9);
   await esperarProjetos(janela, 9);
@@ -63,7 +64,8 @@ registrarEstado(2, 'barra-9-projetos', async (janela) => {
  */
 registrarEstado(2, 'projeto-indisponivel', async (janela) => {
   const [pasta] = await abrirProjetosPelaBarra(janela, 1);
-  rmSync(pasta!, { recursive: true, force: true });
+  // Com novas tentativas: no Windows a pasta pode estar presa por um instante (EPERM) logo depois de aberta.
+  rmSync(pasta!, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   await janela.evaluate(async (caminho) => {
     const visao = await window.mimic.projetos.listar({});
     if (!visao.ok) throw new Error('projetos.listar falhou');

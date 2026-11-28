@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ATUALIZAR, COPIAR_CAMINHO, COPIAR_CAMINHO_RELATIVO, MENU_DO_ITEM, MOSTRAR_NO_EXPLORER } from '../../../src/compartilhado/textos';
-import { chamadasDoSistema, linhaDoNome, linhaDoRelativo, projetoAtivo } from '../../apoio/arvore-na-interface';
+import { chamadasDoSistema, esperarObservacao, linhaDoNome, linhaDoRelativo, projetoAtivo } from '../../apoio/arvore-na-interface';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { criarProjeto, type ProjetoDeTeste } from '../../apoio/projeto-de-teste';
 import { abrirPelaInterface, itensDaArvore } from '../../apoio/projetos-na-interface';
@@ -18,6 +18,9 @@ async function abrirComSrc(): Promise<{ projeto: ProjetoDeTeste; mimic: MimicAbe
   const mimic = await abrirMimic();
   await abrirPelaInterface(mimic, projeto.pasta);
   await expect(itensDaArvore(mimic.janela).first()).toBeVisible();
+  // A pasta entra por "Abrir pasta…" e "Novo workspace" (R-17.7): a observação liga depois do diálogo, e a releitura da
+  // ligação redesenha a árvore; o teste começa depois dela.
+  await esperarObservacao(mimic.janela, 'ativa');
   await linhaDoNome(mimic.janela, 'src').click();
   await expect(linhaDoRelativo(mimic.janela, 'src\\index.ts')).toBeVisible();
   return { projeto, mimic, janela: mimic.janela };

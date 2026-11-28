@@ -51,8 +51,9 @@ async function estadoNoLog(pastaDados: string, codigo: string, limiteMs = 30_000
 
 /**
  * O título da janela depois de a interface pôr o projeto ativo nele. Os eventos do log saem do principal antes de a
- * interface receber a lista e trocar "Mimic" por "<projeto> — Mimic Labs" (medido: o título lido logo depois do log ainda era
- * "Mimic" e, na leitura seguinte, já o do projeto); então espera sair de "Mimic" por até `limiteMs` e devolve o último lido.
+ * interface receber a lista e trocar "Mimic Labs" por "<projeto> — Mimic Labs" (R-17.3; medido: o título lido logo depois do
+ * log ainda era o sem projeto e, na leitura seguinte, já o do projeto); então espera sair de "Mimic Labs" por até `limiteMs` e
+ * devolve o último lido.
  */
 async function tituloComProjeto(pid: number | undefined, limiteMs = 5_000): Promise<string | undefined> {
   if (pid === undefined) return undefined;
@@ -69,7 +70,7 @@ async function tituloComProjeto(pid: number | undefined, limiteMs = 5_000): Prom
 async function abrirComAsFlags(artefato: ArtefatoEmpacotado, pastaDados: string, pastaDoProjeto: string, configuracao: boolean) {
   const env: Record<string, string> = { MIMIC_TESTE_PASTAS_MUDAS: JSON.stringify([pastaDoProjeto]), MIMIC_TESTE_ADMINISTRADOR: '1' };
   if (!configuracao) env.MIMIC_PASTA_DADOS = pastaDados;
-  // Com um projeto ativo o título deixa de ser só "Mimic": a espera do apoio é curta e a prova vem do log e do título.
+  // Com um projeto ativo o título deixa de ser só "Mimic Labs": a espera do apoio é curta e a prova vem do log e do título.
   const copia = await abrirCopia({ executavel: artefato.executavel, argumentos: artefato.argumentos, pastaDados, configuracao, env, limiteMs: 15_000 });
   try {
     expect(copia.erroDeInicio).toBeUndefined();

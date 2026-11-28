@@ -5,16 +5,27 @@ import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
-// Plano 03, tarefa 8: a casca ligada ao principal. "Abrir projeto" na tela inicial vai pela loja a `projetos.abrir`; o
-// principal abre o seletor (no artefato de teste, o Sistema de teste devolve a pasta escolhida pelo teste), o serviço cria o
-// projeto e publica `projetos.mudou`, e a loja o mostra. O fluxo completo de CA-01.1 (árvore com o primeiro nível e o foco)
-// é da tarefa 14 (testes/e2e/projetos/CA-01.1.spec.ts); aqui só a ligação ponta a ponta.
+// Plano 03, tarefa 8: a casca ligada ao principal. "Abrir pasta…" na tela inicial (R-17.6) vai pela loja a `projetos.abrir`; o
+// principal abre o seletor (no artefato de teste, o Sistema de teste devolve a pasta escolhida pelo teste); sem workspace
+// nenhum, a pasta vai direto ao diálogo "Novo workspace" (R-17.7), e "Criar" cria o workspace com o projeto, publica
+// `projetos.mudou`, e a loja o mostra. O fluxo completo de CA-01.1 (árvore com o primeiro nível e o foco) é da tarefa 14
+// (testes/e2e/projetos/CA-01.1.spec.ts); aqui só a ligação ponta a ponta. Reescrito no plano 18a, tarefa 17.
 
 const telaInicial = (janela: Page) => janela.getByRole('main', { name: 'Tela inicial' });
-const botaoDaTela = (janela: Page) => telaInicial(janela).getByRole('button', { name: 'Abrir projeto' });
+const botaoDaTela = (janela: Page) => telaInicial(janela).getByRole('button', { name: 'Abrir pasta…' });
+const novoWorkspace = (janela: Page) => janela.getByRole('dialog', { name: 'Novo workspace' });
+
+/** O diálogo "Novo workspace" que a pasta abre sem workspace nenhum (R-17.7), com o nome da pasta; "Criar" o fecha. */
+async function criarWorkspaceDaPasta(janela: Page, nome: string): Promise<void> {
+  const dialogo = novoWorkspace(janela);
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByRole('textbox', { name: /^Nome/ })).toHaveValue(nome);
+  await dialogo.getByRole('button', { name: 'Criar' }).click();
+  await expect(dialogo).toHaveCount(0);
+}
 const seletoresAbertos = async (janela: Page) => (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta').length;
 
-test('"Abrir projeto" da tela inicial abre o seletor do principal e a pasta escolhida vira o projeto ativo na casca', async () => {
+test('"Abrir pasta…" da tela inicial abre o seletor do principal e a pasta escolhida, pelo "Novo workspace", vira o projeto ativo na casca', async () => {
   const projeto = await criarProjeto('basico');
   const nome = basename(projeto.pasta);
   const mimic = await abrirMimic();
@@ -24,9 +35,10 @@ test('"Abrir projeto" da tela inicial abre o seletor do principal e a pasta esco
     await janela.evaluate((caminho) => window.mimicTeste!.sistema.proximaPasta(caminho), projeto.pasta);
     await botaoDaTela(janela).click();
     await expect.poll(() => seletoresAbertos(janela)).toBe(1);
+    await criarWorkspaceDaPasta(janela, nome);
 
     // O projeto chegou pela loja (projetos.mudou): a tela inicial sai, o nome aparece na barra de título e no título da
-    // janela, a cor do projeto vai para o <html> e a barra de status mostra a pasta.
+    // janela, a cor do workspace vai para o <html> (R-17.16) e a barra de status mostra a pasta.
     await expect(telaInicial(janela)).toHaveCount(0);
     await expect(janela.getByRole('banner', { name: 'Barra de título' })).toContainText(nome);
     await expect(janela).toHaveTitle(`${nome} — Mimic Labs`);
@@ -57,6 +69,7 @@ test('reaberto com a mesma pasta de dados, o projeto volta sozinho como ativo (l
   try {
     await primeiro.janela.evaluate((caminho) => window.mimicTeste!.sistema.proximaPasta(caminho), projeto.pasta);
     await botaoDaTela(primeiro.janela).click();
+    await criarWorkspaceDaPasta(primeiro.janela, nome);
     await expect(primeiro.janela).toHaveTitle(`${nome} — Mimic Labs`);
   } finally {
     await primeiro.fechar();

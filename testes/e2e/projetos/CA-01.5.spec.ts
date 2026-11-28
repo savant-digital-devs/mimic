@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { motivoDe } from '../../../src/compartilhado/erros';
 import { LOCALIZAR_PASTA, pastaIndisponivel, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../../src/compartilhado/textos';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
@@ -14,16 +14,42 @@ import {
   gravarProjetos,
   icones,
   itensDaArvore,
+  seletorDeProjetos,
   projetoNoPrincipal,
   projetosDaBarra,
   seletorDeVisao,
   textosDaArvoreInteira,
 } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
+import { ativosNoPrincipal } from '../../apoio/workspaces-na-interface';
 
 // Plano 03, tarefa 14 (R-01.7, R-01.10, R-01.11, R-06.12; auditoria I2, I-7, M7). Dados com três projetos: o primeiro é o
 // ativo gravado e teve a pasta apagada com o Mimic fechado; o segundo está disponível; o terceiro está numa pasta que não
 // responde (`MIMIC_TESTE_PASTAS_MUDAS`: a sonda nunca responde por ela e o prazo estourado a deixa "tempo esgotado").
+
+// Plano 18a, tarefa 17 (F-17, R-17.4): os projetos são as opções do seletor de projetos. Com o ativo indisponível a árvore (e o
+// seletor do topo dela) sai da tela; o seletor abre então flutuando, por Ctrl+Shift+O.
+
+/** Abre a lista do seletor: o do topo da árvore, ou o flutuante (Ctrl+Shift+O) quando a árvore não está na tela. */
+async function abrirLista(janela: Page): Promise<void> {
+  if ((await icones(janela).count()) > 0) return;
+  if (await seletorDeProjetos(janela).isVisible()) await seletorDeProjetos(janela).click();
+  else await janela.keyboard.press('Control+Shift+O');
+  await expect(icones(janela).first()).toBeVisible();
+}
+
+/** Escolhe o projeto da posição `i` na lista do seletor. */
+async function escolher(janela: Page, i: number): Promise<void> {
+  await abrirLista(janela);
+  await icones(janela).nth(i).click();
+  await expect(icones(janela)).toHaveCount(0);
+}
+
+/** Fecha a lista do seletor, se aberta. */
+async function fecharLista(janela: Page): Promise<void> {
+  if ((await icones(janela).count()) > 0) await janela.keyboard.press('Escape');
+  await expect(icones(janela)).toHaveCount(0);
+}
 
 /** Quanto a pasta muda fica verificando além dos 2 s normais (folga para a abertura e a recarga do Mimic de teste). */
 const DEMORA_DA_MUDA_MS = 15_000;
@@ -75,10 +101,12 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
   const [apagada, segundo] = partida.pastas;
   try {
     // O ativo gravado está indisponível e ninguém trocou de projeto: o primeiro disponível vira o ativo (R-01.7, D-118).
+    await abrirLista(janela);
     await expect(icones(janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel');
-    await expect(icones(janela).nth(0).locator('.projeto-alerta')).toHaveText('!');
-    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(icones(janela).nth(0).locator('[data-marca="alerta"]')).toHaveText('!');
+    await expect(icones(janela).nth(1)).toHaveAttribute('aria-selected', 'true');
     await expect(icones(janela).nth(1)).toHaveAttribute('data-estado', 'disponivel');
+    await fecharLista(janela);
     // Nada foi removido sozinho (R-01.11).
     expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
     // Os outros funcionam: a árvore do segundo mostra o conteúdo da pasta (menos `.git`, que a árvore não mostra, R-02.1). A
@@ -88,8 +116,8 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
     expect(naArvore.toSorted()).toEqual(readdirSync(segundo).filter((nome) => nome.toLowerCase() !== '.git').toSorted());
 
     // Ativado à mão: a mensagem com "arquivo não encontrado", as três ações e nenhum seletor de visão (R-06.12).
-    await icones(janela).nth(0).click();
-    await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
+    await escolher(janela, 0);
+    await expect.poll(async () => (await ativosNoPrincipal(janela)).projeto).toBe('p1');
     const area = areaDoIndisponivel(janela);
     // Uma região (marco de navegação) com a mensagem como nome e título.
     await expect(janela.getByRole('region', { name: pastaIndisponivel(apagada, motivoDe('NAO_ENCONTRADO')) })).toBeVisible();
@@ -102,8 +130,8 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
     await expect(janela.locator('main section[data-regiao="editor"][aria-label="Editor"]')).toBeHidden();
     await expect(janela.locator('main section[data-regiao="terminal"]')).toBeHidden();
 
-    // De volta ao segundo: árvore e seletor voltam.
-    await icones(janela).nth(1).click();
+    // De volta ao segundo (pelo seletor flutuante, já que a árvore saiu): árvore e seletor voltam.
+    await escolher(janela, 1);
     await expect(itensDaArvore(janela).first()).toBeVisible();
     await expect(seletorDeVisao(janela)).toBeVisible();
     await expect(areaDoIndisponivel(janela)).toHaveCount(0);
@@ -121,21 +149,27 @@ test('CA-01.5: projeto em caminho que não responde fica verificando sem travar 
   try {
     // O terceiro fica "verificando" a janela inteira (prazo de DEMORA_DA_MUDA_MS + 2 s, sem resposta da sonda). Dentro
     // dela, sem corrida: o segundo é o ativo e a árvore dele já está desenhada, e só então o terceiro ainda verifica.
-    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await abrirLista(janela);
+    await expect(icones(janela).nth(1)).toHaveAttribute('aria-selected', 'true');
+    await fecharLista(janela);
     await expect(itensDaArvore(janela).first()).toBeVisible();
+    await abrirLista(janela);
     await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
+    await fecharLista(janela);
     expect((await projetoNoPrincipal(janela, 'p3'))?.estado).toBe('verificando');
     // Os outros respondem enquanto isso: o primeiro mostra a área do indisponível e o segundo redesenha a árvore.
-    await icones(janela).nth(0).click();
+    await escolher(janela, 0);
     await expect(areaDoIndisponivel(janela)).toBeVisible();
-    await icones(janela).nth(1).click();
+    await escolher(janela, 1);
     await expect(itensDaArvore(janela).first()).toBeVisible();
+    await abrirLista(janela);
     await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'verificando');
 
-    // O prazo estoura: indisponível com "tempo esgotado", na barra e na área quando ativado; nunca sai da barra.
+    // O prazo estoura: indisponível com "tempo esgotado", no seletor e na área quando ativado; nunca sai do seletor.
     await expect(icones(janela).nth(2)).toHaveAttribute('data-estado', 'indisponivel', { timeout: DEMORA_DA_MUDA_MS + 10_000 });
     expect((await projetoNoPrincipal(janela, 'p3'))?.motivo).toBe(motivoDe('TEMPO_ESGOTADO'));
     await icones(janela).nth(2).click();
+    await expect(icones(janela)).toHaveCount(0);
     await expect(areaDoIndisponivel(janela).getByRole('heading', { level: 1 })).toHaveText(pastaIndisponivel(muda, motivoDe('TEMPO_ESGOTADO')));
     await expect(seletorDeVisao(janela)).toHaveCount(0);
     expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['Loja', 'Blog', 'Rede']);
@@ -154,7 +188,9 @@ test('as montagens projeto-indisponivel e projeto-verificando desenham a área d
     // A montagem do indisponível deixa o projeto ativo: a área mostra a mensagem e as três ações.
     await expect(areaDoIndisponivel(mimic.janela).getByRole('button')).toHaveText([TENTAR_DE_NOVO, LOCALIZAR_PASTA, REMOVER_DA_LISTA]);
     await estados[1]!.preparar(mimic.janela);
+    await abrirLista(mimic.janela);
     await expect(icones(mimic.janela).last()).toHaveAttribute('data-estado', 'verificando');
+    await fecharLista(mimic.janela);
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
     await mimic.fechar();

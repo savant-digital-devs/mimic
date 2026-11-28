@@ -4,10 +4,10 @@
     "fechaNaFatia": 2,
     "clausulas": [
       {
-        "texto": "escolher uma pasta em \"Abrir projeto\" a põe na barra, vira o ativo e a árvore mostra o conteúdo",
+        "texto": "escolher uma pasta em \"Abrir pasta…\" a põe no seletor de projetos, vira o ativo e a árvore mostra o conteúdo",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-01.1.spec.ts",
-        "titulo": "CA-01.1: sem projeto, a pasta escolhida em \"Abrir projeto\" aparece na barra como ativa e a árvore mostra o primeiro nível com o foco",
+        "titulo": "CA-01.1: sem projeto, a pasta escolhida em \"Abrir pasta…\" aparece no seletor como ativa e a árvore mostra o primeiro nível com o foco",
         "fatia": 2
       }
     ]
@@ -146,10 +146,10 @@
         "fatia": 2
       },
       {
-        "texto": "a barra rola mantendo \"Abrir projeto\" visível (parcial: R-01.13 e R-07.1 pedem também \"Configurações\" fixo no pé, que entra na fatia 07)",
+        "texto": "a lista rola mantendo \"Abrir pasta…\" (o \"+\" do pé) visível (CA-01.12 alterado por F-17: a lista é a do seletor de projetos; parcial: R-01.13 e R-07.1 pedem também \"Configurações\" fixo no pé, que entra na fatia 07)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-01.12.spec.ts",
-        "titulo": "CA-01.12: em 800 × 500 a barra rola até o nono e \"Abrir projeto\" continua visível e clicável",
+        "titulo": "CA-01.12: em 800 × 500 a lista do seletor rola até o nono e o \"+\" (\"Abrir pasta…\") continua visível e clicável",
         "fatia": 2,
         "parcial": "D-104"
       }
@@ -986,7 +986,7 @@
         "texto": "a barra de título mostra \"Mimic\" e o projeto em todas as visões",
         "tipo": "e2e",
         "arquivo": "testes/e2e/janela/barra-de-titulo.spec.ts",
-        "titulo": "CA-06.10: a barra de título mostra \"Mimic\" e o nome do projeto nas três visões",
+        "titulo": "CA-06.10: a barra de título mostra \"Mimic Labs\" e o nome do projeto nas três visões",
         "fatia": 10
       },
       {
@@ -1057,7 +1057,7 @@
         "texto": "trocar o nome para \"Loja\": ícone \"LO\", barra de título \"Loja\", e o nome continua ao reabrir o Mimic",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-07.1.spec.ts",
-        "titulo": "CA-07.1: trocar o nome para \"Loja\" muda o ícone para \"LO\" e a barra de título, e o nome continua depois de reabrir o Mimic",
+        "titulo": "CA-07.1: trocar o nome para \"Loja\" muda o seletor de projetos e a barra de título, e o nome continua depois de reabrir o Mimic",
         "fatia": 2
       }
     ]
@@ -1069,7 +1069,7 @@
         "texto": "trocar a cor do projeto ativo muda a moldura na hora",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-07.2.spec.ts",
-        "titulo": "CA-07.2: trocar a cor do projeto ativo muda --pc e a barra de título no mesmo quadro, e projetos.json grava a cor nova",
+        "titulo": "CA-07.2: trocar a cor do projeto ativo muda a marca no seletor na hora, não a moldura, e projetos.json grava a cor nova",
         "fatia": 2
       }
     ]
@@ -1221,10 +1221,10 @@
         "fatia": 2
       },
       {
-        "texto": "nomes .github, _old, x e \"my app\" geram \"GI\", \"OL\", \"X\" e \"MY\" (na barra)",
+        "texto": "pastas .github, _old, x e \"my app\" aparecem no seletor com o nome inteiro, sem iniciais na coluna (R-01.5 alterada por F-17)",
         "tipo": "e2e",
         "arquivo": "testes/e2e/projetos/CA-07.5.spec.ts",
-        "titulo": "CA-07.5: projetos das pastas .github, _old, x e my app mostram GI, OL, X e MY na barra",
+        "titulo": "CA-07.5: projetos das pastas .github, _old, x e my app aparecem no seletor com o nome inteiro, sem iniciais na coluna",
         "fatia": 2
       }
     ]
@@ -2555,7 +2555,15 @@
   },
   "CA-G.1": {
     "fechaNaFatia": 17,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "com workspaces de perfis diferentes e o substituto do gh, nenhuma requisição fora do aplicativo, nenhuma conexão nem porta na árvore do Mimic (fora a depuração do Playwright) e todo gh com a pasta de um perfil, sem troca de conta nem token",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/gerais/CA-G.1-workspaces.spec.ts",
+        "titulo": "CA-G.1: com workspaces e o substituto do gh, só os destinos nomeados",
+        "fatia": 17
+      }
+    ]
   },
   "CA-G.2": {
     "fechaNaFatia": 17,
@@ -3096,7 +3104,7 @@
         "texto": "sem aba e sem terminal, a barra de título mostra só \"Mimic\" e o projeto",
         "tipo": "e2e",
         "arquivo": "testes/e2e/janela/barra-de-titulo.spec.ts",
-        "titulo": "CA-D.4: sem aba e sem terminal, a barra de título mostra só \"Mimic\" e o projeto",
+        "titulo": "CA-D.4: sem aba e sem terminal, a barra de título mostra só \"Mimic Labs\" e o projeto",
         "fatia": 11
       },
       {

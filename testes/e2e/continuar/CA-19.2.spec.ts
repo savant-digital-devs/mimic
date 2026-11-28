@@ -4,7 +4,7 @@ import { abrirMimic } from '../../apoio/abrir-mimic';
 import { claudeNumaAba, confiar, dormir, esperarAbasVivas, esperarGuardado, retomadasDe, shellsDosTerminais } from '../../apoio/continuar';
 import { descendentes, fotografar } from '../../apoio/processos';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
-import { abrirPelaInterface, esperarPronto, icones, idDoProjeto } from '../../apoio/projetos-na-interface';
+import { abrirPelaInterface, ativarProjetoNaPosicao, esperarPronto, idDoProjeto, projetosDaBarra } from '../../apoio/projetos-na-interface';
 import { chamadasDoClaude } from '../../apoio/terminais-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
@@ -27,10 +27,9 @@ test('CA-19.2 @terminal: a sessão do projeto ativo retoma uma vez, naquela aba;
     await confiar(janela, b);
 
     // B (o último aberto, ativo agora) com o Claude numa aba; depois A ativo, com o Claude numa aba.
-    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    expect((await projetosDaBarra(janela))[1]?.ativo).toBe(true);
     const emB = await claudeNumaAba(primeiro);
-    await icones(janela).nth(0).click();
-    await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
+    await ativarProjetoNaPosicao(janela, 0);
     const emA = await claudeNumaAba(primeiro);
     expect(emA.sessao).not.toBe(emB.sessao);
     await esperarGuardado(pastaDados, a, { abas: [{ numero: 1, sessaoClaude: emA.sessao }] });
@@ -55,12 +54,10 @@ test('CA-19.2 @terminal: a sessão do projeto ativo retoma uma vez, naquela aba;
 
     // B só retoma quando é ativado pela primeira vez, e uma vez.
     expect(retomadasDe(primeiro.pastaPessoal, emB.sessao)).toEqual([]);
-    await icones(tela).nth(1).click();
-    await expect(icones(tela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await ativarProjetoNaPosicao(tela, 1);
     await expect.poll(() => retomadasDe(primeiro.pastaPessoal, emB.sessao).length, { timeout: 30_000 }).toBe(1);
-    await icones(tela).nth(0).click();
-    await icones(tela).nth(1).click();
-    await expect(icones(tela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await ativarProjetoNaPosicao(tela, 0);
+    await ativarProjetoNaPosicao(tela, 1);
     await dormir(3000);
     expect(retomadasDe(primeiro.pastaPessoal, emB.sessao)).toHaveLength(1);
     expect(retomadasDe(primeiro.pastaPessoal, emA.sessao)).toHaveLength(1);

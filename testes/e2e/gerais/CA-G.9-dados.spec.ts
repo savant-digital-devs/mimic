@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { DADOS_DESCARTADOS, DADOS_VERSAO_MAIS_NOVA } from '../../../src/compartilhado/textos';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
+import { escolherPasta, projetosDaBarra, quantosProjetosAbertos } from '../../apoio/projetos-na-interface';
 import { eventosDoLog } from '../../apoio/segunda-instancia';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
@@ -11,8 +12,15 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 // arquivo de versão mais nova não é sobrescrito e o Mimic avisa; valores hostis são ignorados com aviso (textos da D-104;
 // avisos dos dados na tarefa 15 do plano 03).
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
-const icones = (janela: Page) => barra(janela).locator('[role=option][data-projeto-id]');
+// Plano 18a, tarefa 17: os projetos são lidos no seletor de projetos (R-17.4; os ícones saíram da coluna) e a pasta entra por
+// "Abrir pasta…" e "Novo workspace" (R-17.7).
+
+/** Os caminhos dos projetos abertos, como o principal os publica (o nome falado das opções do seletor não leva o caminho). */
+async function caminhos(janela: Page): Promise<string[]> {
+  const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));
+  if (!visao.ok) throw new Error('projetos.listar falhou');
+  return visao.valor.projetos.map((p) => p.caminho);
+}
 const erroComTexto = (janela: Page, texto: string) => janela.getByRole('region', { name: 'Avisos' }).getByRole('alert').filter({ hasText: texto });
 
 function novaPasta(): { pasta: string; dados: string; apagar(): void } {
@@ -70,7 +78,9 @@ test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async ()
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
-    expect(JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8'))).toEqual(copia);
+    // Nada se perde; com o workspace "Geral" ativo e um projeto aberto nele, esse projeto vira o ativo (R-17.5: ativar o
+    // workspace ativa o primeiro da lista), e só isso muda.
+    expect(JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8'))).toEqual({ ...copia, projetoAtivoId: 'p1' });
   } finally {
     await mimic.fechar();
     apagar();
@@ -92,8 +102,8 @@ test('CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os out
   try {
     await expect(erroComTexto(mimic.janela, DADOS_DESCARTADOS)).toHaveCount(1);
     // Na tela: a ordem e as cores dos outros dois não mudam; o do meio fica com a menor livre entre os abertos, Lilás (c3).
-    await expect(icones(mimic.janela)).toHaveCount(3);
-    const cores = await icones(mimic.janela).evaluateAll((botoes) => botoes.map((b) => b.getAttribute('data-cor')));
+    await expect.poll(() => quantosProjetosAbertos(mimic.janela)).toBe(3);
+    const cores = (await projetosDaBarra(mimic.janela)).map((p) => p.cor);
     expect(cores).toEqual(['c1', 'c3', 'c2']);
     const gravado = JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8')) as { projetos: Record<string, unknown>[] };
     expect(gravado.projetos[0]).toEqual(lidos[0]);
@@ -152,16 +162,15 @@ test('CA-G.9: arquivo de versão mais nova mostra o aviso e fica igual byte a by
   try {
     await expect(erroComTexto(janela, DADOS_VERSAO_MAIS_NOVA)).toHaveCount(1);
     // Abrir e renomear valem na tela (em memória), sem tocar o arquivo.
-    await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), projeto.pasta);
-    await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
-    await expect(icones(janela)).toHaveCount(1);
+    await escolherPasta(janela, projeto.pasta);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(1);
     const renomeado = await janela.evaluate(async () => {
       const visao = await window.mimic.projetos.listar({});
       if (!visao.ok) throw new Error('projetos.listar falhou');
       return window.mimic.projetos.renomear({ projetoId: visao.valor.projetos[0]!.id, nome: 'Renomeado' });
     });
     expect(renomeado.ok).toBe(true);
-    await expect(icones(janela).first()).toHaveAccessibleName(/^Renomeado \(/);
+    await expect.poll(async () => (await projetosDaBarra(janela))[0]?.nome).toBe('Renomeado');
     expect(readFileSync(join(dados, 'projetos.json')).equals(original)).toBe(true);
   } finally {
     await mimic.fechar();
@@ -200,9 +209,9 @@ test('CA-G.9: valores hostis mostram o aviso de descartados e o resto abre, com 
   try {
     // Um aviso só, embora projetos.json e janela.json tenham descartados.
     await expect(erroComTexto(janela, DADOS_DESCARTADOS)).toHaveCount(1);
-    await expect(icones(janela)).toHaveCount(2);
-    await expect(icones(janela).nth(0)).toHaveAccessibleName(`${'N'.repeat(40)} (C:\\Users\\x\\codigo)`);
-    await expect(icones(janela).nth(1)).toHaveAccessibleName('Raiz (C:\\Users\\x\\ok)');
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(2);
+    expect((await projetosDaBarra(janela)).map((p) => p.nome)).toEqual(['N'.repeat(40), 'Raiz']);
+    expect(await caminhos(janela)).toEqual(['C:\\Users\\x\\codigo', 'C:\\Users\\x\\ok']);
     // O texto do aviso não leva caminho de campo nem valor descartado.
     await expect(janela.getByRole('region', { name: 'Avisos' })).not.toContainText('projetos[');
     await expect(janela.getByRole('region', { name: 'Avisos' })).not.toContainText(COR_HOSTIL);

@@ -481,6 +481,8 @@ describe('contrato entre processos, no artefato de teste', () => {
             foraDeAnalise: 1,
             pulados: 0,
             parouNoTeto: false,
+            // O nome da pasta procurada (só o nome, nunca o caminho): o padrão do nome do workspace (R-17.9).
+            nome: 'kaiser-procura',
           },
         });
         // O caminho das pastas achadas nunca vai à interface (D-050).
@@ -2331,6 +2333,8 @@ describe('contrato entre processos, no artefato de teste', () => {
         'aoEvento.fechamento.pedido',
         'aoEvento.fechamento.sessaoEncerrando',
         'aoEvento.git.mudou',
+        // F-17 (R-17.8): o andamento da procura de repositórios ("Procurando repositórios… <n> pastas").
+        'aoEvento.pastas.progresso',
         'aoEvento.projetos.mudou',
         'aoEvento.terminais.mudou',
       ]);

@@ -5,7 +5,7 @@ import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { esperarAbasVivas, shellsDosTerminais } from '../../apoio/continuar';
 import { aindaExistem, fotografar, type ProcessoConferido } from '../../apoio/processos';
 import { criarProjeto, type ProjetoDeTeste } from '../../apoio/projeto-de-teste';
-import { abrirPelaInterface, icones, idDoProjeto, projetosDaBarra, type ProjetoDaBarra } from '../../apoio/projetos-na-interface';
+import { abrirPelaInterface, ativarProjetoPeloSeletor, idDoProjeto, projetosDaBarra, type ProjetoDaBarra } from '../../apoio/projetos-na-interface';
 import { criarTerminal, esperarPonte } from '../../apoio/terminais-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
@@ -38,9 +38,10 @@ test.beforeAll(async () => {
   let barraAntes: ProjetoDaBarra[];
   try {
     const { janela } = primeiro;
+    // F-17: os três no mesmo workspace (o primeiro o cria, os outros entram por "Adicionar a"); o segundo ativado pelo seletor.
     for (const projeto of projetos) await abrirPelaInterface(primeiro, projeto.pasta);
-    await icones(janela).nth(1).click();
-    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    const nomeDoSegundo = (await projetosDaBarra(janela))[1]!.nome;
+    await ativarProjetoPeloSeletor(janela, nomeDoSegundo);
     idDoSegundo = await idDoProjeto(janela, projetos[1]!.pasta);
     await expect.poll(async () => (await projetosDaBarra(janela)).map((p) => p.estado)).toEqual(['disponivel', 'disponivel', 'disponivel']);
     barraAntes = await projetosDaBarra(janela);
@@ -90,7 +91,7 @@ test('CA-01.4: fechar e reabrir o Mimic devolve os três projetos na mesma ordem
   expect(gravado.projetos.filter((p) => p.aberto).map((p) => p.cor)).toEqual(['c1', 'c2', 'c3']);
   expect(gravado.projetos.filter((p) => p.aberto).map((p) => p.nomeExibicao)).toEqual(barraAntes.map((p) => p.nome));
 
-  // A barra reaberta é a de antes: ordem, iniciais, nomes, cores, o segundo ativo e todos disponíveis.
+  // O seletor reaberto é o de antes: ordem, nomes, cores, o segundo ativo e todos disponíveis.
   expect(barraAntes.map((p) => p.ativo)).toEqual([false, true, false]);
   await expect.poll(() => projetosDaBarra(janela)).toEqual(barraAntes);
   const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));

@@ -25,11 +25,17 @@ function sidAtual(): string {
   return sid;
 }
 
-/** Abre a pasta pela tela inicial (o Sistema de teste devolve a pasta) e espera a área principal. */
+/**
+ * Abre a pasta pela tela inicial (o Sistema de teste devolve a pasta): sem workspace nenhum, "Abrir pasta…" leva ao diálogo
+ * "Novo workspace" com a pasta (R-17.7), confirmado com "Criar"; espera a área principal.
+ */
 async function abrirPasta(mimic: MimicAberto, pasta: string): Promise<void> {
   const { janela } = mimic;
   await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-  await janela.getByRole('main', { name: 'Tela inicial' }).getByRole('button', { name: 'Abrir projeto' }).click();
+  await janela.getByRole('main', { name: 'Tela inicial' }).getByRole('button', { name: 'Abrir pasta…' }).click();
+  const dialogo = janela.getByRole('dialog', { name: 'Novo workspace' });
+  await dialogo.getByRole('button', { name: 'Criar' }).click();
+  await expect(dialogo).toHaveCount(0);
   await expect(janela.getByRole('main', { name: 'Área principal' })).toBeVisible();
 }
 
@@ -148,7 +154,8 @@ test(`pasta com ${emPtBr(LIMITE_DA_PASTA + 1)} arquivos mostra os ${emPtBr(LIMIT
     await expect(mais).not.toHaveAttribute('aria-expanded', /.*/);
     await janela.keyboard.press('Enter');
     await expect(mais).not.toHaveAttribute('aria-selected', /.*/);
-    await expect(arvore(janela).getByRole('button')).toHaveCount(0);
+    // Nenhum botão na lista (no topo do explorador, fora dela, ficam os do seletor de projetos e a lupa, R-17.4).
+    await expect(tree.getByRole('button')).toHaveCount(0);
     // Acima dela, o último dos mostrados: `arquivo49999.txt` (ordem numérica, D-125); `arquivo50000.txt` ficou de fora.
     await janela.keyboard.press('ArrowUp');
     const ultimoItem = tree.locator(`[data-linha="${LIMITE_DA_PASTA - 1}"]`);

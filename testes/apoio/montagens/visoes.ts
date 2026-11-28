@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { registrarEstado } from '../montador';
 import { criarProjeto } from '../projeto-de-teste';
+import { escolherPasta } from '../projetos-na-interface';
 import { pastaTemporaria } from '../temporaria';
 
 // Estados de tela das visões e da árvore mínima (plano 03, tarefa 12). `preparar` recebe a janela de um Mimic recém-aberto
-// sem dados: o projeto entra por "Abrir projeto", com a pasta escolhida pelo Sistema de teste.
+// sem dados: o projeto entra por "Abrir pasta…" e "Novo workspace" (R-17.7), com a pasta escolhida pelo Sistema de teste.
 
 /** Pastas criadas pelas montagens (projeto básico, sem somente leitura); apagadas quando o processo de teste termina. */
 const pastas = new Set<string>();
@@ -15,8 +16,7 @@ process.once('exit', () => {
 });
 
 async function abrirPasta(janela: Page, pasta: string): Promise<void> {
-  await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-  await janela.getByRole('main', { name: 'Tela inicial' }).getByRole('button', { name: 'Abrir projeto' }).click();
+  await escolherPasta(janela, pasta);
   await janela.getByRole('main', { name: 'Área principal' }).waitFor();
 }
 

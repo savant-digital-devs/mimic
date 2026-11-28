@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { caminhoCurto, criarJuncao } from '../../apoio/disco-windows';
-import { abrirPelaInterface, icones, idDoProjeto, projetosDaBarra } from '../../apoio/projetos-na-interface';
+import { abrirPelaInterface, ativarProjetoPeloSeletor, idDoProjeto, projetosDaBarra } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
-// Plano 03, tarefa 14 (R-01.3): a mesma pasta por outro caminho de texto, escolhida em "Abrir projeto", ativa o projeto que
-// já está aberto. O serviço tem o mesmo caso com a sonda de verdade (testes/integracao/projetos/mesma-pasta.test.ts); aqui é
+// Plano 03, tarefa 14 (R-01.3): a mesma pasta por outro caminho de texto, escolhida em "Abrir pasta…", ativa o projeto que
+// já está aberto (sem passar por "Adicionar a"). O serviço tem o mesmo caso com a sonda de verdade (testes/integracao/projetos/mesma-pasta.test.ts); aqui é
 // o caminho todo, pela tela.
 
 test('CA-01.3: a mesma pasta por caixa diferente, com "..", por junção e pelo nome curto não cria projeto e X continua ativo', async () => {
@@ -31,11 +31,11 @@ test('CA-01.3: a mesma pasta por caixa diferente, com "..", por junção e pelo 
 
     for (const [como, caminho] of Object.entries(variantes)) {
       // Y ativo antes de cada tentativa, para a tentativa provar que ativa X.
-      await icones(janela).nth(1).click();
-      await expect(icones(janela).nth(1), como).toHaveAttribute('aria-current', 'true');
+      await ativarProjetoPeloSeletor(janela, 'outro');
+      expect((await projetosDaBarra(janela)).map((p) => p.ativo), como).toEqual([false, true]);
 
       await abrirPelaInterface(mimic, caminho);
-      await expect(icones(janela).nth(0), como).toHaveAttribute('aria-current', 'true');
+      await expect.poll(async () => (await projetosDaBarra(janela)).map((p) => p.ativo), { message: como }).toEqual([true, false]);
       const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));
       expect(visao.ok && visao.valor.ativoId, como).toBe(idX);
       expect(visao.ok && visao.valor.projetos.map((p) => p.caminho), como).toEqual([x, y]);

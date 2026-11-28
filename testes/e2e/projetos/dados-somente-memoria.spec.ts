@@ -7,21 +7,27 @@ import { abrirMimic } from '../../apoio/abrir-mimic';
 import { estadosDaFatia } from '../../apoio/montador';
 import '../../apoio/montagens/dados';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
+import { escolherPasta, opcoesDoSeletor, quantosProjetosAbertos, seletorDeProjetos } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
 // Plano 03, tarefa 15 (foco de revisão 5; CA-G.9, D-104, D-126 item 4): com `projetos.json` de uma versão mais nova, o
 // serviço de projetos trabalha só em memória. Tudo funciona na tela, nada é gravado por cima e o aviso aparece uma vez.
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
-const icones = (janela: Page) => barra(janela).locator('[role=option][data-projeto-id]');
+// Plano 18a, tarefa 17: os projetos entram por "Abrir pasta…" (o primeiro cria o workspace, o segundo entra nele por
+// "Adicionar a", R-17.7) e são lidos nas opções do seletor de projetos (R-17.4), não mais em ícones na coluna.
+const opcao = (janela: Page, id: string) => janela.locator(`[role="option"][data-projeto-id="${id}"]`);
 const avisosDeVersao = (janela: Page) => janela.getByRole('region', { name: 'Avisos' }).getByRole('alert').filter({ hasText: DADOS_VERSAO_MAIS_NOVA });
 const hash = (arquivo: string) => createHash('sha256').update(readFileSync(arquivo)).digest('hex');
 
 async function abrirPelaBarra(janela: Page, pasta: string): Promise<void> {
-  const antes = await icones(janela).count();
-  await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-  await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
-  await expect(icones(janela)).toHaveCount(antes + 1);
+  const antes = await quantosProjetosAbertos(janela);
+  await escolherPasta(janela, pasta);
+  await expect.poll(() => quantosProjetosAbertos(janela)).toBe(antes + 1);
+}
+
+/** Abre a lista do seletor (se fechada) para as opções existirem. */
+async function abrirLista(janela: Page): Promise<void> {
+  if ((await opcoesDoSeletor(janela).count()) === 0) await seletorDeProjetos(janela).click();
 }
 
 async function idDe(janela: Page, pasta: string): Promise<string> {
@@ -50,20 +56,25 @@ test('projetos.json de versão mais nova: abrir, renomear, mudar a cor e ativar 
     await abrirPelaBarra(janela, a.pasta);
     await abrirPelaBarra(janela, b.pasta);
     const [idA, idB] = [await idDe(janela, a.pasta), await idDe(janela, b.pasta)];
-    const iconeA = barra(janela).locator(`[role=option][data-projeto-id][data-foco="projeto:${idA}"]`);
-    const iconeB = barra(janela).locator(`[role=option][data-projeto-id][data-foco="projeto:${idB}"]`);
+    const iconeA = opcao(janela, idA);
+    const iconeB = opcao(janela, idB);
     // O último aberto é o ativo.
-    await expect(iconeB).toHaveAttribute('aria-current', 'true');
+    await abrirLista(janela);
+    await expect(iconeB).toHaveAttribute('aria-selected', 'true');
+    await janela.keyboard.press('Escape');
 
     const respostas = await janela.evaluate(
       async ({ idA }) => [await window.mimic.projetos.renomear({ projetoId: idA, nome: 'Só na memória' }), await window.mimic.projetos.mudarCor({ projetoId: idA, cor: 'c6' }), await window.mimic.projetos.ativar({ projetoId: idA })],
       { idA },
     );
     expect(respostas.map((r) => r.ok)).toEqual([true, true, true]);
-    await expect(iconeA).toHaveAccessibleName(`Só na memória (${a.pasta})`);
+    await expect(seletorDeProjetos(janela)).toContainText('Só na memória');
+    await abrirLista(janela);
+    await expect(iconeA).toHaveAccessibleName('Só na memória');
     await expect(iconeA).toHaveAttribute('data-cor', 'c6');
-    await expect(iconeA).toHaveAttribute('aria-current', 'true');
-    await expect(iconeB).not.toHaveAttribute('aria-current', 'true');
+    await expect(iconeA).toHaveAttribute('aria-selected', 'true');
+    await expect(iconeB).toHaveAttribute('aria-selected', 'false');
+    await janela.keyboard.press('Escape');
 
     // Nenhuma das ações gravou nem deu outro aviso de dados.
     expect(hash(arquivo)).toBe(antes);

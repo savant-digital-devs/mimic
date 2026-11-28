@@ -32,6 +32,8 @@ async function abrirPequena(opcoes: OpcoesAbrirMimic = {}): Promise<{ pasta: str
   const mimic = await abrirMimic(opcoes);
   await abrirPelaInterface(mimic, pasta);
   await expect(itensDaArvore(mimic.janela)).toHaveCount(3);
+  // A pasta entra por "Abrir pasta…" e "Novo workspace" (R-17.7): o teste começa depois da ligação da observação.
+  await esperarObservacao(mimic.janela, 'ativa');
   return {
     pasta,
     mimic,
@@ -57,6 +59,7 @@ test('CA-02.9: Mostrar no Explorer num arquivo registra selecionarNoExplorer com
   const { janela } = mimic;
   try {
     await abrirPelaInterface(mimic, projeto.pasta);
+    await esperarObservacao(janela, 'ativa');
     await linhaDoNome(janela, 'src').click();
     const index = linhaDoRelativo(janela, 'src\\index.ts');
     await index.click({ button: 'right' });

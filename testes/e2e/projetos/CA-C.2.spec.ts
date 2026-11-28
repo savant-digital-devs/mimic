@@ -14,7 +14,6 @@ import {
   projetoNoPrincipal,
   projetosDaBarra,
   telaInicial,
-  abrirDaTelaInicial,
   abrirPelaInterface,
 } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
@@ -68,7 +67,7 @@ test('CA-C.2: com a pasta de volta, "Tentar de novo" torna o projeto disponível
     caso.devolver();
     await botaoDoIndisponivel(janela, 'tentar').click();
     await expect.poll(async () => (await projetoNoPrincipal(janela, 'p1'))?.estado).toBe('disponivel');
-    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
+    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: '', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
     await expect(areaDoIndisponivel(janela)).toHaveCount(0);
     await expect(itensDaArvore(janela)).toHaveText(['leia-me.txt']);
     await expect(janela.getByRole('alert')).toHaveCount(0);
@@ -83,14 +82,16 @@ test('CA-C.2: "Remover da lista" tira o projeto e, ao abrir a mesma pasta, volta
   try {
     await botaoDoIndisponivel(janela, 'remover').click();
     await expect.poll(() => quantosProjetosAbertos(janela)).toBe(0);
-    // O único projeto saiu: a tela inicial, com o foco em "Abrir projeto" (D-104).
-    await expect(telaInicial(janela)).toBeVisible();
-    await expect(abrirDaTelaInicial(janela)).toBeFocused();
+    // O único projeto saiu: o workspace dele ("Geral") fica vazio (R-17.5), com o foco em "Abrir pasta…" (R-17.6).
+    const vazio = janela.getByRole('main', { name: 'Geral sem projetos' });
+    await expect(vazio).toBeVisible();
+    await expect(telaInicial(janela)).toHaveCount(0);
+    await expect(vazio.getByRole('button', { name: 'Abrir pasta…' })).toBeFocused();
 
     // A pasta volta e é aberta de novo: o nome e a cor guardados por pasta (R-01.7, D-064).
     caso.devolver();
     await abrirPelaInterface(caso.mimic, caso.pasta);
-    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
+    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: '', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
   } finally {
     await caso.limpar();
   }
@@ -113,7 +114,8 @@ test('CA-C.2: abrir uma pasta sem permissão de leitura mostra "Não foi possív
     await expect.poll(() => quantosProjetosAbertos(janela)).toBe(0);
     await expect(telaInicial(janela)).toBeVisible();
     const visao = await janela.evaluate(() => window.mimic.projetos.listar({}));
-    expect(visao).toEqual({ ok: true, valor: { projetos: [], ativoId: null } });
+    // F-17 (R-17.20): sem projeto aberto, nenhum workspace foi criado e nenhum está ativo.
+    expect(visao).toEqual({ ok: true, valor: { projetos: [], ativoId: null, workspaces: [], workspaceAtivoId: null } });
   } finally {
     // Sem negação aplicada, /remove:d não muda nada.
     execFileSync(ICACLS, [pasta, '/remove:d', regra], { windowsHide: true, stdio: 'ignore' });

@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 import { percentil } from '../apoio/estatistica';
 import { abrirMimic } from '../apoio/abrir-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
-import { gravarProjetos, icones, marcaPronto } from '../apoio/projetos-na-interface';
+import { gravarProjetos, marcaPronto, projetosDaBarra } from '../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../apoio/temporaria';
 
 const PARTIDAS_QUENTES = 10;
@@ -45,8 +45,8 @@ test('CA-01.5: @tempo com um projeto em caminho que não responde, o p90 da part
       const pronto = await marcaPronto(mimic.janela);
       const criacao = await mimic.app.evaluate(() => process.getCreationTime());
       expect(criacao, 'process.getCreationTime() do principal').not.toBeNull();
-      // Utilizável de fato: a barra tem os três (nenhum some, R-01.11).
-      await expect(icones(mimic.janela)).toHaveCount(3);
+      // Utilizável de fato: o seletor de projetos (R-17.4) tem os três (nenhum some, R-01.11).
+      expect(await projetosDaBarra(mimic.janela)).toHaveLength(3);
       return { ms: pronto.ms - criacao!, ativo: pronto.ativo };
     } finally {
       await mimic.fechar();

@@ -4,7 +4,7 @@ import { abrirMimic } from '../../apoio/abrir-mimic';
 import { abasDoProjeto, dormir, esperarAbasVivas, esperarGuardado, shellsDosTerminais } from '../../apoio/continuar';
 import { aindaExistem } from '../../apoio/processos';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
-import { abrirPelaInterface, esperarPronto, icones, idDoProjeto } from '../../apoio/projetos-na-interface';
+import { abrirPelaInterface, ativarProjetoNaPosicao, esperarPronto, idDoProjeto } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 import { interfaceGravada, ladoNaTela, regiaoComFoco } from '../../apoio/visoes';
 
@@ -40,12 +40,10 @@ test('CA-19.1 @terminal: as abas voltam com a ativa de antes, a visão e o foco 
     const b = await idDoProjeto(janela, projetos[1]!.pasta);
 
     // B com a aba 1.
-    await icones(janela).nth(1).click();
-    await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
+    await ativarProjetoNaPosicao(janela, 1);
     await novaAba(janela, b);
     // A com as abas 1, 2 e 3; a 2 fechada e a 3 ativa.
-    await icones(janela).nth(0).click();
-    await expect(icones(janela).nth(0)).toHaveAttribute('aria-current', 'true');
+    await ativarProjetoNaPosicao(janela, 0);
     const [, dois, tres] = [await novaAba(janela, a), await novaAba(janela, a), await novaAba(janela, a)];
     await esperarAbasVivas(janela, a, 3);
     expect(await janela.evaluate((id) => window.mimic.terminais.fechar({ terminalId: id }), dois!)).toEqual({ ok: true, valor: null });

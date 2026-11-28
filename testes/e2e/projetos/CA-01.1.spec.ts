@@ -1,7 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { iniciais } from '../../../src/compartilhado/projetos/regras';
 import { montarListagem } from '../../../src/principal/arvore/listagem';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { criarProjeto } from '../../apoio/projeto-de-teste';
@@ -19,7 +18,7 @@ function primeiroNivel(pasta: string): string[] {
   return montarListagem(entradas).nomes;
 }
 
-test('CA-01.1: sem projeto, a pasta escolhida em "Abrir projeto" aparece na barra como ativa e a árvore mostra o primeiro nível com o foco', async () => {
+test('CA-01.1: sem projeto, a pasta escolhida em "Abrir pasta…" aparece no seletor como ativa e a árvore mostra o primeiro nível com o foco', async () => {
   const projeto = await criarProjeto('basico');
   const nome = basename(projeto.pasta);
   const mimic = await abrirMimic();
@@ -28,8 +27,8 @@ test('CA-01.1: sem projeto, a pasta escolhida em "Abrir projeto" aparece na barr
     await expect(abrirDaTelaInicial(janela)).toBeFocused();
     await abrirPelaInterface(mimic, projeto.pasta);
 
-    // Na barra, sozinho e ativo, com a primeira cor da paleta (R-01.6) e as iniciais do nome da pasta (R-01.5).
-    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: iniciais(nome), nome, cor: 'c1', ativo: true, estado: 'disponivel' }]);
+    // Na barra, sozinho e ativo, com a primeira cor da paleta (R-01.6) e o nome da pasta (as iniciais saíram com os ícones, R-01.5 alterada por F-17).
+    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: '', nome, cor: 'c1', ativo: true, estado: 'disponivel' }]);
     await expect(telaInicial(janela)).toHaveCount(0);
 
     // A árvore mostra o primeiro nível, com os nomes do disco, e tem o foco (R-06.9: abrir projeto foca a árvore). A lista é

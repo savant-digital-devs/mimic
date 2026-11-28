@@ -5,13 +5,15 @@ import { ACESSO_NEGADO_NA_ARVORE, FECHAR_PROJETO } from '../../../src/compartilh
 import { esperarObservacao, linhaDoNome, linhaDoRelativo, negarLeitura, projetoAtivo, quandoNoDisco, rolagemDaLista, rolarPara } from '../../apoio/arvore-na-interface';
 import { abrirMimic } from '../../apoio/abrir-mimic';
 import { abrirMenu } from '../../apoio/configuracoes-do-projeto';
-import { abrirPelaInterface, icones, itensDaArvore, projetoNoPrincipal } from '../../apoio/projetos-na-interface';
+import { abrirPelaInterface, ativarProjetoPeloSeletor, botoesDeWorkspace, itensDaArvore, projetoNoPrincipal, quantosProjetosAbertos } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 import { abrirComDados, regiaoComFoco } from '../../apoio/visoes';
 
 // CA-C.4 (fatia 03, dívida da D-143), D-149 e R-02.5: as pastas abertas, a seleção e a rolagem voltam ao trocar de projeto e
 // voltar (só na sessão: fechar o projeto esquece); "Acesso negado" só na pasta negada, com o projeto disponível (D-148), e
 // reavaliado ao fechar e abrir; a troca só de caixa aparece em até 2 s e não fecha a pasta aberta nem perde a seleção.
+// Plano 18a, tarefa 17: a troca de projeto é pelo seletor de projetos (R-17.4; os ícones saíram da coluna) e a pasta fechada
+// volta por "Abrir pasta…" e "Adicionar a" (R-17.7).
 
 /** CA-C.4: até 2 s entre a renomeação no disco e a árvore. Não se afrouxa. */
 const PRAZO_MS = 2_000;
@@ -45,12 +47,12 @@ test('CA-C.4: abrir a e a\\b, trocar de projeto e voltar mantém as duas abertas
     await expect(escolhida).toHaveAttribute('aria-selected', 'true');
     expect(await rolagemDaLista(janela)).toBe(rolagem);
 
-    await icones(janela).nth(1).click();
+    await ativarProjetoPeloSeletor(janela, 'Blog');
     await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect(linhaDoNome(janela, 'a')).toHaveCount(0);
     await expect(itensDaArvore(janela).first()).toBeVisible();
 
-    await icones(janela).nth(0).click();
+    await ativarProjetoPeloSeletor(janela, 'Loja');
     await expect(janela).toHaveTitle('Loja — Mimic Labs');
     // A linha escolhida (dentro de `a\b`) de volta, selecionada, na mesma rolagem e à vista.
     await expect(escolhida).toHaveAttribute('aria-selected', 'true');
@@ -76,10 +78,10 @@ test('fechar o projeto e abri-lo de novo não traz as pastas abertas (D-149, D-1
     await expect(a).toHaveAttribute('aria-expanded', 'true');
     const menu = await abrirMenu(janela, 0);
     await menu.getByRole('menuitem', { name: FECHAR_PROJETO }).click();
-    await expect(icones(janela)).toHaveCount(2);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(2);
 
     await abrirPelaInterface(mimic, pastas[0]!);
-    await expect(icones(janela)).toHaveCount(3);
+    await expect.poll(() => quantosProjetosAbertos(janela)).toBe(3);
     expect((await projetoAtivo(janela)).caminho).toBe(pastas[0]);
     await expect(linhaDoNome(janela, 'a')).toHaveAttribute('aria-expanded', 'false');
     await expect(linhaDoRelativo(janela, 'a\\b')).toHaveCount(0);
@@ -178,9 +180,9 @@ test('renomear só a caixa de uma pasta aberta e de um arquivo selecionado mant�
     await expect(linhaDoRelativo(janela, 'pasta\\Escolhido.txt')).toHaveAttribute('aria-selected', 'true');
     await expect(linhaDoNome(janela, 'Pasta')).toHaveCount(0);
 
-    // O arquivo selecionado muda só de caixa com o foco fora da árvore (no ícone do projeto): a seleção acompanha (achado
+    // O arquivo selecionado muda só de caixa com o foco fora da árvore (no botão do workspace): a seleção acompanha (achado
     // menor do C4; com o foco na linha, quem a refazia era o foco, não o armazém).
-    await icones(janela).first().focus();
+    await botoesDeWorkspace(janela).first().focus();
     expect(await regiaoComFoco(janela)).not.toBe('arvore');
     renameSync(join(pasta, 'pasta', 'Escolhido.txt'), join(pasta, 'pasta', 'escolhido.txt'));
     const renomeado = linhaDoRelativo(janela, 'pasta\\escolhido.txt');

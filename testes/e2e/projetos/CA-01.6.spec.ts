@@ -36,7 +36,7 @@ test('CA-01.6: "Localizar pasta" com o novo caminho devolve o projeto a disponí
   try {
     const area = areaDoIndisponivel(janela);
     await expect(area.getByRole('heading', { level: 1 })).toHaveText(pastaIndisponivel(antiga, motivoDe('NAO_ENCONTRADO')));
-    const indisponivel = [{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'indisponivel' }];
+    const indisponivel = [{ iniciais: '', nome: 'Loja', cor: 'c4', ativo: true, estado: 'indisponivel' }];
     expect(await projetosDaBarra(janela)).toEqual(indisponivel);
 
     // Seletor cancelado: nada muda (o projeto, o caminho, a área e o foco no botão).
@@ -55,7 +55,7 @@ test('CA-01.6: "Localizar pasta" com o novo caminho devolve o projeto a disponí
     await botaoDoIndisponivel(janela, 'localizar').click();
     await expect.poll(async () => (await projetoNoPrincipal(janela, 'p1'))?.estado).toBe('disponivel');
     expect(await projetoNoPrincipal(janela, 'p1')).toMatchObject({ caminho: nova, nome: 'Loja', cor: 'c4' });
-    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
+    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: '', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
     await expect(areaDoIndisponivel(janela)).toHaveCount(0);
     expect(readdirSync(nova).sort()).toEqual(['leia-me.txt', 'src']);
     await expect(itensDaArvore(janela)).toHaveText(['src', 'leia-me.txt']);
@@ -72,7 +72,7 @@ test('CA-01.6: "Localizar pasta" com o novo caminho devolve o projeto a disponí
 });
 
 // D-138 (3): abrir a pasta de um projeto aberto e indisponível, reconhecida pela última chave, é um "Localizar" automático.
-test('"Abrir projeto" na pasta de um projeto indisponível (pela última chave) grava o caminho novo e o devolve a disponível com o mesmo nome e cor', async () => {
+test('"Abrir pasta…" na pasta de um projeto indisponível (pela última chave) grava o caminho novo e o devolve a disponível com o mesmo nome e cor', async () => {
   const pastaDados = pastaTemporaria('mimic-reencontro-');
   const base = pastaTemporaria('mimic-reencontro-pastas-');
   const nova = join(base, 'loja');
@@ -90,7 +90,7 @@ test('"Abrir projeto" na pasta de um projeto indisponível (pela última chave) 
     await abrirPelaInterface(mimic, nova);
     await expect.poll(async () => (await projetoNoPrincipal(janela, 'p1'))?.estado).toBe('disponivel');
     expect(await projetoNoPrincipal(janela, 'p1')).toMatchObject({ caminho: nova, nome: 'Loja', cor: 'c4' });
-    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
+    await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: '', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
     await expect(areaDoIndisponivel(janela)).toHaveCount(0);
     await expect(itensDaArvore(janela)).toHaveText(['src']);
     await expect(janela.getByRole('alert')).toHaveCount(0);

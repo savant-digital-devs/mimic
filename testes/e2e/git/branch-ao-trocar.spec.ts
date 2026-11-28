@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { abrirMimic, type MimicAberto } from '../../apoio/abrir-mimic';
 import { montarProjetosJson, type ProjetoGerado } from '../../apoio/dados-do-mimic';
+import { ativarProjetoPeloSeletor } from '../../apoio/projetos-na-interface';
 import { pastaTemporaria } from '../../apoio/temporaria';
 
 // CA-10.3 com repositórios de verdade: a branch da barra de status acompanha o projeto ativo, ida e volta, entre dois
@@ -19,7 +20,6 @@ function repositorio(pasta: string, branch: string): void {
   git(pasta, 'commit', '-q', '-m', 'primeiro');
 }
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
 const branch = (janela: Page) => janela.locator('.branch-na-barra');
 
 let mimic: MimicAberto;
@@ -77,7 +77,8 @@ test.afterAll(async () => {
   rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-const ativar = (janela: Page, nome: string) => barra(janela).getByRole('button', { name: new RegExp(`^${nome}\\b`) }).first().click();
+// Plano 18a, tarefa 17: o projeto é ativado pelo seletor de projetos (R-17.4); os ícones saíram da coluna.
+const ativar = (janela: Page, nome: string) => ativarProjetoPeloSeletor(janela, nome);
 
 test('a branch da barra de status muda com o projeto ativo, ida e volta', async () => {
   const { janela } = mimic;
