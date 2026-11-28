@@ -1,29 +1,36 @@
 // O disco do leitor de perfis: lê o `perfis.conf` (nunca o escreve, RG-2), olha a pasta do `gh` e observa o arquivo. Aqui mora o
 // `fs` do módulo de identidade (D-050); o serviço em `perfis.ts` só recebe estas funções.
-import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, unwatchFile, watchFile } from 'node:fs';
-import { dirname } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, statSync, unwatchFile, watchFile } from 'node:fs';
 import type { DependenciasDePerfis } from './perfis';
 
+/** Um byte além dos 64 KiB já basta para recusar o arquivo. */
 export const MAXIMO_LIDO = 64 * 1024 + 1;
 
 export function lerArquivoDePerfis(caminho: string): ReturnType<DependenciasDePerfis['lerArquivo']> {
   try {
     if (!existsSync(caminho)) return { tipo: 'ausente' };
     if (!statSync(caminho).isFile()) return { tipo: 'ilegivel' };
-    // O que passa do limite não precisa ser lido por inteiro: um byte a mais já recusa o arquivo.
-    return { tipo: 'ok', bytes: readFileSync(caminho).subarray(0, MAXIMO_LIDO) };
+    // Lê no máximo MAXIMO_LIDO bytes: um arquivo enorme não trava o processo principal.
+    const fd = openSync(caminho, 'r');
+    try {
+      const buffer = Buffer.alloc(MAXIMO_LIDO);
+      const lidos = readSync(fd, buffer, 0, MAXIMO_LIDO, 0);
+      return { tipo: 'ok', bytes: buffer.subarray(0, lidos) };
+    } finally {
+      closeSync(fd);
+    }
   } catch {
     return { tipo: 'ilegivel' };
   }
 }
 
-export function inspecionarPastaDoGh(caminho: string): { existe: boolean; eReanalise: boolean } {
+/** Existe como pasta e o caminho real dela, com links, junções e nomes curtos 8.3 de qualquer parte do caminho resolvidos. */
+export function inspecionarPastaDoGh(caminho: string): { existe: boolean; real: string } {
   try {
-    const info = lstatSync(caminho);
-    // Junção ou link simbólico: o `lstat` do Windows mostra `isSymbolicLink` para os dois.
-    return { existe: info.isDirectory() || info.isSymbolicLink(), eReanalise: info.isSymbolicLink() };
+    const real = realpathSync.native(caminho).replace(/^\\\\\?\\(?=[A-Za-z]:\\)/u, '');
+    return { existe: statSync(real).isDirectory(), real };
   } catch {
-    return { existe: false, eReanalise: false };
+    return { existe: false, real: caminho };
   }
 }
 
@@ -31,9 +38,8 @@ export function criarPastaDoMimic(caminho: string): void {
   mkdirSync(caminho, { recursive: true });
 }
 
-/** Observa o arquivo por consulta (2 s): serve também quando o arquivo ainda não existe ou o editor o troca por outro. */
+/** Observa o arquivo por consulta (2 s): serve também quando a pasta ou o arquivo ainda não existem. */
 export function observarPerfis(caminho: string, aoMudar: () => void): () => void {
-  if (!existsSync(dirname(caminho))) return () => undefined;
   watchFile(caminho, { interval: 2000, persistent: false }, aoMudar);
   return () => unwatchFile(caminho, aoMudar);
 }

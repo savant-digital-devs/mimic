@@ -13,9 +13,12 @@ interface Banco {
   eventos: EventoDeLog[];
   disparar(): void;
   pastasCriadas: string[];
+  /** Pastas que existem, e o caminho real de cada uma (o que uma junção muda). */
+  existentes: Map<string, string>;
 }
 
-function banco(texto: string | null, existentes: string[] = []): Banco {
+function banco(texto: string | null, pastas: string[] = []): Banco {
+  const existentes = new Map(pastas.map((p) => [p, p]));
   const conteudo = { atual: texto === null ? ({ tipo: 'ausente' } as LeituraDoArquivo) : codificar(texto) };
   const projetos = { atual: [] as string[] };
   const eventos: EventoDeLog[] = [];
@@ -28,14 +31,14 @@ function banco(texto: string | null, existentes: string[] = []): Banco {
       aoMudar = fn;
       return () => undefined;
     },
-    inspecionarPasta: (c) => ({ existe: existentes.includes(c), eReanalise: false }),
+    inspecionarPasta: (c) => ({ existe: existentes.has(c), real: existentes.get(c) ?? c }),
     criarPasta: (c) => void pastasCriadas.push(c),
     registrar: (e) => void eventos.push(e),
     pastaDeDados: DADOS,
     pastaDoUsuario: USUARIO,
     pastasDeProjeto: () => projetos.atual,
   };
-  return { deps, conteudo, projetos, eventos, disparar: () => aoMudar(), pastasCriadas };
+  return { deps, conteudo, projetos, eventos, disparar: () => aoMudar(), pastasCriadas, existentes };
 }
 
 describe('perfis.conf', () => {
@@ -93,6 +96,12 @@ describe('perfis.conf', () => {
     expect(b.lista()).toEqual([]);
     expect(b.invalidos()).toEqual([{ linha: 0, campo: 'arquivo', codigo: 'ilegivel' }]);
 
+    const nulo = banco(null);
+    nulo.conteudo.atual = codificar('[perfil "a"]\nemail = a@b.c\n\u0000\n');
+    const n = new ServicoDePerfis(nulo.deps);
+    expect(n.lista()).toEqual([]);
+    expect(n.invalidos()).toEqual([{ linha: 0, campo: 'arquivo', codigo: 'ilegivel' }]);
+
     const sem = new ServicoDePerfis(banco(null).deps);
     expect(sem.lista()).toEqual([]);
     expect(sem.invalidos()).toEqual([]);
@@ -127,6 +136,37 @@ describe('perfis.conf', () => {
     expect(validarGhdir('C:\\Users\\teste\\.config\\gh-a', { ...ctx, eReanalise: true })).toBe('reanalise');
     expect(validarGhdir('C:\\Users\\teste\\.config\\gh-a', { ...ctx, existe: false })).toBe('inexistente');
     expect(validarGhdir('c:/users/TESTE/.config/gh-a', ctx)).toBe('ok');
+  });
+
+  it('CA-17.20: ghuser, owner e nome do perfil também recusam controle e tamanho', () => {
+    const texto = ['[perfil "a"]', 'email = a@b.c', 'ghuser = "x\\ny"', '[perfil "b"]', 'email = b@b.c', `owner = ${'o'.repeat(201)}`, '[perfil "c"]', 'email = a b@c.d', `[perfil "${'n'.repeat(201)}"]`, 'email = d@b.c'].join('\n');
+    const { perfis, invalidos } = lerPerfis(texto);
+    expect(perfis).toEqual([]);
+    expect(invalidos).toEqual([
+      { linha: 3, campo: 'ghuser', codigo: 'controle' },
+      { linha: 6, campo: 'owner', codigo: 'tamanho' },
+      { linha: 8, campo: 'email', codigo: 'email-invalido' },
+      { linha: 9, campo: 'perfil', codigo: 'tamanho' },
+    ]);
+  });
+
+  it('CA-17.7: ghdir por junção (caminho real diferente) é recusado, também depois de lido (revalidado no uso)', () => {
+    const PASTA_J = `${USUARIO}\\.config\\gh-j`;
+    const PASTA_K = `${USUARIO}\\.config\\gh-k`;
+    const texto = '[perfil "j"]\nemail = j@b.c\nghdir = ~/.config/gh-j\n[perfil "k"]\nemail = k@b.c\nghdir = ~/.config/gh-k\n';
+    const b = banco(texto, [PASTA_J, PASTA_K]);
+    b.existentes.set(PASTA_J, 'D:\\fora\\gh');
+    const servico = new ServicoDePerfis(b.deps);
+    expect(servico.lista().map((p) => p.nome)).toEqual(['k']);
+    expect(servico.invalidos()).toEqual([{ linha: 3, campo: 'ghdir', codigo: 'ghdir-recusado' }]);
+
+    // "k" era uma pasta comum na leitura e vira junção para dentro de um projeto, sem o perfis.conf mudar.
+    b.projetos.atual = ['C:\\Users\\teste\\projetos\\app'];
+    b.existentes.set(PASTA_K, 'C:\\Users\\teste\\projetos\\app\\gh');
+    expect(servico.pastaDaConta('k')).toBe(`${DADOS}\\gh-vazio`);
+    // ... ou é apagada.
+    b.existentes.delete(PASTA_K);
+    expect(servico.pastaDaConta('k')).toBe(`${DADOS}\\gh-vazio`);
   });
 
   it('CA-17.7 e CA-17.27: o serviço recusa o perfil com ghdir recusado, com linha e campo', () => {

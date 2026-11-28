@@ -15,7 +15,7 @@ interface Rascunho {
   nome: string;
   linhaDoPerfil: number;
   valores: Map<string, { valor: string; linha: number }>;
-  owners: string[];
+  owners: Array<{ valor: string; linha: number }>;
 }
 
 /** Valor entre aspas (com `\"`, `\\`, `\n`, `\t`, `\b`) ou cru; o cru fica como está, para o `C:\tmp` de um `ghdir` não virar tabulação. */
@@ -64,7 +64,7 @@ export function analisarPerfis(texto: string): Analise {
     const nomeDaChave = (chave[1] ?? '').toLowerCase();
     const valor = valorDe(chave[2] ?? '');
     if (nomeDaChave === 'owner') {
-      if (valor !== '') atual.owners.push(valor);
+      if (valor !== '') atual.owners.push({ valor, linha });
     } else if (['nome', 'email', 'ghuser', 'ghdir'].includes(nomeDaChave)) atual.valores.set(nomeDaChave, { valor, linha });
   });
 
@@ -84,13 +84,14 @@ export function analisarPerfis(texto: string): Analise {
       continue;
     }
     let motivo: MotivoDePerfil | null = null;
-    for (const [campo, item] of [['nome', nome], ['email', email]] as const) {
+    const outros: Array<readonly [string, { valor: string; linha: number } | undefined]> = [['perfil', { valor: r.nome, linha: r.linhaDoPerfil }], ['nome', nome], ['email', email], ['ghuser', r.valores.get('ghuser')], ...r.owners.map((o) => ['owner', o] as const)];
+    for (const [campo, item] of outros) {
       if (!item) continue;
       if (CONTROLE.test(item.valor)) motivo = { linha: item.linha, campo, codigo: 'controle' };
       else if (item.valor.length > TAMANHO_MAXIMO_DO_VALOR) motivo = { linha: item.linha, campo, codigo: 'tamanho' };
       if (motivo) break;
     }
-    if (!motivo && !email.valor.includes('@')) motivo = { linha: email.linha, campo: 'email', codigo: 'email-invalido' };
+    if (!motivo && !/^[^@\s]+@[^@\s]+$/u.test(email.valor)) motivo = { linha: email.linha, campo: 'email', codigo: 'email-invalido' };
     if (motivo) {
       invalidos.push(motivo);
       continue;
@@ -104,7 +105,7 @@ export function analisarPerfis(texto: string): Analise {
         email: email.valor,
         ghuser: ghuser === '' ? null : ghuser,
         ghdir: ghdir && ghdir.valor !== '' ? ghdir.valor : null,
-        owners: r.owners,
+        owners: r.owners.map((o) => o.valor),
       },
       linhaDoGhdir: ghdir?.linha ?? r.linhaDoPerfil,
     });
@@ -170,8 +171,8 @@ export interface DependenciasDePerfis {
   lerArquivo(caminho: string): LeituraDoArquivo;
   /** Avisa quando o arquivo muda no disco; devolve o cancelamento. */
   observar(caminho: string, aoMudar: () => void): () => void;
-  /** Se o caminho existe e se é ponto de reanálise. */
-  inspecionarPasta(caminho: string): { existe: boolean; eReanalise: boolean };
+  /** Se o caminho existe e o caminho real dele (todos os links e junções do caminho resolvidos). */
+  inspecionarPasta(caminho: string): { existe: boolean; real: string };
   criarPasta(caminho: string): void;
   registrar(evento: EventoDeLog): void;
   pastaDeDados: string;
@@ -230,7 +231,23 @@ export class ServicoDePerfis {
   pastaDaConta(nome: string | null): string | null {
     if (nome === null) return null;
     const perfil = this.perfis.find((p) => p.nome === nome);
-    return perfil ? perfil.ghdir : this.pastaVazia;
+    if (!perfil) return this.pastaVazia;
+    // A pasta pode ter mudado no disco desde a leitura (apagada, ou trocada por uma junção): confere de novo no uso.
+    return perfil.ghdir === null || this.veredito(perfil.ghdir) === 'ok' ? perfil.ghdir : this.pastaVazia;
+  }
+
+  /** O caminho real decide: junção em qualquer ponto do caminho ou nome curto 8.3 fazem o real diferir do declarado (reanálise). */
+  private veredito(normal: string): ResultadoDoGhdir {
+    const local = /^[A-Za-z]:\\/u.test(normal);
+    const { existe, real } = local ? this.deps.inspecionarPasta(normal) : { existe: false, real: normal };
+    const alvo = existe ? real : normal;
+    return validarGhdir(alvo, {
+      pastaDoUsuario: this.deps.pastaDoUsuario,
+      pastasDeProjeto: this.deps.pastasDeProjeto(),
+      pastaDeDados: this.deps.pastaDeDados,
+      eReanalise: existe && chaveDe(real) !== chaveDe(normal),
+      existe,
+    });
   }
 
   private assinatura(): string {
@@ -268,7 +285,6 @@ export class ServicoDePerfis {
 
     const { perfis, invalidos } = analisarPerfis(texto);
     const validos: Perfil[] = [];
-    const projetos = this.deps.pastasDeProjeto();
     for (const { perfil, linhaDoGhdir } of perfis) {
       if (perfil.ghdir === null) {
         validos.push(perfil);
@@ -276,10 +292,7 @@ export class ServicoDePerfis {
       }
       const expandido = /^~(?=[\\/]|$)/u.test(perfil.ghdir) ? win32.join(this.deps.pastaDoUsuario, perfil.ghdir.slice(1)) : perfil.ghdir;
       const normal = win32.normalize(expandido.replace(/\//gu, '\\'));
-      const local = /^[A-Za-z]:\\/u.test(normal);
-      const { existe, eReanalise } = local ? this.deps.inspecionarPasta(normal) : { existe: false, eReanalise: false };
-      const veredito = validarGhdir(normal, { pastaDoUsuario: this.deps.pastaDoUsuario, pastasDeProjeto: projetos, pastaDeDados: this.deps.pastaDeDados, eReanalise, existe });
-      if (veredito === 'ok') validos.push({ ...perfil, ghdir: normal });
+      if (this.veredito(normal) === 'ok') validos.push({ ...perfil, ghdir: normal });
       else invalidos.push({ linha: linhaDoGhdir, campo: 'ghdir', codigo: 'ghdir-recusado' });
     }
     this.perfis = validos;
