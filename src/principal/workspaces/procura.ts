@@ -390,7 +390,7 @@ export function criarProcuraDoPrincipal(deps: DependenciasDaProcuraDoPrincipal) 
       opcoes.sinal.throwIfAborted();
       const montado = montarItens(achado.repositorios, deps.situacoes(achado.repositorios), repositorios, deps.workspaces());
       const resultadoId = deps.resultados.guardar(caminho, montado.pastas);
-      return ok({ resultadoId, itens: montado.itens, foraDeAnalise: achado.foraDeAnalise, pulados: achado.pulados + montado.recusadas, parouNoTeto: achado.parouNoTeto });
+      return ok({ resultadoId, nome: win32.basename(caminho) || caminho, itens: montado.itens, foraDeAnalise: achado.foraDeAnalise, pulados: achado.pulados + montado.recusadas, parouNoTeto: achado.parouNoTeto });
     },
   };
 }

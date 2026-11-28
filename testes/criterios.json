@@ -1587,6 +1587,13 @@
         "arquivo": "src/principal/workspaces/procura.test.ts",
         "titulo": "procura de repositórios (R-17.8) > CA-17.1: dev e analise → só os 10 de dev e a contagem; worktree não conta; sem manifesto, os mesmos",
         "fatia": 18
+      },
+      {
+        "texto": "no diálogo \"Novo workspace\": andamento da procura e \"Cancelar\"; os 10 de dev/ marcados, \"Marcar todos\" e \"Desmarcar todos\" e a contagem dos de analise/",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.1-dialogo.spec.ts",
+        "titulo": "CA-17.1: progresso e Cancelar; Marcar e Desmarcar todos; contagem de analise",
+        "fatia": 18
       }
     ]
   },
@@ -1866,6 +1873,13 @@
         "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
         "titulo": "criarWorkspace (R-17.9) > CA-17.14: criar a partir de projetos em Geral move com o mesmo id",
         "fatia": 18
+      },
+      {
+        "texto": "na interface: os repositórios de \"Geral\" aparecem como \"Mover de Geral\", desmarcados e marcáveis, e criar os move com abas e terminais intactos",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.14.spec.ts",
+        "titulo": "CA-17.14 @terminal: Mover de Geral marcável; criar move com abas e terminais intactos",
+        "fatia": 18
       }
     ]
   },
@@ -1894,6 +1908,13 @@
         "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
         "titulo": "criarWorkspace (R-17.9) > CA-17.19: caminho por junção de um projeto já aberto não abre duas vezes",
         "fatia": 18
+      },
+      {
+        "texto": "na interface: o repositório aberto em outro workspace aparece bloqueado com \"Já está no workspace <nome>\" (com a pasta-raiz quando o nome repete) e não é aberto de novo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.19-dialogo.spec.ts",
+        "titulo": "CA-17.19: repositório em outro workspace bloqueado com \"Já está no workspace <nome>\" e a pasta-raiz quando o nome repete",
+        "fatia": 18
       }
     ]
   },
@@ -1915,7 +1936,22 @@
   },
   "CA-17.22": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "\"Criar\" sem nome mostra a mensagem e leva o foco ao campo; 41 caracteres não entram; Esc com alteração pergunta; clique duplo cria um; o perfil pré-selecionado muda com as marcas até a escolha manual",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.22.spec.ts",
+        "titulo": "CA-17.22: Criar sem nome, 41 caracteres, Esc com alteração pergunta, clique duplo cria um, pré-seleção muda até a escolha manual",
+        "fatia": 18
+      },
+      {
+        "texto": "o perfil pré-selecionado é o owner (sem caixa) da maioria dos marcados; empate ou nenhum, Nenhum",
+        "tipo": "unitario",
+        "arquivo": "src/interface/workspaces/novo-workspace.test.ts",
+        "titulo": "perfilPreSelecionado (R-17.9) > CA-17.22: o perfil cujo owner (sem distinguir caixa) casa com o dono da maioria dos marcados",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.23": {
     "fechaNaFatia": 18,
@@ -2013,6 +2049,13 @@
         "tipo": "unitario",
         "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
         "titulo": "manifesto do Kaiser (R-17.8) > CA-17.32 (manifesto): 300 KiB ou 250 entradas → inválido; 256 KiB e 200 entradas ainda valem",
+        "fatia": 18
+      },
+      {
+        "texto": "na interface: o manifesto de 300 KiB dá o aviso e o diálogo mostra o que a procura achou",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.32-aviso.spec.ts",
+        "titulo": "CA-17.32: aviso do manifesto ignorado",
         "fatia": 18
       }
     ]

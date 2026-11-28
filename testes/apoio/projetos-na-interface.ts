@@ -108,7 +108,10 @@ export async function escolherPasta(janela: Page, pasta: string | null): Promise
   if (pasta === null) return;
   const dialogo = await dialogoQueApareceu(janela);
   if (dialogo !== null) {
-    await dialogo.getByRole('button', { name: /^(Adicionar|Criar)$/ }).click();
+    const confirmar = dialogo.getByRole('button', { name: /^(Adicionar|Criar)$/ });
+    // "Criar" do "Novo workspace" não aceita clique enquanto a procura de repositórios anda (R-17.9).
+    await expect(confirmar).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+    await confirmar.click();
     await dialogo.waitFor({ state: 'detached' });
   }
 }
@@ -136,7 +139,9 @@ export async function abrirWorkspaceCom(mimic: MimicAberto, pastas: string[], no
     await dialogo.waitFor();
   }
   if (nome !== undefined) await dialogo.getByRole('textbox', { name: /^Nome/ }).fill(nome);
-  await dialogo.getByRole('button', { name: 'Criar' }).click();
+  const criar = dialogo.getByRole('button', { name: 'Criar' });
+  await expect(criar).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+  await criar.click();
   await dialogo.waitFor({ state: 'detached' });
   for (const pasta of outras) await abrirPelaInterface(mimic, pasta);
 }

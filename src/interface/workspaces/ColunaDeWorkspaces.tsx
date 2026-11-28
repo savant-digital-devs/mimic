@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
-import { ABRIR_PASTA, ADICIONAR_WORKSPACE_OU_PASTA, REGIAO_WORKSPACES } from '../../compartilhado/textos';
+import { ABRIR_PASTA, ADICIONAR_WORKSPACE_OU_PASTA, NOVO_WORKSPACE_NO_MENU, REGIAO_WORKSPACES } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ATALHO_ABRIR_PROJETO } from '../casca/BotaoAbrirProjeto';
 import { Menu } from '../comum/Menu';
@@ -164,8 +164,7 @@ export function ColunaDeWorkspaces() {
 }
 
 /**
- * O "+" do pé (R-17.1): abre o menu com "Abrir pasta…" (Ctrl+O). "Novo workspace…" entra no menu com o diálogo dele (plano 18a,
- * tarefa 13). Bloqueado enquanto o seletor de pasta está aberto, com o indicador só depois de 200 ms (R-06.10), como o
+ * O "+" do pé (R-17.1): abre o menu com "Novo workspace…" (o diálogo sem pasta, R-17.9) e "Abrir pasta…" (Ctrl+O). Bloqueado enquanto o seletor de pasta está aberto, com o indicador só depois de 200 ms (R-06.10), como o
  * "Abrir projeto" de antes.
  */
 const BotaoAdicionar = forwardRef<HTMLButtonElement>(function BotaoAdicionar(_propriedades, ref) {
@@ -175,7 +174,7 @@ const BotaoAdicionar = forwardRef<HTMLButtonElement>(function BotaoAdicionar(_pr
   const [ancora, setAncora] = useState<HTMLButtonElement | null>(null);
   return (
     <>
-      <Tooltip texto={ADICIONAR_WORKSPACE_OU_PASTA} detalhes={[ABRIR_PASTA]} atalho={ATALHO_ABRIR_PROJETO} lado="direita" ativa={ancora === null}>
+      <Tooltip texto={ADICIONAR_WORKSPACE_OU_PASTA} detalhes={[NOVO_WORKSPACE_NO_MENU, ABRIR_PASTA]} atalho={ATALHO_ABRIR_PROJETO} lado="direita" ativa={ancora === null}>
         <button
           ref={ref}
           type="button"
@@ -198,10 +197,14 @@ const BotaoAdicionar = forwardRef<HTMLButtonElement>(function BotaoAdicionar(_pr
       {ancora && (
         <Menu
           rotulo={ADICIONAR_WORKSPACE_OU_PASTA}
-          itens={[{ id: 'abrir-pasta', rotulo: ABRIR_PASTA, atalho: ATALHO_ABRIR_PROJETO }]}
+          itens={[
+            { id: 'novo-workspace', rotulo: NOVO_WORKSPACE_NO_MENU },
+            { id: 'abrir-pasta', rotulo: ABRIR_PASTA, atalho: ATALHO_ABRIR_PROJETO },
+          ]}
           ancora={ancora}
           aoEscolher={(id) => {
             setAncora(null);
+            if (id === 'novo-workspace') loja.abrirNovoWorkspace();
             if (id === 'abrir-pasta') void abrirProjetoEFocar(loja);
           }}
           aoFechar={() => setAncora(null)}

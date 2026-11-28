@@ -40,6 +40,11 @@ export interface EstadoDaLoja {
   abrindo: boolean;
   /** A primeira leitura do principal terminou (com sucesso ou não). */
   carregado: boolean;
+  /**
+   * F-17 (R-17.9): o diálogo "Novo workspace" aberto, com a pasta escolhida em "Abrir pasta…" (a escolha, para a procura) ou
+   * sem pasta ("+" → "Novo workspace…"). `vez` muda a cada abertura: o diálogo começa do zero.
+   */
+  novoWorkspace: { escolhaId: string | null; vez: number } | null;
 }
 
 export interface Loja {
@@ -65,6 +70,10 @@ export interface Loja {
    * `projetos.mudou`; workspace que a tela não conhece não vai ao principal; erro e canal que rejeita não mudam nada.
    */
   ativarWorkspace(workspaceId: string): Promise<void>;
+  /** F-17 (R-17.9): "+" → "Novo workspace…": o diálogo sem pasta. */
+  abrirNovoWorkspace(): void;
+  /** O diálogo "Novo workspace" saiu da tela (criou, ou foi descartado). */
+  fecharNovoWorkspace(): void;
   dispensarAviso(id: string): Promise<void>;
   /**
    * Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal.
@@ -93,6 +102,12 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
     memoriaDeFoco: new Map(),
     abrindo: false,
     carregado: false,
+    novoWorkspace: null,
+  };
+  let vezesDoNovoWorkspace = 0;
+  const abrirDialogoDoNovoWorkspace = (escolhaId: string | null): void => {
+    vezesDoNovoWorkspace += 1;
+    mudar({ novoWorkspace: { escolhaId, vez: vezesDoNovoWorkspace } });
   };
   const ouvintes = new Set<() => void>();
   const desligar: Array<() => void> = [];
@@ -271,7 +286,13 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
         try {
           // O resultado chega à tela por `projetos.mudou`; cancelar, recusa e falha de leitura não mudam nada aqui.
           const resposta = await fonte.abrirProjeto();
-          return resposta.ok && resposta.valor ? resposta.valor.projetoId : null;
+          if (!resposta.ok || resposta.valor === null) return null;
+          // R-17.8, R-17.9: a pasta com repositórios abre o diálogo "Novo workspace", que faz a procura nela.
+          if ('escolhaId' in resposta.valor) {
+            abrirDialogoDoNovoWorkspace(resposta.valor.escolhaId);
+            return null;
+          }
+          return resposta.valor.projetoId;
         } catch {
           // Canal que falha não pode deixar o botão bloqueado para sempre.
           return null;
@@ -291,6 +312,14 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
       } catch {
         // Canal que falha: a barra continua mostrando o ativo que o principal publicou.
       }
+    },
+
+    abrirNovoWorkspace() {
+      abrirDialogoDoNovoWorkspace(null);
+    },
+
+    fecharNovoWorkspace() {
+      if (estado.novoWorkspace !== null) mudar({ novoWorkspace: null });
     },
 
     async ativarWorkspace(workspaceId) {

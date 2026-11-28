@@ -442,7 +442,7 @@ describe('avisos e app.estado', () => {
 
 describe('pastas.procurar e pastas.cancelarProcura (R-17.8)', () => {
   const escolhas = () => new EscolhasDePasta((() => { let n = 0; return () => `e${++n}`; })());
-  const feita = { resultadoId: 'r1', itens: [{ nome: 'api', repositorio: 'dono/api', situacao: 'livre' as const }], foraDeAnalise: 2, pulados: 1, parouNoTeto: false };
+  const feita = { resultadoId: 'r1', nome: 'k', itens: [{ nome: 'api', repositorio: 'dono/api', situacao: 'livre' as const }], foraDeAnalise: 2, pulados: 1, parouNoTeto: false };
 
   it('a interface que manda caminho em vez de resultadoId e índices é recusada', async () => {
     const procurar = vi.fn();
@@ -494,5 +494,24 @@ describe('pastas.procurar e pastas.cancelarProcura (R-17.8)', () => {
     expect(await andamento).toEqual({ ok: true, valor: null });
     expect(await chamar('pastas.cancelarProcura', { escolhaId: 'e1' })).toEqual({ ok: true, valor: null });
     expect(await chamar('pastas.cancelarProcura', { escolhaId: 'nenhuma' })).toEqual({ ok: true, valor: null });
+  });
+});
+
+describe('perfis.listar (R-17.9, R-17.14)', () => {
+  it('relê o perfis.conf e devolve só nome e owner de cada perfil válido, o caminho e se o arquivo existe; sem leitor, vazio', async () => {
+    let releu = 0;
+    const perfis = {
+      reler: () => void (releu += 1),
+      lista: () => [{ nome: 'trabalho', nomeDoAutor: 'Pessoa', email: 'segredo@exemplo.invalid', ghuser: 'login-secreto', ghdir: 'C:\\gh-secreto', owners: ['ACME'] }],
+      caminho: () => 'C:\\u\\perfis.conf',
+      existe: () => true,
+    };
+    const { chamar } = montar({ perfis });
+    const resposta = await chamar('perfis.listar', {});
+    expect(resposta).toEqual({ ok: true, valor: { caminho: 'C:\\u\\perfis.conf', existe: true, perfis: [{ nome: 'trabalho', owners: ['ACME'] }] } });
+    expect(JSON.stringify(resposta)).not.toMatch(/segredo|login-secreto|gh-secreto|Pessoa/);
+    expect(releu).toBe(1);
+    expect(await chamar('perfis.listar', { caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    expect(await montar().chamar('perfis.listar', {})).toEqual({ ok: true, valor: { caminho: '', existe: false, perfis: [] } });
   });
 });

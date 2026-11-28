@@ -880,3 +880,28 @@ export const procurandoRepositorios = (n: number): string => `Procurando reposit
 export const procuraParouEm = (n: number): string => `A procura parou em ${n === 1 ? '1 pasta' : `${NUMERO_PT_BR.format(n)} pastas`}`;
 /** F-17 (R-17.8, CA-17.32): o `projetos.json` da pasta (manifesto do Kaiser) é inválido e foi ignorado; vale a procura. */
 export const AVISO_DO_MANIFESTO_INVALIDO = 'O projetos.json desta pasta não é um manifesto válido e foi ignorado; valeu a procura de repositórios';
+/** F-17 (R-17.1, R-17.9): "+" → "Novo workspace…" e o título do diálogo. */
+export const NOVO_WORKSPACE_NO_MENU = 'Novo workspace…';
+export const NOVO_WORKSPACE = 'Novo workspace';
+/** F-17 (R-17.9): os campos do diálogo "Novo workspace". */
+export const ROTULO_NOME_DO_WORKSPACE = 'Nome';
+export const ROTULO_ICONE = 'Ícone';
+export const ROTULO_TEMA = 'Tema';
+export const ROTULO_PERFIL_DO_GIT = 'Perfil do git';
+export const PERFIL_NENHUM = 'Nenhum';
+export const apoioDoPerfil = (caminho: string): string => `Nome e e-mail dos commits e conta do gh, lidos de ${caminho}`;
+export const nenhumPerfilEm = (caminho: string): string => `Nenhum perfil encontrado em ${caminho}`;
+export const NOME_DO_WORKSPACE_OBRIGATORIO = 'Informe um nome para o workspace';
+/** F-17 (R-17.9): a lista dos repositórios achados pela procura. */
+export const REPOSITORIOS = 'Repositórios';
+export const MARCAR_TODOS = 'Marcar todos';
+export const DESMARCAR_TODOS = 'Desmarcar todos';
+export const MOVER_DE_GERAL = 'Mover de Geral';
+/** "Já está no workspace <nome>"; com nome repetido entre os abertos, a pasta-raiz depois dele (como na dica da coluna). */
+export const jaEstaNoWorkspace = (nome: string, pastaRaiz: string | null = null): string => `Já está no workspace ${pastaRaiz === null ? nome : `${nome} · ${pastaRaiz}`}`;
+/** F-17 (R-17.8): os repositórios de `analise/` que ficaram de fora, e as pastas puladas (manifesto ou recusa de R-01.4). */
+export const foraDeAnalise = (n: number): string => (n === 1 ? '1 repositório de analise/ ficou de fora' : `${NUMERO_PT_BR.format(n)} repositórios de analise/ ficaram de fora`);
+export const pastasPuladas = (n: number): string => (n === 1 ? '1 pasta pulada' : `${NUMERO_PT_BR.format(n)} pastas puladas`);
+export const CRIAR = 'Criar';
+/** F-17 (R-17.9): Esc com algo alterado no diálogo "Novo workspace". */
+export const DESCARTAR_O_NOVO_WORKSPACE = 'Descartar o novo workspace?';

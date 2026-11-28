@@ -519,6 +519,22 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // F-17 (R-17.9, R-17.14): os perfis do campo "Perfil do git"; sem MIMIC_TESTE_PERFIS com arquivo, a lista é vazia.
+    describe('perfis.listar', () => {
+      it('perfis.listar: sucesso', async () => {
+        const resposta = await chamar('perfis', 'listar', {});
+        expect(resposta).toMatchObject({ ok: true, valor: { caminho: expect.any(String), existe: expect.any(Boolean), perfis: expect.any(Array) } });
+      });
+      it('perfis.listar: entrada-invalida', async () => {
+        falhou(await chamar('perfis', 'listar', 42), 'ENTRADA_INVALIDA');
+      });
+      it('perfis.listar: campo-desconhecido', async () => {
+        const resposta = await chamar('perfis', 'listar', { [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+    });
+
     describe('projetos.adicionarA', () => {
       const escolher = async (nome: string): Promise<string> => {
         const pasta = join(base, nome);

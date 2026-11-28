@@ -1,0 +1,106 @@
+/*
+ * Os diálogos dos workspaces (F-17). "Novo workspace" (R-17.9): 560 px de largura, título e rodapé fixos e só o miolo rola. Os
+ * campos reaproveitam os das configurações do projeto (configuracoes-do-projeto.css); aqui ficam a grade de ícones, o perfil, o
+ * andamento da procura e a lista dos repositórios achados. Só tokens (D-122).
+ */
+.dialogo.dialogo--novo-workspace {
+  width: 560px;
+  overflow: hidden;
+}
+.novo-workspace__miolo {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-6);
+  /* O anel de foco dos controles da borda não é cortado pela rolagem. */
+  padding: var(--espaco-2);
+  margin: calc(-1 * var(--espaco-2));
+}
+.novo-workspace__rodape {
+  flex: none;
+}
+.novo-workspace__icones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 32px);
+  gap: var(--espaco-2);
+}
+.opcao-de-icone {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.opcao-de-icone:hover {
+  border-color: var(--foco);
+}
+.opcao-de-icone[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--foco);
+}
+.opcao-de-icone:focus-visible {
+  outline-offset: 4px;
+}
+.novo-workspace__perfil {
+  font: inherit;
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--raio);
+  padding: var(--espaco-2) var(--espaco-3);
+}
+.novo-workspace__apoio {
+  margin: 0;
+  color: var(--esmaecido);
+  font-size: var(--tamanho-pequeno);
+  overflow-wrap: anywhere;
+}
+.novo-workspace__andamento {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.novo-workspace__marcar {
+  display: flex;
+  gap: var(--espaco-4);
+}
+.novo-workspace__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+.novo-workspace__item {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-width: 0;
+}
+.novo-workspace__item[data-situacao='em-outro'] {
+  color: var(--esmaecido);
+}
+.novo-workspace__textos {
+  display: flex;
+  gap: var(--espaco-3);
+  min-width: 0;
+  align-items: baseline;
+}
+.novo-workspace__nome,
+.novo-workspace__detalhe {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.novo-workspace__detalhe {
+  color: var(--esmaecido);
+  font-size: var(--tamanho-pequeno);
+}

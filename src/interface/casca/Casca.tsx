@@ -33,6 +33,7 @@ import { FaixaDoModoRestrito } from '../linguagem/Confianca';
 import { AtalhoDoKaiser } from '../kaiser/ConversaDoKaiser';
 import { seletorDeProjetos } from '../workspaces/abrir-seletor';
 import { ConfiguracoesPeloSeletor, SeletorDeProjetos } from '../workspaces/SeletorDeProjetos';
+import { DialogoNovoWorkspace } from '../workspaces/DialogoNovoWorkspace';
 import './casca.css';
 
 interface Propriedades {
@@ -250,6 +251,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       <DialogoDeRecuperacao />
       {/* O diálogo do token do ClickUp (R-16.6): só abre por gesto da pessoa, no painel ou nas configurações. */}
       <DialogoDoToken />
+      {/* F-17 (R-17.9): "Abrir pasta…" numa pasta com repositórios, ou "+" → "Novo workspace…". */}
+      {estado.novoWorkspace && <DialogoNovoWorkspace key={estado.novoWorkspace.vez} escolhaId={estado.novoWorkspace.escolhaId} aoFechar={() => loja.fecharNovoWorkspace()} />}
       {/* D-259: "Perguntar ao Kaiser", aberto pela árvore, por Ctrl+I e pelo botão do Kaiser na barra de título. */}
       <AtalhoDoKaiser projetoId={ativo?.estado === 'disponivel' ? ativo.id : null} />
     </div>

@@ -1,9 +1,10 @@
-import { rm } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
-import { abrirMimic, type MimicAberto } from './abrir-mimic';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { abrirMimic, type MimicAberto, type OpcoesAbrirMimic } from './abrir-mimic';
 import type { ProjetoGerado, WorkspaceGerado } from './dados-do-mimic';
 import { criarProjeto } from './projeto-de-teste';
-import { gravarWorkspaces } from './projetos-na-interface';
+import { gravarWorkspaces, seletoresAbertos } from './projetos-na-interface';
 import { pastaTemporaria } from './temporaria';
 
 // Apoio dos e2e da coluna de workspaces (plano 18a, tarefa 11): abre o Mimic com workspaces já gravados no formato 5 (os
@@ -18,6 +19,10 @@ export interface WorkspaceMontado {
   pastaRaiz?: string | null;
   /** Quantos projetos o workspace tem (`<id>-p1`, `<id>-p2`, …). */
   projetos: number;
+  /** As pastas dos projetos, na ordem (o teste as cria e apaga); sem elas, cada projeto ganha uma de `criarProjeto`. */
+  pastas?: string[];
+  /** Os nomes de exibição dos projetos, na ordem; sem eles, "<nome do workspace> N". */
+  nomes?: string[];
   /** O último projeto ativo dele, pela posição (0 = primeiro); ausente, o principal escolhe pela regra (R-17.5). */
   ultimo?: number;
 }
@@ -33,18 +38,22 @@ export interface WorkspacesAbertos {
 const CORES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'];
 
 /** Grava os workspaces (na ordem), com `ativo` (id de projeto) como projeto ativo, e abre o Mimic sobre esses dados. */
-export async function abrirComWorkspaces(workspaces: WorkspaceMontado[], ativo: string | null): Promise<WorkspacesAbertos> {
+export async function abrirComWorkspaces(workspaces: WorkspaceMontado[], ativo: string | null, opcoes: Omit<OpcoesAbrirMimic, 'pastaDados'> = {}): Promise<WorkspacesAbertos> {
   const pastaDados = pastaTemporaria('mimic-workspaces-');
   const criados: Array<{ limpar(): Promise<void> }> = [];
   const pastas = new Map<string, string>();
   const projetos: ProjetoGerado[] = [];
   for (const w of workspaces) {
     for (let i = 0; i < w.projetos; i++) {
-      const projeto = await criarProjeto('basico');
-      criados.push(projeto);
+      let pasta = w.pastas?.[i];
+      if (pasta === undefined) {
+        const projeto = await criarProjeto('basico');
+        criados.push(projeto);
+        pasta = projeto.pasta;
+      }
       const id = `${w.id}-p${i + 1}`;
-      pastas.set(id, projeto.pasta);
-      projetos.push({ id, nomeExibicao: `${w.nome} ${i + 1}`, cor: CORES[i % CORES.length]!, pasta: projeto.pasta, workspaceId: w.id });
+      pastas.set(id, pasta);
+      projetos.push({ id, nomeExibicao: w.nomes?.[i] ?? `${w.nome} ${i + 1}`, cor: CORES[i % CORES.length]!, pasta, workspaceId: w.id });
     }
   }
   const gerados: WorkspaceGerado[] = workspaces.map((w, i) => ({
@@ -57,7 +66,7 @@ export async function abrirComWorkspaces(workspaces: WorkspaceMontado[], ativo: 
     ...(w.ultimo === undefined ? {} : { ultimoProjetoAtivoId: `${w.id}-p${w.ultimo + 1}` }),
   }));
   await gravarWorkspaces(pastaDados, projetos, ativo, gerados);
-  const mimic = await abrirMimic({ pastaDados });
+  const mimic = await abrirMimic({ ...opcoes, pastaDados });
   return {
     mimic,
     janela: mimic.janela,
@@ -75,4 +84,42 @@ export async function ativosNoPrincipal(janela: Page): Promise<{ workspace: stri
   const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
   if (!resposta.ok) throw new Error('projetos.listar falhou');
   return { workspace: resposta.valor.workspaceAtivoId, projeto: resposta.valor.ativoId };
+}
+
+/** O diálogo "Novo workspace" (R-17.9). */
+export const dialogoNovoWorkspace = (janela: Page): Locator => janela.getByRole('dialog', { name: 'Novo workspace' });
+
+/**
+ * Um repositório para a procura (R-17.8): a pasta com `.git` que é pasta e o `.git/config` com o `origin`, se vier. Sem rodar o
+ * git: a procura só olha o `.git` e lê o `config`.
+ */
+export async function repositorioDaProcura(pasta: string, origin?: string): Promise<void> {
+  await mkdir(join(pasta, '.git'), { recursive: true });
+  const config = '[core]\n\tbare = false\n' + (origin === undefined ? '' : `[remote "origin"]\n\turl = ${origin}\n`);
+  await writeFile(join(pasta, '.git', 'config'), config);
+  await writeFile(join(pasta, 'leia.txt'), 'repositório de teste\n');
+}
+
+/**
+ * Escolhe `pasta` em "Abrir pasta…" (Ctrl+O, o Sistema de teste devolve a pasta) e devolve o diálogo "Novo workspace" que a
+ * procura abre, sem confirmar nada.
+ */
+export async function abrirPastaNoDialogo(janela: Page, pasta: string): Promise<Locator> {
+  const antes = await seletoresAbertos(janela);
+  await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
+  await janela.keyboard.press('Control+O');
+  await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
+  const dialogo = dialogoNovoWorkspace(janela);
+  await dialogo.waitFor();
+  return dialogo;
+}
+
+/** As linhas da lista de repositórios achados do diálogo, na ordem. */
+export const linhasDaProcura = (dialogo: Locator): Locator => dialogo.getByRole('list', { name: 'Repositórios' }).getByRole('listitem');
+
+/** Os workspaces e projetos da visão do principal. */
+export async function visaoNoPrincipal(janela: Page) {
+  const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
+  if (!resposta.ok) throw new Error('projetos.listar falhou');
+  return resposta.valor;
 }

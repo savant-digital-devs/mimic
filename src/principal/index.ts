@@ -590,12 +590,16 @@ if (instanciaDona) void app.whenReady().then(async () => {
       workspaces: servico,
       escolhas: escolhasDePasta,
       // R-17.8: a procura na pasta escolhida, com o manifesto do Kaiser; o resultado fica em `resultadosDaProcura`.
-      procura: criarProcuraDoPrincipal({
-        resultados: resultadosDaProcura,
-        situacoes: (reais) => servico.situacaoDasPastas(reais),
-        workspaces: () => servico.visao().workspaces,
-        avisar: (aviso) => avisos.acrescentar(aviso),
-      }),
+      procura: procuraLentaNoTeste(
+        criarProcuraDoPrincipal({
+          resultados: resultadosDaProcura,
+          situacoes: (reais) => servico.situacaoDasPastas(reais),
+          workspaces: () => servico.visao().workspaces,
+          avisar: (aviso) => avisos.acrescentar(aviso),
+        }),
+      ),
+      // R-17.9: os perfis do campo "Perfil do git" do diálogo "Novo workspace".
+      perfis,
       // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
       aoMudarProjetos: (visao) => {
         const janela = janelaAtual();
@@ -815,3 +819,25 @@ if (instanciaDona) void app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   app.quit();
 });
+
+/**
+ * Só no artefato de teste: `MIMIC_TESTE_PROCURA_LENTA_MS` faz a procura de repositórios (R-17.8) esperar antes de começar, para o
+ * andamento e o "Cancelar" do diálogo ficarem na tela (CA-17.1). A espera respeita o cancelamento. Fora do teste, a procura é a mesma.
+ */
+function procuraLentaNoTeste<P extends { procurar(caminho: string, opcoes: { sinal: AbortSignal; aoAvancar(n: number): void }): Promise<unknown> }>(procura: P): P {
+  const demora = __MIMIC_TESTE__ ? Number(process.env.MIMIC_TESTE_PROCURA_LENTA_MS ?? '0') : 0;
+  if (!(demora > 0)) return procura;
+  return {
+    ...procura,
+    procurar: async (caminho: string, opcoes: { sinal: AbortSignal; aoAvancar(n: number): void }) => {
+      await new Promise<void>((resolver, rejeitar) => {
+        const prazo = setTimeout(resolver, Math.min(demora, 30_000));
+        opcoes.sinal.addEventListener('abort', () => {
+          clearTimeout(prazo);
+          rejeitar(opcoes.sinal.reason);
+        }, { once: true });
+      });
+      return procura.procurar(caminho, opcoes);
+    },
+  };
+}

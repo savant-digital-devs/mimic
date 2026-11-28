@@ -40,6 +40,8 @@ export interface ItemDaProcura {
 /** O que `pastas.procurar` devolve (sem caminho de pasta achada, D-050). */
 export interface ProcuraFeita {
   resultadoId: string;
+  /** O nome da pasta escolhida: o padrão do nome do workspace (R-17.9). */
+  nome: string;
   itens: ItemDaProcura[];
   foraDeAnalise: number;
   pulados: number;

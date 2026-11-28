@@ -124,6 +124,8 @@ export const pastasProcurar = definirCanal(
   z
     .strictObject({
       resultadoId: identificador,
+      /** O nome da pasta escolhida (o padrão do nome do workspace, R-17.9); o caminho não vem (D-050). */
+      nome: z.string().max(2_000),
       itens: z
         .array(
           z.strictObject({
@@ -239,6 +241,25 @@ export const workspacesFechar = definirCanal('workspaces.fechar', z.strictObject
   naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' },
 });
 
+/**
+ * F-17 (R-17.9, R-17.14): os perfis válidos do `perfis.conf` para o campo "Perfil do git" (só o nome e os `owner`, para a
+ * pré-seleção; nunca e-mail, `ghdir` nem login), o caminho do arquivo (o texto de apoio) e se ele existe. O principal relê o
+ * arquivo a cada pedido (ao abrir os diálogos de perfil).
+ */
+export const perfisListar = definirCanal(
+  'perfis.listar',
+  SemEntrada,
+  z.strictObject({
+    caminho: z.string().max(CAMINHO_MAXIMO),
+    existe: z.boolean(),
+    perfis: z.array(z.strictObject({ nome: z.string().min(1).max(200), owners: z.array(z.string().max(200)).max(200) })).max(256),
+  }),
+  {
+    casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+    naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho', 'recurso-inexistente': SEM_RECURSO },
+  },
+);
+
 export const projetosRenomear = definirCanal('projetos.renomear', z.strictObject({ projetoId: identificador, nome: z.string().max(400) }), z.null(), {
   casos: [...CASOS_SOBRE_O_PROJETO],
   naoSeAplica: SOBRE_O_PROJETO,
@@ -304,6 +325,7 @@ export const CANAIS_DE_PROJETOS = [
   workspacesCriar,
   workspacesDefinirPerfil,
   workspacesFechar,
+  perfisListar,
   projetosGuardarInterface,
   projetosConfiar,
   projetosRevogarConfianca,

@@ -190,6 +190,7 @@ export class ServicoDePerfis {
   private readonly ouvintes = new Set<() => void>();
   private readonly vazia: string;
   private ultimo = '';
+  private ausente = true;
 
   constructor(private readonly deps: DependenciasDePerfis) {
     this.vazia = win32.join(deps.pastaDeDados, 'gh-vazio');
@@ -213,6 +214,11 @@ export class ServicoDePerfis {
 
   caminho(): string {
     return this.deps.caminho;
+  }
+
+  /** O `perfis.conf` existia na última leitura ("Nenhum perfil encontrado em <caminho>" quando não, R-17.9). */
+  existe(): boolean {
+    return !this.ausente;
   }
 
   aoMudar(fn: () => void): () => void {
@@ -278,6 +284,7 @@ export class ServicoDePerfis {
 
   private carregar(): void {
     const leitura = this.deps.lerArquivo(this.deps.caminho);
+    this.ausente = leitura.tipo === 'ausente';
     if (leitura.tipo === 'ausente') {
       this.perfis = [];
       this.invalidosAtuais = [];

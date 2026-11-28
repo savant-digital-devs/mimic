@@ -10,8 +10,11 @@ export interface FonteDaLoja {
   listarProjetos(): Promise<Resultado<VisaoDosProjetos>>;
   listarAvisos(): Promise<Resultado<Aviso[]>>;
   estadoDoApp(): Promise<Resultado<{ administrador: boolean }>>;
-  /** O principal abre o seletor de pasta; cancelar, recusa e falha de leitura devolvem `null` (as duas últimas com aviso). */
-  abrirProjeto(): Promise<Resultado<{ projetoId: string } | null>>;
+  /**
+   * O principal abre o seletor de pasta; cancelar, recusa e falha de leitura devolvem `null` (as duas últimas com aviso). A pasta
+   * com repositórios (R-17.8) volta com a escolha, para o diálogo "Novo workspace" fazer a procura nela (R-17.9).
+   */
+  abrirProjeto(): Promise<Resultado<{ projetoId: string } | { escolhaId: string } | null>>;
   dispensarAviso(entrada: { id: string }): Promise<Resultado<null>>;
   /** Não gera `projetos.mudou` (D-108). */
   guardarInterface(entrada: { projetoId: string } & ParcialDaInterface): Promise<Resultado<null>>;
@@ -29,14 +32,15 @@ export function fonteDoPrincipal(api: ApiMimic): FonteDaLoja {
     listarProjetos: () => api.projetos.listar({}),
     listarAvisos: () => api.avisos.listar({}),
     estadoDoApp: () => api.app.estado({}),
-    // R-17.7: "Abrir pasta…" classifica a pasta no principal. Até o "Adicionar a" e o diálogo "Novo workspace" (tarefas 13 e 14),
-    // a pasta de projeto e a que iria para a procura abrem como projeto no workspace ativo, como antes; a recusa já saiu com o
-    // aviso, e a raiz de workspace aberto não abre nada.
+    // R-17.7: "Abrir pasta…" classifica a pasta no principal. A que contém repositórios vai à procura e ao diálogo "Novo
+    // workspace" (R-17.8, R-17.9). Até o "Adicionar a" (tarefa 14), a pasta de projeto abre como projeto no workspace ativo, como
+    // antes; a recusa já saiu com o aviso, e a raiz de workspace aberto não abre nada.
     abrirProjeto: async () => {
       const aberta = await api.pastas.abrir({});
       if (!aberta.ok) return aberta;
       const pasta = aberta.valor;
       if (pasta === null || pasta.tipo === 'recusa' || pasta.tipo === 'raiz-aberta') return { ok: true, valor: null };
+      if (pasta.tipo === 'procura') return { ok: true, valor: { escolhaId: pasta.escolhaId } };
       return api.projetos.adicionarA({ escolhaId: pasta.escolhaId, workspaceId: null });
     },
     dispensarAviso: (entrada) => api.avisos.dispensar(entrada),

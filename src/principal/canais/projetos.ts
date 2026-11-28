@@ -2,6 +2,7 @@
 // ids (D-050): a pasta para abrir ou localizar vem do seletor que o principal abre (`Sistema.escolherPasta`), e a raiz para
 // mostrar no Explorer vem de `servico.raizDe`, só de projeto aberto e disponível. A árvore tem canais próprios (`arvore.ts`).
 import {
+  perfisListar,
   appEstado,
   avisosDispensar,
   avisosListar,
@@ -36,6 +37,7 @@ import { randomUUID } from 'node:crypto';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
+import type { ServicoDePerfis } from '../identidade/perfis';
 import type { ListaDeAvisos } from '../projetos/avisos';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Sistema } from '../sistema/sistema';
@@ -82,6 +84,11 @@ export interface DependenciasDosCanaisDeProjetos {
   procura?: {
     procurar(caminho: string, opcoes: { sinal: AbortSignal; aoAvancar(n: number): void }): Promise<Resultado<ProcuraFeita>>;
   };
+  /**
+   * Os perfis do `perfis.conf` (R-17.14) para o diálogo "Novo workspace": `perfis.listar` relê o arquivo e devolve só nome e
+   * `owner` de cada válido. Sem ele, a lista é vazia e o arquivo, ausente.
+   */
+  perfis?: Pick<ServicoDePerfis, 'reler' | 'lista' | 'caminho' | 'existe'>;
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
 }
@@ -238,6 +245,14 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   registro.registrarCanal(workspacesDefinirPerfil, async ({ workspaceId, perfil }) => (workspaces ? nulo(await workspaces.definirPerfil(workspaceId, perfil)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(workspacesFechar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.fecharWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosMoverPara, async ({ projetoId, workspaceId }) => (workspaces ? nulo(await workspaces.moverProjeto(projetoId, workspaceId)) : falha('NAO_ENCONTRADO')));
+
+  // R-17.9, R-17.14: relido a cada pedido; nome, e-mail, `ghdir` e login do perfil não saem daqui (nem ao log).
+  registro.registrarCanal(perfisListar, () => {
+    const { perfis } = deps;
+    if (!perfis) return ok({ caminho: '', existe: false, perfis: [] });
+    perfis.reler();
+    return ok({ caminho: perfis.caminho(), existe: perfis.existe(), perfis: perfis.lista().map((p) => ({ nome: p.nome, owners: [...p.owners] })) });
+  });
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));
   registro.registrarCanal(avisosDispensar, ({ id }) => {

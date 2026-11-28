@@ -274,6 +274,8 @@ describe('procura de repositórios (R-17.8)', () => {
       ok: true,
       valor: {
         resultadoId: 'r1',
+        // O nome da pasta escolhida: o padrão do nome do workspace (R-17.9).
+        nome: 'k',
         itens: [
           { nome: 'a', repositorio: 'dono/a', situacao: 'livre' },
           { nome: 'b', repositorio: null, situacao: 'em-geral', workspace: { nome: 'Geral', pastaRaiz: null } },

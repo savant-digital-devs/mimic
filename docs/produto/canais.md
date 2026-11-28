@@ -599,12 +599,24 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.pastas.procurar(entrada)`
 - Entrada: `{ escolhaId: texto (1 a 128 caracteres) }`
-- Saída: `{ resultadoId: texto (1 a 128 caracteres), itens: lista de { nome: texto (até 2000 caracteres), repositorio: texto (até 300 caracteres) | nulo, situacao: "livre" | "em-geral" | "em-outro", workspace?: { nome: texto (até 2000 caracteres), pastaRaiz: texto (até 32767 caracteres) | nulo } } (até 10000 itens), foraDeAnalise: inteiro (0 a 10000), pulados: inteiro (0 a 10000), parouNoTeto: verdadeiro ou falso } | nulo` (dentro de `Resultado`)
+- Saída: `{ resultadoId: texto (1 a 128 caracteres), nome: texto (até 2000 caracteres), itens: lista de { nome: texto (até 2000 caracteres), repositorio: texto (até 300 caracteres) | nulo, situacao: "livre" | "em-geral" | "em-outro", workspace?: { nome: texto (até 2000 caracteres), pastaRaiz: texto (até 32767 caracteres) | nulo } } (até 10000 itens), foraDeAnalise: inteiro (0 a 10000), pulados: inteiro (0 a 10000), parouNoTeto: verdadeiro ou falso } | nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
 - Casos que não se aplicam:
   - projeto-inexistente: não recebe projeto
   - fora-do-projeto: não recebe caminho: só o id da escolha (D-050)
+
+### `perfis.listar`
+
+- API: `window.mimic.perfis.listar(entrada)`
+- Entrada: `{}`
+- Saída: `{ caminho: texto (até 32767 caracteres), existe: verdadeiro ou falso, perfis: lista de { nome: texto (1 a 200 caracteres), owners: lista de texto (até 200 caracteres) (até 200 itens) } (até 256 itens) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: não recebe identificador de recurso
 
 ### `projetos.adicionarA`
 

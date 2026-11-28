@@ -45,13 +45,15 @@ describe('fonteDoPrincipal', () => {
     ]);
   });
 
-  it('abrirProjeto: pasta de projeto e de procura vão a projetos.adicionarA no ativo; recusa e raiz aberta param (R-17.7, até as tarefas 13 e 14)', async () => {
-    for (const tipo of ['projeto', 'procura'] as const) {
-      const { fonte, pedidos } = montar({ 'pastas.abrir': { tipo, escolhaId: 'e1' }, 'projetos.adicionarA': { projetoId: 'p9' } });
-      await expect(fonte.abrirProjeto()).resolves.toEqual(ok({ projetoId: 'p9' }));
-      expect(pedidos.map((p) => p.canal)).toEqual(['pastas.abrir', 'projetos.adicionarA']);
-      expect(pedidos[1]!.entrada).toEqual({ escolhaId: 'e1', workspaceId: null });
-    }
+  it('abrirProjeto: pasta de projeto vai a projetos.adicionarA no ativo; a de procura volta com a escolha para o diálogo "Novo workspace"; recusa e raiz aberta param (R-17.7)', async () => {
+    const projeto = montar({ 'pastas.abrir': { tipo: 'projeto', escolhaId: 'e1' }, 'projetos.adicionarA': { projetoId: 'p9' } });
+    await expect(projeto.fonte.abrirProjeto()).resolves.toEqual(ok({ projetoId: 'p9' }));
+    expect(projeto.pedidos.map((p) => p.canal)).toEqual(['pastas.abrir', 'projetos.adicionarA']);
+    expect(projeto.pedidos[1]!.entrada).toEqual({ escolhaId: 'e1', workspaceId: null });
+    // R-17.8, R-17.9: a pasta com repositórios vai à procura do diálogo; nada é aberto aqui.
+    const procura = montar({ 'pastas.abrir': { tipo: 'procura', escolhaId: 'e3' } });
+    await expect(procura.fonte.abrirProjeto()).resolves.toEqual(ok({ escolhaId: 'e3' }));
+    expect(procura.pedidos.map((p) => p.canal)).toEqual(['pastas.abrir']);
     for (const valor of [{ tipo: 'recusa', motivo: 'é a raiz de um disco' }, { tipo: 'raiz-aberta', escolhaId: 'e2', workspaceId: 'w1' }]) {
       const { fonte, pedidos } = montar({ 'pastas.abrir': valor });
       await expect(fonte.abrirProjeto()).resolves.toEqual(ok(null));

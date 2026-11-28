@@ -30,7 +30,7 @@ function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; admin
     listarProjetos: vi.fn(async (): Promise<Resultado<VisaoDosProjetos>> => ok(inicial.visao ?? { projetos: [], ativoId: null, ...SEM_WORKSPACES })),
     listarAvisos: vi.fn(async (): Promise<Resultado<Aviso[]>> => ok(inicial.avisos ?? [])),
     estadoDoApp: vi.fn(async (): Promise<Resultado<{ administrador: boolean }>> => ok({ administrador: inicial.administrador ?? false })),
-    abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | null>> => ok(null)),
+    abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | { escolhaId: string } | null>> => ok(null)),
     dispensarAviso: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     guardarInterface: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     ativarProjeto: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
@@ -339,6 +339,24 @@ describe('loja da interface', () => {
     await expect(loja.abrirProjeto()).resolves.toBeNull();
     falsa.fonte.abrirProjeto.mockRejectedValueOnce(new Error('canal caiu'));
     await expect(loja.abrirProjeto()).resolves.toBeNull();
+  });
+
+  it('F-17 (R-17.9): a pasta com repositórios abre o diálogo "Novo workspace" com a escolha; "+ → Novo workspace…" abre sem pasta; fechar tira', async () => {
+    const falsa = fonteFalsa();
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    expect(loja.obter().novoWorkspace).toBeNull();
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ escolhaId: 'e1' }));
+    await expect(loja.abrirProjeto()).resolves.toBeNull();
+    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: 'e1' });
+    loja.fecharNovoWorkspace();
+    expect(loja.obter().novoWorkspace).toBeNull();
+    loja.abrirNovoWorkspace();
+    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: null });
+    // Cada abertura é uma nova (o diálogo começa do zero).
+    const primeira = loja.obter().novoWorkspace!.vez;
+    loja.abrirNovoWorkspace();
+    expect(loja.obter().novoWorkspace!.vez).not.toBe(primeira);
   });
 
   it('abrirProjeto que rejeita também libera o botão', async () => {
