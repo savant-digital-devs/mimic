@@ -2,7 +2,8 @@
 // script à frente dos argumentos) e nos terminais (testes/programas/gh.cmd). Lê o cenário de
 // `<GH_CONFIG_DIR, ou %APPDATA%\GitHub CLI>\substituto.json` e responde, só com o que o cenário diz:
 //   { login, logado, acessoAoMimic?, prs?: { "dono/nome": [pr...] }, pr?: { "dono/nome#n": pr }, conversas?: {...},
-//     lancamentos?: [{ tagName, ... }], token?: string }
+//     lancamentos?: [{ tagName, ... }], token?: string, avisos?: { status?, cabecalhos?, corpo?, codigo? } }
+// (`avisos` responde à consulta GraphQL `MimicAvisos`: primeira linha HTTP, cabeçalhos com Date, linha vazia e corpo)
 // Cada chamada (argv, cwd, GH_CONFIG_DIR, hora) é acrescentada a MIMIC_TESTE_GH_REGISTRO (ou, sem a variável, a
 // <USERPROFILE>\gh-registro.jsonl). Nunca fala com a rede nem com o gh de verdade e recusa rodar na pasta pessoal real.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,6 +64,14 @@ if (grupo === 'api' && argv.includes('user') && !argv.some((a) => a.startsWith('
 }
 if (grupo === 'api') {
   if (!logado) semLogin();
+  const consulta = argv.find((a) => a.startsWith('query=')) ?? '';
+  if (argv.includes('graphql') && consulta.includes('MimicAvisos')) {
+    const { status = 200, cabecalhos = {}, corpo = {}, codigo } = cenario.avisos ?? {};
+    const frases = { 200: 'OK', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable' };
+    const ok = status >= 200 && status < 300;
+    const linhas = argv.includes('--include') ? [`HTTP/2.0 ${status} ${frases[status] ?? 'Status'}`, ...Object.entries({ Date: new Date().toUTCString(), ...cabecalhos }).map(([nome, valor]) => `${nome}: ${valor}`), ''] : [];
+    sair(codigo ?? (ok ? 0 : 1), [...linhas, JSON.stringify(corpo)].join('\n'), ok ? '' : `gh: ${frases[status] ?? 'Erro'} (HTTP ${status})`);
+  }
   if (argv.includes('graphql')) sair(0, json(cenario.conversas ?? { data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } }));
   const caminho = argv.find((a) => a.startsWith('repos/')) ?? '';
   if (caminho.startsWith('repos/savant-digital-devs/mimic') && cenario.acessoAoMimic === true) sair(0, json(cenario.lancamentos ?? []));

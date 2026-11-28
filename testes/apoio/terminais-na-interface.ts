@@ -35,6 +35,8 @@ export interface SessaoDoSubstituto {
   pid: number;
   sessionId: string;
   procStart: string;
+  status?: string;
+  waitingFor?: string;
 }
 
 /** As sessões gravadas pelo substituto na pasta pessoal temporária (arquivo ilegível no meio da escrita é pulado). */
@@ -65,6 +67,11 @@ export function chamadasDoClaude(pastaPessoal: string): { pid: number; args: str
 /** Arquivo-sinal para o substituto: "sair" (sai com 0) ou "trocar" (nova sessão, mesmo pid). O primeiro que vê consome. */
 export function sinalizarClaude(pastaPessoal: string, sinal: 'sair' | 'trocar'): void {
   writeFileSync(join(pastaPessoal, `claude-${sinal}`), '');
+}
+
+/** O substituto regrava o `status` da sessão (`busy`, `idle` ou `waiting`, este com `waitingFor`) e consome o sinal. */
+export function definirStatusDoClaude(pastaPessoal: string, status: 'busy' | 'idle' | 'waiting'): void {
+  writeFileSync(join(pastaPessoal, 'claude-status'), status);
 }
 
 /** Argumentos do pwsh para rodar um programa .mjs de testes/programas com node. */

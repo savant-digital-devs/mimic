@@ -43,7 +43,7 @@ Cada parte termina com a auditoria de entrega do que existe e uma cópia de uso 
 - 16 Inteligência: confiança na pasta, ESLint e Tailwind. Fecham: CA-15.6, CA-15.7, CA-15.11, CA-15.14, CA-15.23, CA-D.5, CA-D.6, CA-D.15.
 - 17 Fechamento da v1. Fecham: CA-G.1, CA-G.2, CA-G.3, CA-G.8, CA-G.13, CA-06.5, CA-06.7; roteiros manuais e de longa duração; auditoria final.
 - 18 Workspaces (F-17, `18a-workspaces.md`; numeração da D-310). Fecham: CA-17.1 a CA-17.34.
-- 19 Notificações (F-18; numeração da D-310). Fecham: CA-18.1 a CA-18.23.
+- 19 Notificações (F-18; numeração da D-310). Fecham: CA-18.1 a CA-18.23. Plano `19-notificacoes.md`, simples pela D-313; adiados: CA-18.1, CA-18.2, CA-18.11, CA-18.13, CA-18.14, CA-18.21 e as partes de toast, BEL/OSC e silenciar.
 - 20 Continuar (F-19, `20-continuar.md`; feita antes da 18 e da 19, D-309). Fecham: CA-19.1 a CA-19.13.
 
 Enquanto a parte 3 não chega, o editor da parte 1 funciona com realce de sintaxe e sem inteligência de linguagem; a barra de status não mostra estado de servidor nem contagem de problemas, e os atalhos de F-15 não fazem nada.

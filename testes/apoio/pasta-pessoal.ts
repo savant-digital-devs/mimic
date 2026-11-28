@@ -1,6 +1,6 @@
 // A pasta pessoal temporária dos testes: o que o Mimic, os terminais, o `git` e o substituto do `gh` veem como pasta do usuário.
 // Nenhum teste usa a pasta pessoal real (HOME, USERPROFILE, AppData, ~/.config, ~/.gitconfig, perfis.conf, contas do `gh`).
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pastaTemporaria } from './temporaria';
 
@@ -9,6 +9,11 @@ export interface ContaGhDeTeste {
   logado: boolean;
   /** `true`: a conta enxerga o repositório dos lançamentos do próprio Mimic (savant-digital-devs/mimic). */
   acessoAoMimic?: boolean;
+  /**
+   * A resposta do substituto à consulta GraphQL `MimicAvisos` (`gh api graphql --include`): `status` (padrão 200), `cabecalhos`
+   * (o `Date` padrão é a hora atual em RFC 7231), `corpo` (JSON) e `codigo` de saída (padrão 0 para 2xx e 1 para os outros).
+   */
+  avisos?: { status?: number; cabecalhos?: Record<string, string>; corpo?: unknown; codigo?: number };
 }
 
 export interface OpcoesDaPastaPessoal {
@@ -69,4 +74,13 @@ export async function criarPastaPessoal(opcoes: OpcoesDaPastaPessoal = {}): Prom
     await writeFile(join(pasta, 'substituto.json'), `${JSON.stringify(conta)}\n`);
   }
   return { raiz, env: ambienteDaPastaPessoal(raiz) };
+}
+
+/** Troca o cenário da conta `nome` com o Mimic aberto: o substituto lê o `substituto.json` a cada chamada (gravação por renomeação). */
+export async function escreverCenarioDoGh(raiz: string, nome: string, cenario: ContaGhDeTeste): Promise<void> {
+  const arquivo = join(pastaDoGh(raiz, nome), 'substituto.json');
+  const temporario = `${arquivo}.novo`;
+  await writeFile(temporario, `${JSON.stringify(cenario)}
+`);
+  await rename(temporario, arquivo);
 }

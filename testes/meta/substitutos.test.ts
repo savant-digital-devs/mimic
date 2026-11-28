@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { pastaTemClaude } from '../../src/principal/arquivos/existe-executavel';
 import { pathDeTeste } from '../../src/principal/terminais/path-de-teste';
 import { abrirMimic } from '../apoio/abrir-mimic';
-import { criarPastaPessoal, pastaDoGh, type OpcoesDaPastaPessoal, type PastaPessoal } from '../apoio/pasta-pessoal';
+import { criarPastaPessoal, escreverCenarioDoGh, pastaDoGh, type OpcoesDaPastaPessoal, type PastaPessoal } from '../apoio/pasta-pessoal';
 import { criarRepositorio, gitDeTeste } from '../apoio/repositorios';
 import { pathExtraDeTeste } from '../apoio/terminais-na-interface';
 import { pastaTemporaria } from '../apoio/temporaria';
@@ -65,6 +65,55 @@ describe('substituto do gh', () => {
     // Os lançamentos do Mimic só aparecem para a conta com acesso.
     const lancamentos = (nome: string) => rodarGh(pessoal, ['api', '--hostname', 'github.com', 'repos/savant-digital-devs/mimic/releases?per_page=20'], { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, nome) }).codigo;
     expect([lancamentos('ana'), lancamentos('bia')]).toEqual([1, 0]);
+  });
+
+  it('o substituto responde a consulta MimicAvisos com status, Date e corpo do cenário da pasta pedida', { timeout: 30_000 }, async () => {
+    const corpo = { data: { pedidos: { nodes: [{ number: 7 }] } } };
+    const pessoal = await pessoalDeTeste({
+      contasGh: {
+        ana: { login: 'ana', logado: true, avisos: { cabecalhos: { 'X-Ratelimit-Remaining': '4999' }, corpo } },
+        bia: { login: 'bia', logado: true, avisos: { status: 403, corpo: { message: 'Forbidden' } } },
+        cris: { login: 'cris', logado: false },
+      },
+    });
+    const consulta = ['api', 'graphql', '--include', '-f', 'query=query MimicAvisos { viewer { login } }'];
+    const antes = Date.now();
+    const ana = rodarGh(pessoal, consulta, { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'ana') });
+    const [linha, ...resto] = ana.saida.split(/\r?\n/);
+    expect(ana.codigo).toBe(0);
+    expect(linha).toBe('HTTP/2.0 200 OK');
+    const vazia = resto.indexOf('');
+    const cabecalhos = Object.fromEntries(resto.slice(0, vazia).map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 2)]));
+    expect(cabecalhos['X-Ratelimit-Remaining']).toBe('4999');
+    // Date padrão: a hora atual em RFC 7231 (precisão de segundos).
+    expect(cabecalhos.Date).toMatch(/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/);
+    expect(Math.abs(Date.parse(cabecalhos.Date!) - antes)).toBeLessThan(30_000);
+    expect(JSON.parse(resto.slice(vazia + 1).join('\n'))).toEqual(corpo);
+    // Outra pasta, outro cenário; o 403 sai com 1.
+    const bia = rodarGh(pessoal, consulta, { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'bia') });
+    expect(bia.codigo).toBe(1);
+    expect(bia.saida.split(/\r?\n/)[0]).toBe('HTTP/2.0 403 Forbidden');
+    // Sem login, o mesmo de hoje.
+    expect(rodarGh(pessoal, consulta, { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'cris') }).codigo).toBe(4);
+    // A chamada fica no registro com argv e GH_CONFIG_DIR.
+    expect(registroDe(pessoal).filter((c) => c.argv.includes('graphql')).map((c) => c.GH_CONFIG_DIR)).toEqual([pastaDoGh(pessoal.raiz, 'ana'), pastaDoGh(pessoal.raiz, 'bia'), pastaDoGh(pessoal.raiz, 'cris')]);
+    // Trocar o cenário com o substituto já em uso vale na chamada seguinte.
+    await escreverCenarioDoGh(pessoal.raiz, 'ana', { login: 'ana', logado: true, avisos: { status: 500, corpo: {} } });
+    expect(rodarGh(pessoal, consulta, { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'ana') }).saida.split(/\r?\n/)[0]).toBe('HTTP/2.0 500 Internal Server Error');
+  });
+
+  it('o substituto responde 429 com retry-after e sai com 1', { timeout: 30_000 }, async () => {
+    const pessoal = await pessoalDeTeste({ contasGh: { ana: { login: 'ana', logado: true, avisos: { status: 429, cabecalhos: { 'Retry-After': '120' }, corpo: { message: 'rate limit' } } } } });
+    const resposta = rodarGh(pessoal, ['api', 'graphql', '--include', '-f', 'query=query MimicAvisos { x }'], { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'ana') });
+    expect(resposta.codigo).toBe(1);
+    const linhas = resposta.saida.split(/\r?\n/);
+    expect(linhas[0]).toBe('HTTP/2.0 429 Too Many Requests');
+    expect(linhas).toContain('Retry-After: 120');
+    expect(linhas.some((l) => l.startsWith('Date: '))).toBe(true);
+    expect(JSON.parse(linhas[linhas.indexOf('') + 1]!)).toEqual({ message: 'rate limit' });
+    // Um `codigo` explícito vale no lugar do padrão.
+    await escreverCenarioDoGh(pessoal.raiz, 'ana', { login: 'ana', logado: true, avisos: { status: 200, codigo: 7 } });
+    expect(rodarGh(pessoal, ['api', 'graphql', '--include', '-f', 'query=query MimicAvisos { x }'], { GH_CONFIG_DIR: pastaDoGh(pessoal.raiz, 'ana') }).codigo).toBe(7);
   });
 
   it('o substituto responde pr list e pr view pelo cenário da conta', { timeout: 30_000 }, async () => {

@@ -1,11 +1,11 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { pastaTemClaude } from '../../src/principal/arquivos/existe-executavel';
 import { pathDeTeste } from '../../src/principal/terminais/path-de-teste';
 import { fotografar } from '../apoio/processos';
-import { chamadasDoClaude, PASTA_DO_CLAUDE_SUBSTITUTO, pathExtraDeTeste, sessoesDoClaude, sinalizarClaude } from '../apoio/terminais-na-interface';
+import { chamadasDoClaude, definirStatusDoClaude, PASTA_DO_CLAUDE_SUBSTITUTO, pathExtraDeTeste, sessoesDoClaude, sinalizarClaude } from '../apoio/terminais-na-interface';
 import { pastaTemporaria } from '../apoio/temporaria';
 
 // O substituto do Claude (testes/programas/bin-claude/claude.cmd), rodado como os terminais do artefato de teste o rodam: pelo
@@ -108,6 +108,27 @@ describe('substituto do Claude', () => {
     expect(depois!.pid).toBe(antes!.pid);
     expect(depois!.procStart).toBe(antes!.procStart);
     expect(filho.exitCode).toBeNull();
+    sinalizarClaude(pessoal, 'sair');
+    expect(await saida(filho)).toBe(0);
+  });
+
+  it('claude-status waiting regrava o status com o mesmo pid e procStart', { timeout: 60_000 }, async () => {
+    const pessoal = novaPastaPessoal();
+    const filho = rodar(pessoal, 'claude');
+    const [antes] = await esperar(() => sessoesDoClaude(pessoal), (sessoes) => sessoes.length === 1);
+    expect(antes!.status).toBe('busy');
+    definirStatusDoClaude(pessoal, 'waiting');
+    const [espera] = await esperar(() => sessoesDoClaude(pessoal), (sessoes) => sessoes.length === 1 && sessoes[0]!.status === 'waiting');
+    expect(espera!.waitingFor).toBe('input needed');
+    expect(espera!.pid).toBe(antes!.pid);
+    expect(espera!.procStart).toBe(antes!.procStart);
+    expect(espera!.sessionId).toBe(antes!.sessionId);
+    // O sinal é consumido; idle regrava sem waitingFor.
+    expect(existsSync(join(pessoal, 'claude-status'))).toBe(false);
+    definirStatusDoClaude(pessoal, 'idle');
+    const [livre] = await esperar(() => sessoesDoClaude(pessoal), (sessoes) => sessoes.length === 1 && sessoes[0]!.status === 'idle');
+    expect(livre!.waitingFor).toBeUndefined();
+    expect(livre!.procStart).toBe(antes!.procStart);
     sinalizarClaude(pessoal, 'sair');
     expect(await saida(filho)).toBe(0);
   });
