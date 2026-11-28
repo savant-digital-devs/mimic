@@ -30,6 +30,8 @@ function anotar(registro: Record<string, unknown>): void {
 function visaoDe(raiz: string): VisaoDosProjetos {
   return {
     ativoId: 'p',
+    workspaces: [],
+    workspaceAtivoId: null,
     projetos: [
       {
         id: 'p',
@@ -40,6 +42,7 @@ function visaoDe(raiz: string): VisaoDosProjetos {
         estado: 'disponivel',
         motivo: null,
         interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+        workspaceId: 'w1',
       },
     ],
   };

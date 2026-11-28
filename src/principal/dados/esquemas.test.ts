@@ -12,10 +12,11 @@ const projeto = {
   task: { modelo: 'tipo-identificador', vinculos: {} },
   pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: 'c:\\users\\x\\codigo' }],
   config: {},
+  workspaceId: 'w1',
 };
 const ler = (p: object) => EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: null, projetos: [p] }).projetos[0];
 
-describe('esquema de projetos (formato 4)', () => {
+describe('esquema de projetos (formato 5)', () => {
   it('aceita um projeto válido sem mudar nada e preserva campo desconhecido', () => {
     const lido = EsquemaProjetos.parse({ versaoEsquema: 2, projetoAtivoId: 'p1', projetos: [{ ...projeto, futuro: 1 }] });
     expect(lido.projetos[0]).toEqual({ ...projeto, futuro: 1 });
@@ -93,9 +94,42 @@ describe('esquema de projetos (formato 4)', () => {
     expect(lido.projetos.map((p) => p.id)).toEqual(['p1']);
   });
 
-  it('o padrão é válido e está no formato 4', () => {
+  it('o padrão é válido e está no formato 5', () => {
     expect(EsquemaProjetos.parse(ProjetosPadrao)).toEqual(ProjetosPadrao);
-    expect(ProjetosPadrao.versaoEsquema).toBe(4);
+    expect(ProjetosPadrao.versaoEsquema).toBe(5);
+  });
+});
+
+describe('esquema de projetos: workspaces (formato 5, R-17.20)', () => {
+  const workspace = { id: 'w1', nome: 'Trabalho', icone: 'react', cor: 'c2', tema: 'free', perfil: 'savant', aberto: false, pastaRaiz: 'C:\\codigo\\trab', ultimoProjetoAtivoId: 'p1' };
+  const lerW = (w: object) => EsquemaProjetos.parse({ versaoEsquema: 5, projetoAtivoId: null, projetos: [], workspaces: [w] }).workspaces[0];
+
+  it('aceita um workspace válido sem mudar nada e preserva campo desconhecido', () => {
+    expect(lerW({ ...workspace, futuro: 1 })).toEqual({ ...workspace, futuro: 1 });
+  });
+
+  it('ícone desconhecido vira pasta, tema inválido vira Padrão, cor inválida vira nula, e os outros campos ficam', () => {
+    expect(lerW({ ...workspace, icone: '../x.svg', tema: 'neon', cor: 'red;x' })).toEqual({ ...workspace, icone: 'pasta', tema: 'padrao', cor: null });
+  });
+
+  it('perfil com caractere de controle, vazio ou acima de 200 vira nulo; pasta-raiz de disco vira nula; workspace sem id válido sai', () => {
+    for (const perfil of ['a\nb', '', 'x'.repeat(201), 7]) expect(lerW({ ...workspace, perfil })?.perfil).toBeNull();
+    expect(lerW({ ...workspace, pastaRaiz: 'C:\\' })?.pastaRaiz).toBeNull();
+    expect(EsquemaProjetos.parse({ versaoEsquema: 5, projetos: [], workspaces: [{ ...workspace, id: '../x' }, workspace] }).workspaces).toEqual([workspace]);
+  });
+
+  it('sem os campos do formato 5, a raiz lê sem workspace, sem guardados e sem aviso pendente; workspaceId hostil do projeto lê nulo', () => {
+    const lido = EsquemaProjetos.parse({ versaoEsquema: 5, projetoAtivoId: null, projetos: [{ ...projeto, workspaceId: 42 }], workspaceAtivoId: 'x;y', avisoDeWorkspacesPendente: 'sim' });
+    expect(lido).toMatchObject({ workspaceAtivoId: null, workspaces: [], workspacesGuardados: [], avisoDeWorkspacesPendente: false });
+    expect(lido.projetos[0]?.workspaceId).toBeNull();
+  });
+
+  it('guardados: no máximo 50, os mais novos (os últimos); sem pasta-raiz válida a entrada sai', () => {
+    const guardado = (n: number) => ({ pastaRaiz: `C:\\raiz${n}`, nome: `R${n}`, icone: 'pasta', cor: 'c1', tema: 'padrao', perfil: null });
+    const lido = EsquemaProjetos.parse({ versaoEsquema: 5, projetos: [], workspacesGuardados: [{ ...guardado(0), pastaRaiz: 'C:\\' }, ...Array.from({ length: 60 }, (_, n) => guardado(n + 1))] });
+    expect(lido.workspacesGuardados).toHaveLength(50);
+    expect(lido.workspacesGuardados[0]?.nome).toBe('R11');
+    expect(lido.workspacesGuardados.at(-1)?.nome).toBe('R60');
   });
 });
 

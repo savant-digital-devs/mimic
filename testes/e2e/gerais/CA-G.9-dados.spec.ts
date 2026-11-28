@@ -23,7 +23,7 @@ function novaPasta(): { pasta: string; dados: string; apagar(): void } {
   return { pasta, dados, apagar: () => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) };
 }
 
-// Formato 2 de projetos.json (tarefa 5 do plano 03): a cópia íntegra já está no formato atual e volta igual.
+// Formato 5 de projetos.json (F-17): a cópia íntegra já está no formato atual e volta igual.
 const projetoValido = {
   id: 'p1',
   nomeExibicao: 'Meu projeto',
@@ -33,13 +33,24 @@ const projetoValido = {
   task: { modelo: 'tipo-identificador', vinculos: {} },
   pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo', ultimaChave: null }],
   config: {},
+  workspaceId: 'geral',
 };
+/** Formato 5 (F-17): a raiz com o workspace "Geral" dos projetos acima, já como a carga o deixa. */
+const formato5 = (projetoAtivoId: string | null, projetos: object[]) => ({
+  versaoEsquema: 5,
+  projetoAtivoId,
+  projetos,
+  workspaceAtivoId: 'geral',
+  workspaces: [{ id: 'geral', nome: 'Geral', icone: 'pasta', cor: 'c1', tema: 'padrao', perfil: null, aberto: true, pastaRaiz: null, ultimoProjetoAtivoId: projetoAtivoId }],
+  workspacesGuardados: [],
+  avisoDeWorkspacesPendente: false,
+});
 // Formato 1, para o caso hostil passar também pela migração.
 const projetoV1 = { id: 'p1', nomeExibicao: 'Meu projeto', cor: 'c3', pastas: [{ id: 'f1', caminho: 'C:\\Users\\x\\codigo' }], config: {} };
 
 test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 4, projetoAtivoId: 'p1', projetos: [projetoValido] };
+  const copia = formato5('p1', [projetoValido]);
   writeFileSync(join(dados, 'projetos.json'), '');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -54,7 +65,7 @@ test('CA-G.9: arquivo de 0 byte com cópia íntegra recupera sem perda', async (
 
 test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async () => {
   const { pasta, dados, apagar } = novaPasta();
-  const copia = { versaoEsquema: 4, projetoAtivoId: null, projetos: [projetoValido] };
+  const copia = formato5(null, [projetoValido]);
   writeFileSync(join(dados, 'projetos.json'), '{"versaoEsquema":1,"projetoAtivoId":null,"proj');
   writeFileSync(join(dados, 'projetos.json.bak'), JSON.stringify(copia));
   const mimic = await abrirMimic({ pastaDados: pasta });
@@ -76,7 +87,7 @@ test('CA-G.9: projeto com cor inválida entre c1 e c2 recebe Lilás (c3), os out
     pastas: [{ id: `f${i}`, caminho: `C:\\Users\\x\\codigo-${i}`, ultimaChave: null }],
   });
   const lidos = [projeto('p1', 'Um', 'c1', 1), projeto('p2', 'Dois', 'roxo;color:red', 2), projeto('p3', 'Tres', 'c2', 3)];
-  writeFileSync(join(dados, 'projetos.json'), JSON.stringify({ versaoEsquema: 4, projetoAtivoId: 'p1', projetos: lidos }));
+  writeFileSync(join(dados, 'projetos.json'), JSON.stringify(formato5('p1', lidos)));
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     await expect(erroComTexto(mimic.janela, DADOS_DESCARTADOS)).toHaveCount(1);
@@ -226,8 +237,8 @@ test('CA-G.9: valores hostis são saneados, a janela abre visível e o arquivo r
     expect(bruto).not.toContain('red;background');
     expect(bruto.length).toBeLessThan(10_000);
     const projetos = JSON.parse(bruto) as { versaoEsquema: number; projetos: { id: string; nomeExibicao: string; cor: string; pastas: { caminho: string }[] }[] };
-    // Formato 1 migrado para o 2; nome cortado em 40 (D-109); cor inválida vira nula e recebe a menor livre entre os abertos (c2 em uso).
-    expect(projetos.versaoEsquema).toBe(4);
+    // Formato 1 migrado para o atual; nome cortado em 40 (D-109); cor inválida vira nula e recebe a menor livre entre os abertos (c2 em uso).
+    expect(projetos.versaoEsquema).toBe(5);
     expect(projetos.projetos[0]).toMatchObject({ id: 'p1', nomeExibicao: 'N'.repeat(40), cor: 'c1', aberto: true });
     expect(projetos.projetos[1]?.pastas).toEqual([{ id: 'f10', caminho: 'C:\\Users\\x\\ok', ultimaChave: null }]);
 

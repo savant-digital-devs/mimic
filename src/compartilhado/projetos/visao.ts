@@ -1,7 +1,8 @@
 import type { CorDeProjeto } from './cores';
-import type { InterfaceDoProjeto } from './interface-do-projeto';
+import type { InterfaceDoProjeto, TemaDoProjeto } from './interface-do-projeto';
+import type { IconeDeWorkspace } from '../workspaces';
 
-// O que a interface vê dos projetos (fatia 02): só os abertos, na ordem da barra. Puro: sem Node, sem DOM.
+// O que a interface vê dos projetos (fatia 02) e dos workspaces (F-17): só os abertos, na ordem da barra. Puro: sem Node, sem DOM.
 
 /** Estados do projeto (spec, "Vocabulário e estados"). */
 export type EstadoDoProjeto = 'verificando' | 'disponivel' | 'indisponivel';
@@ -26,11 +27,45 @@ export interface ProjetoNaBarra {
   confiavelDesde?: string | null;
   /** "Manter restrito" da faixa do modo restrito (CA-D.5): a faixa não aparece mais neste projeto. */
   manterRestrito?: boolean;
+  /** F-17: o workspace aberto em que o projeto está (sempre um dos de `VisaoDosProjetos.workspaces`). */
+  workspaceId: string;
+}
+
+/**
+ * R-17.17: quantos projetos do workspace, sem contar o projeto ativo, têm cada condição. O principal conta `indisponivel` e
+ * `verificando`; `execucao` e `alerta` saem zerados dele, porque o terminal em execução e a aba em alerta são estado da
+ * interface, que os soma por cima.
+ */
+export interface IndicadoresDoWorkspace {
+  execucao: number;
+  indisponivel: number;
+  verificando: number;
+  alerta: number;
+}
+
+/** Um workspace aberto (F-17), na ordem da coluna. */
+export interface WorkspaceNaBarra {
+  id: string;
+  nome: string;
+  icone: IconeDeWorkspace;
+  cor: CorDeProjeto;
+  tema: TemaDoProjeto;
+  /** Só o nome do perfil do `perfis.conf` (R-17.14), ou `null` em "Nenhum". */
+  perfil: string | null;
+  /** Só para exibição (dica de nomes repetidos); a interface nunca o devolve ao principal (D-050). */
+  pastaRaiz: string | null;
+  /** Os projetos abertos dele, na ordem da barra. */
+  projetoIds: string[];
+  indicadores: IndicadoresDoWorkspace;
 }
 
 export interface VisaoDosProjetos {
   projetos: ProjetoNaBarra[];
   ativoId: string | null;
+  /** F-17: os workspaces abertos, na ordem da coluna. */
+  workspaces: WorkspaceNaBarra[];
+  /** F-17: o workspace ativo; `null` só sem workspace aberto. */
+  workspaceAtivoId: string | null;
 }
 
 export interface Aviso {

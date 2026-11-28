@@ -32,6 +32,8 @@ function servicoFalso(inicial: { caminho?: string; raiz?: string | null; estado?
   const chamadas: Array<[string, ...unknown[]]> = [];
   const visao = (): VisaoDosProjetos => ({
     ativoId: 'p1',
+    workspaces: [],
+    workspaceAtivoId: null,
     projetos: [
       {
         id: 'p1',
@@ -42,6 +44,7 @@ function servicoFalso(inicial: { caminho?: string; raiz?: string | null; estado?
         estado: estado.estado,
         motivo: null,
         interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+        workspaceId: 'w1',
       },
     ],
   });

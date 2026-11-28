@@ -14,6 +14,8 @@ const [raiz, modo] = process.argv.slice(2) as [string, 'encerrar' | 'cancelar' |
 
 const visao: VisaoDosProjetos = {
   ativoId: 'p',
+  workspaces: [],
+  workspaceAtivoId: null,
   projetos: [
     {
       id: 'p',
@@ -24,6 +26,7 @@ const visao: VisaoDosProjetos = {
       estado: 'disponivel',
       motivo: null,
       interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+      workspaceId: 'w1',
     },
   ],
 };

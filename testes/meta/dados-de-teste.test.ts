@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { sanearProjetos } from '../../src/principal/dados/carga-de-projetos';
 import { EsquemaConfiguracoes, EsquemaJanela, EsquemaProjetos } from '../../src/principal/dados/esquemas';
-import { VERSAO_PROJETOS } from '../../src/principal/dados/migracoes';
+import { MIGRACOES_PROJETOS, VERSAO_PROJETOS } from '../../src/principal/dados/migracoes';
 import { ARQUIVO_NAO_GERADO, ARQUIVOS_DE_ICONE, ARQUIVOS_DE_LINGUAGEM, NOMES_HOSTIS, NOMES_INVISIVEIS, PASTAS_BASICO, segmentosDoCaminhoLongo } from '../dados/gerar.mjs';
 import { criarDadosDoMimic, FORMATO_DE_PROJETOS, type CenarioDeDados } from '../apoio/dados-do-mimic';
 import { criarProjeto } from '../apoio/projeto-de-teste';
@@ -153,7 +153,22 @@ describe('tipos da parte B', () => {
 });
 
 describe('criarDadosDoMimic', () => {
-  const cenarios: CenarioDeDados[] = ['vazio', '3-projetos', '5-projetos', '9-projetos', 'pasta-inexistente', 'corrompido', 'janela-fora', 'icone-invalido', 'autosave-desligado'];
+  const cenarios: CenarioDeDados[] = [
+    'vazio',
+    '3-projetos',
+    '5-projetos',
+    '9-projetos',
+    'pasta-inexistente',
+    'corrompido',
+    'janela-fora',
+    'icone-invalido',
+    'autosave-desligado',
+    '5-workspaces',
+    'formato-4-com-tema',
+    'formato-5-hostil',
+  ];
+  /** Os que de propósito não estão no formato atual limpo: lixo, o formato anterior e o formato 5 hostil. */
+  const FORA_DO_FORMATO_LIMPO: readonly CenarioDeDados[] = ['corrompido', 'formato-4-com-tema', 'formato-5-hostil'];
   const arquivosDe = (pastaDados: string) => join(pastaDados, 'dados');
   const ler = (pastaDados: string, nome: string) => JSON.parse(readFileSync(join(arquivosDe(pastaDados), nome), 'utf8')) as unknown;
   async function gerar(cenario: CenarioDeDados) {
@@ -170,7 +185,7 @@ describe('criarDadosDoMimic', () => {
     expect(FORMATO_DE_PROJETOS).toBe(VERSAO_PROJETOS);
   });
 
-  it.each(cenarios.filter((c) => c !== 'corrompido'))('%s passa no esquema atual de projetos sem nada descartado, preenchido nem saneado', async (cenario) => {
+  it.each(cenarios.filter((c) => !FORA_DO_FORMATO_LIMPO.includes(c)))('%s passa no esquema atual de projetos sem nada descartado, preenchido nem saneado', async (cenario) => {
     const { pastaDados } = await gerar(cenario);
     const bruto = ler(pastaDados, 'projetos.json') as { projetos: unknown[] };
     const lido = EsquemaProjetos.parse(bruto);
@@ -256,5 +271,57 @@ describe('criarDadosDoMimic', () => {
     const bruto = ler(pastaDados, 'configuracoes.json') as Record<string, unknown>;
     expect(bruto['salvamentoAutomatico']).toBe(false);
     expect(EsquemaConfiguracoes.parse(bruto).salvamentoAutomatico).toBe(false);
+  });
+
+  it('5-workspaces tem 5 workspaces abertos com temas, cores e ícones próprios, o primeiro com 2 projetos e ativo', async () => {
+    const { pastaDados, pastas } = await gerar('5-workspaces');
+    const lido = EsquemaProjetos.parse(ler(pastaDados, 'projetos.json'));
+    expect(lido.workspaces.map((w) => [w.id, w.tema, w.cor, w.icone, w.aberto])).toEqual([
+      ['w1', 'trabalho', 'c1', 'pasta', true],
+      ['w2', 'free', 'c2', 'react', true],
+      ['w3', 'pessoal', 'c3', 'python', true],
+      ['w4', 'padrao', 'c4', 'docker', true],
+      ['w5', 'padrao', 'c5', 'git', true],
+    ]);
+    expect(lido.projetos.map((p) => [p.id, p.workspaceId, p.cor])).toEqual([
+      ['p1', 'w1', 'c1'],
+      ['p2', 'w1', 'c2'],
+      ['p3', 'w2', 'c1'],
+      ['p4', 'w3', 'c1'],
+      ['p5', 'w4', 'c1'],
+      ['p6', 'w5', 'c1'],
+    ]);
+    expect([lido.projetoAtivoId, lido.workspaceAtivoId]).toEqual(['p1', 'w1']);
+    for (const pasta of pastas) expect(statSync(pasta).isDirectory()).toBe(true);
+  });
+
+  it('formato-4-com-tema está no formato 4, com 3 abertos e o segundo ativo no tema Free, e migra para Geral', async () => {
+    const { pastaDados } = await gerar('formato-4-com-tema');
+    const bruto = ler(pastaDados, 'projetos.json') as { versaoEsquema: number; projetoAtivoId: string; projetos: { interface: { tema?: string }; workspaceId?: unknown }[] };
+    expect(bruto.versaoEsquema).toBe(4);
+    expect(bruto.projetoAtivoId).toBe('p2');
+    expect(bruto.projetos.map((p) => p.interface.tema)).toEqual([undefined, 'free', undefined]);
+    expect(bruto.projetos.every((p) => !('workspaceId' in p))).toBe(true);
+    const migrado = EsquemaProjetos.parse(MIGRACOES_PROJETOS[4]!(bruto));
+    expect(migrado.workspaces).toMatchObject([{ id: 'geral', tema: 'free', ultimoProjetoAtivoId: 'p2' }]);
+    expect(migrado.projetos.map((p) => p.workspaceId)).toEqual(['geral', 'geral', 'geral']);
+  });
+
+  it('formato-5-hostil tem cada campo hostil de CA-17.21, e o saneamento corrige só eles', async () => {
+    const { pastaDados } = await gerar('formato-5-hostil');
+    const bruto = ler(pastaDados, 'projetos.json') as Record<string, unknown>;
+    expect(bruto.versaoEsquema).toBe(FORMATO_DE_PROJETOS);
+    const lido = EsquemaProjetos.parse(bruto);
+    const saneado = sanearProjetos(lido, []);
+    expect([...saneado.descartados].sort()).toEqual(['projetos[2].workspaceId', 'workspaceAtivoId', 'workspaces[0].ultimoProjetoAtivoId']);
+    expect(saneado.projetos.workspaces.map((w) => [w.id, w.icone, w.tema, w.ultimoProjetoAtivoId])).toEqual([
+      ['w1', 'pasta', 'trabalho', null],
+      ['w2', 'react', 'padrao', 'p4'],
+    ]);
+    expect(saneado.projetos.projetos.map((p) => p.workspaceId)).toEqual(['w1', 'w1', 'w1', 'w2']);
+    expect(saneado.projetos.workspaceAtivoId).toBe('w2');
+    // O ícone e o tema hostis são do esquema: estão no bruto e não no lido.
+    const workspacesBrutos = bruto.workspaces as { icone: string; tema: string }[];
+    expect([workspacesBrutos[0]!.icone, workspacesBrutos[1]!.tema]).toEqual(['icone-que-nao-existe', 'neon']);
   });
 });

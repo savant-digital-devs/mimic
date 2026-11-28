@@ -3,6 +3,7 @@
 // a "mesma pasta" depende da chave que ela resolve no disco.
 import { ServicoDeProjetos } from '../../src/principal/projetos/servico';
 import { Sonda } from '../../src/principal/projetos/sonda';
+import { ProjetosPadrao } from '../../src/principal/dados/esquemas';
 import type { Aviso, VisaoDosProjetos } from '../../src/compartilhado/projetos/visao';
 import type { Resultado } from '../../src/compartilhado/erros';
 
@@ -20,7 +21,7 @@ export async function iniciar(opcoes: { chaveDaPastaDeDados: string }): Promise<
   let contador = 0;
   servico = new ServicoDeProjetos({
     armazem: { alterar: () => undefined },
-    inicial: { versaoEsquema: 4, projetoAtivoId: null, projetos: [] },
+    inicial: ProjetosPadrao,
     descartados: [],
     somenteMemoria: false,
     sonda,

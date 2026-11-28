@@ -10,8 +10,16 @@ import { EsquemaProjetos, ProjetosPadrao, type Projetos } from './esquemas';
 import { MIGRACOES_PROJETOS, VERSAO_PROJETOS } from './migracoes';
 
 type Projeto = Projetos['projetos'][number];
+type Workspace = Projetos['workspaces'][number];
 
-function projeto(id: string, opcoes: { cor?: Projeto['cor']; aberto?: boolean; nome?: string; caminhos?: string[]; chaves?: (string | null)[] } = {}): Projeto {
+function workspace(id: string, opcoes: Partial<Workspace> = {}): Workspace {
+  return { id, nome: `W ${id}`, icone: 'pasta', cor: 'c1', tema: 'padrao', perfil: null, aberto: true, pastaRaiz: null, ultimoProjetoAtivoId: null, ...opcoes };
+}
+
+function projeto(
+  id: string,
+  opcoes: { cor?: Projeto['cor']; aberto?: boolean; nome?: string; caminhos?: string[]; chaves?: (string | null)[]; workspaceId?: string | null } = {},
+): Projeto {
   const caminhos = opcoes.caminhos ?? [`C:\\codigo\\${id}`];
   return {
     id,
@@ -22,9 +30,20 @@ function projeto(id: string, opcoes: { cor?: Projeto['cor']; aberto?: boolean; n
     task: { modelo: 'tipo-identificador', vinculos: {} },
     pastas: caminhos.map((caminho, i) => ({ id: `${id}-f${i}`, caminho, ultimaChave: opcoes.chaves?.[i] ?? null })),
     config: {},
+    workspaceId: opcoes.workspaceId === undefined ? 'w1' : opcoes.workspaceId,
   };
 }
-const lista = (projetos: Projeto[], projetoAtivoId: string | null = null): Projetos => ({ versaoEsquema: 4, projetoAtivoId, projetos });
+/** Por padrão, um workspace aberto (`w1`), ativo, com todos os projetos. */
+const lista = (projetos: Projeto[], projetoAtivoId: string | null = null, raiz: Partial<Projetos> = {}): Projetos => ({
+  versaoEsquema: 5,
+  projetoAtivoId,
+  projetos,
+  workspaceAtivoId: 'w1',
+  workspaces: [workspace('w1')],
+  workspacesGuardados: [],
+  avisoDeWorkspacesPendente: false,
+  ...raiz,
+});
 
 describe('sanearProjetos: dado limpo', () => {
   it('não muda nada, não acrescenta descartados e devolve os do armazém', () => {
@@ -227,6 +246,128 @@ describe('sanearProjetos: descartados', () => {
     );
     const segundo = sanearProjetos(primeiro.projetos, []);
     expect(segundo).toEqual({ projetos: primeiro.projetos, descartados: [], mudou: false });
+  });
+});
+
+describe('sanearProjetos: workspaces (R-17.20)', () => {
+  it('R-01.6: a cor do projeto é a menor livre entre os do mesmo workspace', () => {
+    const r = sanearProjetos(
+      lista(
+        [
+          projeto('a', { cor: 'c1' }),
+          projeto('b', { cor: null }),
+          projeto('c', { cor: 'c1', workspaceId: 'w2' }),
+          projeto('x', { cor: 'c2', workspaceId: 'w2', aberto: false }),
+          projeto('d', { cor: null, workspaceId: 'w2' }),
+        ],
+        null,
+        { workspaces: [workspace('w1'), workspace('w2', { cor: 'c2' })] },
+      ),
+      [],
+    );
+    // Em w2 a cor do fechado não conta: d fica com c2, como b em w1 (c1 é a única em uso em cada um).
+    expect(r.projetos.projetos.map((p) => [p.id, p.cor])).toEqual([
+      ['a', 'c1'],
+      ['b', 'c2'],
+      ['c', 'c1'],
+      ['x', 'c2'],
+      ['d', 'c2'],
+    ]);
+    expect(r.descartados).toEqual(['projetos[1].cor', 'projetos[4].cor']);
+  });
+
+  it('projeto aberto em workspace fechado reabre o workspace', () => {
+    const r = sanearProjetos(
+      lista([projeto('a'), projeto('b', { workspaceId: 'w2', cor: 'c2' }), projeto('c', { workspaceId: 'w3', aberto: false })], 'a', {
+        workspaces: [workspace('w1'), workspace('w2', { aberto: false, cor: 'c2' }), workspace('w3', { aberto: false, cor: 'c3' })],
+      }),
+      [],
+    );
+    expect(r.projetos.workspaces.map((w) => [w.id, w.aberto])).toEqual([
+      ['w1', true],
+      ['w2', true],
+      ['w3', false],
+    ]);
+    expect(r.projetos.projetos.map((p) => p.workspaceId)).toEqual(['w1', 'w2', 'w3']);
+    expect(r.descartados).toEqual(['workspaces[1].aberto']);
+    expect(r.mudou).toBe(true);
+  });
+
+  it('projeto aberto sem workspace e nenhum workspace aberto: cria "Geral" com o tema do ativo e o põe nele', () => {
+    const r = sanearProjetos(
+      lista([projeto('a', { workspaceId: null }), projeto('b', { workspaceId: 'some', cor: 'c2' })], 'b', {
+        workspaceAtivoId: null,
+        workspaces: [workspace('geral', { aberto: false, cor: 'c4' })],
+      }),
+      [],
+    );
+    expect(r.projetos.workspaces.map((w) => [w.id, w.nome, w.aberto, w.cor])).toEqual([
+      ['geral', 'W geral', false, 'c4'],
+      ['geral-2', 'Geral', true, 'c1'],
+    ]);
+    expect(r.projetos.projetos.map((p) => p.workspaceId)).toEqual(['geral-2', 'geral-2']);
+    expect(r.projetos.workspaceAtivoId).toBe('geral-2');
+    expect(r.descartados).toEqual(['projetos[0].workspaceId', 'projetos[1].workspaceId', 'workspaceAtivoId']);
+    expect(sanearProjetos(r.projetos, [])).toEqual({ projetos: r.projetos, descartados: [], mudou: false });
+  });
+
+  it('id de workspace repetido: fica o primeiro', () => {
+    const r = sanearProjetos(lista([projeto('a')], 'a', { workspaces: [workspace('w1'), workspace('w1', { nome: 'outro' })] }), []);
+    expect(r.projetos.workspaces.map((w) => w.nome)).toEqual(['W w1']);
+    expect(r.descartados).toEqual(['workspaces[1]']);
+  });
+
+  it('nome de workspace invisível vira o nome da pasta-raiz; sem pasta-raiz, "Workspace"', () => {
+    const r = sanearProjetos(lista([], null, { workspaces: [workspace('w1', { nome: '\u202e', pastaRaiz: 'C:\\codigo\\Trabalho' }), workspace('w2', { nome: '', cor: 'c2' })] }), []);
+    expect(r.projetos.workspaces.map((w) => w.nome)).toEqual(['Trabalho', 'Workspace']);
+    expect(r.descartados).toEqual(['workspaces[0].nome', 'workspaces[1].nome']);
+  });
+
+  it('CA-17.21: cada campo hostil volta pela regra sem perder os outros', async () => {
+    const pasta = pastaTemporaria('mimic-carga-hostil-');
+    try {
+      const arquivo = join(pasta, 'projetos.json');
+      const p = (id: string, workspaceId: string, cor: string, aberto = true) => ({ ...projeto(id, { cor: cor as Projeto['cor'], aberto }), workspaceId });
+      const hostil = {
+        versaoEsquema: 5,
+        projetoAtivoId: 'p3',
+        workspaceAtivoId: 'inexistente',
+        workspacesGuardados: [],
+        avisoDeWorkspacesPendente: false,
+        workspaces: [
+          { ...workspace('w1', { nome: 'Trabalho', cor: 'c3', perfil: 'savant', pastaRaiz: 'C:\\codigo\\trab', ultimoProjetoAtivoId: 'p3' }), icone: 'nao-existe', tema: 'neon', extraDoWorkspace: 'fica' },
+          { ...workspace('w2', { nome: 'Casa', tema: 'free', ultimoProjetoAtivoId: 'p3' }), icone: 'react', cor: 'rosa;url(x)' },
+        ],
+        projetos: [p('p1', 'w1', 'c1'), p('p2', 'fantasma', 'c2'), p('p3', 'w2', 'c1'), p('p4', 'fantasma', 'c5', false)],
+      };
+      writeFileSync(arquivo, JSON.stringify(hostil));
+      const armazem = new Armazem<Projetos>(arquivo, EsquemaProjetos, ProjetosPadrao, VERSAO_PROJETOS, MIGRACOES_PROJETOS, { esperar: () => Promise.resolve(), sanear: saneamentoNaLeitura });
+      const r = await armazem.ler();
+      expect(r.aviso).toBeUndefined();
+      expect([...r.descartados].sort()).toEqual(
+        ['projetos[1].workspaceId', 'workspaceAtivoId', 'workspaces[0].icone', 'workspaces[0].tema', 'workspaces[0].ultimoProjetoAtivoId', 'workspaces[1].cor'].sort(),
+      );
+      expect(r.valor.workspaces).toEqual([
+        { ...workspace('w1', { nome: 'Trabalho', cor: 'c3', perfil: 'savant', pastaRaiz: 'C:\\codigo\\trab', ultimoProjetoAtivoId: null }), extraDoWorkspace: 'fica' },
+        workspace('w2', { nome: 'Casa', icone: 'react', tema: 'free', cor: 'c1', ultimoProjetoAtivoId: 'p3' }),
+      ]);
+      expect(r.valor.projetos.map((x) => [x.id, x.workspaceId, x.cor, x.aberto])).toEqual([
+        ['p1', 'w1', 'c1', true],
+        ['p2', 'w1', 'c2', true],
+        ['p3', 'w2', 'c1', true],
+        ['p4', 'fantasma', 'c5', false],
+      ]);
+      expect(r.valor.projetoAtivoId).toBe('p3');
+      expect(r.valor.workspaceAtivoId).toBe('w2');
+      // Sem projeto ativo, o workspace ativo inválido vira o primeiro aberto.
+      const semAtivo = sanearProjetos({ ...r.valor, projetoAtivoId: null, workspaceAtivoId: 'zz' }, []);
+      expect(semAtivo.projetos.workspaceAtivoId).toBe('w1');
+      expect(semAtivo.descartados).toEqual(['workspaceAtivoId']);
+      // O gravado já sai saneado.
+      expect(EsquemaProjetos.parse(JSON.parse(readFileSync(arquivo, 'utf8')))).toEqual(r.valor);
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
   });
 });
 

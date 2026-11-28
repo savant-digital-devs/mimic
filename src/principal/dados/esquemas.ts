@@ -13,6 +13,7 @@ import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO, type IconesEscolhidos } from 
 import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
 import { menorNumeroLivre } from '../../compartilhado/terminais/aba';
+import { ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, MAXIMO_DE_WORKSPACES_GUARDADOS } from '../../compartilhado/workspaces';
 import {
   DIVISORIA_MAXIMA,
   DIVISORIA_MINIMA,
@@ -133,7 +134,7 @@ const EsquemaTaskDoProjeto: z.ZodType<TaskDoProjeto> = z
   })
   .catch(() => ({ modelo: MODELO_PADRAO, vinculos: {} }));
 
-// Formato 4 (o 3 acrescentou `interface.larguraDaArvore`; o 4, o painel de contexto em `interface` e `task`). `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
+// Formato 5 (o 5 acrescentou `workspaceId` e os workspaces na raiz; o 4, o painel de contexto e `task`; o 3, `interface.larguraDaArvore`). `nomeExibicao` é saneado por `nomeSeguro` na carga (D-109), não aqui: o esquema só garante que é texto.
 // `cor` nula = sem cor; a carga aplica a regra única da cor aos abertos. Fechado e removido ficam `aberto: false` (D-064).
 const Projeto = z.looseObject({
   id: identificador,
@@ -146,16 +147,70 @@ const Projeto = z.looseObject({
   config: z.record(z.string(), z.unknown()).catch({}),
   // "Manter restrito" da faixa do modo restrito (CA-D.5); ausente vale `false`.
   manterRestrito: z.boolean().optional().catch(undefined),
+  // Formato 5 (F-17, R-17.20): o workspace do projeto. Nulo ou desconhecido num aberto é resolvido na carga (`sanearProjetos`).
+  workspaceId: identificador.nullable().catch(null),
+});
+
+// Formato 5 (F-17, R-17.20): workspaces. Ícone desconhecido vira "pasta" e tema inválido vira Padrão aqui (o armazém acusa o
+// caminho do campo); cor inválida fica nula e a carga aplica a regra de R-01.6 aos workspaces. O perfil é só o nome (R-17.14).
+const nomeDePerfil = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((nome) => !/[\p{Cc}]/u.test(nome))
+  .nullable()
+  .catch(null);
+const iconeDeWorkspace = z.enum(ICONES_DE_WORKSPACE).catch(ICONE_PADRAO_DO_WORKSPACE);
+const temaDeWorkspace = z.enum(TEMAS_DO_PROJETO).catch('padrao');
+
+const Workspace = z.looseObject({
+  id: identificador,
+  nome: z.string().catch(''),
+  icone: iconeDeWorkspace,
+  cor: z.enum(CORES_DE_PROJETO).nullable().catch(null),
+  tema: temaDeWorkspace,
+  perfil: nomeDePerfil,
+  aberto: z.boolean().catch(true),
+  pastaRaiz: caminhoDePasta.nullable().catch(null),
+  ultimoProjetoAtivoId: identificador.nullable().catch(null),
+});
+
+/**
+ * R-17.15: os valores de um workspace fechado, guardados pela pasta-raiz para voltarem em "Abrir pasta…" na mesma raiz. Até
+ * `MAXIMO_DE_WORKSPACES_GUARDADOS` (ficam os últimos da lista, os mais novos). Sem a pasta-raiz válida, a entrada sai.
+ */
+const WorkspaceGuardado = z.looseObject({
+  pastaRaiz: caminhoDePasta,
+  nome: z.string().catch(''),
+  icone: iconeDeWorkspace,
+  cor: z.enum(CORES_DE_PROJETO).nullable().catch(null),
+  tema: temaDeWorkspace,
+  perfil: nomeDePerfil,
 });
 
 export const EsquemaProjetos = z.looseObject({
   versaoEsquema: z.number().int(),
   projetoAtivoId: identificador.nullable().catch(null),
   projetos: listaTolerante(Projeto),
+  workspaceAtivoId: identificador.nullable().catch(null),
+  workspaces: listaTolerante(Workspace),
+  workspacesGuardados: listaTolerante(WorkspaceGuardado).transform((lista) => lista.slice(-MAXIMO_DE_WORKSPACES_GUARDADOS)),
+  // R-17.19: a migração criou "Geral" e o aviso único ainda não foi mostrado.
+  avisoDeWorkspacesPendente: z.boolean().catch(false),
 });
 export type Projetos = z.infer<typeof EsquemaProjetos>;
 export type ProjetoGravado = Projetos['projetos'][number];
-export const ProjetosPadrao: Projetos = { versaoEsquema: 4, projetoAtivoId: null, projetos: [] };
+export type WorkspaceGravado = Projetos['workspaces'][number];
+export type WorkspaceGuardadoGravado = Projetos['workspacesGuardados'][number];
+export const ProjetosPadrao: Projetos = {
+  versaoEsquema: 5,
+  projetoAtivoId: null,
+  projetos: [],
+  workspaceAtivoId: null,
+  workspaces: [],
+  workspacesGuardados: [],
+  avisoDeWorkspacesPendente: false,
+};
 
 const TIPOS_CONHECIDOS: ReadonlySet<string> = new Set(TIPOS_DE_ICONE);
 

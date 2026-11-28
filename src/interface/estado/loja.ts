@@ -81,7 +81,7 @@ const chaveDe = (projetoId: string, campo: Campo): string => `${projetoId}\u0000
 
 export function criarLoja(fonte: FonteDaLoja): Loja {
   let estado: EstadoDaLoja = {
-    projetos: { projetos: [], ativoId: null },
+    projetos: { projetos: [], ativoId: null, workspaces: [], workspaceAtivoId: null },
     avisos: [],
     administrador: false,
     focoPorProjeto: new Map(),

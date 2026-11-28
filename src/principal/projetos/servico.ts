@@ -10,7 +10,8 @@ import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projeto
 import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, TEMAS_DO_PROJETO } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor, validarNome } from '../../compartilhado/projetos/regras';
-import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from '../../compartilhado/projetos/visao';
+import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos, WorkspaceNaBarra } from '../../compartilhado/projetos/visao';
+import { ICONE_PADRAO_DO_WORKSPACE, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
 import {
   MOTIVO_PASTA_DE_DADOS,
   MOTIVO_RAIZ_DE_DISCO,
@@ -23,7 +24,7 @@ import {
 } from '../../compartilhado/textos';
 import { ehRaizDeDisco, normalizarParaExibicao } from '../arquivos/canonico';
 import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
-import { comparavel, relacaoEntrePastas, sanearProjetos, type ReferenciaDePasta } from '../dados/carga-de-projetos';
+import { atribuirCores, comparavel, idDoGeral, relacaoEntrePastas, sanearProjetos, type ReferenciaDePasta } from '../dados/carga-de-projetos';
 import type { Armazem } from '../dados/armazem';
 import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProjeto } from '../dados/esquemas';
 import { registrar, registrarErro } from '../log/log';
@@ -101,6 +102,7 @@ export class ServicoDeProjetos {
     // não desenha a área do indisponível nem marca `pronto` num ativo que vai ser trocado. Sai como "verificando".
     // Só enquanto há outro aberto que ainda pode ser escolhido (verificando ou disponível): sem ele, o gravado continua o ativo.
     const segurado = this.seguradoNaPartida();
+    const { workspaces, workspaceDe } = this.workspacesDaVisao();
     const projetos = this.abertos().map((p): ProjetoNaBarra => {
       const pasta = p.pastas[0];
       const real = this.vivos.get(p.id);
@@ -125,9 +127,59 @@ export class ServicoDeProjetos {
         },
         // Só quando há o que dizer: ausente vale "não confiável" e "faixa não dispensada" (R-15.8).
         ...this.camposDaConfianca(p),
+        workspaceId: workspaceDe(p),
       };
     });
-    return { projetos, ativoId: this.dados.projetoAtivoId };
+    const ativoId = this.dados.projetoAtivoId;
+    for (const projeto of projetos) {
+      const workspace = workspaces.find((w) => w.id === projeto.workspaceId)!;
+      workspace.projetoIds.push(projeto.id);
+      // R-17.17: só os projetos que não são o ativo acendem o indicador do workspace.
+      if (projeto.id === ativoId) continue;
+      if (projeto.estado === 'indisponivel') workspace.indicadores.indisponivel += 1;
+      if (projeto.estado === 'verificando') workspace.indicadores.verificando += 1;
+    }
+    const doAtivo = projetos.find((p) => p.id === ativoId)?.workspaceId;
+    const workspaceAtivoId = [this.dados.workspaceAtivoId, doAtivo].find((id) => workspaces.some((w) => w.id === id)) ?? workspaces[0]?.id ?? null;
+    return { projetos, ativoId, workspaces, workspaceAtivoId };
+  }
+
+  /**
+   * F-17: os workspaces abertos para a visão e o workspace de cada projeto aberto. Projeto aberto sem workspace aberto (o que
+   * ainda não passou pela carga, ou foi aberto antes de haver workspace) vai para o primeiro aberto, como na carga (R-17.20);
+   * sem nenhum aberto, para um "Geral" sintético, só na visão (a próxima carga o grava).
+   */
+  private workspacesDaVisao(): { workspaces: WorkspaceNaBarra[]; workspaceDe(projeto: ProjetoGravado): string } {
+    const abertos = atribuirCores(this.dados.workspaces.filter((w) => w.aberto));
+    const workspaces = abertos.map(
+      (w): WorkspaceNaBarra => ({
+        id: w.id,
+        nome: w.nome,
+        icone: w.icone,
+        cor: w.cor ?? proximaCor([]),
+        tema: w.tema,
+        perfil: w.perfil,
+        pastaRaiz: w.pastaRaiz,
+        projetoIds: [],
+        indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 },
+      }),
+    );
+    const conhecido = (id: string | null) => id !== null && workspaces.some((w) => w.id === id);
+    if (workspaces.length === 0 && this.abertos().some((p) => !conhecido(p.workspaceId))) {
+      const ativo = this.aberto(this.dados.projetoAtivoId ?? '');
+      workspaces.push({
+        id: idDoGeral(new Set(this.dados.workspaces.map((w) => w.id))),
+        nome: NOME_DO_WORKSPACE_GERAL,
+        icone: ICONE_PADRAO_DO_WORKSPACE,
+        cor: proximaCor([]),
+        tema: ativo?.interface.tema ?? 'padrao',
+        perfil: null,
+        pastaRaiz: null,
+        projetoIds: [],
+        indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 },
+      });
+    }
+    return { workspaces, workspaceDe: (p) => (conhecido(p.workspaceId) ? p.workspaceId! : workspaces[0]!.id) };
   }
 
   /** D-137: id do ativo gravado que a escolha da partida ainda pode trocar (publicado como "verificando" se indisponível). */
@@ -266,6 +318,8 @@ export class ServicoDeProjetos {
         pastas: [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
         task: { modelo: MODELO_PADRAO, vinculos: {} },
         config: {},
+        // F-17: o workspace vem com "Adicionar a" (tarefa 14); até lá, a visão e a carga o põem no primeiro aberto (R-17.20).
+        workspaceId: null,
       };
     }
     this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });

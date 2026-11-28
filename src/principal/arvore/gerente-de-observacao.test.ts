@@ -33,6 +33,8 @@ interface ProjetoFalso {
 function visaoDe(projetos: ProjetoFalso[]): VisaoDosProjetos {
   return {
     ativoId: projetos[0]?.id ?? null,
+    workspaces: [],
+    workspaceAtivoId: null,
     projetos: projetos.map((p) => ({
       id: p.id,
       pastaId: `${p.id}-pasta`,
@@ -42,6 +44,7 @@ function visaoDe(projetos: ProjetoFalso[]): VisaoDosProjetos {
       estado: p.estado,
       motivo: null,
       interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+      workspaceId: 'w1',
     })),
   };
 }

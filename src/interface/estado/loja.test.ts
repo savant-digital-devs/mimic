@@ -10,8 +10,10 @@ import { criarLoja } from './loja';
 const INTERFACE_PADRAO: InterfaceDoProjeto = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null };
 
 function projeto(id: string, extra: Partial<ProjetoNaBarra> = {}): ProjetoNaBarra {
-  return { id, pastaId: 'p0', nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE_PADRAO, ...extra };
+  return { id, pastaId: 'p0', nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE_PADRAO, workspaceId: 'w1', ...extra };
 }
+/** A loja não lê os workspaces: as visões destes testes vêm sem nenhum. */
+const SEM_WORKSPACES = { workspaces: [], workspaceAtivoId: null };
 
 /** Promessa que o teste resolve quando quiser. */
 function adiada<T>() {
@@ -25,7 +27,7 @@ function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; admin
   const aoMudar = new Set<(visao: VisaoDosProjetos) => void>();
   const aoAviso = new Set<(aviso: Aviso) => void>();
   const fonte = {
-    listarProjetos: vi.fn(async (): Promise<Resultado<VisaoDosProjetos>> => ok(inicial.visao ?? { projetos: [], ativoId: null })),
+    listarProjetos: vi.fn(async (): Promise<Resultado<VisaoDosProjetos>> => ok(inicial.visao ?? { projetos: [], ativoId: null, ...SEM_WORKSPACES })),
     listarAvisos: vi.fn(async (): Promise<Resultado<Aviso[]>> => ok(inicial.avisos ?? [])),
     estadoDoApp: vi.fn(async (): Promise<Resultado<{ administrador: boolean }>> => ok({ administrador: inicial.administrador ?? false })),
     abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | null>> => ok(null)),
@@ -54,7 +56,7 @@ describe('loja da interface', () => {
   afterEach(() => vi.useRealTimers());
 
   it('iniciar lê projetos, avisos e o estado do app do principal', async () => {
-    const visao = { projetos: [projeto('a')], ativoId: 'a' };
+    const visao = { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES };
     const aviso: Aviso = { id: 'v1', nivel: 'erro', texto: 'falhou' };
     const { fonte } = fonteFalsa({ visao, avisos: [aviso], administrador: true });
     const loja = criarLoja(fonte);
@@ -125,10 +127,10 @@ describe('loja da interface', () => {
   });
 
   it('projetos.mudou substitui a visão inteira', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a'), projeto('b')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a'), projeto('b')], ativoId: 'a', ...SEM_WORKSPACES } });
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
-    const nova = { projetos: [projeto('c')], ativoId: 'c' };
+    const nova = { projetos: [projeto('c')], ativoId: 'c', ...SEM_WORKSPACES };
     falsa.mudou(nova);
     expect(loja.obter().projetos).toEqual(nova);
   });
@@ -139,9 +141,9 @@ describe('loja da interface', () => {
     falsa.fonte.listarProjetos.mockReturnValueOnce(resposta.promessa);
     const loja = criarLoja(falsa.fonte);
     const iniciando = loja.iniciar();
-    const nova = { projetos: [projeto('novo')], ativoId: 'novo' };
+    const nova = { projetos: [projeto('novo')], ativoId: 'novo', ...SEM_WORKSPACES };
     falsa.mudou(nova);
-    resposta.resolver(ok({ projetos: [], ativoId: null }));
+    resposta.resolver(ok({ projetos: [], ativoId: null, ...SEM_WORKSPACES }));
     await iniciando;
     expect(loja.obter().projetos).toEqual(nova);
   });
@@ -196,7 +198,7 @@ describe('loja da interface', () => {
   });
 
   it('mudarInterface muda na hora e grava em segundo plano (D-108)', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
     const gravando = loja.mudarInterface('a', { visao: 'terminal' });
@@ -207,7 +209,7 @@ describe('loja da interface', () => {
   });
 
   it('mudarInterface com guardarInterface falhando volta ao valor anterior', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     falsa.fonte.guardarInterface.mockResolvedValueOnce(falha('DISCO_CHEIO'));
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
@@ -218,7 +220,7 @@ describe('loja da interface', () => {
   });
 
   it('duas gravações que falham em sequência (a mais nova primeiro) deixam na tela o último valor confirmado', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const primeira = adiada<Resultado<null>>();
     const segunda = adiada<Resultado<null>>();
     falsa.fonte.guardarInterface.mockReturnValueOnce(primeira.promessa).mockReturnValueOnce(segunda.promessa);
@@ -234,7 +236,7 @@ describe('loja da interface', () => {
   });
 
   it('gravação antiga confirmada e a mais nova falhando: volta ao valor confirmado, não ao de antes de tudo', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const segunda = adiada<Resultado<null>>();
     falsa.fonte.guardarInterface.mockResolvedValueOnce(ok(null)).mockReturnValueOnce(segunda.promessa);
     const loja = criarLoja(falsa.fonte);
@@ -247,7 +249,7 @@ describe('loja da interface', () => {
   });
 
   it('a falha de uma gravação antiga não desfaz uma mudança mais nova do mesmo campo', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const primeira = adiada<Resultado<null>>();
     falsa.fonte.guardarInterface.mockReturnValueOnce(primeira.promessa);
     const loja = criarLoja(falsa.fonte);
@@ -260,7 +262,7 @@ describe('loja da interface', () => {
   });
 
   it('mudarInterface de projeto desconhecido não muda nada nem chama o principal', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
     const antes = loja.obter();
@@ -285,19 +287,19 @@ describe('loja da interface', () => {
   });
 
   it('ativar pede ao principal pelo projetoId; a troca chega à tela só por projetos.mudou (tarefa 11)', async () => {
-    const visao = { projetos: [projeto('a'), projeto('b')], ativoId: 'a' };
+    const visao = { projetos: [projeto('a'), projeto('b')], ativoId: 'a', ...SEM_WORKSPACES };
     const falsa = fonteFalsa({ visao });
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
     await loja.ativar('b');
     expect(falsa.fonte.ativarProjeto).toHaveBeenCalledWith({ projetoId: 'b' });
     expect(loja.obter().projetos.ativoId).toBe('a');
-    falsa.mudou({ ...visao, ativoId: 'b' });
+    falsa.mudou({ ...visao, ativoId: 'b', ...SEM_WORKSPACES });
     expect(loja.obter().projetos.ativoId).toBe('b');
   });
 
   it('ativar projeto que a tela não conhece não vai ao principal; canal que rejeita ou devolve erro não quebra a tela', async () => {
-    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a' } });
+    const falsa = fonteFalsa({ visao: { projetos: [projeto('a')], ativoId: 'a', ...SEM_WORKSPACES } });
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
     await loja.ativar('fantasma');

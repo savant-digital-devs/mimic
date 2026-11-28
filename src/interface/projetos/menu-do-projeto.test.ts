@@ -14,6 +14,7 @@ const projeto = (estado: ProjetoNaBarra['estado']): ProjetoNaBarra => ({
   estado,
   motivo: estado === 'indisponivel' ? 'arquivo não encontrado' : null,
   interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: true }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+  workspaceId: 'w1',
 });
 
 describe('itensDoMenu (R-07.2)', () => {

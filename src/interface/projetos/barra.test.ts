@@ -9,7 +9,7 @@ import { atalhoDaPosicao, descreverIcone, indiceDaTecla, indiceTabulavel } from 
 const INTERFACE = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null } as const;
 
 function projeto(id: string, extra: Partial<ProjetoNaBarra> = {}): ProjetoNaBarra {
-  return { id, pastaId: `${id}-pasta`, nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE, ...extra };
+  return { id, pastaId: `${id}-pasta`, nome: id, cor: 'c1', caminho: `C:\\p\\${id}`, estado: 'disponivel', motivo: null, interface: INTERFACE, workspaceId: 'w1', ...extra };
 }
 
 describe('descreverIcone', () => {

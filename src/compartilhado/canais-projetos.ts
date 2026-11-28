@@ -7,7 +7,8 @@ import { LARGURA_MAXIMA_DO_PAINEL, LARGURA_MINIMA_DO_PAINEL } from './contexto/c
 import { definirCanal, definirEvento } from './definir';
 import { CORES_DE_PROJETO } from './projetos/cores';
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, TEMAS_DO_PROJETO, type InterfaceDoProjeto } from './projetos/interface-do-projeto';
-import { type Aviso, type ProjetoNaBarra, type VisaoDosProjetos } from './projetos/visao';
+import { type Aviso, type ProjetoNaBarra, type VisaoDosProjetos, type WorkspaceNaBarra } from './projetos/visao';
+import { ICONES_DE_WORKSPACE } from './workspaces';
 
 const identificador = z.string().min(1).max(128);
 const SemEntrada = z.strictObject({});
@@ -39,11 +40,28 @@ const EsquemaProjetoNaBarra = z.strictObject({
   interface: EsquemaInterface,
   confiavelDesde: z.string().max(40).nullable().optional(),
   manterRestrito: z.boolean().optional(),
+  workspaceId: identificador,
 }) satisfies z.ZodType<ProjetoNaBarra>;
+
+const contagem = z.number().int().min(0).max(10_000);
+
+const EsquemaWorkspaceNaBarra = z.strictObject({
+  id: identificador,
+  nome: z.string().max(2_000),
+  icone: z.enum(ICONES_DE_WORKSPACE),
+  cor: z.enum(CORES_DE_PROJETO),
+  tema: z.enum(TEMAS_DO_PROJETO),
+  perfil: z.string().max(200).nullable(),
+  pastaRaiz: z.string().max(CAMINHO_MAXIMO).nullable(),
+  projetoIds: z.array(identificador).max(10_000),
+  indicadores: z.strictObject({ execucao: contagem, indisponivel: contagem, verificando: contagem, alerta: contagem }),
+}) satisfies z.ZodType<WorkspaceNaBarra>;
 
 export const EsquemaVisaoDosProjetos = z.strictObject({
   projetos: z.array(EsquemaProjetoNaBarra).max(10_000),
   ativoId: identificador.nullable(),
+  workspaces: z.array(EsquemaWorkspaceNaBarra).max(10_000),
+  workspaceAtivoId: identificador.nullable(),
 }) satisfies z.ZodType<VisaoDosProjetos>;
 
 export const EsquemaAviso = z.strictObject({

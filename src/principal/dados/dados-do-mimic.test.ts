@@ -40,7 +40,7 @@ describe('abrirDadosDoMimic', () => {
     ];
     expect(dados.inicial.projetos.projetos.map((p) => [p.id, p.nomeExibicao, p.cor, p.aberto])).toEqual(esperado);
     expect(dados.inicial.projetos.projetoAtivoId).toBeNull();
-    expect(dados.descartados.projetos.sort()).toEqual(['projetoAtivoId', 'projetos[0].cor', 'projetos[0].nomeExibicao', 'projetos[1].aberto'].sort());
+    expect(dados.descartados.projetos.sort()).toEqual(['projetoAtivoId', 'projetos[0].cor', 'projetos[0].nomeExibicao', 'projetos[1].aberto', 'workspaces[0].ultimoProjetoAtivoId'].sort());
     expect(dados.descartados.configuracoes).toEqual([]);
     expect(dados.descartados.janela).toEqual([]);
     const gravado = JSON.parse(readFileSync(arquivo, 'utf8')) as { projetoAtivoId: unknown; projetos: { id: string; nomeExibicao: string; cor: string; aberto: boolean }[] };

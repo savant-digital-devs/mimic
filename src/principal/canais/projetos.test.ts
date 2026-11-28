@@ -16,6 +16,8 @@ const REDE = '\\\\servidor\\pasta\\loja';
 function visaoCom(estado: 'disponivel' | 'indisponivel' = 'disponivel'): VisaoDosProjetos {
   return {
     ativoId: 'p1',
+    workspaces: [],
+    workspaceAtivoId: null,
     projetos: [
       {
         id: 'p1',
@@ -26,6 +28,7 @@ function visaoCom(estado: 'disponivel' | 'indisponivel' = 'disponivel'): VisaoDo
         estado,
         motivo: estado === 'indisponivel' ? motivoDe('NAO_ENCONTRADO') : null,
         interface: { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null },
+        workspaceId: 'w1',
       },
     ],
   };

@@ -3,7 +3,7 @@ import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
 import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import { INTERFACE_PADRAO } from '../../compartilhado/projetos/interface-do-projeto';
 import type { Aviso } from '../../compartilhado/projetos/visao';
-import type { ProjetoGravado, Projetos } from '../dados/esquemas';
+import { ProjetosPadrao, type ProjetoGravado, type Projetos } from '../dados/esquemas';
 import { registrar, registrarErro } from '../log/log';
 import { ServicoDeProjetos, type DependenciasDoServico } from './servico';
 
@@ -78,6 +78,9 @@ class SondaFalsa {
   }
 }
 
+/** O workspace dos projetos de teste (F-17): aberto, ativo. */
+const W1: Projetos['workspaces'][number] = { id: 'w1', nome: 'W1', icone: 'pasta', cor: 'c1', tema: 'padrao', perfil: null, aberto: true, pastaRaiz: null, ultimoProjetoAtivoId: null };
+
 function projeto(id: string, caminho: string, extra: Partial<ProjetoGravado> & { ultimaChave?: string | null } = {}): ProjetoGravado {
   const { ultimaChave = null, ...resto } = extra;
   return {
@@ -89,6 +92,7 @@ function projeto(id: string, caminho: string, extra: Partial<ProjetoGravado> & {
     task: { modelo: 'tipo-identificador', vinculos: {} },
     pastas: [{ id: `${id}-pasta`, caminho, ultimaChave }],
     config: {},
+    workspaceId: 'w1',
     ...resto,
   };
 }
@@ -102,14 +106,14 @@ interface Montagem {
   tipoDeUnidade: ReturnType<typeof vi.fn>;
 }
 
-function montar(opcoes: { projetos?: ProjetoGravado[]; ativo?: string | null; somenteMemoria?: boolean; sonda?: SondaFalsa } = {}): Montagem {
+function montar(opcoes: { projetos?: ProjetoGravado[]; workspaces?: Projetos['workspaces']; ativo?: string | null; somenteMemoria?: boolean; sonda?: SondaFalsa } = {}): Montagem {
   const sonda = opcoes.sonda ?? new SondaFalsa();
   const avisos: Omit<Aviso, 'id'>[] = [];
   const alterar = vi.fn();
   const terminais = { listar: vi.fn(() => []), encerrar: vi.fn(() => Promise.resolve()) };
   const tipoDeUnidade = vi.fn<DependenciasDoServico['tipoDeUnidade']>(() => Promise.resolve('fixa'));
   let contador = 0;
-  const inicial: Projetos = { versaoEsquema: 4, projetoAtivoId: opcoes.ativo ?? opcoes.projetos?.[0]?.id ?? null, projetos: opcoes.projetos ?? [] };
+  const inicial: Projetos = { ...ProjetosPadrao, projetoAtivoId: opcoes.ativo ?? opcoes.projetos?.[0]?.id ?? null, projetos: opcoes.projetos ?? [], workspaceAtivoId: 'w1', workspaces: opcoes.workspaces ?? [W1] };
   const deps: DependenciasDoServico = {
     armazem: { alterar },
     inicial,
@@ -246,7 +250,7 @@ function ultimoGravado(m: Montagem): Projetos {
   const chamadas = m.alterar.mock.calls;
   const fn = chamadas[chamadas.length - 1]?.[0] as ((v: Projetos) => Projetos) | undefined;
   if (!fn) throw new Error('nada foi gravado');
-  return fn({ versaoEsquema: 4, projetoAtivoId: null, projetos: [] });
+  return fn({ ...ProjetosPadrao, projetoAtivoId: null, projetos: [] });
 }
 
 describe('mesma pasta (R-01.3, D-107)', () => {
@@ -468,7 +472,7 @@ describe('fechar e reabrir (R-01.8, D-104, CA-01.10)', () => {
     await m.servico.fechar('c');
     expect(m.servico.visao().ativoId).toBe('a');
     await m.servico.fechar('a');
-    expect(m.servico.visao()).toEqual({ projetos: [], ativoId: null });
+    expect(m.servico.visao()).toMatchObject({ projetos: [], ativoId: null });
   });
 
   it('fechar um projeto que não é o ativo não troca o ativo', async () => {
@@ -498,7 +502,7 @@ describe('fechar e reabrir (R-01.8, D-104, CA-01.10)', () => {
     const m = montar({ projetos: [projeto('a', 'C:\\a', { nomeExibicao: 'Alfa', cor: 'c7' })] });
     await m.servico.iniciar();
     await m.servico.removerDaLista('a');
-    expect(m.servico.visao()).toEqual({ projetos: [], ativoId: null });
+    expect(m.servico.visao()).toMatchObject({ projetos: [], ativoId: null });
     await m.servico.abrirCaminho('C:\\a');
     expect(doProjeto(m, 'a')).toMatchObject({ nome: 'Alfa', cor: 'c7' });
   });
@@ -883,5 +887,41 @@ describe('visão publicada à interface (tarefa 8)', () => {
     const m = montar({ projetos: [comExtra] });
     await m.servico.iniciar();
     expect(doProjeto(m, 'loja')?.interface).toEqual({ visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null });
+  });
+});
+
+describe('visão dos workspaces (F-17)', () => {
+  it('cada projeto aberto sai no seu workspace; o sem workspace vai ao primeiro aberto; indicadores sem contar o ativo', () => {
+    const w2 = { ...W1, id: 'w2', nome: 'Casa', cor: 'c3' as const, tema: 'free' as const, pastaRaiz: 'C:\\casa' };
+    const m = montar({
+      projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b', { workspaceId: 'w2' }), projeto('c', 'C:\\c', { workspaceId: null }), projeto('d', 'C:\\d', { aberto: false })],
+      workspaces: [W1, w2, { ...W1, id: 'w3', aberto: false }],
+    });
+    const visao = m.servico.visao();
+    expect(visao.projetos.map((p) => [p.id, p.workspaceId])).toEqual([
+      ['a', 'w1'],
+      ['b', 'w2'],
+      ['c', 'w1'],
+    ]);
+    expect(visao.workspaces).toEqual([
+      { id: 'w1', nome: 'W1', icone: 'pasta', cor: 'c1', tema: 'padrao', perfil: null, pastaRaiz: null, projetoIds: ['a', 'c'], indicadores: { execucao: 0, indisponivel: 0, verificando: 1, alerta: 0 } },
+      { id: 'w2', nome: 'Casa', icone: 'pasta', cor: 'c3', tema: 'free', perfil: null, pastaRaiz: 'C:\\casa', projetoIds: ['b'], indicadores: { execucao: 0, indisponivel: 0, verificando: 1, alerta: 0 } },
+    ]);
+    expect(visao.workspaceAtivoId).toBe('w1');
+  });
+
+  it('sem workspace aberto, os projetos abertos saem num "Geral" sintético com o tema do ativo, que não é gravado', () => {
+    const m = montar({
+      projetos: [projeto('a', 'C:\\a', { workspaceId: null, interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore }, tema: 'pessoal' } }), projeto('b', 'C:\\b', { workspaceId: 'w9' })],
+      workspaces: [{ ...W1, id: 'geral', aberto: false }],
+    });
+    const visao = m.servico.visao();
+    expect(visao.workspaces).toEqual([
+      { id: 'geral-2', nome: 'Geral', icone: 'pasta', cor: 'c1', tema: 'pessoal', perfil: null, pastaRaiz: null, projetoIds: ['a', 'b'], indicadores: { execucao: 0, indisponivel: 0, verificando: 1, alerta: 0 } },
+    ]);
+    expect(visao.workspaceAtivoId).toBe('geral-2');
+    expect(m.alterar).not.toHaveBeenCalled();
+    // Sem projeto aberto nenhum, nenhum workspace.
+    expect(montar({ projetos: [projeto('x', 'C:\\x', { aberto: false })], workspaces: [] }).servico.visao()).toMatchObject({ workspaces: [], workspaceAtivoId: null });
   });
 });
