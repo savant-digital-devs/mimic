@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ambienteDoGh, argumentosDoGh, criarExecutorDoGh, type PedidoAoGh, type SubirGh } from './executor-do-gh';
+import { CONSULTA_DOS_AVISOS, ambienteDoGh, argumentosDoGh, criarExecutorDoGh, type PedidoAoGh, type SubirGh } from './executor-do-gh';
 
 const GH = 'C:\\gh\\gh.exe';
 
@@ -12,6 +12,7 @@ const TODOS: PedidoAoGh[] = [
   { operacao: 'baixar-do-mimic', etiqueta: 'v1.2.3', arquivo: 'Mimic-1.2.3-abcdef0-windows-x64.zip', pasta: 'C:\\dados\\atualizacao' },
   { operacao: 'contas-do-gh' },
   { operacao: 'sair-da-conta-do-gh', login: 'alguem' },
+  { operacao: 'avisos-da-conta' },
 ];
 
 /** Um `gh` de mentira que só termina quando o teste manda. */
@@ -26,6 +27,31 @@ function montar(ambiente: NodeJS.ProcessEnv = { SystemRoot: 'C:\\Windows' }) {
 }
 
 const esperar = () => new Promise((r) => setTimeout(r, 0));
+
+describe('avisos da conta (F-18, D-316)', () => {
+  it('avisos-da-conta: argumentos fixos e a consulta sem title, body nem name', () => {
+    expect(argumentosDoGh({ operacao: 'avisos-da-conta' })).toEqual(['api', 'graphql', '--hostname', 'github.com', '--include', '-f', `query=${CONSULTA_DOS_AVISOS}`]);
+    expect(CONSULTA_DOS_AVISOS).toMatch(/^query MimicAvisos\b/);
+    expect(CONSULTA_DOS_AVISOS).toContain('viewer { login }');
+    for (const busca of ['pedidos', 'minhas', 'revisadas', 'fechadas']) expect(CONSULTA_DOS_AVISOS).toContain(` ${busca}: search(type: ISSUE, first: `);
+    for (const termo of ['is:pr is:open review-requested:@me', 'is:pr is:open author:@me', 'is:pr is:open reviewed-by:@me -author:@me', 'is:pr is:closed author:@me']) expect(CONSULTA_DOS_AVISOS).toContain(termo);
+    expect(CONSULTA_DOS_AVISOS.match(/sort:updated-desc/g)).toHaveLength(4);
+    expect(CONSULTA_DOS_AVISOS.match(/archived:false/g)).toHaveLength(4);
+    expect(CONSULTA_DOS_AVISOS.match(/id number repository \{ name owner \{ login \} \}/g)).toHaveLength(4);
+    expect(CONSULTA_DOS_AVISOS).not.toMatch(/\btitle\b/);
+    expect(CONSULTA_DOS_AVISOS).not.toMatch(/\bbody\b/);
+    // `name` só como o nome do repositório, nunca o de uma pessoa.
+    expect(CONSULTA_DOS_AVISOS.replaceAll('repository { name owner', '')).not.toMatch(/\bname\b/);
+    // Texto fixo: nenhuma variável entra.
+    expect(CONSULTA_DOS_AVISOS).not.toContain('$');
+  });
+
+  it('CA-18.18: a soma dos first da consulta é 50', () => {
+    const firsts = [...CONSULTA_DOS_AVISOS.matchAll(/\bfirst: (\d+)/g)].map((m) => Number(m[1]));
+    expect(firsts).toEqual([10, 20, 10, 10]);
+    expect(firsts.reduce((a, b) => a + b, 0)).toBe(50);
+  });
+});
 
 describe('executor do gh (F-17, R-17.12)', () => {
   it('nenhum pedido possível gera auth switch nem auth token', () => {

@@ -31,7 +31,9 @@ export type PedidoAoGh =
   /** D-281: as contas logadas na pasta do `gh` do pedido (login, ativa, estado), sem token. */
   | { operacao: 'contas-do-gh' }
   /** D-281: tira a conta da pasta do `gh` do pedido (e do cofre do Windows). */
-  | { operacao: 'sair-da-conta-do-gh'; login: string };
+  | { operacao: 'sair-da-conta-do-gh'; login: string }
+  /** F-18 (D-316, decisão 2): os avisos das PRs da conta da pasta do pedido, numa consulta fixa só de leitura. */
+  | { operacao: 'avisos-da-conta' };
 
 /** D-278: o repositório dos lançamentos do Mimic. Fixo no código; não vem de dado nem de configuração. */
 export const REPOSITORIO_DO_MIMIC = 'savant-digital-devs/mimic';
@@ -79,8 +81,31 @@ const CAMPOS_DA_PR =
 const CONSULTA_DAS_CONVERSAS =
   'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved path line originalLine comments(first:20){nodes{author{login} body createdAt}}}}}}}';
 
-const DONO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
+/**
+ * F-18 (D-316, decisões 2 e 3): os avisos das PRs da conta, numa consulta GraphQL de texto fixo (nenhum valor de fora entra),
+ * com o nome de operação `MimicAvisos` e quatro buscas que somam no máximo 50 PRs. Nunca pede título, corpo nem nome de
+ * pessoa: o login de quem revisou ou comentou só é comparado com o da conta.
+ */
+const PR_DO_AVISO = 'id number repository { name owner { login } }';
+const THREADS_DO_AVISO = 'reviewThreads(last: 20) { nodes { comments(last: 10) { nodes { id createdAt author { login } } } } }';
+const busca = (alias: string, primeiros: number, filtro: string, campos: string): string =>
+  `${alias}: search(type: ISSUE, first: ${primeiros}, query: "${filtro} archived:false sort:updated-desc") { nodes { ... on PullRequest { ${PR_DO_AVISO} ${campos} } } }`;
+export const CONSULTA_DOS_AVISOS = [
+  'query MimicAvisos { viewer { login }',
+  busca('pedidos', 10, 'is:pr is:open review-requested:@me', 'timelineItems(last: 5, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes { ... on ReviewRequestedEvent { id createdAt } } }'),
+  busca(
+    'minhas',
+    20,
+    'is:pr is:open author:@me',
+    `headRefName reviews(last: 20) { nodes { id state submittedAt author { login } } } ${THREADS_DO_AVISO} commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }`,
+  ),
+  busca('revisadas', 10, 'is:pr is:open reviewed-by:@me -author:@me', `headRefName ${THREADS_DO_AVISO}`),
+  busca('fechadas', 10, 'is:pr is:closed author:@me', 'state mergedAt closedAt'),
+  '}',
+].join(' ');
+
+export const DONO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
 /** Login do GitHub: letras, números e hífen, sem começar por hífen. */
 export const LOGIN = DONO;
 
@@ -88,6 +113,8 @@ export const LOGIN = DONO;
 export function argumentosDoGh(pedido: PedidoAoGh): string[] | null {
   if (pedido.operacao === 'contas-do-gh') return ['auth', 'status', '--hostname', HOST, '--json', 'hosts'];
   if (pedido.operacao === 'sair-da-conta-do-gh') return LOGIN.test(pedido.login) ? ['auth', 'logout', '--hostname', HOST, `--user=${pedido.login}`] : null;
+  // A consulta é texto fixo e vai como texto (`-f`); `--include` traz o status e os cabeçalhos (limite, `Date`).
+  if (pedido.operacao === 'avisos-da-conta') return ['api', 'graphql', '--hostname', HOST, '--include', '-f', `query=${CONSULTA_DOS_AVISOS}`];
   if (pedido.operacao === 'lancamentos-do-mimic') return ['api', '--hostname', HOST, `repos/${REPOSITORIO_DO_MIMIC}/releases?per_page=20`];
   if (pedido.operacao === 'baixar-do-mimic') {
     // A pasta é absoluta (vem do principal, dentro dos dados do Mimic) e vai colada à opção, como a branch (CA-16.11).

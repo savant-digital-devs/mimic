@@ -97,8 +97,8 @@ function relativoNoProjeto(caminho: string, prefixo: string): string | null {
 }
 
 /** Erros do `gh` que são falta de login (código 4, ou a instrução de `gh auth login` na saída de erro). */
-const semLogin = (resposta: Extract<RespostaDoGh, { tipo: 'saiu' }>): boolean => resposta.codigo === 4 || /gh auth login|not logged in|authentication (?:required|failed)|bad credentials/i.test(resposta.erro);
-const semConexao = (erro: string): boolean => /error connecting|dial tcp|no such host|connection refused|network is unreachable|timeout awaiting|i\/o timeout/i.test(erro);
+export const semLogin = (resposta: Extract<RespostaDoGh, { tipo: 'saiu' }>): boolean => resposta.codigo === 4 || /gh auth login|not logged in|authentication (?:required|failed)|bad credentials/i.test(resposta.erro);
+export const semConexao = (erro: string): boolean => /error connecting|dial tcp|no such host|connection refused|network is unreachable|timeout awaiting|i\/o timeout/i.test(erro);
 
 function json(saida: string): unknown {
   try {
