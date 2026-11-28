@@ -3,6 +3,7 @@ import { useDepoisDe } from '../comum/usar-depois-de';
 import { Tooltip } from '../comum/Tooltip';
 import { configuracoesDoMimic } from '../estado/configuracoes';
 import { enderecoDoIcone } from '../icones/catalogo';
+import { abreOMenu } from '../projetos/menu-do-projeto';
 import type { WorkspaceDescrito } from './coluna';
 
 interface Propriedades {
@@ -11,6 +12,8 @@ interface Propriedades {
   tabulavel: boolean;
   aoAtivar(): void;
   aoFocar(): void;
+  /** Botão direito, tecla de menu ou Shift+F10: o menu do workspace (R-17.10), ao lado do botão. */
+  aoPedirMenu(ancora: HTMLButtonElement): void;
 }
 
 /**
@@ -20,7 +23,7 @@ interface Propriedades {
  * triângulo de terminal em execução, a exclamação (pasta indisponível ou aba em alerta) e o anel tracejado de verificando
  * (depois de 200 ms, R-06.10).
  */
-export const BotaoDeWorkspace = forwardRef<HTMLButtonElement, Propriedades>(function BotaoDeWorkspace({ workspace, tabulavel, aoAtivar, aoFocar }, ref) {
+export const BotaoDeWorkspace = forwardRef<HTMLButtonElement, Propriedades>(function BotaoDeWorkspace({ workspace, tabulavel, aoAtivar, aoFocar, aoPedirMenu }, ref) {
   const configuracoes = configuracoesDoMimic();
   const { icones } = useSyncExternalStore(configuracoes.assinar, configuracoes.obter);
   const { indicadores } = workspace;
@@ -43,8 +46,19 @@ export const BotaoDeWorkspace = forwardRef<HTMLButtonElement, Propriedades>(func
         aria-keyshortcuts={workspace.atalho?.aria}
         aria-busy={verificando || undefined}
         tabIndex={tabulavel ? 0 : -1}
+        aria-haspopup="menu"
         onClick={aoAtivar}
         onFocus={aoFocar}
+        onContextMenu={(evento) => {
+          evento.preventDefault();
+          aoPedirMenu(evento.currentTarget);
+        }}
+        onKeyDown={(evento) => {
+          if (!abreOMenu(evento)) return;
+          evento.preventDefault();
+          evento.stopPropagation();
+          aoPedirMenu(evento.currentTarget);
+        }}
       >
         <img className="botao-de-workspace__icone" src={enderecoDoIcone(workspace.icone, icones)} alt="" draggable={false} width={20} height={20} />
         {(indicadores.indisponivel > 0 || indicadores.alerta > 0) && (

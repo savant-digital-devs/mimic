@@ -109,3 +109,68 @@
   color: var(--esmaecido);
   font-size: var(--tamanho-pequeno);
 }
+
+/* "Adicionar a" (R-17.7): os workspaces abertos e "Novo workspace…", um por linha, com a marca da cor do workspace. */
+.adicionar-a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+.adicionar-a__opcoes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  max-height: 50vh;
+  overflow: auto;
+}
+.adicionar-a__legenda {
+  padding: 0;
+  margin-bottom: var(--espaco-2);
+  color: var(--esmaecido);
+  font-size: var(--tamanho-pequeno);
+}
+.adicionar-a__opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-width: 0;
+  cursor: pointer;
+}
+.adicionar-a__marca {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pc);
+}
+.adicionar-a__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Configurações do workspace (R-17.10): a lista dos projetos com "Mover para…" e "Fechar projeto". */
+.configuracoes-do-workspace__projetos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+.configuracoes-do-workspace__projeto {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-width: 0;
+}
+.configuracoes-do-workspace__nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

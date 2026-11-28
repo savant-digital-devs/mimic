@@ -432,7 +432,9 @@ export class ServicoDeProjetos {
         ...fechado,
         aberto: true,
         cor: fechado.cor ?? proximaCor(coresAbertas),
-        workspaceId: noAtivo ?? fechado.workspaceId,
+        // Plano 18a, tarefa 14: sem destino nem workspace ativo, o registro guardado não volta para um workspace fechado (a
+        // carga o reabriria e a visão não): vai para "Geral", como um projeto novo. Workspace fechado não reabre (D-313).
+        workspaceId: noAtivo ?? (this.dados.workspaces.some((w) => w.id === fechado.workspaceId && w.aberto) ? fechado.workspaceId : null),
         pastas: primeira ? [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] : [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
       };
     } else {

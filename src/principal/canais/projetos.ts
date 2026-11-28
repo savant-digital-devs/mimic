@@ -34,6 +34,7 @@ import {
   workspacesFechar,
 } from '../../compartilhado/canais-projetos';
 import { randomUUID } from 'node:crypto';
+import { win32 } from 'node:path';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
@@ -97,7 +98,7 @@ export interface DependenciasDosCanaisDeProjetos {
 const INTERVALO_DO_PROGRESSO_MS = 100;
 
 /** O que `pastas.abrir` devolve (sem o caminho, D-050). */
-type PastaAberta = { tipo: 'projeto' | 'procura'; escolhaId: string } | { tipo: 'raiz-aberta'; escolhaId: string; workspaceId: string } | { tipo: 'recusa'; motivo: string };
+type PastaAberta = { tipo: 'projeto'; escolhaId: string; nome: string } | { tipo: 'procura'; escolhaId: string } | { tipo: 'raiz-aberta'; escolhaId: string; workspaceId: string } | { tipo: 'recusa'; motivo: string };
 
 const nulo = (resultado: Resultado<unknown>): Resultado<null> => (resultado.ok ? ok(null) : resultado);
 
@@ -147,7 +148,8 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
       if (c.tipo === 'ilegivel') return ok(null);
       if (c.tipo === 'recusa') return ok({ tipo: 'recusa' as const, motivo: c.motivo });
       const escolhaId = escolhas.guardar(caminho);
-      return ok(c.tipo === 'raiz-aberta' ? { tipo: c.tipo, escolhaId, workspaceId: c.workspaceId } : { tipo: c.tipo, escolhaId });
+      if (c.tipo === 'raiz-aberta') return ok({ tipo: c.tipo, escolhaId, workspaceId: c.workspaceId });
+      return ok(c.tipo === 'projeto' ? { tipo: c.tipo, escolhaId, nome: win32.basename(caminho) || caminho } : { tipo: c.tipo, escolhaId });
     }),
   );
   // R-17.8: a procura lê a raiz pela escolha, sem consumi-la ("Adicionar a" e a procura da mesma pasta seguem valendo). Uma

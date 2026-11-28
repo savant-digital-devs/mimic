@@ -37,8 +37,19 @@ export interface WorkspacesAbertos {
 
 const CORES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'];
 
+/** O que mais `abrirComWorkspaces` grava na pasta de dados antes de abrir. */
+export interface DadosAMais {
+  /** `configuracoes.json` (por exemplo, `{ versaoEsquema: 2, salvamentoAutomatico: false, tamanhoFonte: 14, icones: {} }`). */
+  configuracoes?: object;
+}
+
 /** Grava os workspaces (na ordem), com `ativo` (id de projeto) como projeto ativo, e abre o Mimic sobre esses dados. */
-export async function abrirComWorkspaces(workspaces: WorkspaceMontado[], ativo: string | null, opcoes: Omit<OpcoesAbrirMimic, 'pastaDados'> = {}): Promise<WorkspacesAbertos> {
+export async function abrirComWorkspaces(
+  workspaces: WorkspaceMontado[],
+  ativo: string | null,
+  opcoes: Omit<OpcoesAbrirMimic, 'pastaDados'> = {},
+  aMais: DadosAMais = {},
+): Promise<WorkspacesAbertos> {
   const pastaDados = pastaTemporaria('mimic-workspaces-');
   const criados: Array<{ limpar(): Promise<void> }> = [];
   const pastas = new Map<string, string>();
@@ -66,6 +77,7 @@ export async function abrirComWorkspaces(workspaces: WorkspaceMontado[], ativo: 
     ...(w.ultimo === undefined ? {} : { ultimoProjetoAtivoId: `${w.id}-p${w.ultimo + 1}` }),
   }));
   await gravarWorkspaces(pastaDados, projetos, ativo, gerados);
+  if (aMais.configuracoes !== undefined) await writeFile(join(pastaDados, 'dados', 'configuracoes.json'), `${JSON.stringify(aMais.configuracoes, null, 2)}\n`);
   const mimic = await abrirMimic({ ...opcoes, pastaDados });
   return {
     mimic,
@@ -84,6 +96,25 @@ export async function ativosNoPrincipal(janela: Page): Promise<{ workspace: stri
   const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
   if (!resposta.ok) throw new Error('projetos.listar falhou');
   return { workspace: resposta.valor.workspaceAtivoId, projeto: resposta.valor.ativoId };
+}
+
+/** "Adicionar a" (R-17.7): a pergunta da pasta que vira projeto. */
+export const dialogoAdicionarA = (janela: Page): Locator => janela.getByRole('dialog', { name: 'Adicionar a' });
+
+/** O menu do workspace (R-17.10): botão direito no botão dele na coluna; devolve o menu aberto. */
+export async function menuDoWorkspace(janela: Page, workspaceId: string): Promise<Locator> {
+  await janela.locator(`nav[aria-label="Workspaces"] button[data-workspace-id="${workspaceId}"]`).click({ button: 'right' });
+  const menu = janela.getByRole('menu');
+  await menu.getByRole('menuitem').first().waitFor();
+  return menu;
+}
+
+/** Escolhe `pasta` em "Abrir pasta…" (Ctrl+O, o Sistema de teste devolve a pasta), sem confirmar o diálogo que vier. */
+export async function escolherSemConfirmar(janela: Page, pasta: string): Promise<void> {
+  const antes = await seletoresAbertos(janela);
+  await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
+  await janela.keyboard.press('Control+O');
+  await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
 }
 
 /** O diálogo "Novo workspace" (R-17.9). */

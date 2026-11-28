@@ -132,7 +132,8 @@ export async function abrirWorkspaceCom(mimic: MimicAberto, pastas: string[], no
   await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
   let dialogo = await dialogoQueApareceu(janela);
   if (dialogo === null) throw new Error(`a pasta ${primeira} não abriu o diálogo "Adicionar a" nem "Novo workspace"`);
-  if (/^Adicionar a/.test((await dialogo.getAttribute('aria-label')) ?? '')) {
+  // O nome do diálogo vem do título (`aria-labelledby`), não de `aria-label`.
+  if (await janela.getByRole('dialog', { name: /^Adicionar a/ }).isVisible()) {
     await dialogo.getByRole('radio', { name: /^Novo workspace/ }).check();
     await dialogo.getByRole('button', { name: /^Adicionar$/ }).click();
     dialogo = janela.getByRole('dialog', { name: /^Novo workspace/ });

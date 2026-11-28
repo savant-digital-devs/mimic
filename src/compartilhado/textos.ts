@@ -909,3 +909,25 @@ export const pastasPuladas = (n: number): string => (n === 1 ? '1 pasta pulada' 
 export const CRIAR = 'Criar';
 /** F-17 (R-17.9): Esc com algo alterado no diálogo "Novo workspace". */
 export const DESCARTAR_O_NOVO_WORKSPACE = 'Descartar o novo workspace?';
+/** F-17 (R-17.7): a pergunta "Adicionar a" da pasta que vira projeto, com os workspaces abertos e "Novo workspace…". */
+export const ADICIONAR_A = 'Adicionar a';
+export const ADICIONAR = 'Adicionar';
+export const falhaAoAdicionarProjeto = (motivo: string): string => `Não foi possível adicionar o projeto: ${motivo}`;
+/** F-17 (R-17.6): a área principal do workspace sem projetos abertos. */
+export const workspaceSemProjetos = (nome: string): string => `${nome} sem projetos`;
+/** F-17 (R-17.10, R-17.15): o menu do botão do workspace e as configurações dele. */
+export const CONFIGURACOES_DO_WORKSPACE = 'Configurações do workspace';
+export const FECHAR_WORKSPACE = 'Fechar workspace';
+export const ADICIONAR_PASTA = 'Adicionar pasta…';
+export const PROJETOS_DO_WORKSPACE = 'Projetos';
+export const NENHUM_PROJETO_NO_WORKSPACE = 'Nenhum projeto aberto neste workspace';
+export const falhaAoConfigurarWorkspace = (motivo: string): string => `Não foi possível mudar o workspace: ${motivo}`;
+export const falhaAoFecharWorkspace = (motivo: string): string => `Não foi possível fechar o workspace: ${motivo}`;
+export const falhaAoMoverProjeto = (motivo: string): string => `Não foi possível mover o projeto: ${motivo}`;
+export const falhaAoFecharProjeto = 'Não foi possível fechar o projeto';
+/**
+ * F-17 (R-17.15): a confirmação única de fechar o workspace, com as pendências de F-14 de todos os projetos dele. Sem projeto
+ * aberto (workspace vazio), só o nome.
+ */
+export const fecharOWorkspace = (nome: string, projetos: number): string =>
+  projetos === 0 ? `Fechar o workspace ${nome}?` : projetos === 1 ? `Fechar o workspace ${nome} e o projeto dele?` : `Fechar o workspace ${nome} e os ${NUMERO_PT_BR.format(projetos)} projetos dele?`;

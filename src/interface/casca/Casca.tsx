@@ -33,7 +33,10 @@ import { FaixaDoModoRestrito } from '../linguagem/Confianca';
 import { AtalhoDoKaiser } from '../kaiser/ConversaDoKaiser';
 import { seletorDeProjetos } from '../workspaces/abrir-seletor';
 import { ConfiguracoesPeloSeletor, SeletorDeProjetos } from '../workspaces/SeletorDeProjetos';
+import { ConfiguracoesDoWorkspace } from '../workspaces/ConfiguracoesDoWorkspace';
+import { DialogoAdicionarA } from '../workspaces/DialogoAdicionarA';
 import { DialogoNovoWorkspace } from '../workspaces/DialogoNovoWorkspace';
+import { WorkspaceVazio } from '../workspaces/WorkspaceVazio';
 import './casca.css';
 
 interface Propriedades {
@@ -52,6 +55,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   const estado = useEstadoDaLoja();
   const ativo = estado.projetos.projetos.find((p) => p.id === estado.projetos.ativoId) ?? null;
   const workspaceAtivo = estado.projetos.workspaces.find((w) => w.id === estado.projetos.workspaceAtivoId) ?? null;
+  // O workspace das configurações abertas; o que foi fechado com elas abertas as leva junto.
+  const configuracoesDoWorkspace = estado.configuracoesDoWorkspace === null ? null : (estado.projetos.workspaces.find((w) => w.id === estado.configuracoesDoWorkspace!.workspaceId) ?? null);
 
   const cor = ativo?.cor ?? null;
   useEffect(() => {
@@ -228,6 +233,9 @@ export function Casca({ caixaDeTeste }: Propriedades) {
             </header>
             <PainelDeConfiguracoes />
           </main>
+        ) : workspaceAtivo ? (
+          // R-17.6: o workspace ativo sem projetos abertos; sem workspace nenhum, a tela inicial de F-01.
+          <WorkspaceVazio workspace={workspaceAtivo} />
         ) : (
           estado.carregado && <TelaInicial />
         )}
@@ -252,7 +260,20 @@ export function Casca({ caixaDeTeste }: Propriedades) {
       {/* O diálogo do token do ClickUp (R-16.6): só abre por gesto da pessoa, no painel ou nas configurações. */}
       <DialogoDoToken />
       {/* F-17 (R-17.9): "Abrir pasta…" numa pasta com repositórios, ou "+" → "Novo workspace…". */}
-      {estado.novoWorkspace && <DialogoNovoWorkspace key={estado.novoWorkspace.vez} escolhaId={estado.novoWorkspace.escolhaId} aoFechar={() => loja.fecharNovoWorkspace()} />}
+      {estado.novoWorkspace && (
+        <DialogoNovoWorkspace key={estado.novoWorkspace.vez} escolhaId={estado.novoWorkspace.escolhaId} pasta={estado.novoWorkspace.pasta} aoFechar={() => loja.fecharNovoWorkspace()} />
+      )}
+      {/* F-17 (R-17.7): a pasta que vira projeto pergunta "Adicionar a" (com o workspace ativo pré-selecionado). */}
+      {estado.adicionarA && <DialogoAdicionarA key={estado.adicionarA.vez} escolhaId={estado.adicionarA.escolhaId} aoFechar={() => loja.fecharAdicionarA()} />}
+      {/* F-17 (R-17.10): as configurações do workspace, abertas pelo menu do botão dele na coluna. */}
+      {configuracoesDoWorkspace && (
+        <ConfiguracoesDoWorkspace
+          key={estado.configuracoesDoWorkspace!.vez}
+          workspace={configuracoesDoWorkspace}
+          devolverFocoA={() => document.querySelector<HTMLElement>(`nav[aria-label] button[data-workspace-id="${CSS.escape(configuracoesDoWorkspace.id)}"]`)}
+          aoFechar={() => loja.fecharConfiguracoesDoWorkspace()}
+        />
+      )}
       {/* D-259: "Perguntar ao Kaiser", aberto pela árvore, por Ctrl+I e pelo botão do Kaiser na barra de título. */}
       <AtalhoDoKaiser projetoId={ativo?.estado === 'disponivel' ? ativo.id : null} />
     </div>

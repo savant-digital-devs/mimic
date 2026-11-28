@@ -435,7 +435,7 @@ describe('contrato entre processos, no artefato de teste', () => {
         // A pasta de um projeto aberto classifica como projeto (R-01.3: adicionar ativa o existente); cancelar devolve null; a
         // raiz de disco é recusada com o motivo e o aviso (M-8), sem projeto novo. O caminho nunca volta à interface (D-050).
         const mesma = await classificarPeloSeletor(join(base, 'projeto'));
-        expect(mesma).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: expect.any(String) } });
+        expect(mesma).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: expect.any(String), nome: 'projeto' } });
         expect(JSON.stringify(mesma)).not.toContain(base.replaceAll('\\', '\\\\'));
         expect(await chamar('projetos', 'adicionarA', { escolhaId: (mesma as { valor: { escolhaId: string } }).valor.escolhaId, workspaceId: null })).toEqual({ ok: true, valor: { projetoId } });
         const antes = (await visao()).projetos.length;

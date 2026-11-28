@@ -6,15 +6,19 @@ import type { ApiMimic } from '../../compartilhado/canais';
 import type { Resultado } from '../../compartilhado/erros';
 import type { Aviso, ParcialDaInterface, VisaoDosProjetos } from './contrato';
 
+/**
+ * F-17 (R-17.7): o que fazer com a pasta escolhida em "Abrir pasta…". `projeto`: vira um projeto ("Adicionar a", ou o "Novo
+ * workspace" sem workspace nenhum), com o nome da pasta; `procura`: a procura de R-17.8 no diálogo "Novo workspace"; `raiz-aberta`:
+ * a raiz de um workspace aberto. Cancelar, recusa e falha de leitura (as duas últimas com aviso) são `null`.
+ */
+export type PastaEscolhida = { tipo: 'projeto'; escolhaId: string; nome: string } | { tipo: 'procura'; escolhaId: string } | { tipo: 'raiz-aberta'; workspaceId: string } | null;
+
 export interface FonteDaLoja {
   listarProjetos(): Promise<Resultado<VisaoDosProjetos>>;
   listarAvisos(): Promise<Resultado<Aviso[]>>;
   estadoDoApp(): Promise<Resultado<{ administrador: boolean }>>;
-  /**
-   * O principal abre o seletor de pasta; cancelar, recusa e falha de leitura devolvem `null` (as duas últimas com aviso). A pasta
-   * com repositórios (R-17.8) volta com a escolha, para o diálogo "Novo workspace" fazer a procura nela (R-17.9).
-   */
-  abrirProjeto(): Promise<Resultado<{ projetoId: string } | { escolhaId: string } | null>>;
+  /** O principal abre o seletor de pasta e classifica a pasta (R-17.7); nada é aberto aqui. */
+  abrirProjeto(): Promise<Resultado<PastaEscolhida>>;
   dispensarAviso(entrada: { id: string }): Promise<Resultado<null>>;
   /** Não gera `projetos.mudou` (D-108). */
   guardarInterface(entrada: { projetoId: string } & ParcialDaInterface): Promise<Resultado<null>>;
@@ -32,16 +36,16 @@ export function fonteDoPrincipal(api: ApiMimic): FonteDaLoja {
     listarProjetos: () => api.projetos.listar({}),
     listarAvisos: () => api.avisos.listar({}),
     estadoDoApp: () => api.app.estado({}),
-    // R-17.7: "Abrir pasta…" classifica a pasta no principal. A que contém repositórios vai à procura e ao diálogo "Novo
-    // workspace" (R-17.8, R-17.9). Até o "Adicionar a" (tarefa 14), a pasta de projeto abre como projeto no workspace ativo, como
-    // antes; a recusa já saiu com o aviso, e a raiz de workspace aberto não abre nada.
-    abrirProjeto: async () => {
+    // R-17.7: "Abrir pasta…" classifica a pasta no principal; a loja decide o diálogo ("Adicionar a" ou "Novo workspace"). A
+    // recusa já saiu com o aviso.
+    abrirProjeto: async (): Promise<Resultado<PastaEscolhida>> => {
       const aberta = await api.pastas.abrir({});
       if (!aberta.ok) return aberta;
       const pasta = aberta.valor;
-      if (pasta === null || pasta.tipo === 'recusa' || pasta.tipo === 'raiz-aberta') return { ok: true, valor: null };
-      if (pasta.tipo === 'procura') return { ok: true, valor: { escolhaId: pasta.escolhaId } };
-      return api.projetos.adicionarA({ escolhaId: pasta.escolhaId, workspaceId: null });
+      if (pasta === null || pasta.tipo === 'recusa') return { ok: true, valor: null };
+      if (pasta.tipo === 'raiz-aberta') return { ok: true, valor: { tipo: 'raiz-aberta', workspaceId: pasta.workspaceId } };
+      if (pasta.tipo === 'procura') return { ok: true, valor: { tipo: 'procura', escolhaId: pasta.escolhaId } };
+      return { ok: true, valor: { tipo: 'projeto', escolhaId: pasta.escolhaId, nome: pasta.nome } };
     },
     dispensarAviso: (entrada) => api.avisos.dispensar(entrada),
     guardarInterface: (entrada) => api.projetos.guardarInterface(entrada),

@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import iconeDoMimic from '../../../recursos/icone/mimic.svg';
-import { ABRIR_PASTA, ADICIONAR_WORKSPACE_OU_PASTA, NOVO_WORKSPACE_NO_MENU, REGIAO_WORKSPACES } from '../../compartilhado/textos';
+import { ABRIR_PASTA, ADICIONAR_WORKSPACE_OU_PASTA, CONFIGURACOES_DO_WORKSPACE, FECHAR_WORKSPACE, NOVO_WORKSPACE_NO_MENU, REGIAO_WORKSPACES } from '../../compartilhado/textos';
 import { registrarAtalho } from '../atalhos/atalhos';
 import { ATALHO_ABRIR_PROJETO } from '../casca/BotaoAbrirProjeto';
 import { Menu } from '../comum/Menu';
@@ -9,6 +9,7 @@ import { useDepoisDe } from '../comum/usar-depois-de';
 import { BotaoConfiguracoes } from '../configuracoes/BotaoConfiguracoes';
 import { abaEmAlerta } from '../editor/estado-do-editor';
 import { estadoDoEditor } from '../editor/fonte-do-editor';
+import { coordenadorDoFechamento } from '../fechamento/fonte-do-fechamento';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
 import { abrirProjetoEFocar } from '../foco/abrir-projeto';
 import { BarraDeModulos, useModulosVisiveis } from '../modulos/BarraDeModulos';
@@ -55,6 +56,8 @@ export function ColunaDeWorkspaces() {
   const botaoAdicionar = useRef<HTMLButtonElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>());
   const [focadoId, setFocadoId] = useState<string | null>(null);
+  /** O menu do workspace (R-17.10): "Configurações do workspace" e "Fechar workspace". */
+  const [menu, setMenu] = useState<{ workspaceId: string; ancora: HTMLButtonElement } | null>(null);
 
   const quantos = workspaces.length;
   useEffect(
@@ -117,6 +120,25 @@ export function ColunaDeWorkspaces() {
     // `ids` e `focadoId` são os do render; o efeito só roda quando a lista muda.
   }, [chaveDosIds]);
 
+  /**
+   * R-17.15: "Fechar workspace" passa pela confirmação única (o coordenador de F-14 junta as pendências de todos os projetos).
+   * Fechado, o foco vai ao botão do workspace seguinte, ou ao "+" (CA-17.29): o diálogo devolveria o foco ao botão que saiu.
+   */
+  const fecharWorkspace = async (workspaceId: string) => {
+    const alvo = loja.obter().projetos.workspaces.find((w) => w.id === workspaceId);
+    if (!alvo) return;
+    const antes = loja.obter().projetos.workspaces.map((w) => w.id);
+    const fechou = await coordenadorDoFechamento(loja).pedir({ tipo: 'workspace', workspaceId, nome: alvo.nome, projetoIds: [...alvo.projetoIds] });
+    if (!fechou) return;
+    requestAnimationFrame(() => {
+      const depois = loja.obter().projetos.workspaces.map((w) => w.id);
+      const destino = focoDepoisDeSair(antes, depois, workspaceId);
+      if (destino === undefined) return;
+      setFocadoId(destino);
+      (destino === null ? botaoAdicionar.current : botoes.current.get(destino))?.focus();
+    });
+  };
+
   const tabulavel = indiceTabulavel(ids, workspaceAtivoId, focadoId);
   const aoTeclar = (evento: KeyboardEvent<HTMLUListElement>) => {
     if (evento.ctrlKey || evento.altKey || evento.metaKey || evento.shiftKey) return;
@@ -149,6 +171,7 @@ export function ColunaDeWorkspaces() {
                 setFocadoId(workspace.id);
                 botoes.current.get(workspace.id)?.scrollIntoView({ block: 'nearest' });
               }}
+              aoPedirMenu={(ancora) => setMenu({ workspaceId: workspace.id, ancora })}
             />
           </li>
         ))}
@@ -159,6 +182,23 @@ export function ColunaDeWorkspaces() {
         <BotaoAdicionar ref={botaoAdicionar} />
         <BotaoConfiguracoes />
       </div>
+      {menu && (
+        <Menu
+          rotulo={workspaces.find((w) => w.id === menu.workspaceId)?.nome ?? REGIAO_WORKSPACES}
+          itens={[
+            { id: 'configuracoes', rotulo: CONFIGURACOES_DO_WORKSPACE },
+            { id: 'fechar', rotulo: FECHAR_WORKSPACE },
+          ]}
+          ancora={menu.ancora}
+          aoEscolher={(id) => {
+            const { workspaceId } = menu;
+            setMenu(null);
+            if (id === 'configuracoes') loja.abrirConfiguracoesDoWorkspace(workspaceId);
+            if (id === 'fechar') void fecharWorkspace(workspaceId);
+          }}
+          aoFechar={() => setMenu(null)}
+        />
+      )}
     </nav>
   );
 }

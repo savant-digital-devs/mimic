@@ -45,20 +45,16 @@ describe('fonteDoPrincipal', () => {
     ]);
   });
 
-  it('abrirProjeto: pasta de projeto vai a projetos.adicionarA no ativo; a de procura volta com a escolha para o diálogo "Novo workspace"; recusa e raiz aberta param (R-17.7)', async () => {
-    const projeto = montar({ 'pastas.abrir': { tipo: 'projeto', escolhaId: 'e1' }, 'projetos.adicionarA': { projetoId: 'p9' } });
-    await expect(projeto.fonte.abrirProjeto()).resolves.toEqual(ok({ projetoId: 'p9' }));
-    expect(projeto.pedidos.map((p) => p.canal)).toEqual(['pastas.abrir', 'projetos.adicionarA']);
-    expect(projeto.pedidos[1]!.entrada).toEqual({ escolhaId: 'e1', workspaceId: null });
-    // R-17.8, R-17.9: a pasta com repositórios vai à procura do diálogo; nada é aberto aqui.
+  it('abrirProjeto: só classifica (R-17.7); a pasta de projeto volta com a escolha e o nome para "Adicionar a", a de procura com a escolha, a raiz aberta com o workspace; recusa para', async () => {
+    const projeto = montar({ 'pastas.abrir': { tipo: 'projeto', escolhaId: 'e1', nome: 'loja' } });
+    await expect(projeto.fonte.abrirProjeto()).resolves.toEqual(ok({ tipo: 'projeto', escolhaId: 'e1', nome: 'loja' }));
+    expect(projeto.pedidos.map((p) => p.canal)).toEqual(['pastas.abrir']);
     const procura = montar({ 'pastas.abrir': { tipo: 'procura', escolhaId: 'e3' } });
-    await expect(procura.fonte.abrirProjeto()).resolves.toEqual(ok({ escolhaId: 'e3' }));
-    expect(procura.pedidos.map((p) => p.canal)).toEqual(['pastas.abrir']);
-    for (const valor of [{ tipo: 'recusa', motivo: 'é a raiz de um disco' }, { tipo: 'raiz-aberta', escolhaId: 'e2', workspaceId: 'w1' }]) {
-      const { fonte, pedidos } = montar({ 'pastas.abrir': valor });
-      await expect(fonte.abrirProjeto()).resolves.toEqual(ok(null));
-      expect(pedidos.map((p) => p.canal)).toEqual(['pastas.abrir']);
-    }
+    await expect(procura.fonte.abrirProjeto()).resolves.toEqual(ok({ tipo: 'procura', escolhaId: 'e3' }));
+    const raiz = montar({ 'pastas.abrir': { tipo: 'raiz-aberta', escolhaId: 'e2', workspaceId: 'w1' } });
+    await expect(raiz.fonte.abrirProjeto()).resolves.toEqual(ok({ tipo: 'raiz-aberta', workspaceId: 'w1' }));
+    const recusa = montar({ 'pastas.abrir': { tipo: 'recusa', motivo: 'é a raiz de um disco' } });
+    await expect(recusa.fonte.abrirProjeto()).resolves.toEqual(ok(null));
   });
 
   it('projetos.mudou e avisos.novo chegam aos ouvintes, e a função devolvida desliga', () => {

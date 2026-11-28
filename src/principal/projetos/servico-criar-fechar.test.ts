@@ -433,3 +433,22 @@ describe('gravação que falha não tem efeito', () => {
     expect(avisos.filter((a) => a.texto === AVISO_DA_MIGRACAO_PARA_WORKSPACES)).toHaveLength(1);
   });
 });
+
+describe('abrir pelo caminho com o projeto num workspace fechado (plano 18a, tarefa 14)', () => {
+  it('sem workspace ativo, o registro fechado reabre em "Geral" e o workspace fechado continua fechado (visão e carga concordam)', async () => {
+    const m = await montar({
+      workspaces: [workspace('w2', { aberto: false })],
+      projetos: [projeto('b1', 'w2', { aberto: false })],
+      ativo: null,
+      workspaceAtivo: null,
+    });
+    const aberto = await m.servico.abrirCaminho('C:\\b1');
+    expect(aberto).toEqual({ ok: true, valor: { projetoId: 'b1' } });
+    const gravado = m.gravado();
+    expect(gravado.projetos.find((p) => p.id === 'b1')!.workspaceId).not.toBe('w2');
+    expect(gravado.workspaces.find((w) => w.id === 'w2')!.aberto).toBe(false);
+    const visao = m.servico.visao();
+    expect(visao.workspaces.map((w) => w.nome)).toEqual(['Geral']);
+    expect(visao.workspaces[0]!.projetoIds).toEqual(['b1']);
+  });
+});

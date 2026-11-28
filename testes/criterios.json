@@ -1861,6 +1861,13 @@
         "arquivo": "src/principal/identidade/conta-do-perfil.test.ts",
         "titulo": "conta do perfil > CA-17.13 (serviço): pré-seleção da migração: o perfil cujo ghuser casa com todas as contas da D-281, senão nenhum",
         "fatia": 18
+      },
+      {
+        "texto": "a primeira abertura com 3 projetos no formato 4 mostra \"Geral\" com os 3 na ordem, o mesmo ativo, tema Free, o perfil daquele login, o aviso único, `projetos.v4.json` e `github-dos-projetos.json` no disco",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.13-primeira-abertura.spec.ts",
+        "titulo": "CA-17.13: primeira abertura com dados no formato 4 mostra Geral, o ativo, tema Free, o perfil e o aviso",
+        "fatia": 18
       }
     ]
   },
@@ -1893,11 +1900,41 @@
   },
   "CA-17.17": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "fechar um workspace com uma aba suja e um terminal em execução mostra uma confirmação só; cancelar não fecha nada; confirmar fecha todos",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.17.spec.ts",
+        "titulo": "CA-17.17 @terminal: confirmação única com aba suja e terminal em execução; cancelar não fecha",
+        "fatia": 18
+      },
+      {
+        "texto": "fechar workspace junta as pendências de todos os projetos dele numa confirmação que sempre aparece; cancelar não fecha",
+        "tipo": "unitario",
+        "arquivo": "src/interface/fechamento/coordenador.test.ts",
+        "titulo": "fechar workspace (R-17.15) > CA-17.17: uma confirmação só com aba suja e terminal; cancelar não fecha; confirmar fecha o workspace uma vez",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.18": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "fechar o último projeto deixa o workspace vazio com a tela de R-17.6",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.18-vazio.spec.ts",
+        "titulo": "CA-17.18: último projeto fechado → vazio",
+        "fatia": 18
+      },
+      {
+        "texto": "fechar o último workspace leva à tela inicial; reabrir o Mimic com o workspace vazio ativo volta a ele",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.18-tela-inicial.spec.ts",
+        "titulo": "CA-17.18: último workspace fechado → tela inicial; reabrir volta ao vazio",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.19": {
     "fechaNaFatia": 18,
@@ -1977,11 +2014,41 @@
   },
   "CA-17.25": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "pasta que é um repositório sem outros dentro: \"Adicionar a\" com o workspace ativo pré-selecionado; repositório que contém um projeto aberto é recusado com \"contém o projeto X\"; a raiz de um workspace aberto o ativa (só os novos: parte 2)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.25.spec.ts",
+        "titulo": "CA-17.25: pasta com um repositório → Adicionar a com o ativo; repositório que contém projeto aberto é recusado; raiz de workspace aberto ativa o workspace",
+        "fatia": 18
+      },
+      {
+        "texto": "sem workspace nenhum, vai ao diálogo \"Novo workspace\"",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.25-sem-workspace.spec.ts",
+        "titulo": "CA-17.25: sem workspace nenhum vai ao Novo workspace",
+        "fatia": 18
+      },
+      {
+        "texto": "a loja abre \"Adicionar a\" com workspace, o \"Novo workspace\" com a pasta sem workspace, e \"Novo workspace…\" troca um pelo outro",
+        "tipo": "unitario",
+        "arquivo": "src/interface/estado/loja.test.ts",
+        "titulo": "loja da interface > F-17 (R-17.7, CA-17.25): pasta de projeto pergunta \"Adicionar a\" com workspace; sem workspace nenhum vai ao \"Novo workspace\" com a pasta; \"Novo workspace…\" troca um pelo outro",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.26": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "nas configurações do workspace, trocar nome, ícone, cor e tema vale na hora na coluna e no principal; \"Adicionar pasta…\" adiciona um repositório ao workspace (janela tingida pelo tema: tarefa 15)",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.26.spec.ts",
+        "titulo": "CA-17.26: nome, ícone, cor e tema valem na hora; Adicionar pasta…",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.27": {
     "fechaNaFatia": 18,

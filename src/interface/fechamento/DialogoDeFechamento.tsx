@@ -4,9 +4,11 @@ import {
   arquivoPendente,
   CANCELAR,
   ENCERRAR_E_FECHAR,
+  FECHAR,
   FECHAR_O_MIMIC,
   FECHAR_SEM_SALVAR,
   fecharOProjeto,
+  fecharOWorkspace,
   NEM_TUDO_FOI_SALVO,
   PENDENCIA_APAGADO_NO_DISCO,
   PENDENCIA_DESFEZ_EXTERNA,
@@ -52,6 +54,7 @@ export function textoDoMotivo(motivo: MotivoDaPendencia): string {
 
 function tituloDe(alvo: AlvoDoFechamento, nomeDoProjeto: string): string {
   if (alvo.tipo === 'mimic') return FECHAR_O_MIMIC;
+  if (alvo.tipo === 'workspace') return fecharOWorkspace(alvo.nome, alvo.projetoIds.length);
   return alvo.acao === 'fechar' ? fecharOProjeto(nomeDoProjeto) : removerOProjetoDaLista(nomeDoProjeto);
 }
 
@@ -103,6 +106,7 @@ function Conteudo({ estado }: { estado: Estado }) {
   }
 
   const temArquivo = projetos.some((p) => p.arquivos.length > 0);
+  const temTerminal = projetos.some((p) => p.terminais.length > 0);
   const ocupado = fase !== 'perguntando';
   const nomeDoProjeto = alvo.tipo === 'projeto' ? (projetos.find((p) => p.projetoId === alvo.projetoId)?.nome ?? '') : '';
   // Ocupado, o botão continua focável (o foco não some do diálogo) e não faz nada: `aria-disabled`, como no resto da interface.
@@ -145,9 +149,14 @@ function Conteudo({ estado }: { estado: Estado }) {
               {SALVAR_TUDO_E_FECHAR}
             </button>
           </>
-        ) : (
+        ) : temTerminal ? (
           <button type="button" className="botao" data-acao="encerrar-e-fechar" aria-disabled={ocupado} onClick={acao('sem-salvar')}>
             {ENCERRAR_E_FECHAR}
+          </button>
+        ) : (
+          // R-17.15: o workspace sem pendência também pergunta; confirmar só fecha.
+          <button type="button" className="botao" data-acao="fechar" aria-disabled={ocupado} onClick={acao('sem-salvar')}>
+            {FECHAR}
           </button>
         )}
         <button ref={cancelar} type="button" className="botao" data-acao="cancelar" aria-disabled={ocupado} onClick={acao('cancelar')}>

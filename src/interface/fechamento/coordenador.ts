@@ -13,8 +13,14 @@ import type { AbaDoEditor, EstadoDoEditor } from '../editor/estado-do-editor';
 import type { SalvamentoAutomatico } from '../editor/salvamento-automatico';
 import type { RetratoDosTerminais } from '../terminal/estado-dos-terminais';
 
-/** O que está sendo fechado. `remover`: "Remover da lista" do projeto indisponível (R-14.7), pelas mesmas regras. */
-export type AlvoDoFechamento = { tipo: 'mimic' } | { tipo: 'projeto'; projetoId: string; acao: 'fechar' | 'remover' };
+/**
+ * O que está sendo fechado. `remover`: "Remover da lista" do projeto indisponível (R-14.7), pelas mesmas regras. `workspace`
+ * (F-17, R-17.15): o workspace e todos os projetos dele, numa confirmação única que sempre aparece, com as pendências de todos.
+ */
+export type AlvoDoFechamento =
+  | { tipo: 'mimic' }
+  | { tipo: 'projeto'; projetoId: string; acao: 'fechar' | 'remover' }
+  | { tipo: 'workspace'; workspaceId: string; nome: string; projetoIds: readonly string[] };
 
 /** Por que a aba está na lista: o que o salvamento automático não grava, ou não gravou (R-14.2). */
 export type MotivoDaPendencia =
@@ -106,6 +112,7 @@ export function coletarPendencias(
   const pendencias: PendenciasDoProjeto[] = [];
   for (const projeto of fontes.projetos) {
     if (alvo.tipo === 'projeto' && alvo.projetoId !== projeto.id) continue;
+    if (alvo.tipo === 'workspace' && !alvo.projetoIds.includes(projeto.id)) continue;
     const arquivos = (fontes.abas.get(projeto.id)?.abas ?? []).filter((aba) => aba.tipo === 'texto' && aba.suja).map((aba): ArquivoPendente => ({ abaId: aba.id, nome: aba.nome, motivo: motivoDaAba(aba) }));
     const terminais = (fontes.terminais.porProjeto.get(projeto.id)?.abas ?? [])
       .filter((aba) => aba.emExecucao && aba.estado === 'vivo')
@@ -198,13 +205,18 @@ export function criarCoordenadorDoFechamento(deps: DependenciasDoCoordenador): C
       // sendo gravado (Ctrl+S, a contagem que venceu) é esperado. Com limite (D-140): disco que não responde não segura o
       // fechamento sem dizer nada; a aba que não terminou aparece no diálogo como "gravação em andamento".
       const silencio = (async () => {
-        if (deps.automatico.ligado()) await (alvo.tipo === 'mimic' ? deps.automatico.gravarTodas() : deps.automatico.gravarDoProjeto(alvo.projetoId));
+        if (deps.automatico.ligado()) {
+          if (alvo.tipo === 'mimic') await deps.automatico.gravarTodas();
+          else if (alvo.tipo === 'projeto') await deps.automatico.gravarDoProjeto(alvo.projetoId);
+          else for (const projetoId of alvo.projetoIds) await deps.automatico.gravarDoProjeto(projetoId);
+        }
         await deps.editor.esperarGravacoes();
       })().catch(() => undefined);
       await Promise.race([silencio, esperar(limiteMs)]);
 
       const projetos = coletar(alvo);
-      if (projetos.length === 0) {
+      // R-17.15: fechar o workspace sempre pergunta, uma vez só, mesmo sem pendência.
+      if (projetos.length === 0 && alvo.tipo !== 'workspace') {
         const fechou = await executar(alvo);
         emAndamento = false;
         return fechou;

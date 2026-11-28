@@ -96,7 +96,8 @@ export const pastasAbrir = definirCanal(
   SemEntrada,
   z
     .discriminatedUnion('tipo', [
-      z.strictObject({ tipo: z.literal('projeto'), escolhaId: identificador }),
+      // `nome`: o nome da pasta (o padrão do nome do workspace quando vai ao "Novo workspace", R-17.7); o caminho não vem (D-050).
+      z.strictObject({ tipo: z.literal('projeto'), escolhaId: identificador, nome: z.string().max(2_000) }),
       z.strictObject({ tipo: z.literal('procura'), escolhaId: identificador }),
       z.strictObject({ tipo: z.literal('raiz-aberta'), escolhaId: identificador, workspaceId: identificador }),
       z.strictObject({ tipo: z.literal('recusa'), motivo: z.string().max(CAMINHO_MAXIMO) }),

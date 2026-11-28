@@ -159,7 +159,7 @@ describe('pastas.abrir e projetos.adicionarA (R-17.7)', () => {
   it('a pasta escolhida é classificada no principal; volta só o tipo e o id da escolha, e adicionarA usa o caminho guardado', async () => {
     const falso = servicoFalso();
     const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\outra' }).sistema, escolhas: escolhas() });
-    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1' } });
+    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1', nome: 'outra' } });
     expect(falso.chamadas).toContainEqual(['classificar', 'C:\\outra']);
     expect(await chamar('projetos.adicionarA', { escolhaId: 'e1', workspaceId: 'w1' })).toEqual({ ok: true, valor: { projetoId: 'p2' } });
     expect(falso.chamadas).toContainEqual(['adicionarProjeto', 'C:\\outra', 'w1']);
@@ -196,7 +196,7 @@ describe('pastas.abrir e projetos.adicionarA (R-17.7)', () => {
     expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: null });
     expect(await chamar('projetos.localizarPasta', { projetoId: 'p1' })).toEqual({ ok: true, valor: null });
     sistema.soltar('C:\\outra');
-    expect(await primeiro).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1' } });
+    expect(await primeiro).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1', nome: 'outra' } });
     expect(sistema.chamadas.filter(([nome]) => nome === 'escolherPasta')).toHaveLength(1);
     expect(falso.chamadas.filter(([nome]) => nome === 'localizar')).toEqual([]);
     // Fechado o seletor, o próximo pedido abre outro.

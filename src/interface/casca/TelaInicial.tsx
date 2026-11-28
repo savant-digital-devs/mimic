@@ -6,8 +6,8 @@ import { BotaoAbrirProjeto } from './BotaoAbrirProjeto';
 import './tela-inicial.css';
 
 /**
- * Tela inicial, sem projeto (mockup "Tela inicial, sem projeto"): o ícone, "Abra uma pasta para começar" e "Abrir projeto"
- * com o atalho. Ao aparecer, o foco vai para "Abrir projeto" (D-104). Desenhada, marca `pronto` no artefato de teste.
+ * Tela inicial, sem projeto (mockup "Tela inicial, sem projeto"): o ícone, "Abra uma pasta para começar" e "Abrir pasta…" (R-17.6: também com todos os workspaces fechados)
+ * com o atalho. Ao aparecer, o foco vai para "Abrir pasta…" (D-104). Desenhada, marca `pronto` no artefato de teste.
  */
 export function TelaInicial() {
   const botao = useRef<HTMLButtonElement>(null);

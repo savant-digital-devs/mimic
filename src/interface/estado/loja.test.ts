@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import { cargaDaInterfaceFalhou } from '../../compartilhado/textos';
 import type { Aviso, InterfaceDoProjeto, ProjetoNaBarra, VisaoDosProjetos } from './contrato';
-import type { FonteDaLoja } from './fonte';
+import type { FonteDaLoja, PastaEscolhida } from './fonte';
 import { criarLoja } from './loja';
 
 const INTERFACE_PADRAO: InterfaceDoProjeto = { visao: 'editor', arvore: { editor: true, terminal: false, dividir: false }, divisoria: null, larguraDaArvore: null, painelAberto: false, larguraDoPainel: null };
@@ -30,7 +30,7 @@ function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; admin
     listarProjetos: vi.fn(async (): Promise<Resultado<VisaoDosProjetos>> => ok(inicial.visao ?? { projetos: [], ativoId: null, ...SEM_WORKSPACES })),
     listarAvisos: vi.fn(async (): Promise<Resultado<Aviso[]>> => ok(inicial.avisos ?? [])),
     estadoDoApp: vi.fn(async (): Promise<Resultado<{ administrador: boolean }>> => ok({ administrador: inicial.administrador ?? false })),
-    abrirProjeto: vi.fn(async (): Promise<Resultado<{ projetoId: string } | { escolhaId: string } | null>> => ok(null)),
+    abrirProjeto: vi.fn(async (): Promise<Resultado<PastaEscolhida>> => ok(null)),
     dispensarAviso: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     guardarInterface: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     ativarProjeto: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
@@ -274,7 +274,7 @@ describe('loja da interface', () => {
 
   it('abrirProjeto: um pedido por vez; marca "abrindo" enquanto o seletor está aberto (R-06.10)', async () => {
     const falsa = fonteFalsa();
-    const seletor = adiada<Resultado<{ projetoId: string } | null>>();
+    const seletor = adiada<Resultado<PastaEscolhida>>();
     falsa.fonte.abrirProjeto.mockReturnValueOnce(seletor.promessa);
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
@@ -327,12 +327,10 @@ describe('loja da interface', () => {
     expect(loja.obter().projetos.ativoId).toBe('a');
   });
 
-  it('abrirProjeto devolve o projeto aberto (o foco vai à árvore dele, R-06.9); cancelar, recusa, erro e canal que rejeita devolvem null', async () => {
+  it('abrirProjeto: cancelar, recusa, erro e canal que rejeita devolvem null e não abrem diálogo', async () => {
     const falsa = fonteFalsa();
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
-    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ projetoId: 'p7' }));
-    await expect(loja.abrirProjeto()).resolves.toBe('p7');
     falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok(null));
     await expect(loja.abrirProjeto()).resolves.toBeNull();
     falsa.fonte.abrirProjeto.mockResolvedValueOnce(falha('TEMPO_ESGOTADO'));
@@ -346,9 +344,9 @@ describe('loja da interface', () => {
     const loja = criarLoja(falsa.fonte);
     await loja.iniciar();
     expect(loja.obter().novoWorkspace).toBeNull();
-    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ escolhaId: 'e1' }));
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ tipo: 'procura', escolhaId: 'e1' }));
     await expect(loja.abrirProjeto()).resolves.toBeNull();
-    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: 'e1' });
+    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: 'e1', pasta: null });
     loja.fecharNovoWorkspace();
     expect(loja.obter().novoWorkspace).toBeNull();
     loja.abrirNovoWorkspace();
@@ -357,6 +355,47 @@ describe('loja da interface', () => {
     const primeira = loja.obter().novoWorkspace!.vez;
     loja.abrirNovoWorkspace();
     expect(loja.obter().novoWorkspace!.vez).not.toBe(primeira);
+  });
+
+  it('F-17 (R-17.7, CA-17.25): pasta de projeto pergunta "Adicionar a" com workspace; sem workspace nenhum vai ao "Novo workspace" com a pasta; "Novo workspace…" troca um pelo outro', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [], ativoId: null, workspaces: [{ id: 'w1', nome: 'Casa', icone: 'pasta' as const, cor: 'c1' as const, tema: 'padrao' as const, perfil: null, pastaRaiz: null, projetoIds: [], indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 } }], workspaceAtivoId: 'w1' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ tipo: 'projeto', escolhaId: 'e1', nome: 'loja' }));
+    await expect(loja.abrirProjeto()).resolves.toBeNull();
+    expect(loja.obter().adicionarA).toMatchObject({ escolhaId: 'e1', nome: 'loja' });
+    expect(loja.obter().novoWorkspace).toBeNull();
+    loja.trocarAdicionarPorNovoWorkspace();
+    expect(loja.obter().adicionarA).toBeNull();
+    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: 'e1', pasta: { nome: 'loja' } });
+    loja.fecharNovoWorkspace();
+    // Sem workspace nenhum: direto ao "Novo workspace" com a pasta.
+    falsa.mudou({ projetos: [], ativoId: null, ...SEM_WORKSPACES });
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ tipo: 'projeto', escolhaId: 'e2', nome: 'api' }));
+    await loja.abrirProjeto();
+    expect(loja.obter().adicionarA).toBeNull();
+    expect(loja.obter().novoWorkspace).toMatchObject({ escolhaId: 'e2', pasta: { nome: 'api' } });
+  });
+
+  it('F-17 (R-17.7): a raiz de um workspace aberto ativa esse workspace', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [], ativoId: null, workspaces: [{ id: 'w1', nome: 'Casa', icone: 'pasta' as const, cor: 'c1' as const, tema: 'padrao' as const, perfil: null, pastaRaiz: null, projetoIds: [], indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 } }], workspaceAtivoId: 'w1' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    falsa.fonte.abrirProjeto.mockResolvedValueOnce(ok({ tipo: 'raiz-aberta', workspaceId: 'w1' }));
+    await loja.abrirProjeto();
+    expect(falsa.fonte.ativarWorkspace).toHaveBeenCalledWith({ workspaceId: 'w1' });
+  });
+
+  it('F-17 (R-17.10): configurações do workspace abrem e fecham pela loja; workspace desconhecido não abre', async () => {
+    const falsa = fonteFalsa({ visao: { projetos: [], ativoId: null, workspaces: [{ id: 'w1', nome: 'Casa', icone: 'pasta' as const, cor: 'c1' as const, tema: 'padrao' as const, perfil: null, pastaRaiz: null, projetoIds: [], indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 } }], workspaceAtivoId: 'w1' } });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    loja.abrirConfiguracoesDoWorkspace('desconhecido');
+    expect(loja.obter().configuracoesDoWorkspace).toBeNull();
+    loja.abrirConfiguracoesDoWorkspace('w1');
+    expect(loja.obter().configuracoesDoWorkspace).toMatchObject({ workspaceId: 'w1' });
+    loja.fecharConfiguracoesDoWorkspace();
+    expect(loja.obter().configuracoesDoWorkspace).toBeNull();
   });
 
   it('abrirProjeto que rejeita também libera o botão', async () => {

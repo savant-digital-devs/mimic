@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { ABRIR_PROJETO } from '../../compartilhado/textos';
+import { ABRIR_PASTA } from '../../compartilhado/textos';
 import { useDepoisDe } from '../comum/usar-depois-de';
 import { Tooltip } from '../comum/Tooltip';
 import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
@@ -13,7 +13,7 @@ interface Propriedades {
 }
 
 /**
- * "Abrir projeto" (F-01, R-06.10): bloqueado enquanto o seletor de pasta está aberto (por qualquer um dos botões ou pelo
+ * "Abrir pasta…" (F-01, R-06.10; F-17, R-17.6): bloqueado enquanto o seletor de pasta está aberto (por qualquer um dos botões ou pelo
  * Ctrl+O), com o indicador só depois de 200 ms. Bloqueio por `aria-disabled`, não `disabled`: o foco não cai no corpo da
  * página enquanto o seletor está aberto.
  */
@@ -27,7 +27,7 @@ export const BotaoAbrirProjeto = forwardRef<HTMLButtonElement, Propriedades>(fun
       ref={ref}
       type="button"
       className={variante === 'primario' ? 'botao botao--primario' : 'botao botao--icone'}
-      aria-label={variante === 'icone' ? ABRIR_PROJETO : undefined}
+      aria-label={variante === 'icone' ? ABRIR_PASTA : undefined}
       aria-keyshortcuts="Control+O"
       aria-disabled={abrindo || undefined}
       aria-busy={indicador || undefined}
@@ -36,12 +36,12 @@ export const BotaoAbrirProjeto = forwardRef<HTMLButtonElement, Propriedades>(fun
       }}
     >
       {indicador && <span className="indicador" aria-hidden="true" />}
-      {variante === 'primario' ? ABRIR_PROJETO : !indicador && <span aria-hidden="true">+</span>}
+      {variante === 'primario' ? ABRIR_PASTA : !indicador && <span aria-hidden="true">+</span>}
     </button>
   );
 
   return variante === 'icone' ? (
-    <Tooltip texto={ABRIR_PROJETO} atalho={ATALHO_ABRIR_PROJETO} lado="direita">
+    <Tooltip texto={ABRIR_PASTA} atalho={ATALHO_ABRIR_PROJETO} lado="direita">
       {botao}
     </Tooltip>
   ) : (

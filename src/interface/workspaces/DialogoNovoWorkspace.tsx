@@ -1,7 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent } from 'react';
-import { PALETA } from '../../compartilhado/estilo/tokens';
-import { CORES_DE_PROJETO, type CorDeProjeto } from '../../compartilhado/projetos/cores';
-import { TEMAS_DO_PROJETO, type TemaDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
+import type { TemaDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
 import { validarNome } from '../../compartilhado/projetos/regras';
 import {
   apoioDoPerfil,
@@ -11,35 +10,30 @@ import {
   DESCARTAR,
   DESCARTAR_O_NOVO_WORKSPACE,
   DESMARCAR_TODOS,
+  falhaAoAdicionarProjeto,
   falhaAoCriarWorkspace,
   foraDeAnalise,
   MARCA_DE_OBRIGATORIO,
   MARCAR_TODOS,
   nenhumPerfilEm,
   NOME_DO_WORKSPACE_OBRIGATORIO,
-  NOMES_DOS_TIPOS_DE_ICONE,
   NOVO_WORKSPACE,
   pastasPuladas,
   PERFIL_NENHUM,
   procuraParouEm,
   procurandoRepositorios,
   REPOSITORIOS,
-  ROTULO_COR,
-  ROTULO_ICONE,
   ROTULO_NOME_DO_WORKSPACE,
   ROTULO_PERFIL_DO_GIT,
-  ROTULO_TEMA,
 } from '../../compartilhado/textos';
-import { ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, type IconeDeWorkspace } from '../../compartilhado/workspaces';
-import { motivoDe } from '../../compartilhado/erros';
+import { ICONE_PADRAO_DO_WORKSPACE, type IconeDeWorkspace } from '../../compartilhado/workspaces';
+import { motivoDe, type Resultado } from '../../compartilhado/erros';
 import { Dialogo } from '../comum/Dialogo';
 import { Tooltip } from '../comum/Tooltip';
-import { configuracoesDoMimic } from '../estado/configuracoes';
-import { useEstadoDaLoja } from '../estado/usar-loja';
-import { enderecoDoIcone } from '../icones/catalogo';
+import { useEstadoDaLoja, useLoja } from '../estado/usar-loja';
+import { focarProjetoAberto } from '../foco/abrir-projeto';
 import { ajustarEntrada, contadorDoCampo, textoNoLugarDaQuebra } from '../projetos/campo-do-nome';
-import { proximaCorPelaTecla } from '../projetos/menu-do-projeto';
-import { NOME_DO_TEMA } from '../projetos/TemaDoProjeto';
+import { CampoDaCor, CampoDoIcone, CampoDoTema } from './CamposDoWorkspace';
 import { corPadraoDoWorkspace, desmarcarTodos, marcarTodos, marcasIniciais, perfilPreSelecionado, situacaoDoItem, type ItemAchado, type PerfilParaEscolha } from './novo-workspace';
 import '../projetos/configuracoes-do-projeto.css';
 import './dialogos.css';
@@ -63,16 +57,12 @@ interface PerfisLidos {
 interface Propriedades {
   /** A pasta escolhida em "Abrir pasta…" (a procura é feita nela); `null` em "+" → "Novo workspace…" (workspace vazio). */
   escolhaId: string | null;
+  /**
+   * F-17 (R-17.7): a pasta escolhida vira o primeiro projeto do workspace (repositório sem outros dentro, ou pasta sem
+   * repositório), sem procura: o nome dela é o padrão. "Criar" cria o workspace e adiciona a pasta a ele.
+   */
+  pasta?: { nome: string } | null;
   aoFechar(): void;
-}
-
-/** Setas andam numa lista de opções em linha (ícones, temas); devolve o índice novo ou `null`. */
-function proximoPelaTecla(tecla: string, atual: number, total: number): number | null {
-  if (tecla === 'ArrowRight' || tecla === 'ArrowDown') return (atual + 1) % total;
-  if (tecla === 'ArrowLeft' || tecla === 'ArrowUp') return (atual - 1 + total) % total;
-  if (tecla === 'Home') return 0;
-  if (tecla === 'End') return total - 1;
-  return null;
 }
 
 /**
@@ -84,16 +74,14 @@ function proximoPelaTecla(tecla: string, atual: number, total: number): number |
  * pessoa escolher à mão. "Criar" manda só o id do resultado e os índices marcados (D-050), uma vez; Esc com algo alterado
  * pergunta "Descartar o novo workspace?".
  */
-export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
+export function DialogoNovoWorkspace({ escolhaId, pasta = null, aoFechar }: Propriedades) {
+  const loja = useLoja();
   const { workspaces } = useEstadoDaLoja().projetos;
-  const configuracoes = configuracoesDoMimic();
-  const { icones } = useSyncExternalStore(configuracoes.assinar, configuracoes.obter);
+  /** A procura só vale para a pasta com repositórios; a pasta que vira projeto vai direto. */
+  const procuraNaEscolha = pasta === null ? escolhaId : null;
   const idDoCampo = useId();
   const idDoContador = useId();
   const idDoErro = useId();
-  const idDoIcone = useId();
-  const idDaCor = useId();
-  const idDoTema = useId();
   const idDoPerfil = useId();
   const idDoApoio = useId();
   const idDaLista = useId();
@@ -101,8 +89,10 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
   const cancelarDescarte = useRef<HTMLButtonElement>(null);
   // Quem tinha o foco antes do diálogo (lido antes de o diálogo, filho, tomar o foco): recebe-o de volta ao fechar.
   const [origem] = useState<HTMLElement | null>(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
+  /** Criou com a pasta como projeto: o foco vai à árvore dele, não à origem. */
+  const focoNoProjeto = useRef(false);
 
-  const [nome, setNome] = useState('');
+  const [nome, setNome] = useState(() => (pasta === null ? '' : ajustarEntrada('', pasta.nome).valor));
   const nomeDigitado = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
   const cursor = useRef<number | null>(null);
@@ -112,7 +102,7 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
   const [tema, setTema] = useState<TemaDoProjeto>('padrao');
   const [perfis, setPerfis] = useState<PerfisLidos | null>(null);
   const [perfilAMao, setPerfilAMao] = useState<{ nome: string | null } | null>(null);
-  const [procura, setProcura] = useState<EstadoDaProcura | null>(escolhaId === null ? null : { tipo: 'procurando', pastas: 0 });
+  const [procura, setProcura] = useState<EstadoDaProcura | null>(procuraNaEscolha === null ? null : { tipo: 'procurando', pastas: 0 });
   const [marcas, setMarcas] = useState<boolean[]>([]);
   const [criando, setCriando] = useState(false);
   /** O principal recusou "Criar" (ou o canal falhou): a mensagem fica no diálogo até a próxima tentativa. */
@@ -123,9 +113,6 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
   const alterado = useRef(false);
   /** As pastas olhadas no último andamento: "A procura parou em <n> pastas" no teto ou no "Cancelar". */
   const ultimoAndamento = useRef(0);
-  const botoesDeIcone = useRef(new Map<IconeDeWorkspace, HTMLButtonElement>());
-  const botoesDeCor = useRef(new Map<CorDeProjeto, HTMLButtonElement>());
-  const botoesDeTema = useRef(new Map<TemaDoProjeto, HTMLButtonElement>());
 
   // R-17.14: os perfis são relidos ao abrir o diálogo.
   useEffect(() => {
@@ -143,15 +130,15 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
 
   // R-17.8: a procura na pasta escolhida, com o andamento; sair da tela durante a procura a cancela.
   useEffect(() => {
-    if (escolhaId === null) return;
+    if (procuraNaEscolha === null) return;
     let vivo = true;
     let terminou = false;
     const desligar = window.mimic.aoEvento.pastas.progresso((andamento) => {
-      if (!vivo || andamento.escolhaId !== escolhaId) return;
+      if (!vivo || andamento.escolhaId !== procuraNaEscolha) return;
       ultimoAndamento.current = andamento.pastas;
       setProcura((atual) => (atual?.tipo === 'procurando' ? { tipo: 'procurando', pastas: andamento.pastas } : atual));
     });
-    void window.mimic.pastas.procurar({ escolhaId }).then(
+    void window.mimic.pastas.procurar({ escolhaId: procuraNaEscolha }).then(
       (resposta) => {
         terminou = true;
         if (!vivo) return;
@@ -172,9 +159,9 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
     return () => {
       vivo = false;
       desligar();
-      if (!terminou) void window.mimic.pastas.cancelarProcura({ escolhaId }).catch(() => undefined);
+      if (!terminou) void window.mimic.pastas.cancelarProcura({ escolhaId: procuraNaEscolha }).catch(() => undefined);
     };
-  }, [escolhaId]);
+  }, [procuraNaEscolha]);
 
   // Quebra de linha no que entra vira texto limpo (como em "Nome de exibição", R-07.3).
   useEffect(() => {
@@ -247,34 +234,38 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
     setFalhaAoCriar(null);
     const indices = marcas.flatMap((marcada, i) => (marcada ? [i] : []));
     const pronta = procura?.tipo === 'pronta' ? procura.resultado : null;
-    void window.mimic.workspaces
-      .criar({ nome: validado.nome, icone, cor, tema, perfil, ...(pronta ? { itens: { resultadoId: pronta.resultadoId, indices } } : {}) })
-      .then(
-        (resposta) => {
-          criandoAgora.current = false;
-          if (resposta.ok) {
-            aoFechar();
-            return;
-          }
-          setCriando(false);
-          setFalhaAoCriar(falhaAoCriarWorkspace(motivoDe(resposta.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resposta.erro.codigo)));
-        },
-        () => {
-          criandoAgora.current = false;
-          setCriando(false);
-          setFalhaAoCriar(falhaAoCriarWorkspace(motivoDe('INESPERADO')));
-        },
-      );
-  };
-
-  const teclarNaGrade = <T extends string>(lista: readonly T[], atual: T, botoes: Map<T, HTMLButtonElement>, escolher: (valor: T) => void) => (evento: KeyboardEvent<HTMLDivElement>) => {
-    if (evento.ctrlKey || evento.altKey || evento.metaKey || evento.shiftKey) return;
-    const proximo = proximoPelaTecla(evento.key, lista.indexOf(atual), lista.length);
-    if (proximo === null) return;
-    evento.preventDefault();
-    const valor = lista[proximo]!;
-    botoes.get(valor)?.focus();
-    escolher(valor);
+    const motivo = (resultado: Resultado<unknown> | null) => motivoDe(resultado === null || resultado.ok || resultado.erro.codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : resultado.erro.codigo);
+    void (async () => {
+      let criado: Resultado<{ workspaceId: string }> | null;
+      try {
+        criado = await window.mimic.workspaces.criar({ nome: validado.nome, icone, cor, tema, perfil, ...(pronta ? { itens: { resultadoId: pronta.resultadoId, indices } } : {}) });
+      } catch {
+        criado = null;
+      }
+      if (criado === null || !criado.ok) {
+        criandoAgora.current = false;
+        setCriando(false);
+        setFalhaAoCriar(falhaAoCriarWorkspace(motivo(criado)));
+        return;
+      }
+      // R-17.7: a pasta escolhida vira o primeiro projeto do workspace novo (que o principal já ativou). Se não entrar, o
+      // workspace fica vazio e o motivo aparece (a recusa de R-01.4 já saiu com o aviso do principal).
+      if (pasta !== null && escolhaId !== null) {
+        let adicionado: Resultado<{ projetoId: string } | null> | null;
+        try {
+          adicionado = await window.mimic.projetos.adicionarA({ escolhaId, workspaceId: criado.valor.workspaceId });
+        } catch {
+          adicionado = null;
+        }
+        if (adicionado === null || !adicionado.ok) loja.avisarErro(falhaAoAdicionarProjeto(motivo(adicionado)));
+        else if (adicionado.valor !== null) {
+          focoNoProjeto.current = true;
+          focarProjetoAberto(loja, adicionado.valor.projetoId);
+        }
+      }
+      criandoAgora.current = false;
+      aoFechar();
+    })();
   };
 
   const escolherIcone = (valor: IconeDeWorkspace) => {
@@ -290,21 +281,12 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
     setTema(valor);
   };
 
-  const aoTeclarNasCores = (evento: KeyboardEvent<HTMLDivElement>) => {
-    if (evento.ctrlKey || evento.altKey || evento.metaKey || evento.shiftKey) return;
-    const proxima = proximaCorPelaTecla(evento.key, cor);
-    if (!proxima) return;
-    evento.preventDefault();
-    botoesDeCor.current.get(proxima)?.focus();
-    escolherCor(proxima);
-  };
-
   const pronta = procura?.tipo === 'pronta' ? procura.resultado : null;
   const descricaoDoCampo = erro === null ? idDoContador : `${idDoContador} ${idDoErro}`;
 
   return (
     <>
-      <Dialogo titulo={NOVO_WORKSPACE} classe="dialogo--novo-workspace" focoInicial={campo} devolverFocoA={() => origem} aoFechar={pedirParaFechar}>
+      <Dialogo titulo={NOVO_WORKSPACE} classe="dialogo--novo-workspace" focoInicial={campo} devolverFocoA={() => (focoNoProjeto.current ? null : origem)} aoFechar={pedirParaFechar}>
         <div className="novo-workspace__miolo">
           <div className="configuracoes__campo">
             <label htmlFor={idDoCampo} className="configuracoes__rotulo">
@@ -338,97 +320,9 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
             </p>
           </div>
 
-          <div className="configuracoes__campo">
-            <span id={idDoIcone} className="configuracoes__rotulo">
-              {ROTULO_ICONE}
-            </span>
-            <div role="radiogroup" aria-labelledby={idDoIcone} className="novo-workspace__icones" onKeyDown={teclarNaGrade(ICONES_DE_WORKSPACE, icone, botoesDeIcone.current, escolherIcone)}>
-              {ICONES_DE_WORKSPACE.map((tipo) => (
-                <button
-                  key={tipo}
-                  ref={(botao) => {
-                    if (botao) botoesDeIcone.current.set(tipo, botao);
-                    else botoesDeIcone.current.delete(tipo);
-                  }}
-                  type="button"
-                  role="radio"
-                  className="opcao-de-icone"
-                  data-icone={tipo}
-                  aria-label={NOMES_DOS_TIPOS_DE_ICONE[tipo]}
-                  aria-checked={tipo === icone}
-                  tabIndex={tipo === icone ? 0 : -1}
-                  onClick={() => escolherIcone(tipo)}
-                >
-                  <img src={enderecoDoIcone(tipo, icones)} alt="" draggable={false} width={18} height={18} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="configuracoes__campo">
-            <span id={idDaCor} className="configuracoes__rotulo">
-              {ROTULO_COR}
-            </span>
-            <div role="radiogroup" aria-labelledby={idDaCor} className="configuracoes__cores" onKeyDown={aoTeclarNasCores}>
-              {CORES_DE_PROJETO.map((opcao) => {
-                const escolhida = opcao === cor;
-                return (
-                  <Tooltip key={opcao} texto={PALETA[opcao].nome} descricao="">
-                    <button
-                      ref={(botao) => {
-                        if (botao) botoesDeCor.current.set(opcao, botao);
-                        else botoesDeCor.current.delete(opcao);
-                      }}
-                      type="button"
-                      role="radio"
-                      className="opcao-de-cor"
-                      data-cor={opcao}
-                      aria-label={PALETA[opcao].nome}
-                      aria-checked={escolhida}
-                      tabIndex={escolhida ? 0 : -1}
-                      onClick={() => escolherCor(opcao)}
-                    >
-                      {escolhida && <span aria-hidden="true">✓</span>}
-                    </button>
-                  </Tooltip>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="configuracoes__campo">
-            <span id={idDoTema} className="configuracoes__rotulo">
-              {ROTULO_TEMA}
-            </span>
-            <div role="radiogroup" aria-labelledby={idDoTema} className="configuracoes__temas" onKeyDown={teclarNaGrade(TEMAS_DO_PROJETO, tema, botoesDeTema.current, escolherTema)}>
-              {TEMAS_DO_PROJETO.map((opcao) => (
-                <button
-                  key={opcao}
-                  ref={(botao) => {
-                    if (botao) botoesDeTema.current.set(opcao, botao);
-                    else botoesDeTema.current.delete(opcao);
-                  }}
-                  type="button"
-                  role="radio"
-                  className="amostra-de-tema"
-                  data-tema-amostra={opcao}
-                  aria-checked={tema === opcao}
-                  aria-label={`${NOME_DO_TEMA[opcao].nome}: ${NOME_DO_TEMA[opcao].apoio}`}
-                  tabIndex={tema === opcao ? 0 : -1}
-                  onClick={() => escolherTema(opcao)}
-                >
-                  <span className="amostra-de-tema__janela" aria-hidden="true">
-                    <span className="amostra-de-tema__barra" />
-                    <span className="amostra-de-tema__linha amostra-de-tema__linha--destaque" />
-                    <span className="amostra-de-tema__linha" />
-                    <span className="amostra-de-tema__linha amostra-de-tema__linha--curta" />
-                  </span>
-                  <span className="amostra-de-tema__nome">{NOME_DO_TEMA[opcao].nome}</span>
-                  <span className="amostra-de-tema__apoio">{NOME_DO_TEMA[opcao].apoio}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <CampoDoIcone valor={icone} aoEscolher={escolherIcone} />
+          <CampoDaCor valor={cor} aoEscolher={escolherCor} />
+          <CampoDoTema valor={tema} aoEscolher={escolherTema} />
 
           <div className="configuracoes__campo">
             <label htmlFor={idDoPerfil} className="configuracoes__rotulo">
@@ -468,7 +362,7 @@ export function DialogoNovoWorkspace({ escolhaId, aoFechar }: Propriedades) {
                   <span className="indicador" aria-hidden="true" />
                   <span>{procurandoRepositorios(procura.pastas)}</span>
                   <button type="button" className="botao" aria-label={CANCELAR_A_PROCURA} onClick={() => {
-                      if (escolhaId !== null) void window.mimic.pastas.cancelarProcura({ escolhaId }).catch(() => undefined);
+                      if (procuraNaEscolha !== null) void window.mimic.pastas.cancelarProcura({ escolhaId: procuraNaEscolha }).catch(() => undefined);
                     }}>
                     {CANCELAR}
                   </button>

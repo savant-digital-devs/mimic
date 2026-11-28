@@ -44,7 +44,14 @@ export interface EstadoDaLoja {
    * F-17 (R-17.9): o diálogo "Novo workspace" aberto, com a pasta escolhida em "Abrir pasta…" (a escolha, para a procura) ou
    * sem pasta ("+" → "Novo workspace…"). `vez` muda a cada abertura: o diálogo começa do zero.
    */
-  novoWorkspace: { escolhaId: string | null; vez: number } | null;
+  novoWorkspace: { escolhaId: string | null; vez: number; pasta: { nome: string } | null } | null;
+  /**
+   * F-17 (R-17.7): a pergunta "Adicionar a" de uma pasta que vira projeto, com a escolha (no principal) e o nome da pasta.
+   * Fica na loja porque "Novo workspace…" passa a mesma pasta para o diálogo "Novo workspace".
+   */
+  adicionarA: { escolhaId: string; nome: string; vez: number } | null;
+  /** F-17 (R-17.10): as configurações do workspace abertas (menu do botão do workspace). */
+  configuracoesDoWorkspace: { workspaceId: string; vez: number } | null;
 }
 
 export interface Loja {
@@ -70,10 +77,17 @@ export interface Loja {
    * `projetos.mudou`; workspace que a tela não conhece não vai ao principal; erro e canal que rejeita não mudam nada.
    */
   ativarWorkspace(workspaceId: string): Promise<void>;
-  /** F-17 (R-17.9): "+" → "Novo workspace…": o diálogo sem pasta. */
-  abrirNovoWorkspace(): void;
+  /** F-17 (R-17.9): "+" → "Novo workspace…": o diálogo sem pasta; com a escolha, a procura nela ("Adicionar pasta…" numa pasta com repositórios). */
+  abrirNovoWorkspace(escolhaId?: string | null): void;
   /** O diálogo "Novo workspace" saiu da tela (criou, ou foi descartado). */
   fecharNovoWorkspace(): void;
+  /** "Adicionar a" saiu da tela (adicionou, ou foi cancelado). */
+  fecharAdicionarA(): void;
+  /** "Adicionar a" com "Novo workspace…": o diálogo "Novo workspace" com a mesma pasta (que vira o primeiro projeto dele). */
+  trocarAdicionarPorNovoWorkspace(): void;
+  /** F-17 (R-17.10): abre as configurações do workspace; workspace que a tela não conhece não abre nada. */
+  abrirConfiguracoesDoWorkspace(workspaceId: string): void;
+  fecharConfiguracoesDoWorkspace(): void;
   dispensarAviso(id: string): Promise<void>;
   /**
    * Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal.
@@ -103,11 +117,22 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
     abrindo: false,
     carregado: false,
     novoWorkspace: null,
+    adicionarA: null,
+    configuracoesDoWorkspace: null,
   };
-  let vezesDoNovoWorkspace = 0;
-  const abrirDialogoDoNovoWorkspace = (escolhaId: string | null): void => {
-    vezesDoNovoWorkspace += 1;
-    mudar({ novoWorkspace: { escolhaId, vez: vezesDoNovoWorkspace } });
+  /** Cada diálogo aberto ganha uma vez nova: ele começa do zero. */
+  let vezes = 0;
+  const abrirDialogoDoNovoWorkspace = (escolhaId: string | null, pasta: { nome: string } | null = null): void => {
+    vezes += 1;
+    mudar({ novoWorkspace: { escolhaId, vez: vezes, pasta }, adicionarA: null });
+  };
+  const ativarWorkspaceNoPrincipal = async (workspaceId: string): Promise<void> => {
+    if (!estado.projetos.workspaces.some((w) => w.id === workspaceId)) return;
+    try {
+      await fonte.ativarWorkspace({ workspaceId });
+    } catch {
+      // Canal que falha: a coluna continua mostrando o ativo que o principal publicou.
+    }
   };
   const ouvintes = new Set<() => void>();
   const desligar: Array<() => void> = [];
@@ -287,12 +312,21 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
           // O resultado chega à tela por `projetos.mudou`; cancelar, recusa e falha de leitura não mudam nada aqui.
           const resposta = await fonte.abrirProjeto();
           if (!resposta.ok || resposta.valor === null) return null;
+          const pasta = resposta.valor;
           // R-17.8, R-17.9: a pasta com repositórios abre o diálogo "Novo workspace", que faz a procura nela.
-          if ('escolhaId' in resposta.valor) {
-            abrirDialogoDoNovoWorkspace(resposta.valor.escolhaId);
-            return null;
+          if (pasta.tipo === 'procura') abrirDialogoDoNovoWorkspace(pasta.escolhaId);
+          // R-17.7: a pasta que vira projeto pergunta "Adicionar a"; sem workspace nenhum, vai direto ao "Novo workspace" com ela.
+          else if (pasta.tipo === 'projeto') {
+            if (estado.projetos.workspaces.length === 0) abrirDialogoDoNovoWorkspace(pasta.escolhaId, { nome: pasta.nome });
+            else {
+              vezes += 1;
+              mudar({ adicionarA: { escolhaId: pasta.escolhaId, nome: pasta.nome, vez: vezes } });
+            }
           }
-          return resposta.valor.projetoId;
+          // A raiz de um workspace aberto: ele vira o ativo. "Adicionar a <workspace>" com só os novos fica para quando o principal
+          // souber acrescentar o resultado de uma procura a um workspace existente (plano 18a, tarefa 14: anotado no relatório).
+          else await ativarWorkspaceNoPrincipal(pasta.workspaceId);
+          return null;
         } catch {
           // Canal que falha não pode deixar o botão bloqueado para sempre.
           return null;
@@ -314,22 +348,34 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
       }
     },
 
-    abrirNovoWorkspace() {
-      abrirDialogoDoNovoWorkspace(null);
+    abrirNovoWorkspace(escolhaId = null) {
+      abrirDialogoDoNovoWorkspace(escolhaId);
     },
 
     fecharNovoWorkspace() {
       if (estado.novoWorkspace !== null) mudar({ novoWorkspace: null });
     },
 
-    async ativarWorkspace(workspaceId) {
-      if (!estado.projetos.workspaces.some((w) => w.id === workspaceId)) return;
-      try {
-        await fonte.ativarWorkspace({ workspaceId });
-      } catch {
-        // Canal que falha: a coluna continua mostrando o ativo que o principal publicou.
-      }
+    fecharAdicionarA() {
+      if (estado.adicionarA !== null) mudar({ adicionarA: null });
     },
+
+    trocarAdicionarPorNovoWorkspace() {
+      const pergunta = estado.adicionarA;
+      if (pergunta !== null) abrirDialogoDoNovoWorkspace(pergunta.escolhaId, { nome: pergunta.nome });
+    },
+
+    abrirConfiguracoesDoWorkspace(workspaceId) {
+      if (!estado.projetos.workspaces.some((w) => w.id === workspaceId)) return;
+      vezes += 1;
+      mudar({ configuracoesDoWorkspace: { workspaceId, vez: vezes } });
+    },
+
+    fecharConfiguracoesDoWorkspace() {
+      if (estado.configuracoesDoWorkspace !== null) mudar({ configuracoesDoWorkspace: null });
+    },
+
+    ativarWorkspace: ativarWorkspaceNoPrincipal,
 
     async dispensarAviso(id) {
       dispensados.add(id);
