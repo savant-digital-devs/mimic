@@ -75,3 +75,24 @@
 .menu:has(.menu__atalho) {
   width: 300px;
 }
+/* A raiz do portal só junta o menu e o submenu (foco e clique "dentro"); não desenha nada. */
+.menu-raiz {
+  display: contents;
+}
+/* O item que abre um submenu (R-17.10): a seta à direita, fora do nome falado (o texto alternativo do conteúdo é vazio). */
+.menu__item[aria-haspopup='menu'] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+}
+.menu__item[aria-haspopup='menu']::after {
+  content: '›' / '';
+  color: var(--fraco);
+}
+.menu__item[aria-expanded='true'] {
+  background: var(--sobre);
+}
+.menu--submenu {
+  z-index: 41;
+}

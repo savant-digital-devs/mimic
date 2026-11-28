@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjetoNaBarra } from '../../compartilhado/projetos/visao';
-import { CONFIGURACOES_DO_PROJETO, FECHAR_PROJETO, MOSTRAR_NO_EXPLORER, REMOVER_DA_LISTA } from '../../compartilhado/textos';
+import { CONFIGURACOES_DO_PROJETO, FECHAR_PROJETO, MOSTRAR_NO_EXPLORER, MOVER_PARA, REMOVER_DA_LISTA } from '../../compartilhado/textos';
 import { abreOMenu, itensDoMenu, proximaCorPelaTecla } from './menu-do-projeto';
 
 // Plano 03, tarefa 13: o que o menu do projeto oferece (R-07.2), as teclas que o abrem e as setas do grupo de cores.
@@ -32,6 +32,22 @@ describe('itensDoMenu (R-07.2)', () => {
 
   it('indisponível: só "Remover da lista"', () => {
     expect(itensDoMenu(projeto('indisponivel'))).toEqual([{ acao: 'remover', rotulo: REMOVER_DA_LISTA }]);
+  });
+
+  it('F-17 (R-07.2 alterada, R-17.10): com outros workspaces, "Mover para…" antes de "Fechar projeto", com o submenu deles', () => {
+    const outros = [
+      { id: 'w2', nome: 'Casa' },
+      { id: 'w3', nome: 'Labs' },
+    ];
+    expect(itensDoMenu(projeto('disponivel'), outros)).toEqual([
+      { acao: 'configuracoes', rotulo: CONFIGURACOES_DO_PROJETO },
+      { acao: 'explorer', rotulo: MOSTRAR_NO_EXPLORER },
+      { acao: 'mover', rotulo: MOVER_PARA, destinos: outros },
+      { acao: 'fechar', rotulo: FECHAR_PROJETO },
+    ]);
+    // Sem outro workspace não há para onde mover; no indisponível, continua só "Remover da lista".
+    expect(itensDoMenu(projeto('disponivel'), []).map((i) => i.acao)).toEqual(['configuracoes', 'explorer', 'fechar']);
+    expect(itensDoMenu(projeto('indisponivel'), outros).map((i) => i.acao)).toEqual(['remover']);
   });
 });
 

@@ -173,3 +173,40 @@
   justify-content: flex-end;
   gap: var(--espaco-4);
 }
+
+/*
+ * F-17 (R-17.3): "Mimic Labs" no lugar do ícone e de "Mimic", sempre inteiro (não encolhe nem a 800 px: a coluna da esquerda
+ * nunca fica menor que ele). O nome do projeto é um botão que abre o seletor de projetos.
+ */
+.barra-de-titulo__identidade {
+  /* A coluna da esquerda nunca fica menor que a marca (e "Administrador"): o centro cede antes. */
+  min-width: max-content;
+}
+.barra-de-titulo__identidade > .barra-de-titulo__marca {
+  flex: none;
+  white-space: nowrap;
+}
+.barra-de-titulo__nome-botao {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px var(--espaco-2);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+.barra-de-titulo__nome-botao:hover {
+  background: var(--sobre);
+}
+.barra-de-titulo__nome-botao:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+.barra-de-titulo__nome-botao > .barra-de-titulo__projeto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

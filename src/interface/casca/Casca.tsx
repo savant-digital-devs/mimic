@@ -31,6 +31,8 @@ import { BarraDeTitulo } from './BarraDeTitulo';
 import { TelaInicial } from './TelaInicial';
 import { FaixaDoModoRestrito } from '../linguagem/Confianca';
 import { AtalhoDoKaiser } from '../kaiser/ConversaDoKaiser';
+import { seletorDeProjetos } from '../workspaces/abrir-seletor';
+import { ConfiguracoesPeloSeletor, SeletorDeProjetos } from '../workspaces/SeletorDeProjetos';
 import './casca.css';
 
 interface Propriedades {
@@ -48,6 +50,7 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   const loja = useLoja();
   const estado = useEstadoDaLoja();
   const ativo = estado.projetos.projetos.find((p) => p.id === estado.projetos.ativoId) ?? null;
+  const workspaceAtivo = estado.projetos.workspaces.find((w) => w.id === estado.projetos.workspaceAtivoId) ?? null;
 
   const cor = ativo?.cor ?? null;
   useEffect(() => {
@@ -77,6 +80,26 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   }, []);
 
   useEffect(() => registrarAtalho({ codigo: 'KeyO', ctrl: true, contexto: 'global', acao: () => void abrirProjetoEFocar(loja) }), [loja]);
+
+  // F-17 (R-17.4): Ctrl+Shift+O abre o seletor de projetos de qualquer lugar (também com o foco no terminal, teclas-do-mimic.ts):
+  // o do explorador quando a árvore está na tela; senão, o flutuante sob a barra de título. Sem projeto ativo não há o que escolher.
+  useEffect(
+    () =>
+      registrarAtalho({
+        codigo: 'KeyO',
+        ctrl: true,
+        shift: true,
+        contexto: 'global',
+        acao: () => {
+          if (loja.obter().projetos.ativoId !== null) seletorDeProjetos.abrir();
+        },
+      }),
+    [loja],
+  );
+  const flutuanteAberto = useSyncExternalStore(seletorDeProjetos.flutuante.assinar, () => seletorDeProjetos.flutuante.obter().aberto);
+  useEffect(() => {
+    if (ativo === null && flutuanteAberto) seletorDeProjetos.flutuante.fechar();
+  }, [ativo, flutuanteAberto]);
 
   // R-12.1 e D-286: Ctrl+P abre a pesquisa global (a do Spotlight, D-276) para o projeto ativo e disponível: uma pesquisa só,
   // com pastas, arquivos e texto. Com o foco no terminal a tecla é do programa (R-05.14): o xterm já a consome antes do
@@ -181,6 +204,8 @@ export function Casca({ caixaDeTeste }: Propriedades) {
     <div className="casca">
       <BarraDeTitulo
         ativo={ativo}
+        workspace={workspaceAtivo?.nome ?? null}
+        aoEscolherProjeto={() => seletorDeProjetos.abrir()}
         administrador={estado.administrador}
         chip={ativo ? (corte) => <ChipDeContexto projeto={ativo} corte={corte} /> : undefined}
         chaveDoChip={chaveDoChip}
@@ -214,6 +239,9 @@ export function Casca({ caixaDeTeste }: Propriedades) {
         />
       )}
       {caixaDeTeste}
+      {/* F-17 (R-17.4): o seletor de projetos flutuante (Ctrl+Shift+O sem a árvore na tela) e as configurações abertas por ele. */}
+      {flutuanteAberto && ativo && <SeletorDeProjetos flutuante />}
+      <ConfiguracoesPeloSeletor />
       <Avisos />
       {/* O campo de "abrir arquivo pelo nome" (F-12), sobre a janela. */}
       <AbrirPeloNome projeto={ativo} />

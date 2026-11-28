@@ -88,7 +88,7 @@ export async function abrirCopia({ executavel, argumentos = [], pastaDados, conf
   let nativos;
   while (Date.now() - inicio < limiteMs && !saiu && !erroDeInicio) {
     await esperar(300);
-    titulo ??= filho?.pid === undefined ? undefined : tituloDaJanela(filho.pid) === 'Mimic' ? 'Mimic' : undefined;
+    titulo ??= filho?.pid === undefined ? undefined : tituloDaJanela(filho.pid) === 'Mimic Labs' ? 'Mimic Labs' : undefined;
     nativos ??= lerLog(pastaDados).find((linha) => linha.codigo === 'nativos.carregados');
     if (titulo && nativos) break;
   }

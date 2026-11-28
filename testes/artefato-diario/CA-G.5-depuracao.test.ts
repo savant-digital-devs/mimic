@@ -38,7 +38,7 @@ describe('CA-G.5: a cópia de uso diário não abre porta de depuração', () =>
     const copia = await abrirCopia({ executavel: diario.executavel, argumentos: diario.argumentos, pastaDados: pastaDeDados() });
     try {
       expect(copia.abriu).toBe(true);
-      expect(copia.titulo).toBe('Mimic');
+      expect(copia.titulo).toBe('Mimic Labs');
     } finally {
       await copia.fechar();
     }
@@ -114,7 +114,7 @@ describe('CA-G.5: a cópia de uso diário não abre porta de depuração', () =>
         });
         while (!terminou && Date.now() - inicio < 15_000) {
           await new Promise((ok) => setTimeout(ok, 100));
-          titulo ??= tituloDaJanela(filho.pid as number) === 'Mimic' ? 'Mimic' : undefined;
+          titulo ??= tituloDaJanela(filho.pid as number) === 'Mimic Labs' ? 'Mimic Labs' : undefined;
         }
         resultado = terminou ? await saida : undefined;
       } finally {
@@ -153,7 +153,7 @@ describe('CA-G.5: a cópia de uso diário não abre porta de depuração', () =>
       const inicio = Date.now();
       while (!saiu && Date.now() - inicio < 6_000) {
         await new Promise((ok) => setTimeout(ok, 200));
-        titulo ??= tituloDaJanela(filho.pid as number) === 'Mimic' ? 'Mimic' : undefined;
+        titulo ??= tituloDaJanela(filho.pid as number) === 'Mimic Labs' ? 'Mimic Labs' : undefined;
       }
       expect(saiu, 'o processo ficou pausado esperando o depurador').toBe(false);
       expect(titulo).toBeUndefined();

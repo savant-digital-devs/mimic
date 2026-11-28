@@ -20,7 +20,7 @@
   position: relative;
 }
 
-/* Barra de projetos (.rail): barra-de-projetos.css, com a BarraDeProjetos (tarefa 11). */
+/* Coluna da esquerda (F-17, R-17.1): workspaces/coluna.css, com a ColunaDeWorkspaces. */
 
 /* Configurações do Mimic sem projeto aberto (R-08.5): ocupam o lugar da tela inicial, com o título e "Fechar" no topo. */
 .casca__configuracoes {

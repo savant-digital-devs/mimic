@@ -89,10 +89,10 @@ describe('CA-G.11: entrega pelo atalho com o Smart App Control ligado', () => {
     const limite = Date.now() + 90_000;
     while (Date.now() < limite && !(titulo && nativos)) {
       await esperar(500);
-      titulo ??= pidsDaPasta(destino).map((pid) => tituloDaJanela(pid)).find((t) => t === 'Mimic');
+      titulo ??= pidsDaPasta(destino).map((pid) => tituloDaJanela(pid)).find((t) => t === 'Mimic Labs');
       nativos ??= lerLog(dados).find((linha) => linha.codigo === 'nativos.carregados');
     }
-    expect(titulo).toBe('Mimic');
+    expect(titulo).toBe('Mimic Labs');
     expect(nativos).toMatchObject({ codigo: 'nativos.carregados' });
     // As duas versões vão juntas em `versao` (a única chave do log que cabe uma versão): "node-pty X; @parcel/watcher Y".
     expect(nativos?.versao).toMatch(/^node-pty \S+; @parcel\/watcher \S+$/);

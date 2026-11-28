@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { SO_ESTE_PROJETO, TODOS_OS_PROJETOS } from '../../compartilhado/textos';
 import { abrirSessaoDoKaiser, conversasDoKaiser, type Conversa } from '../kaiser/conversas';
 import { perguntaAoKaiser, sugestoesDoKaiser } from '../kaiser/kaiser';
 import { useLoja } from '../estado/usar-loja';
@@ -77,11 +78,12 @@ function Sessoes({ projetoId }: { projetoId: string }) {
           Sessões <span className="kaiser-painel__contagem">{abertas.length}</span>
         </span>
         <span className="kaiser-escopo" role="group" aria-label="Quais sessões mostrar">
+          {/* D-266 alterada por F-17: "workspace" deixou de ser "projeto aberto". */}
           <button type="button" aria-pressed={!todos} onClick={() => setTodos(false)}>
-            Este projeto
+            {SO_ESTE_PROJETO}
           </button>
           <button type="button" aria-pressed={todos} onClick={() => setTodos(true)}>
-            Todos os workspaces
+            {TODOS_OS_PROJETOS}
           </button>
         </span>
       </div>

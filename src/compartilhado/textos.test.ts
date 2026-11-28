@@ -8,6 +8,15 @@ import {
   motivoDentroDoProjeto,
   motivoJaEhAPastaDoProjeto,
   semLeitura,
+  acoesDoProjeto,
+  MARCA_DA_BARRA_DE_TITULO,
+  MOVER_PARA,
+  ROTULO_DO_SELETOR_DE_PROJETOS,
+  ROTULO_WORKSPACE,
+  rotuloDaOpcaoDeProjeto,
+  SO_ESTE_PROJETO,
+  tituloDaJanela,
+  TODOS_OS_PROJETOS,
 } from './textos';
 
 describe('textos da D-138 (5)', () => {
@@ -40,5 +49,29 @@ describe('CA-02.7: textos da árvore', () => {
     expect(falhaAoCopiarCaminho('erro inesperado')).toBe('Não foi possível copiar o caminho: erro inesperado');
     expect(falhaAoAtualizarArvore('erro inesperado')).toBe('Não foi possível atualizar a árvore: erro inesperado');
     expect(falhaAoMostrarNoExplorer('erro inesperado')).toBe('Não foi possível mostrar no Explorer: erro inesperado');
+  });
+});
+
+describe('F-17: textos herdados, seletor de projetos e título da janela', () => {
+  it('textos: "Todos os projetos", "Só este projeto", "Workspace do ClickUp"', () => {
+    expect(TODOS_OS_PROJETOS).toBe('Todos os projetos');
+    expect(SO_ESTE_PROJETO).toBe('Só este projeto');
+    expect(ROTULO_WORKSPACE).toBe('Workspace do ClickUp');
+  });
+
+  it('tituloDaJanela: os quatro casos de R-17.3', () => {
+    expect(tituloDaJanela('Hiperbanco', 'geopay-back', 'index.ts')).toBe('index.ts — geopay-back — Mimic Labs');
+    expect(tituloDaJanela('Hiperbanco', 'geopay-back', null)).toBe('geopay-back — Mimic Labs');
+    expect(tituloDaJanela('Hiperbanco', null, null)).toBe('Hiperbanco — Mimic Labs');
+    expect(tituloDaJanela(null, null, null)).toBe('Mimic Labs');
+    expect(MARCA_DA_BARRA_DE_TITULO).toBe('Mimic Labs');
+  });
+
+  it('seletor de projetos: "Projeto", "Ações do projeto <nome>", "Mover para…" e o nome falado da opção', () => {
+    expect(ROTULO_DO_SELETOR_DE_PROJETOS).toBe('Projeto');
+    expect(acoesDoProjeto('geopay-back')).toBe('Ações do projeto geopay-back');
+    expect(MOVER_PARA).toBe('Mover para…');
+    expect(rotuloDaOpcaoDeProjeto('geopay-back', [])).toBe('geopay-back');
+    expect(rotuloDaOpcaoDeProjeto('geopay-back', ['terminal em execução'])).toBe('geopay-back, terminal em execução');
   });
 });

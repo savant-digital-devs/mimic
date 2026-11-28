@@ -2,9 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { moduloAtivo } from '../modulos/modulos';
 import { SeletorDeContas } from '../modulos/SeletorDeContas';
 import { SinoDeNotificacoes } from '../modulos/SinoDeNotificacoes';
-import iconeDoMimic from '../../../recursos/icone/mimic.svg';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
-import { ADMINISTRADOR, NOME_DO_APLICATIVO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
+import { ADMINISTRADOR, MARCA_DA_BARRA_DE_TITULO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
 import { Tooltip } from '../comum/Tooltip';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { useItemAtivo } from './item-ativo';
@@ -14,18 +13,25 @@ import './barra-de-titulo.css';
 const CARACTERES_MINIMOS_DO_NOME = 8;
 
 /**
- * R-06.12, o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o chip mostra só a task; no 2, só
- * um ícone; no 3 o seletor vira três ícones; no 4 o nome do arquivo ou do terminal some. Antes disso (nível 0) é o próprio
- * layout que encolhe: primeiro o nome do arquivo ou do terminal, depois o do projeto, até 8 caracteres. Sem chip (projeto
- * sem git), os dois primeiros níveis não mudam nada e a medição passa por eles.
+ * R-06.12 (alterada por F-17), o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o chip mostra só
+ * a task; no 2, só um ícone; no 3 as contas de IA saem; no 4, o sino; no 5 o seletor vira três ícones; no 6 o nome do arquivo
+ * ou do terminal some. Antes disso (nível 0) é o próprio layout que encolhe: primeiro o nome do arquivo ou do terminal, depois
+ * o do projeto, até 8 caracteres. "Mimic Labs" nunca encolhe (R-17.3). Sem chip (projeto sem git), os primeiros níveis não
+ * mudam nada e a medição passa por eles.
  */
 const NIVEL_DO_CHIP_SO_COM_A_TASK = 1;
 const NIVEL_DO_CHIP_SO_COM_O_ICONE = 2;
-const NIVEL_DO_SELETOR_COMPACTO = 3;
-const NIVEL_SEM_ITEM = 4;
+const NIVEL_SEM_CONTAS = 3;
+const NIVEL_SEM_SINO = 4;
+const NIVEL_DO_SELETOR_COMPACTO = 5;
+const NIVEL_SEM_ITEM = 6;
 
 interface Propriedades {
   ativo: ProjetoNaBarra | null;
+  /** F-17 (R-17.3): o nome do workspace ativo, para o título da janela com o workspace vazio; `null` sem workspace. */
+  workspace?: string | null;
+  /** F-17 (R-17.3): clicar no nome do projeto abre o seletor de projetos (R-17.4). */
+  aoEscolherProjeto?: () => void;
   administrador: boolean;
   /**
    * O chip de contexto (F-16), à direita do seletor, cortado conforme o espaço (R-06.12). Como o seletor, só com projeto ativo
@@ -42,16 +48,19 @@ interface Propriedades {
 }
 
 /**
- * Barra de título própria (R-06.4, D-076, D-123): ícone, "Mimic" sempre visível, "Administrador" quando o Mimic roda com
- * privilégio (RG-5), o nome do projeto ativo, ao lado dele o arquivo ou o terminal ativo (CA-06.10) e o seletor de visão. Os
+ * Barra de título própria (R-06.4, D-123; F-17, R-17.3): "Mimic Labs" à esquerda, sempre visível e sem encolher (no lugar do
+ * ícone e de "Mimic" da D-076), "Administrador" quando o Mimic roda com privilégio (RG-5), o nome do projeto ativo (um botão
+ * que abre o seletor de projetos), ao lado dele o arquivo ou o terminal ativo (CA-06.10) e o seletor de visão. Os
  * controles da janela são os do sistema, desenhados pelo Electron sobre a faixa da direita (`titleBarOverlay`); a barra
  * reserva essa faixa por `env(titlebar-area-*)`. A barra arrasta a janela (`app-region: drag`) na faixa livre de pelo menos
- * 48 px; ícone, nomes e seletor não arrastam. O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos
- * controles (`corDaBarraDeTitulo`). O título da janela (R-06.12) sai daqui, do mesmo item que a barra mostra.
+ * 48 px; marca, nomes e seletor não arrastam. O fundo é `--barra-titulo`, o mesmo hexadecimal que o principal passa aos
+ * controles (`corDaBarraDeTitulo`). O título da janela (R-17.3) sai daqui, do mesmo item que a barra mostra; o principal o
+ * recebe como título da janela do Windows.
  */
-export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip }: Propriedades) {
+export function BarraDeTitulo({ ativo, workspace = null, aoEscolherProjeto, administrador, seletor, chip, chaveDoChip }: Propriedades) {
   const barra = useRef<HTMLElement>(null);
   const identidade = useRef<HTMLDivElement>(null);
+  const direita = useRef<HTMLDivElement>(null);
   const cor = ativo?.cor ?? null;
   useLayoutEffect(() => {
     // Propriedade pelo CSSOM, não atributo `style`: a política de conteúdo não aceita estilo em linha.
@@ -61,17 +70,18 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   const item = useItemAtivo(ativo).nome;
   const nome = ativo?.nome ?? null;
   useEffect(() => {
-    document.title = tituloDaJanela(nome, item);
-  }, [nome, item]);
+    document.title = tituloDaJanela(workspace, nome, item);
+  }, [workspace, nome, item]);
 
   // D-254: o seletor de visão foi para a barra de status; o chip continua aqui, com projeto disponível.
   const comSeletor = ativo !== null && ativo.estado === 'disponivel' && seletor !== undefined;
   const comChip = ativo !== null && ativo.estado === 'disponivel';
 
   // A largura da barra e o que ela mostra decidem o nível: a cada mudança, a conta recomeça do zero (o mesmo método da
-  // barra de status, D-180). Não coube quando o último elemento da identidade passa da caixa dela: os nomes já estão no
-  // mínimo e não há mais o que encolher. Mede o elemento, e não a rolagem da caixa: a dica aberta de um nome cortado fica
-  // para fora dela e não pode contar como falta de espaço.
+  // barra de status, D-180). Não coube quando o último elemento da identidade passa da caixa dela, ou quando o último da
+  // direita passa da área livre antes dos controles da janela: os nomes já estão no mínimo e não há mais o que encolher.
+  // Mede o elemento, e não a rolagem da caixa: a dica aberta de um nome cortado fica para fora dela e não pode contar como
+  // falta de espaço.
   const [nivel, setNivel] = useState(0);
   const [largura, setLargura] = useState(0);
   useLayoutEffect(() => {
@@ -96,7 +106,8 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   const medido = useRef(conteudo);
   useLayoutEffect(() => {
     const caixa = identidade.current;
-    if (!caixa) return;
+    const elemento = barra.current;
+    if (!caixa || !elemento) return;
     if (medido.current !== conteudo) {
       medido.current = conteudo;
       if (nivel !== 0) {
@@ -107,7 +118,11 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
     if (nivel >= NIVEL_SEM_ITEM) return;
     // Não coube: corta mais um passo e a medição se repete antes de a tela ser pintada.
     const ultimo = caixa.lastElementChild;
-    if (ultimo && ultimo.getBoundingClientRect().right > caixa.getBoundingClientRect().right + 0.5) setNivel(nivel + 1);
+    const naoCoubeNaIdentidade = ultimo !== null && ultimo.getBoundingClientRect().right > caixa.getBoundingClientRect().right + 0.5;
+    const limite = elemento.getBoundingClientRect().right - (Number.parseFloat(getComputedStyle(elemento).paddingRight) || 0);
+    const ultimoDaDireita = direita.current?.lastElementChild ?? null;
+    const naoCoubeNaDireita = ultimoDaDireita !== null && ultimoDaDireita.getBoundingClientRect().right > limite + 0.5;
+    if (naoCoubeNaIdentidade || naoCoubeNaDireita) setNivel(nivel + 1);
   });
 
   const mostrarItem = ativo !== null && item !== null && nivel < NIVEL_SEM_ITEM;
@@ -115,8 +130,7 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
   return (
     <header ref={barra} className="barra-de-titulo" aria-label={REGIAO_BARRA_DE_TITULO} data-regiao="barra-de-titulo" data-nivel={nivel}>
       <div ref={identidade} className="barra-de-titulo__identidade" data-parte="identidade">
-        <img className="barra-de-titulo__icone sem-arrasto" src={iconeDoMimic} alt="" width={24} height={24} />
-        <span className="barra-de-titulo__marca sem-arrasto">{NOME_DO_APLICATIVO}</span>
+        <span className="barra-de-titulo__marca sem-arrasto">{MARCA_DA_BARRA_DE_TITULO}</span>
         {administrador && <span className="barra-de-titulo__administrador sem-arrasto">{ADMINISTRADOR}</span>}
       </div>
       {/* D-254: o projeto (e o arquivo ou terminal ativo) no centro da barra. D-294: só o nome, sem a pesquisa (Ctrl+P). */}
@@ -124,7 +138,7 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
         {ativo && (
           <>
             <span className="barra-de-titulo__ponto" aria-hidden="true" />
-            <NomeCortavel nome={ativo.nome} parte="projeto" longo={[...ativo.nome].length > CARACTERES_MINIMOS_DO_NOME} />
+            <NomeCortavel nome={ativo.nome} parte="projeto" longo={[...ativo.nome].length > CARACTERES_MINIMOS_DO_NOME} aoClicar={aoEscolherProjeto} />
             {mostrarItem && (
               <>
                 <span className="barra-de-titulo__barra" aria-hidden="true">
@@ -136,17 +150,17 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
           </>
         )}
       </div>
-      <div className="barra-de-titulo__direita" data-parte="arrasto">
+      <div ref={direita} className="barra-de-titulo__direita" data-parte="arrasto">
         {/* D-294: o Kaiser fica só na barra lateral (D-262), sem botão aqui. */}
-        {/* D-266: troca rápida de conta (Claude, Codex, Grok...) e o consumo (protótipo, só em dev). */}
-        {/* D-277: as contas são reais e valem também no executável. */}
-        {comChip && <SeletorDeContas aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
+        {/* D-266: troca rápida de conta (Claude, Codex, Grok...) e o consumo. D-277: as contas são reais e valem no executável. */}
+        {/* F-17: as contas e o sino entram na ordem de corte depois do chip. */}
+        {comChip && nivel < NIVEL_SEM_CONTAS && <SeletorDeContas aoGerenciarContas={() => moduloAtivo.definir('consumo')} />}
         {comSeletor && <div className="barra-de-titulo__seletor sem-arrasto">{seletor(nivel >= NIVEL_DO_SELETOR_COMPACTO)}</div>}
         {comChip && chip && (
           <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
         )}
         {/* D-266: o sino de notificações (protótipo, só em dev). */}
-        {__MIMIC_DEV__ && <SinoDeNotificacoes />}
+        {__MIMIC_DEV__ && nivel < NIVEL_SEM_SINO && <SinoDeNotificacoes />}
       </div>
     </header>
   );
@@ -155,9 +169,10 @@ export function BarraDeTitulo({ ativo, administrador, seletor, chip, chaveDoChip
 /**
  * Um nome da barra (o do projeto, ou o do arquivo ou terminal ativo) que encolhe com reticências (R-06.12). Cortado, mostra
  * o nome completo no `Tooltip` ao passar o mouse ou focar, e só então entra na ordem de tabulação. `longo` desligado é o
- * nome do projeto de até 8 caracteres, que nunca é cortado.
+ * nome do projeto de até 8 caracteres, que nunca é cortado. Com `aoClicar` (o nome do projeto, R-17.3), o nome é um botão que
+ * abre o seletor de projetos, sempre na tabulação.
  */
-function NomeCortavel({ nome, parte, longo }: { nome: string; parte: 'projeto' | 'item'; longo: boolean }) {
+function NomeCortavel({ nome, parte, longo, aoClicar }: { nome: string; parte: 'projeto' | 'item'; longo: boolean; aoClicar?: (() => void) | undefined }) {
   const elemento = useRef<HTMLSpanElement>(null);
   const [cortado, setCortado] = useState(false);
 
@@ -171,16 +186,25 @@ function NomeCortavel({ nome, parte, longo }: { nome: string; parte: 'projeto' |
     return () => observador.disconnect();
   }, [nome]);
 
+  const texto = (
+    <span
+      ref={elemento}
+      className={`barra-de-titulo__${parte} sem-arrasto${longo ? ` barra-de-titulo__${parte}--longo` : ''}`}
+      data-parte={parte}
+      tabIndex={cortado && aoClicar === undefined ? 0 : undefined}
+    >
+      {nome}
+    </span>
+  );
   return (
     <Tooltip texto={nome} ativa={cortado}>
-      <span
-        ref={elemento}
-        className={`barra-de-titulo__${parte} sem-arrasto${longo ? ` barra-de-titulo__${parte}--longo` : ''}`}
-        data-parte={parte}
-        tabIndex={cortado ? 0 : undefined}
-      >
-        {nome}
-      </span>
+      {aoClicar === undefined ? (
+        texto
+      ) : (
+        <button type="button" className="barra-de-titulo__nome-botao sem-arrasto" aria-haspopup="listbox" data-acao="seletor-de-projetos" onClick={aoClicar}>
+          {texto}
+        </button>
+      )}
     </Tooltip>
   );
 }

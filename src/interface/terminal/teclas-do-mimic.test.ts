@@ -45,3 +45,11 @@ describe('teclas que o Mimic toma do terminal (R-05.14)', () => {
     expect(teclaDoMimic(tecla('F6', { alt: true }))).toBe(false);
   });
 });
+
+describe('F-17 (R-17.4, R-05.14 alterada): o seletor de projetos com o foco no terminal', () => {
+  it('Ctrl+Shift+O é do Mimic; Ctrl+O continua do programa', () => {
+    expect(teclaDoMimic(tecla('KeyO', { ctrl: true, shift: true }))).toBe(true);
+    expect(teclaDoMimic(tecla('KeyO', { ctrl: true }))).toBe(false);
+    expect(teclaDoMimic(tecla('KeyO', { ctrl: true, shift: true, altGr: true }))).toBe(false);
+  });
+});

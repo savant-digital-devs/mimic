@@ -1772,11 +1772,41 @@
   },
   "CA-17.9": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "o seletor lista os projetos do workspace com os indicadores; escolher um troca árvore, abas e terminais",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.9-seletor.spec.ts",
+        "titulo": "CA-17.9: indicadores nas opções; escolher troca árvore, abas e terminais",
+        "fatia": 18
+      },
+      {
+        "texto": "Ctrl+Shift+O abre o seletor com o foco no terminal e com a árvore escondida",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.9-atalho.spec.ts",
+        "titulo": "CA-17.9 @terminal: Ctrl+Shift+O com foco no terminal e com a árvore escondida abre o flutuante",
+        "fatia": 18
+      },
+      {
+        "texto": "o botão direito numa opção e o \"⋯\" abrem o menu do projeto com \"Configurações do projeto\", \"Mostrar no Explorer\", \"Mover para…\" e \"Fechar projeto\"; axe sem violação com a lista aberta",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.9-menu.spec.ts",
+        "titulo": "CA-17.9: botão direito e \"⋯\" abrem o menu com Configurações do projeto, Mostrar no Explorer, Mover para… e Fechar projeto; axe com a lista aberta",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.10": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "a barra de título mostra \"Mimic Labs\"; o título da janela segue os quatro casos de R-17.3",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/workspaces/CA-17.10.spec.ts",
+        "titulo": "CA-17.10: \"Mimic Labs\" e os quatro títulos; \"Mimic Labs\" não encolhe a 800 px",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.11": {
     "fechaNaFatia": 18,

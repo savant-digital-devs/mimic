@@ -130,12 +130,16 @@ export const falhaAoAbrirLink = (motivo: string): string => `Não foi possível 
 
 // Casca (plano 03, tarefa 9): rótulos de ação e nomes das regiões para o leitor de tela.
 export const NOME_DO_APLICATIVO = 'Mimic';
+/** F-17 (R-17.3): a marca da barra de título, à esquerda e sempre visível, no lugar do ícone e de "Mimic" (D-076). */
+export const MARCA_DA_BARRA_DE_TITULO = 'Mimic Labs';
 /**
- * D-076 e R-06.12: o título da janela é "<arquivo ou terminal> — <projeto> — Mimic" e termina sempre em "Mimic"; sem arquivo
- * nem terminal ativo, "<projeto> — Mimic"; sem projeto, "Mimic".
+ * F-17 (R-17.3): o título da janela, nos quatro casos: "<item> — <projeto> — Mimic Labs" (o item é o arquivo ou o terminal
+ * ativo), "<projeto> — Mimic Labs" sem item, "<workspace> — Mimic Labs" com o workspace vazio e "Mimic Labs" sem workspace.
  */
-export const tituloDaJanela = (projeto: string | null, item: string | null = null): string =>
-  projeto === null ? NOME_DO_APLICATIVO : item === null ? `${projeto} — ${NOME_DO_APLICATIVO}` : `${item} — ${projeto} — ${NOME_DO_APLICATIVO}`;
+export const tituloDaJanela = (workspace: string | null, projeto: string | null, item: string | null): string => {
+  if (projeto !== null) return item === null ? `${projeto} — ${MARCA_DA_BARRA_DE_TITULO}` : `${item} — ${projeto} — ${MARCA_DA_BARRA_DE_TITULO}`;
+  return workspace === null ? MARCA_DA_BARRA_DE_TITULO : `${workspace} — ${MARCA_DA_BARRA_DE_TITULO}`;
+};
 export const ABRIR_PROJETO = 'Abrir projeto';
 /** RG-5 e R-06.12: o Mimic iniciado como administrador mostra isto na barra de título. */
 export const ADMINISTRADOR = 'Administrador';
@@ -629,7 +633,8 @@ export const ROTULO_INICIO = 'Início';
 export const ROTULO_PRAZO = 'Prazo';
 export const ROTULO_FECHADA = 'Fechada';
 export const ROTULO_BRANCH = 'Branch';
-export const ROTULO_WORKSPACE = 'Workspace';
+/** R-16.12 alterada por F-17: o workspace do ClickUp, para não confundir com os workspaces do Mimic. */
+export const ROTULO_WORKSPACE = 'Workspace do ClickUp';
 export const ROTULO_LISTA = 'Lista';
 export const ROTULO_SPRINT = 'Sprint';
 export const ROTULO_AUTOR = 'Autor';
@@ -825,6 +830,20 @@ export const indicadorDeExecucao = (n: number): string => projetosCom(n, `com ${
 export const indicadorDeVerificando = (n: number): string => projetosCom(n, VERIFICANDO);
 export const indicadorDeIndisponivel = (n: number): string => projetosCom(n, `com ${PASTA_INDISPONIVEL_NA_BARRA}`);
 export const indicadorDeAlerta = (n: number): string => projetosCom(n, `com ${ABA_EM_ALERTA_NO_PROJETO}`);
+/**
+ * F-17 (R-17.4): o seletor de projetos do topo do explorador (combobox "Projeto") e a lista dele; o "⋯" ao lado ("Ações do
+ * projeto <nome>"); o nome falado de cada opção ("geopay-back, terminal em execução"); o campo de filtro acima de 8 projetos.
+ */
+export const ROTULO_DO_SELETOR_DE_PROJETOS = 'Projeto';
+export const LISTA_DE_PROJETOS = 'Projetos';
+export const FILTRAR_PROJETOS = 'Filtrar projetos';
+export const acoesDoProjeto = (nome: string): string => `Ações do projeto ${nome}`;
+export const rotuloDaOpcaoDeProjeto = (nome: string, estados: readonly string[]): string => [nome, ...estados].join(', ');
+/** F-17 (R-17.10, R-07.2 alterada): o submenu do menu do projeto com os outros workspaces. */
+export const MOVER_PARA = 'Mover para…';
+/** D-266 alterada por F-17: o escopo das sessões do Kaiser e das personas ("workspace" deixou de ser "projeto aberto"). */
+export const TODOS_OS_PROJETOS = 'Todos os projetos';
+export const SO_ESTE_PROJETO = 'Só este projeto';
 /** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
 export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;
 /** D-281, D-285, F-17: as contas do GitHub (Contas e consumo, barra de status e as mensagens do serviço das contas). */

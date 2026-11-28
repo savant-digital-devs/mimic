@@ -12,8 +12,11 @@ export type TeclaLida = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'shiftKey' | 'a
  */
 export type AcaoDaTecla = 'copiar' | 'colar' | 'nova-linha' | 'atalho' | null;
 
-/** Ctrl+Shift+<letra> que são atalhos da janela: árvore (E, B), Dividir (J), painel de contexto (K), fechar o terminal (W) e pesquisa global (F). */
-const COM_CTRL_E_SHIFT = new Set(['KeyE', 'KeyB', 'KeyJ', 'KeyK', 'KeyW', 'KeyF', 'Quote']);
+/**
+ * Ctrl+Shift+<letra> que são atalhos da janela: árvore (E, B), Dividir (J), painel de contexto (K), fechar o terminal (W),
+ * pesquisa global (F) e o seletor de projetos (O, F-17, R-17.4).
+ */
+const COM_CTRL_E_SHIFT = new Set(['KeyE', 'KeyB', 'KeyJ', 'KeyK', 'KeyW', 'KeyF', 'KeyO', 'Quote']);
 /** Só com Ctrl: alternar editor e terminal, abas de terminal anterior e próxima, configurações. */
 const SO_COM_CTRL = new Set(['Quote', 'PageUp', 'PageDown', 'Comma']);
 

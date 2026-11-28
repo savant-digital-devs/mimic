@@ -124,7 +124,7 @@ resultado.integridade = {
 };
 resultado.fim = new Date().toISOString();
 resultado.aprovada =
-  resultado.aberturasDiario.every((a) => a.abriu && a.titulo === 'Mimic' && a.nativos) &&
+  resultado.aberturasDiario.every((a) => a.abriu && a.titulo === 'Mimic Labs' && a.nativos) &&
   resultado.playwright.abre === true &&
   daPasta.length === 0 &&
   resultado.hashExecutavel.diario.iguais;

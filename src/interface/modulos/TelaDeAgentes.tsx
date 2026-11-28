@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { SO_ESTE_PROJETO } from '../../compartilhado/textos';
 import { OrganogramaDasEquipes } from './OrganogramaDasEquipes';
 import { useEstadoDaLoja } from '../estado/usar-loja';
 import { CoroaDoKaiser } from '../kaiser/CoroaDoKaiser';
@@ -49,7 +50,7 @@ import './agentes.css';
  *   instruções de sistema) e as responsabilidades que assume (por exemplo, revisar as PRs do back-end).
  * - No Claude Code, uma persona vira o arquivo .claude/agents/<nome>.md: frontmatter com name, description, tools e model,
  *   e o corpo com as instruções. O escopo decide onde ele mora: Global (~/.claude/agents, todas as pastas) ou Projeto
- *   (.claude/agents, só este workspace). A aba "Arquivo" mostra a prévia do que seria gerado.
+ *   (.claude/agents, só este projeto). A aba "Arquivo" mostra a prévia do que seria gerado.
  */
 
 type IdDaAba = 'perfil' | 'pode-fazer' | 'contexto' | 'arquivo';
@@ -333,7 +334,7 @@ function AbaPerfil({ persona, aoMudar }: { persona: Persona; aoMudar: (persona: 
               <input type="radio" name={nomeDoGrupo} value={escopo} checked={persona.escopo === escopo} onChange={() => aoMudar({ ...persona, escopo })} />
               <span className="opcao-escopo__textos">
                 <span className="opcao-escopo__titulo">{ROTULO_DO_ESCOPO[escopo]}</span>
-                <span className="opcao-escopo__detalhe">{escopo === 'global' ? 'Todas as pastas do computador.' : 'Só este workspace.'}</span>
+                <span className="opcao-escopo__detalhe">{escopo === 'global' ? 'Todas as pastas do computador.' : `${SO_ESTE_PROJETO}.`}</span>
                 <code className="opcao-escopo__caminho">{escopo === 'global' ? '~/.claude/agents' : '.claude/agents'}</code>
               </span>
             </label>

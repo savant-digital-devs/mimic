@@ -4,6 +4,7 @@ import type { Janela } from '../dados/esquemas';
 import { posicaoVisivel } from '../dados/posicao-da-janela';
 import { sobreposicaoDaBarraDeTitulo } from './barra-de-titulo';
 import { enderecoDesenvolvimento } from './endereco-desenvolvimento';
+import { tituloDaJanela } from '../../compartilhado/textos';
 
 /** Recarregar e ferramentas de desenvolvedor: só no artefato de teste ou com o aplicativo não empacotado. */
 const ferramentasDeDesenvolvimento = __MIMIC_TESTE__ || __MIMIC_DEV__;
@@ -46,7 +47,8 @@ export function criarJanela(estado?: EstadoDaJanela): BrowserWindow {
     ...(posicao ?? {}),
     minWidth: 800,
     minHeight: 500,
-    title: 'Mimic',
+    // F-17 (R-17.3): "Mimic Labs" até a interface pôr o título do caso (projeto, item ou workspace), que o Electron repassa à janela.
+    title: tituloDaJanela(null, null, null),
     show: false,
     // Sem barra de menus visível, nem pelo Alt: o menu de desenvolvimento (artefato de teste e dev) só vale pelos atalhos.
     // Com `autoHideMenuBar` o Alt mostraria a barra por baixo da barra de título própria e deslocaria a interface.

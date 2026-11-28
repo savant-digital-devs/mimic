@@ -19,6 +19,7 @@ import { useDepoisDe } from '../comum/usar-depois-de';
 import { aoRevelarNaArvore, pastasMae } from '../editor/revelar-na-arvore';
 import type { ProjetoNaBarra } from '../estado/contrato';
 import { focarElemento } from '../foco/focar';
+import { SeletorDeProjetos } from '../workspaces/SeletorDeProjetos';
 import { FaixaDaObservacao } from './FaixaDaObservacao';
 import { estadoDaArvore } from './fonte-da-arvore';
 import { LinhaDaArvore, PREFIXO_DO_ITEM } from './LinhaDaArvore';
@@ -52,7 +53,7 @@ interface Propriedades {
 }
 
 /**
- * A árvore de arquivos completa (F-02, D-146, D-149): o nome do projeto no topo, a faixa da observação (D-153) e a lista
+ * A árvore de arquivos completa (F-02, D-146, D-149): o seletor de projetos (F-17, R-17.4) e o nome do projeto no topo, a faixa da observação (D-153) e a lista
  * virtualizada das pastas abertas, um `tree` com foco móvel. Só as linhas da janela visível são desenhadas, mais a linha
  * com foco quando ela está fora; o espaço das outras vai por dois blocos vazios da lista (`arvore.css`). Uma instância por projeto e pasta (a
  * troca de projeto refaz a lista e devolve a rolagem guardada no armazém).
@@ -453,6 +454,8 @@ function ConteudoDaArvore({ projeto, lembrado, aoTerminarLeitura, aoAbrirArquivo
 
   return (
     <div ref={conteudo} className="arvore__conteudo">
+      {/* F-17 (R-17.4): o seletor de projetos do workspace ativo, antes do nome da pasta e da lupa. */}
+      <SeletorDeProjetos flutuante={false} />
       <div className="arvore__topo">
         <p className="arvore__rotulo" id={rotuloId}>
           {projeto.nome}

@@ -22,7 +22,7 @@ describe('CA-G.7: o artefato de uso diário ignora ELECTRON_RENDERER_URL', () =>
       });
       try {
         expect(copia.abriu).toBe(true);
-        expect(copia.titulo).toBe('Mimic');
+        expect(copia.titulo).toBe('Mimic Labs');
         // Janela aberta e nativos carregados: tempo de sobra para qualquer pedido à URL de desenvolvimento chegar.
         await new Promise((ok) => setTimeout(ok, 1_000));
         expect(destino.pedidos()).toBe(0);

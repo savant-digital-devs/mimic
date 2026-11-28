@@ -58,7 +58,7 @@ async function tituloComProjeto(pid: number | undefined, limiteMs = 5_000): Prom
   if (pid === undefined) return undefined;
   const inicio = Date.now();
   let titulo = tituloDaJanela(pid);
-  while (titulo === 'Mimic' && Date.now() - inicio < limiteMs) {
+  while (titulo === 'Mimic Labs' && Date.now() - inicio < limiteMs) {
     await new Promise((pronto) => setTimeout(pronto, 100));
     titulo = tituloDaJanela(pid);
   }
