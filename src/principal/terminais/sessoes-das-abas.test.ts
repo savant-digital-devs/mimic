@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { EstadoDoAgente, SessaoLida } from '../arquivos/sessoes-do-claude';
 import { SessoesDasAbas } from './sessoes-das-abas';
 
-type Leitura = { sessionId: string } | 'ausente' | 'ilegivel';
+type Leitura = { sessionId: string; status?: EstadoDoAgente | null } | 'ausente' | 'ilegivel';
+/** Os testes antigos (fatia 20) não dão `status`: vale `null`. */
+const completar = (lida: Leitura | undefined): SessaoLida => (lida === undefined ? 'ausente' : typeof lida === 'string' ? lida : { status: null, ...lida });
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 
@@ -16,7 +19,7 @@ describe('SessoesDasAbas', () => {
     instante = 1000;
     mudancas = [];
     sessoes = new SessoesDasAbas({
-      ler: async (pid) => arquivos.get(pid) ?? 'ausente',
+      ler: async (pid) => completar(arquivos.get(pid)),
       agora: () => instante,
       relogio: () => () => undefined,
     });
@@ -108,7 +111,7 @@ describe('SessoesDasAbas', () => {
   it('D-314: descongelar volta a ler e a limpar, com o console visto durante o congelamento, e religa o tique', async () => {
     let ligados = 0;
     const comRelogio = new SessoesDasAbas({
-      ler: async (pid) => arquivos.get(pid) ?? 'ausente',
+      ler: async (pid) => completar(arquivos.get(pid)),
       agora: () => instante,
       relogio: () => {
         ligados++;
@@ -156,7 +159,7 @@ describe('SessoesDasAbas', () => {
   it('R-19.10: arquivos ilegíveis viram só a contagem, avisada quando ela muda (nunca o uuid nem o pid)', async () => {
     const contagens: unknown[][] = [];
     const comLog = new SessoesDasAbas({
-      ler: async (pid) => arquivos.get(pid) ?? 'ausente',
+      ler: async (pid) => completar(arquivos.get(pid)),
       agora: () => instante,
       relogio: () => () => undefined,
       ilegiveis: (...args) => contagens.push(args),
@@ -269,5 +272,52 @@ describe('SessoesDasAbas', () => {
       await sessoes.tique();
       expect(sessoes.sessao('t1')).toBe(A);
     });
+  });
+
+  it('aoAgente só dispara quando o status muda, e com null ao limpar', async () => {
+    const agente: [string, EstadoDoAgente | null][] = [];
+    sessoes.aoAgente((id, status) => agente.push([id, status]));
+    arquivos.set(10, { sessionId: A, status: 'busy' });
+    sessoes.console('t1', [{ pid: 10, criado: 5 }]);
+    await sessoes.tique();
+    await sessoes.tique();
+    expect(agente).toEqual([['t1', 'busy']]);
+    arquivos.set(10, { sessionId: A, status: 'waiting' });
+    await sessoes.tique();
+    await sessoes.tique();
+    arquivos.set(10, { sessionId: A, status: 'idle' });
+    await sessoes.tique();
+    expect(agente).toEqual([
+      ['t1', 'busy'],
+      ['t1', 'waiting'],
+      ['t1', 'idle'],
+    ]);
+    // Ilegível ou ausente não muda o status guardado.
+    arquivos.set(10, 'ilegivel');
+    await sessoes.tique();
+    expect(agente).toHaveLength(3);
+    // O dono sai do console: 3 s depois a sessão é limpa, e o status vai a null.
+    sessoes.console('t1', []);
+    instante += 3000;
+    await sessoes.tique();
+    expect(agente.at(-1)).toEqual(['t1', null]);
+    expect(agente).toHaveLength(4);
+    // Esquecer a aba com status avisa null; congelada, nada muda.
+    arquivos.set(20, { sessionId: B, status: 'waiting' });
+    sessoes.console('t2', [{ pid: 20, criado: 6 }]);
+    await sessoes.tique();
+    sessoes.esquecer('t2');
+    expect(agente.slice(-2)).toEqual([
+      ['t2', 'waiting'],
+      ['t2', null],
+    ]);
+    arquivos.set(30, { sessionId: A, status: 'busy' });
+    sessoes.console('t3', [{ pid: 30, criado: 7 }]);
+    await sessoes.tique();
+    sessoes.congelarAba('t3');
+    arquivos.set(30, { sessionId: A, status: 'waiting' });
+    await sessoes.tique();
+    sessoes.esquecer('t3');
+    expect(agente.at(-1)).toEqual(['t3', 'busy']);
   });
 });

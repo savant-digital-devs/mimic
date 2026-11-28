@@ -11,7 +11,7 @@ import type { CodigoComMotivo } from '../../compartilhado/erros';
 import { menorNumeroLivre, type FaixaDaAba } from '../../compartilhado/terminais/aba';
 import { transicao } from '../../terminais/maquina-estados';
 import { RespostaAoPrincipal, type MensagemDoPrincipal } from '../../terminais/mensagens';
-import { lerSessaoDoClaude } from '../arquivos/sessoes-do-claude';
+import { type EstadoDoAgente, lerSessaoDoClaude } from '../arquivos/sessoes-do-claude';
 import { registrar, registrarErro, type DadosDeLog } from '../log/log';
 import { montarAmbiente } from './ambiente';
 import type { Terminal } from './entidade';
@@ -129,6 +129,8 @@ export class Supervisor {
   private readonly registros = new Map<string, Registro>();
   private readonly pendentes = new Map<string, Pendente>();
   private readonly ouvintes: ((terminal: Terminal) => void)[] = [];
+  private readonly ouvintesDoAgente: ((terminal: { id: string; projetoId: string }, status: EstadoDoAgente | null) => void)[] = [];
+  private readonly ouvintesDaSaida: ((terminalId: string) => void)[] = [];
   private readonly observacao: ObservacaoDosTerminais;
   private readonly sessoes: SessoesDasAbas;
   /** Última queda do processo de terminais, para um vigia religado logo depois varrer os órfãos dela. */
@@ -184,6 +186,13 @@ export class Supervisor {
       registro.terminal.sessaoClaude = sessao;
       this.notificar(registro.terminal);
     });
+    // Status do Claude da aba (D-316): o `null` de uma aba já fechada também passa (quem guarda avisos o ignora ou já esqueceu).
+    this.sessoes.aoAgente((id, status) => {
+      const registro = this.registros.get(id);
+      if (!registro || (registro.fechada && status !== null)) return;
+      const terminal = { id, projetoId: registro.terminal.projetoId };
+      for (const ouvinte of this.ouvintesDoAgente) ouvinte(terminal, status);
+    });
     // "Em execução" (D-047) fica no próprio terminal, para a aba e o ícone do projeto: quem ouve `aoMudar` recebe a mudança.
     this.observacao.aoEmExecucao((id, valor) => {
       const registro = this.registros.get(id);
@@ -232,6 +241,16 @@ export class Supervisor {
 
   aoMudar(ouvinte: (terminal: Terminal) => void): void {
     this.ouvintes.push(ouvinte);
+  }
+
+  /** O `status` do Claude dono de um terminal mudou (D-316); `null` quando a sessão é limpa ou a aba esquecida. */
+  aoAgente(ouvinte: (terminal: { id: string; projetoId: string }, status: EstadoDoAgente | null) => void): void {
+    this.ouvintesDoAgente.push(ouvinte);
+  }
+
+  /** O terminal encerrou (shell saiu, falhou, caiu com o processo de terminais) ou a aba fechou. */
+  aoTerminalSaiu(ouvinte: (terminalId: string) => void): void {
+    this.ouvintesDaSaida.push(ouvinte);
   }
 
   /** Avisa quando um terminal observado passa a ter (ou deixa de ter) programa rodando no shell. */
@@ -358,6 +377,7 @@ export class Supervisor {
     antigo.fechada = true;
     antigo.terminal.emExecucao = false;
     this.sessoes.esquecer(id);
+    this.avisarSaida(id);
     void antigo.fim.then(() => this.registros.delete(id));
     const novo = this.registrar(antigo.terminal.projetoId, antigo.terminal.numero, antigo.ordem, args, { sessaoClaude: sessao, faixa: null, retomando: true });
     const { estado } = antigo.terminal;
@@ -549,6 +569,7 @@ export class Supervisor {
     registro.terminal.emExecucao = false;
     this.sessoes.esquecer(id);
     this.notificar(registro.terminal);
+    this.avisarSaida(id);
     // O registro fica até o shell terminar de verdade: a saída atrasada ainda precisa dele (aviso ao vigia).
     void registro.fim.then(() => this.registros.delete(id));
     const { estado } = registro.terminal;
@@ -597,6 +618,10 @@ export class Supervisor {
 
   private notificar(terminal: Terminal): void {
     for (const ouvinte of this.ouvintes) ouvinte(copia(terminal));
+  }
+
+  private avisarSaida(terminalId: string): void {
+    for (const ouvinte of this.ouvintesDaSaida) ouvinte(terminalId);
   }
 
   private enviar(utilidade: UtilityProcess, mensagem: MensagemDoPrincipal): void {
@@ -786,6 +811,7 @@ export class Supervisor {
       this.sessoes.congelarAba(terminal.id);
       this.log('erro', 'terminal.falhou', { estado: resposta.motivo });
       this.notificar(terminal);
+      this.avisarSaida(terminal.id);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new FalhaDeInicio(resposta.motivo, 'INESPERADO')));
       registro.concluir();
     } else {
@@ -798,6 +824,7 @@ export class Supervisor {
       this.observacao.aoTerminalSair(terminal.id);
       this.log('info', 'terminal.encerrado', { estado: String(resposta.codigo) });
       this.notificar(terminal);
+      this.avisarSaida(terminal.id);
       registro.concluir();
     }
   }
@@ -835,6 +862,7 @@ export class Supervisor {
       this.sessoes.congelarAba(terminal.id);
       terminal.estado = transicao(terminal.estado, 'falhou');
       this.notificar(terminal);
+      this.avisarSaida(terminal.id);
       this.resolverPendente(terminal.id, (pendente) => pendente.rejeitar(new Error('o processo de terminais caiu')));
       registro.concluir();
     }

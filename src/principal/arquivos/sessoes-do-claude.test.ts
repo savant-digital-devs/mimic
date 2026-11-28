@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('lerSessaoDoClaude', () => {
   it('sessão lida do pid certo (campos a mais são ignorados; criação com ms igual vale, mesmo com sobra de 100 ns)', async () => {
     gravar(40, { pid: 40, sessionId: UUID, procStart: filetime(CRIADO, 9999), cwd: 'C:/x', status: 'idle' });
-    expect(await lerSessaoDoClaude(casa, 40, CRIADO)).toEqual({ sessionId: UUID });
+    expect(await lerSessaoDoClaude(casa, 40, CRIADO)).toEqual({ sessionId: UUID, status: 'idle' });
   });
 
   it('sem arquivo: ausente', async () => {
@@ -48,5 +48,29 @@ describe('lerSessaoDoClaude', () => {
     gravar(62, { pid: 62, sessionId: UUID, procStart: 'abc' });
     gravar(63, { pid: 63, sessionId: UUID });
     for (const pid of [60, 61, 62, 63]) expect(await lerSessaoDoClaude(casa, pid, CRIADO), `pid ${pid}`).toBe('ilegivel');
+  });
+
+  it('status waiting, idle e busy lidos; outro valor dá null com a sessão válida; waitingFor nunca entra no resultado', async () => {
+    const canario = 'CANARIO-WAITING-FOR-7f3e';
+    const casos: [number, unknown, string | null][] = [
+      [70, 'waiting', 'waiting'],
+      [71, 'idle', 'idle'],
+      [72, 'busy', 'busy'],
+      [73, 'Waiting', null],
+      [74, 'dormindo', null],
+      [75, 3, null],
+      [76, undefined, null],
+    ];
+    for (const [pid, status, esperado] of casos) {
+      gravar(pid, { pid, sessionId: UUID, procStart: filetime(CRIADO), status, waitingFor: canario });
+      const lida = await lerSessaoDoClaude(casa, pid, CRIADO);
+      expect(lida, `pid ${pid}`).toEqual({ sessionId: UUID, status: esperado });
+      expect(JSON.stringify(lida)).not.toContain(canario);
+    }
+  });
+
+  it('PID reaproveitado com status waiting continua ilegivel', async () => {
+    gravar(80, { pid: 80, sessionId: UUID, procStart: filetime(CRIADO - 60_000), status: 'waiting', waitingFor: 'input needed' });
+    expect(await lerSessaoDoClaude(casa, 80, CRIADO)).toBe('ilegivel');
   });
 });

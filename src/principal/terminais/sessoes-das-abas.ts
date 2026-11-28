@@ -3,8 +3,9 @@
 // depois de `congelar()` (o fechamento do Mimic encerra os shells, e o estado de antes tem de ir intacto para o disco).
 // A aba que nasceu retomando uma sessão e cujo Claude nunca a registrou (a sessão não existe mais, o Claude caiu ao subir)
 // perde a sessão semeada quando o console fica vazio: o Mimic não tenta de novo na próxima partida (R-19.6).
-// O uuid da sessão nunca vai ao log (R-19.10).
-import type { SessaoLida } from '../arquivos/sessoes-do-claude';
+// O uuid da sessão nunca vai ao log (R-19.10). O `status` do dono (D-316) é avisado a quem ouve `aoAgente` quando muda, e vai
+// a `null` quando a sessão é limpa ou a aba esquecida; congelado, nada muda.
+import type { EstadoDoAgente, SessaoLida } from '../arquivos/sessoes-do-claude';
 
 export interface ProcessoDoConsole {
   pid: number;
@@ -38,6 +39,8 @@ interface Aba {
   dono: number | null;
   /** Desde quando o dono não está no console. */
   donoSaiuEm: number | null;
+  /** O `status` do arquivo do dono na última leitura válida. */
+  status: EstadoDoAgente | null;
   /** A aba caiu (shell saiu, processo de terminais caiu): o que está guardado fica como está. */
   congelada: boolean;
   retomada?: Retomada;
@@ -51,6 +54,7 @@ const PRAZO_SEM_PROCESSO_MS = 15_000;
 export class SessoesDasAbas {
   private readonly abas = new Map<string, Aba>();
   private readonly ouvintes: ((terminalId: string, sessao: string | null) => void)[] = [];
+  private readonly ouvintesDoAgente: ((terminalId: string, status: EstadoDoAgente | null) => void)[] = [];
   private desligar: (() => void) | undefined;
   private congelada = false;
   private ilegiveisAntes = 0;
@@ -61,13 +65,18 @@ export class SessoesDasAbas {
     this.ouvintes.push(ouvinte);
   }
 
+  /** O `status` do Claude dono da aba mudou (`null`: a sessão foi limpa ou a aba esquecida). */
+  aoAgente(ouvinte: (terminalId: string, status: EstadoDoAgente | null) => void): void {
+    this.ouvintesDoAgente.push(ouvinte);
+  }
+
   sessao(terminalId: string): string | null {
     return this.abas.get(terminalId)?.sessao ?? null;
   }
 
   /** A lista atual de processos do console do shell da aba (sem o shell e sem o vigia). */
   console(terminalId: string, processos: readonly ProcessoDoConsole[]): void {
-    const aba = this.abas.get(terminalId) ?? { processos: [], sessao: null, dono: null, donoSaiuEm: null, congelada: false };
+    const aba = this.abas.get(terminalId) ?? { processos: [], sessao: null, dono: null, donoSaiuEm: null, status: null, congelada: false };
     this.abas.set(terminalId, aba);
     if (aba.congelada) return;
     // Congelado, o console de agora fica anotado (sem efeito): se descongelar (D-314), a leitura parte do console real.
@@ -85,7 +94,7 @@ export class SessoesDasAbas {
    */
   semear(terminalId: string, sessao: string, retomando = false): void {
     // Vale também congelado: é a aba nova que nasce com a sessão (nada do que já está guardado muda), e vale se descongelar.
-    const aba: Aba = { processos: [], sessao, dono: null, donoSaiuEm: null, congelada: false };
+    const aba: Aba = { processos: [], sessao, dono: null, donoSaiuEm: null, status: null, congelada: false };
     if (retomando) aba.retomada = { observadaDesde: null, viuProcesso: false, vazioDesde: null };
     this.abas.set(terminalId, aba);
   }
@@ -100,7 +109,9 @@ export class SessoesDasAbas {
 
   /** Esquece a aba (fechada). */
   esquecer(terminalId: string): void {
+    const aba = this.abas.get(terminalId);
     this.abas.delete(terminalId);
+    if (aba && !aba.congelada && !this.congelada) this.mudarStatus(terminalId, aba, null);
   }
 
   /** A aba caiu sem o usuário pedir (R-19.4): a sessão guardada fica; só o fechamento da aba a esquece. */
@@ -139,10 +150,10 @@ export class SessoesDasAbas {
     const lidos = await Promise.all(consultados.map(async (processo) => ({ processo, lida: await this.dependencias.ler(processo.pid, processo.criado) })));
     const ilegiveis = lidos.filter(({ lida }) => lida === 'ilegivel').length;
     if (this.congelada || aba.congelada || this.abas.get(id) !== aba) return ilegiveis;
-    let escolhido: { pid: number; criado: number; sessionId: string } | undefined;
+    let escolhido: { pid: number; criado: number; sessionId: string; status: EstadoDoAgente | null } | undefined;
     for (const { processo, lida } of lidos) {
       if (typeof lida === 'string') continue;
-      if (!escolhido || processo.criado > escolhido.criado) escolhido = { pid: processo.pid, criado: processo.criado, sessionId: lida.sessionId };
+      if (!escolhido || processo.criado > escolhido.criado) escolhido = { pid: processo.pid, criado: processo.criado, sessionId: lida.sessionId, status: lida.status };
     }
     if (!escolhido) return ilegiveis;
     aba.dono = escolhido.pid;
@@ -152,6 +163,7 @@ export class SessoesDasAbas {
       aba.sessao = escolhido.sessionId;
       this.avisar(id, aba.sessao);
     }
+    this.mudarStatus(id, aba, escolhido.status);
     return ilegiveis;
   }
 
@@ -172,6 +184,7 @@ export class SessoesDasAbas {
     aba.dono = null;
     aba.donoSaiuEm = null;
     this.avisar(id, null);
+    this.mudarStatus(id, aba, null);
   }
 
   /** A aba que nasceu retomando e cujo Claude nunca registrou a sessão: console vazio além do prazo, a retomada falhou. */
@@ -189,11 +202,18 @@ export class SessoesDasAbas {
     delete aba.retomada;
     aba.sessao = null;
     this.avisar(id, null);
+    this.mudarStatus(id, aba, null);
   }
 
   private ligar(): void {
     if (this.desligar || this.congelada) return;
     this.desligar = this.dependencias.relogio(() => void this.tique(), INTERVALO_MS);
+  }
+
+  private mudarStatus(id: string, aba: Aba, status: EstadoDoAgente | null): void {
+    if (aba.status === status) return;
+    aba.status = status;
+    for (const ouvinte of this.ouvintesDoAgente) ouvinte(id, status);
   }
 
   private avisar(id: string, sessao: string | null): void {

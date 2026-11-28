@@ -1,11 +1,18 @@
 // Leitura da sessão do Claude Code de um processo (D-308, D-311): `%USERPROFILE%\.claude\sessions\<pid>.json`, que o
-// próprio Claude Code mantém por processo. Só `pid`, `sessionId` e `procStart` são lidos; nada mais do arquivo é guardado.
+// próprio Claude Code mantém por processo. Só `pid`, `sessionId`, `procStart` e `status` são lidos; nada mais do arquivo é
+// guardado (`waitingFor` é texto livre e nunca é lido, D-316).
 // O arquivo só vale se `pid` bate e `procStart` (criação do processo em FILETIME UTC) é a criação do PID que o vigia viu:
 // um arquivo de um Claude morto cujo PID foi reaproveitado por outro processo não vira sessão.
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export type SessaoLida = { sessionId: string } | 'ausente' | 'ilegivel';
+/** O `status` que o próprio Claude Code grava (D-316): turno rodando, à espera da próxima instrução, ou esperando a pessoa. */
+export type EstadoDoAgente = 'busy' | 'idle' | 'waiting';
+
+/** `status` fora da lista (ou ausente) é `null`, com a sessão válida. */
+export type SessaoLida = { sessionId: string; status: EstadoDoAgente | null } | 'ausente' | 'ilegivel';
+
+const ESTADOS: readonly unknown[] = ['busy', 'idle', 'waiting'] satisfies EstadoDoAgente[];
 
 const LIMITE_DO_ARQUIVO = 64 * 1024;
 const UUID_MINUSCULO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -41,9 +48,9 @@ export async function lerSessaoDoClaude(pastaPessoal: string, pid: number, criad
     return 'ilegivel';
   }
   if (typeof dados !== 'object' || dados === null) return 'ilegivel';
-  const { pid: pidDoArquivo, sessionId, procStart } = dados as Record<string, unknown>;
+  const { pid: pidDoArquivo, sessionId, procStart, status } = dados as Record<string, unknown>;
   if (pidDoArquivo !== pid) return 'ilegivel';
   if (typeof sessionId !== 'string' || !UUID_MINUSCULO.test(sessionId)) return 'ilegivel';
   if (typeof procStart !== 'string' || !mesmaCriacao(procStart, criado)) return 'ilegivel';
-  return { sessionId };
+  return { sessionId, status: ESTADOS.includes(status) ? (status as EstadoDoAgente) : null };
 }
