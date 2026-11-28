@@ -30,7 +30,7 @@ function blocosDaCercaDeIpc() {
   ];
 }
 
-const PADRAO_DE_FS = { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/, dados/ e log/ podem importar fs.' };
+const PADRAO_DE_FS = { group: ['fs', 'node:fs', 'fs/*', 'node:fs/*'], message: 'Só src/principal/arquivos/, dados/, identidade/, workspaces/ e log/ podem importar fs.' };
 
 /**
  * R-16.8 e D-086: a rede sai de um módulo único do principal (src/principal/rede/). Fora dele, nenhum arquivo do src/ importa
@@ -108,9 +108,9 @@ export default tseslint.config(
     },
   },
   {
-    // Só os módulos de arquivos, de dados e de log (grava mimic.log) importam fs (D-050); testes e scripts ficam de fora.
+    // Só os módulos de arquivos, de dados, de identidade, de workspaces e de log (grava mimic.log) importam fs (D-050); testes e scripts ficam de fora.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/log/**', LEITURA_DO_SERVIDOR_DE_GRAPHQL, MODULO_DE_REDE, 'src/**/*.test.ts'],
+    ignores: ['src/principal/arquivos/**', 'src/principal/dados/**', 'src/principal/identidade/**', 'src/principal/workspaces/**', 'src/principal/log/**', LEITURA_DO_SERVIDOR_DE_GRAPHQL, MODULO_DE_REDE, 'src/**/*.test.ts'],
     rules: { 'no-restricted-imports': ['error', { paths: [NET_DO_ELECTRON], patterns: [PADRAO_DE_FS, PADRAO_DE_REDE] }] },
   },
   {

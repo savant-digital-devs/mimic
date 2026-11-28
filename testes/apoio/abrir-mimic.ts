@@ -117,7 +117,7 @@ export async function abrirMimic(opcoes: OpcoesAbrirMimic = {}): Promise<MimicAb
 
   const env: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(process.env)) {
-    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE' && !VARIAVEIS_REAIS_QUE_SAEM.includes(chave.toUpperCase())) env[chave] = valor;
+    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE' && !/^(GIT_|GH_|XDG_)/i.test(chave) && !VARIAVEIS_REAIS_QUE_SAEM.includes(chave.toUpperCase())) env[chave] = valor;
   }
   // A pasta lenta das montagens (D-128) vale em toda abertura; o teste pode trocá-la pelo próprio `env`, e `MIMIC_TESTE_GH` (o
   // substituto do `gh` ligado por padrão) também. A pasta pessoal temporária e as pastas à frente do PATH dos terminais (os
