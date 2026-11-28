@@ -79,8 +79,9 @@ test('CA-G.9: arquivo truncado com cópia íntegra recupera sem perda', async ()
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     // Nada se perde; com o workspace "Geral" ativo e um projeto aberto nele, esse projeto vira o ativo (R-17.5: ativar o
-    // workspace ativa o primeiro da lista), lembrado como o último ativo do workspace (R-17.20), e só isso muda.
-    expect(JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8'))).toEqual({ ...copia, projetoAtivoId: 'p1', workspaces: [{ ...copia.workspaces[0], ultimoProjetoAtivoId: 'p1' }] });
+    // workspace ativa o primeiro da lista), lembrado como o último ativo do workspace (R-17.20), e só isso muda. A recuperação
+    // grava a cópia íntegra primeiro e a escolha do ativo da partida grava logo depois: o arquivo é relido até a segunda gravação.
+    await expect.poll(() => JSON.parse(readFileSync(join(dados, 'projetos.json'), 'utf8'))).toEqual({ ...copia, projetoAtivoId: 'p1', workspaces: [{ ...copia.workspaces[0], ultimoProjetoAtivoId: 'p1' }] });
   } finally {
     await mimic.fechar();
     apagar();
