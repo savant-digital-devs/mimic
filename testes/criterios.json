@@ -1642,12 +1642,34 @@
         "arquivo": "testes/integracao/dados/CA-17.13.test.ts",
         "titulo": "CA-17.13 > CA-17.13: um Armazem na versão 4 sobre dados no formato 5 fica bloqueado, lê projetos.v4.json e não grava",
         "fatia": 18
+      },
+      {
+        "texto": "a primeira partida depois da migração dá a \"Geral\" o perfil cujo `ghuser` casa com todas as contas da D-281 e publica o aviso único, que não volta na partida seguinte (serviço)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
+        "titulo": "migração: perfil e aviso único (R-17.19) > CA-17.13 (serviço): pré-seleção do perfil e aviso único só na primeira partida",
+        "fatia": 18
+      },
+      {
+        "texto": "o perfil pré-escolhido é o do login de todas as contas do GitHub, sem diferenciar caixa; logins diferentes ou sem perfil desse login dão \"Nenhum\"",
+        "tipo": "unitario",
+        "arquivo": "src/principal/identidade/conta-do-perfil.test.ts",
+        "titulo": "conta do perfil > CA-17.13 (serviço): pré-seleção da migração: o perfil cujo ghuser casa com todas as contas da D-281, senão nenhum",
+        "fatia": 18
       }
     ]
   },
   "CA-17.14": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "criar o workspace a partir de repositórios abertos em \"Geral\" os move com o mesmo id (abas e terminais seguem), numa gravação (serviço)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
+        "titulo": "criarWorkspace (R-17.9) > CA-17.14: criar a partir de projetos em Geral move com o mesmo id",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.15": {
     "fechaNaFatia": 18,
@@ -1667,7 +1689,15 @@
   },
   "CA-17.19": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "repositório já aberto em outro workspace, também alcançado por junção, não é aberto de novo ao criar nem ao adicionar (serviço)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
+        "titulo": "criarWorkspace (R-17.9) > CA-17.19: caminho por junção de um projeto já aberto não abre duas vezes",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.20": {
     "fechaNaFatia": 18,
@@ -1723,7 +1753,15 @@
   },
   "CA-17.31": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "criar, mover e fechar são uma gravação cada; a gravação que falha deixa o antes inteiro (armazém falso; a queda de processo é coberta pela escrita atômica do Armazem, D-049)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/projetos/servico-criar-fechar.test.ts",
+        "titulo": "CA-17.31: uma gravação por operação, antes ou depois > CA-17.31: falha de gravação no meio de criar, mover e fechar deixa o antes ou o depois",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.32": {
     "fechaNaFatia": 18,

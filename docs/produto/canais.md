@@ -572,17 +572,28 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
 
-### `projetos.abrir`
+### `pastas.abrir`
 
-- API: `window.mimic.projetos.abrir(entrada)`
+- API: `window.mimic.pastas.abrir(entrada)`
 - Entrada: `{}`
-- Saída: `{ projetoId: texto (1 a 128 caracteres) } | nulo` (dentro de `Resultado`)
+- Saída: `qualquer valor | nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
   - projeto-inexistente: não recebe projeto: a pasta vem do seletor aberto pelo principal
   - fora-do-projeto: não recebe caminho (D-050)
   - recurso-inexistente: não recebe identificador de recurso
+
+### `projetos.adicionarA`
+
+- API: `window.mimic.projetos.adicionarA(entrada)`
+- Entrada: `{ escolhaId: texto (1 a 128 caracteres), workspaceId: texto (1 a 128 caracteres) | nulo }`
+- Saída: `{ projetoId: texto (1 a 128 caracteres) } | nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho: só o id da escolha (D-050)
 
 ### `projetos.ativar`
 
@@ -886,6 +897,39 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - API: `window.mimic.workspaces.configurar(entrada)`
 - Entrada: `{ workspaceId: texto (1 a 128 caracteres), nome?: texto (até 400 caracteres), icone?: "react" | "react-ts" | "typescript" | "javascript" | "json" | "html" | "css" | "markdown" | "sql" | "yaml" | "python" | "shell" | "powershell" | "npm" | "vite" | "tsconfig" | "git" | "env" | "docker" | "leia-me" | "imagem" | "generico" | "pasta" | "pasta-aberta", cor?: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", tema?: "padrao" | "trabalho" | "free" | "pessoal" }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
+
+### `workspaces.criar`
+
+- API: `window.mimic.workspaces.criar(entrada)`
+- Entrada: `{ nome: texto (até 400 caracteres), icone?: "react" | "react-ts" | "typescript" | "javascript" | "json" | "html" | "css" | "markdown" | "sql" | "yaml" | "python" | "shell" | "powershell" | "npm" | "vite" | "tsconfig" | "git" | "env" | "docker" | "leia-me" | "imagem" | "generico" | "pasta" | "pasta-aberta", cor?: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", tema?: "padrao" | "trabalho" | "free" | "pessoal", perfil?: texto (até 200 caracteres) | nulo, itens?: { resultadoId: texto (1 a 128 caracteres), indices: lista de inteiro (0 a 10000) (até 10000 itens) } }`
+- Saída: `{ workspaceId: texto (1 a 128 caracteres), pulados: inteiro (0 a 10000) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho: só o id do resultado e índices (D-050)
+
+### `workspaces.definirPerfil`
+
+- API: `window.mimic.workspaces.definirPerfil(entrada)`
+- Entrada: `{ workspaceId: texto (1 a 128 caracteres), perfil: texto (até 200 caracteres) | nulo }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
+
+### `workspaces.fechar`
+
+- API: `window.mimic.workspaces.fechar(entrada)`
+- Entrada: `{ workspaceId: texto (1 a 128 caracteres) }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente

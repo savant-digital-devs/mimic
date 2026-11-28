@@ -1,5 +1,6 @@
 // A conta do perfil (R-17.12): o par (pasta do `gh`, login esperado). Pasta nula é a pasta padrão do `gh` ("Nenhum" e perfil sem
 // `ghdir`); perfil que sumiu ou ficou inválido vai para a pasta vazia do Mimic (falha fechada) e não tem login esperado.
+import type { Perfil } from '../../compartilhado/identidade';
 import type { ServicoDePerfis } from './perfis';
 
 export interface ContaDoPerfil {
@@ -25,4 +26,16 @@ export function pastasDoGh(perfis: Pick<ServicoDePerfis, 'lista' | 'pastaDaConta
     lista.push({ perfil: perfil.nome, pasta: perfil.ghdir });
   }
   return lista;
+}
+
+/**
+ * R-17.19: o perfil que a migração pré-escolhe para "Geral": aquele cujo `ghuser` casa (sem diferenciar caixa, como o GitHub)
+ * com todas as contas da D-281 dos projetos (`github-dos-projetos.json`). Sem conta nenhuma, com contas de logins diferentes
+ * ou sem perfil desse login, `null` ("Nenhum"). Dois perfis com o mesmo `ghuser`: o primeiro do `perfis.conf`.
+ */
+export function perfilDasContasDaMigracao(perfis: readonly Perfil[], logins: readonly string[]): string | null {
+  const distintos = new Set(logins.map((login) => login.toLowerCase()));
+  if (distintos.size !== 1) return null;
+  const [login] = distintos;
+  return perfis.find((p) => p.ghuser !== null && p.ghuser.toLowerCase() === login)?.nome ?? null;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Perfil } from '../../compartilhado/identidade';
-import { contaDoPerfil, pastasDoGh } from './conta-do-perfil';
+import { contaDoPerfil, pastasDoGh, perfilDasContasDaMigracao } from './conta-do-perfil';
 
 const perfil = (nome: string, ghuser: string | null): Perfil => ({ nome, nomeDoAutor: nome, email: `${nome}@exemplo.com`, ghuser, ghdir: null, owners: [] });
 const vazio = 'C:\\dados\\gh-vazio';
@@ -27,5 +27,14 @@ describe('conta do perfil', () => {
       { perfil: null, pasta: null },
       { perfil: 'b', pasta: 'C:\\u\\gh-b' },
     ]);
+  });
+
+  it('CA-17.13 (serviço): pré-seleção da migração: o perfil cujo ghuser casa com todas as contas da D-281, senão nenhum', () => {
+    const lista = [perfil('pessoal', 'Eduardo'), perfil('savant', 'eduardo-savant'), perfil('repetido', 'eduardo-savant'), perfil('sem-login', null)];
+    expect(perfilDasContasDaMigracao(lista, ['eduardo-savant', 'Eduardo-Savant', 'eduardo-savant'])).toBe('savant');
+    expect(perfilDasContasDaMigracao(lista, ['eduardo'])).toBe('pessoal');
+    expect(perfilDasContasDaMigracao(lista, ['eduardo', 'eduardo-savant'])).toBeNull();
+    expect(perfilDasContasDaMigracao(lista, [])).toBeNull();
+    expect(perfilDasContasDaMigracao(lista, ['outra-conta'])).toBeNull();
   });
 });

@@ -3,6 +3,8 @@ import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
 import { ListaDeAvisos } from '../projetos/avisos';
+import type { ClassificacaoDePasta } from '../workspaces/classificar-pasta';
+import { EscolhasDePasta } from '../workspaces/escolhas-de-pasta';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos, type ServicoParaCanais } from './projetos';
 import { criarRegistro, type AlvoDeEvento, type EventoDoIpc } from './registrar';
 
@@ -35,7 +37,7 @@ function visaoCom(estado: 'disponivel' | 'indisponivel' = 'disponivel'): VisaoDo
 }
 
 /** Serviço falso: um projeto aberto, `p1`, com a pasta `f1`; anota cada chamada. */
-function servicoFalso(opcoes: { raiz?: string | null; visao?: VisaoDosProjetos } = {}) {
+function servicoFalso(opcoes: { raiz?: string | null; visao?: VisaoDosProjetos; classificacao?: ClassificacaoDePasta } = {}) {
   const chamadas: Array<[string, ...unknown[]]> = [];
   const ouvintes = new Set<(visao: VisaoDosProjetos) => void>();
   const raiz = opcoes.raiz === undefined ? RAIZ : opcoes.raiz;
@@ -50,8 +52,12 @@ function servicoFalso(opcoes: { raiz?: string | null; visao?: VisaoDosProjetos }
       ouvintes.add(fn);
       return () => ouvintes.delete(fn);
     },
-    abrirCaminho: (caminho) => {
-      chamadas.push(['abrirCaminho', caminho]);
+    classificar: (caminho) => {
+      chamadas.push(['classificar', caminho]);
+      return Promise.resolve(opcoes.classificacao ?? { tipo: 'projeto' });
+    },
+    adicionarProjeto: (caminho, workspaceId) => {
+      chamadas.push(['adicionarProjeto', caminho, workspaceId]);
       return Promise.resolve(ok({ projetoId: 'p2' }));
     },
     ativar: acao('ativar'),
@@ -139,49 +145,92 @@ describe('projetos.listar e projetos.mudou', () => {
   });
 });
 
-describe('projetos.abrir', () => {
+describe('pastas.abrir e projetos.adicionarA (R-17.7)', () => {
+  /** Abre pela `pastas.abrir` e adiciona pela `projetos.adicionarA`, com o id da escolha que voltou. */
+  const escolhas = () => new EscolhasDePasta((() => { let n = 0; return () => `e${++n}`; })());
+
   it('seletor cancelado devolve null e não chama o serviço', async () => {
     const falso = servicoFalso();
     const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: null }).sistema });
-    expect(await chamar('projetos.abrir', {})).toEqual({ ok: true, valor: null });
-    expect(falso.chamadas.filter(([nome]) => nome === 'abrirCaminho')).toEqual([]);
+    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: null });
+    expect(falso.chamadas.filter(([nome]) => nome === 'classificar' || nome === 'adicionarProjeto')).toEqual([]);
   });
 
-  it('a pasta escolhida vai ao serviço (o caminho nunca vem da interface) e o id volta', async () => {
+  it('a pasta escolhida é classificada no principal; volta só o tipo e o id da escolha, e adicionarA usa o caminho guardado', async () => {
     const falso = servicoFalso();
-    const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\outra' }).sistema });
-    expect(await chamar('projetos.abrir', {})).toEqual({ ok: true, valor: { projetoId: 'p2' } });
-    expect(falso.chamadas).toContainEqual(['abrirCaminho', 'C:\\outra']);
+    const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\outra' }).sistema, escolhas: escolhas() });
+    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1' } });
+    expect(falso.chamadas).toContainEqual(['classificar', 'C:\\outra']);
+    expect(await chamar('projetos.adicionarA', { escolhaId: 'e1', workspaceId: 'w1' })).toEqual({ ok: true, valor: { projetoId: 'p2' } });
+    expect(falso.chamadas).toContainEqual(['adicionarProjeto', 'C:\\outra', 'w1']);
+    // Uso único: a mesma escolha de novo é recurso desconhecido.
+    expect(await chamar('projetos.adicionarA', { escolhaId: 'e1', workspaceId: null })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
   });
 
-  it('pasta recusada pelo serviço (null com aviso) devolve null', async () => {
-    const falso = servicoFalso();
-    falso.servico.abrirCaminho = () => Promise.resolve(ok(null));
-    const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\' }).sistema });
-    expect(await chamar('projetos.abrir', {})).toEqual({ ok: true, valor: null });
+  it('procura e raiz de workspace aberto devolvem o tipo com a escolha; recusa devolve o motivo e não guarda nada; ilegível devolve null', async () => {
+    const casos: Array<[ClassificacaoDePasta, unknown]> = [
+      [{ tipo: 'procura' }, { tipo: 'procura', escolhaId: 'e1' }],
+      [{ tipo: 'raiz-aberta', workspaceId: 'w1' }, { tipo: 'raiz-aberta', escolhaId: 'e1', workspaceId: 'w1' }],
+      [{ tipo: 'recusa', motivo: 'é a raiz de um disco', exibicao: 'C:\\' }, { tipo: 'recusa', motivo: 'é a raiz de um disco' }],
+      [{ tipo: 'ilegivel', codigo: 'NAO_ENCONTRADO', exibicao: 'C:\\x' }, null],
+    ];
+    for (const [classificacao, esperado] of casos) {
+      const falso = servicoFalso({ classificacao });
+      const { chamar } = montar({ servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\x' }).sistema, escolhas: escolhas() });
+      expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: esperado });
+    }
   });
 
-  it('entrada com caminho é recusada pelo esquema', async () => {
+  it('entrada com caminho é recusada pelo esquema, nos dois canais', async () => {
     const { chamar, sistema } = montar();
-    expect(await chamar('projetos.abrir', { caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    expect(await chamar('pastas.abrir', { caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    expect(await chamar('projetos.adicionarA', { escolhaId: 'e1', workspaceId: null, caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
     expect(sistema.chamadas).toEqual([]);
   });
 
   it('com um seletor aberto, outro pedido (abrir ou localizar) devolve null sem abrir outro seletor', async () => {
     const sistema = sistemaFalso({ segurar: true });
     const falso = servicoFalso();
-    const { chamar } = montar({ servico: falso.servico, sistema: sistema.sistema });
-    const primeiro = chamar('projetos.abrir', {});
-    expect(await chamar('projetos.abrir', {})).toEqual({ ok: true, valor: null });
+    const { chamar } = montar({ servico: falso.servico, sistema: sistema.sistema, escolhas: escolhas() });
+    const primeiro = chamar('pastas.abrir', {});
+    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: null });
     expect(await chamar('projetos.localizarPasta', { projetoId: 'p1' })).toEqual({ ok: true, valor: null });
     sistema.soltar('C:\\outra');
-    expect(await primeiro).toEqual({ ok: true, valor: { projetoId: 'p2' } });
+    expect(await primeiro).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1' } });
     expect(sistema.chamadas.filter(([nome]) => nome === 'escolherPasta')).toHaveLength(1);
     expect(falso.chamadas.filter(([nome]) => nome === 'localizar')).toEqual([]);
     // Fechado o seletor, o próximo pedido abre outro.
-    void chamar('projetos.abrir', {});
+    void chamar('pastas.abrir', {});
     await vi.waitFor(() => expect(sistema.chamadas.filter(([nome]) => nome === 'escolherPasta')).toHaveLength(2));
     sistema.soltar(null);
+  });
+});
+
+describe('workspaces.criar, workspaces.definirPerfil e workspaces.fechar', () => {
+  it('chegam ao serviço com os ids; sem itens, criar recebe null; sem o serviço, recurso desconhecido', async () => {
+    const pedidos: unknown[][] = [];
+    const workspaces = {
+      ativarWorkspace: () => Promise.resolve(ok(undefined)),
+      configurarWorkspace: () => Promise.resolve(ok(undefined)),
+      moverProjeto: () => Promise.resolve(ok(undefined)),
+      criarWorkspace: (dados: unknown, itens: unknown) => (pedidos.push(['criar', dados, itens]), Promise.resolve(ok({ workspaceId: 'w9', pulados: 1 }))),
+      definirPerfil: (id: string, perfil: string | null) => (pedidos.push(['perfil', id, perfil]), Promise.resolve(ok(undefined))),
+      fecharWorkspace: (id: string) => (pedidos.push(['fechar', id]), Promise.resolve(ok(undefined))),
+    } as unknown as NonNullable<DependenciasDosCanaisDeProjetos['workspaces']>;
+    const { chamar } = montar({ workspaces });
+    expect(await chamar('workspaces.criar', { nome: 'Loja', itens: { resultadoId: 'r1', indices: [0, 2] } })).toEqual({ ok: true, valor: { workspaceId: 'w9', pulados: 1 } });
+    expect(await chamar('workspaces.criar', { nome: 'Vazio', tema: 'free' })).toEqual({ ok: true, valor: { workspaceId: 'w9', pulados: 1 } });
+    expect(await chamar('workspaces.definirPerfil', { workspaceId: 'w1', perfil: null })).toEqual({ ok: true, valor: null });
+    expect(await chamar('workspaces.fechar', { workspaceId: 'w1' })).toEqual({ ok: true, valor: null });
+    expect(pedidos).toEqual([
+      ['criar', { nome: 'Loja' }, { resultadoId: 'r1', indices: [0, 2] }],
+      ['criar', { nome: 'Vazio', tema: 'free' }, null],
+      ['perfil', 'w1', null],
+      ['fechar', 'w1'],
+    ]);
+    expect(await chamar('workspaces.criar', { nome: 'x', itens: { resultadoId: 'r1', indices: [0], caminhos: ['C:\\x'] } })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    const sem = montar();
+    expect(await sem.chamar('workspaces.fechar', { workspaceId: 'w1' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
   });
 });
 

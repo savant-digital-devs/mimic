@@ -24,7 +24,9 @@ import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-gith
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
 import { ServicoDePerfis } from './identidade/perfis';
-import { pastasDoGh } from './identidade/conta-do-perfil';
+import { pastasDoGh, perfilDasContasDaMigracao } from './identidade/conta-do-perfil';
+import { lerContasDaD281 } from './dados/github-dos-projetos-legado';
+import { ID_DO_WORKSPACE_GERAL } from '../compartilhado/workspaces';
 import { criarPastaDoMimic, inspecionarPastaDoGh, lerArquivoDePerfis, observarPerfis } from './identidade/disco-de-perfis';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
@@ -236,6 +238,12 @@ if (instanciaDona) void app.whenReady().then(async () => {
     terminais: supervisor,
     avisar: (aviso) => avisos.acrescentar(aviso),
     novoId: () => randomUUID(),
+    // R-17.19: na primeira partida depois da migração, o perfil de "Geral" é o que casa com todas as contas da D-281 dos
+    // projetos que a migração pôs nele. Só é chamado em `iniciar`, lá embaixo, depois de os perfis serem lidos.
+    perfilPreSelecionadoDaMigracao: () => {
+      const doGeral = dados.inicial.projetos.projetos.filter((p) => p.aberto && p.workspaceId === ID_DO_WORKSPACE_GERAL).map((p) => p.id);
+      return perfilDasContasDaMigracao(perfis.lista(), lerContasDaD281(pastaDados, doGeral));
+    },
   });
   dosTerminais.servico = servico;
 
@@ -558,7 +566,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
       administrador: () => administrador,
       // R-15.8: confiar, revogar e "Manter restrito", sempre por gesto da pessoa na interface.
       confianca: servico,
-      // F-17: ativar, configurar e mover workspaces.
+      // F-17: ativar, configurar, criar, perfil, fechar e mover workspaces.
       workspaces: servico,
       // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
       aoMudarProjetos: (visao) => {

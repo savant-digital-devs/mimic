@@ -17,6 +17,8 @@ export const ICONE_PADRAO_DO_WORKSPACE: IconeDeWorkspace = 'pasta';
 
 /** R-17.19: o workspace que a migração cria (e que a carga cria quando um projeto aberto fica sem workspace, R-17.20). */
 export const ID_DO_WORKSPACE_GERAL = 'geral';
+/** O "Geral" da migração ou da carga (`geral`, ou `geral-<n>` quando o id já estava em uso): os projetos dele são "Mover de Geral" (R-17.9). */
+export const ehWorkspaceGeral = (id: string): boolean => id === ID_DO_WORKSPACE_GERAL || /^geral-\d+$/u.test(id);
 export { NOME_DO_WORKSPACE_GERAL };
 
 /** R-17.15: quantos workspaces fechados ficam guardados pela pasta-raiz (sai o mais antigo). */

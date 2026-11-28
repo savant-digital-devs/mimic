@@ -6,7 +6,8 @@ import {
   avisosDispensar,
   avisosListar,
   avisosNovo,
-  projetosAbrir,
+  pastasAbrir,
+  projetosAdicionarA,
   projetosAtivar,
   projetosConfiar,
   projetosFechar,
@@ -24,13 +25,18 @@ import {
   projetosTentarDeNovo,
   workspacesAtivar,
   workspacesConfigurar,
+  workspacesCriar,
+  workspacesDefinirPerfil,
+  workspacesFechar,
 } from '../../compartilhado/canais-projetos';
+import { randomUUID } from 'node:crypto';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
 import { pastaIndisponivel } from '../../compartilhado/textos';
 import type { ListaDeAvisos } from '../projetos/avisos';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Sistema } from '../sistema/sistema';
+import { EscolhasDePasta } from '../workspaces/escolhas-de-pasta';
 import type { Registro } from './registrar';
 
 /** O que os canais usam do serviço de projetos. */
@@ -38,7 +44,8 @@ export type ServicoParaCanais = Pick<
   ServicoDeProjetos,
   | 'visao'
   | 'aoMudar'
-  | 'abrirCaminho'
+  | 'classificar'
+  | 'adicionarProjeto'
   | 'ativar'
   | 'fechar'
   | 'removerDaLista'
@@ -61,10 +68,15 @@ export interface DependenciasDosCanaisDeProjetos {
   /** Confiança na pasta (R-15.8): os canais `projetos.confiar`, `projetos.revogarConfianca` e `projetos.manterRestrito`. */
   confianca?: Pick<ServicoDeProjetos, 'confiar' | 'revogarConfianca' | 'manterRestrito'>;
   /** Workspaces (F-17): `workspaces.ativar`, `workspaces.configurar` e `projetos.moverPara`. Sem o serviço, respondem como recurso desconhecido. */
-  workspaces?: Pick<ServicoDeProjetos, 'ativarWorkspace' | 'configurarWorkspace' | 'moverProjeto'>;
+  workspaces?: Pick<ServicoDeProjetos, 'ativarWorkspace' | 'configurarWorkspace' | 'moverProjeto' | 'criarWorkspace' | 'definirPerfil' | 'fecharWorkspace'>;
+  /** As pastas escolhidas em "Abrir pasta…", guardadas no principal por id (D-050). Padrão: uma lista própria. */
+  escolhas?: EscolhasDePasta;
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
 }
+
+/** O que `pastas.abrir` devolve (sem o caminho, D-050). */
+type PastaAberta = { tipo: 'projeto' | 'procura'; escolhaId: string } | { tipo: 'raiz-aberta'; escolhaId: string; workspaceId: string } | { tipo: 'recusa'; motivo: string };
 
 const nulo = (resultado: Resultado<unknown>): Resultado<null> => (resultado.ok ? ok(null) : resultado);
 
@@ -106,7 +118,22 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
 
   registro.registrarCanal(projetosListar, () => ok(servico.visao()));
 
-  registro.registrarCanal(projetosAbrir, () => comSeletor((caminho) => servico.abrirCaminho(caminho)));
+  // R-17.7: a pasta escolhida fica no principal; a interface recebe a classificação e o id da escolha.
+  const escolhas = deps.escolhas ?? new EscolhasDePasta(() => randomUUID());
+  registro.registrarCanal(pastasAbrir, () =>
+    comSeletor(async (caminho): Promise<Resultado<PastaAberta | null>> => {
+      const c = await servico.classificar(caminho);
+      if (c.tipo === 'ilegivel') return ok(null);
+      if (c.tipo === 'recusa') return ok({ tipo: 'recusa' as const, motivo: c.motivo });
+      const escolhaId = escolhas.guardar(caminho);
+      return ok(c.tipo === 'raiz-aberta' ? { tipo: c.tipo, escolhaId, workspaceId: c.workspaceId } : { tipo: c.tipo, escolhaId });
+    }),
+  );
+  registro.registrarCanal(projetosAdicionarA, async ({ escolhaId, workspaceId }) => {
+    const caminho = escolhas.tomar(escolhaId);
+    if (caminho === null) return falha('NAO_ENCONTRADO');
+    return servico.adicionarProjeto(caminho, workspaceId);
+  });
 
   registro.registrarCanal(projetosAtivar, async ({ projetoId }) => nulo(await servico.ativar(projetoId)));
   registro.registrarCanal(projetosFechar, async ({ projetoId }) => nulo(await servico.fechar(projetoId)));
@@ -157,10 +184,13 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   registro.registrarCanal(projetosRevogarConfianca, ({ projetoId }) => (confianca ? nulo(confianca.revogarConfianca(projetoId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosManterRestrito, ({ projetoId }) => (confianca ? nulo(confianca.manterRestrito(projetoId)) : falha('NAO_ENCONTRADO')));
 
-  // F-17: ativar, configurar e mover. O principal valida de novo (nome, ícone, cor, tema) e só aceita workspace aberto.
+  // F-17: ativar, configurar, criar, perfil, fechar e mover. O principal valida de novo (nome, ícone, cor, tema) e só aceita workspace aberto.
   const { workspaces } = deps;
   registro.registrarCanal(workspacesAtivar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.ativarWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(workspacesConfigurar, async ({ workspaceId, ...parcial }) => (workspaces ? nulo(await workspaces.configurarWorkspace(workspaceId, parcial)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(workspacesCriar, async ({ itens, ...dados }) => (workspaces ? workspaces.criarWorkspace(dados, itens ?? null) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(workspacesDefinirPerfil, async ({ workspaceId, perfil }) => (workspaces ? nulo(await workspaces.definirPerfil(workspaceId, perfil)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(workspacesFechar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.fecharWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosMoverPara, async ({ projetoId, workspaceId }) => (workspaces ? nulo(await workspaces.moverProjeto(projetoId, workspaceId)) : falha('NAO_ENCONTRADO')));
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));

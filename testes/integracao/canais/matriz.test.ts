@@ -361,10 +361,17 @@ describe('contrato entre processos, no artefato de teste', () => {
     let fechadoId = '';
     const DESCONHECIDO = 'projeto-que-nao-existe';
 
-    /** Abre a pasta pelo seletor (o teste escolhe o que ele devolve) e devolve a resposta de `projetos.abrir`. */
-    const abrirPeloSeletor = async (caminho: string | null): Promise<Resposta> => {
+    /** O seletor devolve `caminho` (o teste escolhe) e `pastas.abrir` devolve a classificação (R-17.7). */
+    const classificarPeloSeletor = async (caminho: string | null): Promise<Resposta> => {
       await chamar('teste', 'sistemaProximaPasta', { caminho });
-      return chamar('projetos', 'abrir', {});
+      return chamar('pastas', 'abrir', {});
+    };
+    /** Abre a pasta pelo seletor como projeto no workspace ativo (`pastas.abrir` e `projetos.adicionarA`); recusa e cancelar dão null. */
+    const abrirPeloSeletor = async (caminho: string | null): Promise<Resposta> => {
+      const classificada = await classificarPeloSeletor(caminho);
+      const valor = (classificada as { ok: boolean; valor?: { tipo: string; escolhaId?: string } | null }).valor;
+      if (!classificada.ok || !valor?.escolhaId) return classificada.ok ? { ok: true, valor: null } : classificada;
+      return chamar('projetos', 'adicionarA', { escolhaId: valor.escolhaId, workspaceId: null });
     };
     const visao = async () => ((await chamar('projetos', 'listar', {})) as { valor: { projetos: Array<{ id: string; pastaId: string; nome: string; cor: string; caminho: string; estado: string; interface: { visao: string } }>; ativoId: string | null } }).valor;
     const doProjeto = async (id: string) => (await visao()).projetos.find((p) => p.id === id);
@@ -423,27 +430,61 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
-    describe('projetos.abrir', () => {
-      it('projetos.abrir: sucesso', async () => {
-        // A mesma pasta de um projeto aberto ativa o existente (R-01.3); cancelar devolve null; a raiz de disco é recusada
-        // com null e o aviso (M-8), sem projeto novo.
-        expect(await abrirPeloSeletor(join(base, 'projeto'))).toEqual({ ok: true, valor: { projetoId } });
+    describe('pastas.abrir', () => {
+      it('pastas.abrir: sucesso', async () => {
+        // A pasta de um projeto aberto classifica como projeto (R-01.3: adicionar ativa o existente); cancelar devolve null; a
+        // raiz de disco é recusada com o motivo e o aviso (M-8), sem projeto novo. O caminho nunca volta à interface (D-050).
+        const mesma = await classificarPeloSeletor(join(base, 'projeto'));
+        expect(mesma).toEqual({ ok: true, valor: { tipo: 'projeto', escolhaId: expect.any(String) } });
+        expect(JSON.stringify(mesma)).not.toContain(base.replaceAll('\\', '\\\\'));
+        expect(await chamar('projetos', 'adicionarA', { escolhaId: (mesma as { valor: { escolhaId: string } }).valor.escolhaId, workspaceId: null })).toEqual({ ok: true, valor: { projetoId } });
         const antes = (await visao()).projetos.length;
-        expect(await abrirPeloSeletor(null)).toEqual({ ok: true, valor: null });
-        expect(await abrirPeloSeletor('C:\\')).toEqual({ ok: true, valor: null });
+        expect(await classificarPeloSeletor(null)).toEqual({ ok: true, valor: null });
+        expect(await classificarPeloSeletor('C:\\')).toEqual({ ok: true, valor: { tipo: 'recusa', motivo: 'é a raiz de um disco' } });
         expect((await visao()).projetos.length).toBe(antes);
         const avisos = (await chamar('avisos', 'listar', {})) as { valor: Array<{ texto: string }> };
         expect(avisos.valor.map((a) => a.texto)).toContain('Não é possível abrir C:\\ como projeto: é a raiz de um disco');
       });
-      it('projetos.abrir: entrada-invalida', async () => {
-        falhou(await chamar('projetos', 'abrir', 'C:\\Windows'), 'ENTRADA_INVALIDA');
+      it('pastas.abrir: entrada-invalida', async () => {
+        falhou(await chamar('pastas', 'abrir', 'C:\\Windows'), 'ENTRADA_INVALIDA');
       });
-      it('projetos.abrir: campo-desconhecido', async () => {
-        // Nenhum canal recebe caminho para abrir projeto (D-050): o campo é recusado e nenhum seletor abre.
+      it('pastas.abrir: campo-desconhecido', async () => {
+        // Nenhum canal recebe caminho para abrir pasta (D-050): o campo é recusado e nenhum seletor abre.
         const seletores = async () => ((await chamar('teste', 'sistemaChamadas', {})) as { valor: { chamadas: Array<{ acao: string }> } }).valor.chamadas.filter((c) => c.acao === 'escolherPasta').length;
         const antes = await seletores();
-        falhou(await chamar('projetos', 'abrir', { caminho: join(base, 'fora') }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('pastas', 'abrir', { caminho: join(base, 'fora') }), 'ENTRADA_INVALIDA');
         expect(await seletores()).toBe(antes);
+      });
+    });
+
+    describe('projetos.adicionarA', () => {
+      const escolher = async (nome: string): Promise<string> => {
+        const pasta = join(base, nome);
+        mkdirSync(pasta, { recursive: true });
+        const classificada = (await classificarPeloSeletor(pasta)) as { valor: { tipo: string; escolhaId: string } };
+        expect(classificada.valor.tipo).toBe('projeto');
+        return classificada.valor.escolhaId;
+      };
+      it('projetos.adicionarA: sucesso', async () => {
+        const escolhaId = await escolher('adicionar');
+        const aberto = (await chamar('projetos', 'adicionarA', { escolhaId, workspaceId: null })) as { ok: boolean; valor: { projetoId: string } };
+        expect(aberto).toEqual({ ok: true, valor: { projetoId: expect.any(String) } });
+        expect((await doProjeto(aberto.valor.projetoId))?.nome).toBe('adicionar');
+        await chamar('projetos', 'fechar', { projetoId: aberto.valor.projetoId });
+        expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
+      });
+      it('projetos.adicionarA: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'adicionarA', { escolhaId: 42, workspaceId: null }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'adicionarA', { escolhaId: 'e' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.adicionarA: campo-desconhecido', async () => {
+        const resposta = await chamar('projetos', 'adicionarA', { escolhaId: 'e', workspaceId: null, caminho: join(base, 'fora'), [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('projetos.adicionarA: recurso-inexistente', async () => {
+        falhou(await chamar('projetos', 'adicionarA', { escolhaId: 'escolha-que-nao-existe', workspaceId: null }), 'NAO_ENCONTRADO');
+        falhou(await chamar('projetos', 'adicionarA', { escolhaId: await escolher('sem-workspace'), workspaceId: 'workspace-que-nao-existe' }), 'NAO_ENCONTRADO');
       });
     });
 
@@ -702,6 +743,86 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
       it('projetos.moverPara: recurso-inexistente', async () => {
         falhou(await chamar('projetos', 'moverPara', { projetoId, workspaceId: WORKSPACE_DESCONHECIDO }), 'NAO_ENCONTRADO');
+      });
+    });
+
+    // F-17 (R-17.9, R-17.10, R-17.15): criar sem itens (o resultado da procura é da tarefa 7), perfil e fechar. O workspace criado
+    // fica ativo e vazio; cada teste devolve o projeto de teste ao ativo.
+    describe('workspaces.criar, workspaces.definirPerfil e workspaces.fechar', () => {
+      const WORKSPACE_DESCONHECIDO = 'workspace-que-nao-existe';
+      const lista = async () => ((await chamar('projetos', 'listar', {})) as { valor: { workspaces: Array<{ id: string; nome: string; perfil: string | null; tema: string }>; workspaceAtivoId: string | null } }).valor;
+      const voltar = async () => expect(await chamar('projetos', 'ativar', { projetoId })).toEqual({ ok: true, valor: null });
+      const criar = async (nome: string): Promise<string> => {
+        const criado = (await chamar('workspaces', 'criar', { nome, tema: 'free' })) as { ok: boolean; valor: { workspaceId: string; pulados: number } };
+        expect(criado).toEqual({ ok: true, valor: { workspaceId: expect.any(String), pulados: 0 } });
+        return criado.valor.workspaceId;
+      };
+
+      it('workspaces.criar: sucesso', async () => {
+        const id = await criar('Vazio');
+        expect((await lista()).workspaces.find((w) => w.id === id)).toMatchObject({ nome: 'Vazio', tema: 'free', perfil: null });
+        expect((await lista()).workspaceAtivoId).toBe(id);
+        await voltar();
+      });
+      it('workspaces.criar: entrada-invalida', async () => {
+        falhou(await chamar('workspaces', 'criar', { nome: 'n'.repeat(41) }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'criar', { nome: 'X', itens: { resultadoId: 'r', indices: [-1] } }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'criar', { nome: 'X', icone: '../../x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'criar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.criar: campo-desconhecido', async () => {
+        // A interface manda id do resultado e índices, nunca caminho (D-050).
+        falhou(await chamar('workspaces', 'criar', { nome: 'X', pastaRaiz: join(base, 'fora') }), 'ENTRADA_INVALIDA');
+        const resposta = await chamar('workspaces', 'criar', { nome: 'X', itens: { resultadoId: 'r', indices: [0], caminhos: [join(base, 'fora')] }, [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('workspaces.criar: recurso-inexistente', async () => {
+        falhou(await chamar('workspaces', 'criar', { nome: 'X', itens: { resultadoId: 'resultado-que-nao-existe', indices: [] } }), 'NAO_ENCONTRADO');
+      });
+
+      it('workspaces.definirPerfil: sucesso', async () => {
+        const id = await criar('Com perfil');
+        await voltar();
+        expect(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: 'savant' })).toEqual({ ok: true, valor: null });
+        expect((await lista()).workspaces.find((w) => w.id === id)?.perfil).toBe('savant');
+        expect(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: null })).toEqual({ ok: true, valor: null });
+        expect((await lista()).workspaces.find((w) => w.id === id)?.perfil).toBeNull();
+        expect(await chamar('workspaces', 'fechar', { workspaceId: id })).toEqual({ ok: true, valor: null });
+      });
+      it('workspaces.definirPerfil: entrada-invalida', async () => {
+        const id = (await lista()).workspaces[0]!.id;
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: 'p'.repeat(201) }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: 'a\u0007b' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: id }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.definirPerfil: campo-desconhecido', async () => {
+        const id = (await lista()).workspaces[0]!.id;
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: id, perfil: null, email: 'x@y' }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.definirPerfil: recurso-inexistente', async () => {
+        falhou(await chamar('workspaces', 'definirPerfil', { workspaceId: WORKSPACE_DESCONHECIDO, perfil: null }), 'NAO_ENCONTRADO');
+      });
+
+      it('workspaces.fechar: sucesso', async () => {
+        const id = await criar('Para fechar');
+        await voltar();
+        expect(await chamar('workspaces', 'fechar', { workspaceId: id })).toEqual({ ok: true, valor: null });
+        expect((await lista()).workspaces.map((w) => w.id)).not.toContain(id);
+        expect((await visao()).ativoId).toBe(projetoId);
+        // Fechado não fecha de novo.
+        falhou(await chamar('workspaces', 'fechar', { workspaceId: id }), 'NAO_ENCONTRADO');
+      });
+      it('workspaces.fechar: entrada-invalida', async () => {
+        falhou(await chamar('workspaces', 'fechar', { workspaceId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'fechar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.fechar: campo-desconhecido', async () => {
+        falhou(await chamar('workspaces', 'fechar', { workspaceId: 'geral', guardar: true }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.fechar: recurso-inexistente', async () => {
+        falhou(await chamar('workspaces', 'fechar', { workspaceId: WORKSPACE_DESCONHECIDO }), 'NAO_ENCONTRADO');
       });
     });
 

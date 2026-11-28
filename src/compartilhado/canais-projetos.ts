@@ -1,6 +1,6 @@
 // Canais e eventos de projetos, dos avisos e do estado do aplicativo (plano 03, tarefa 8). Entram no
 // contrato por `canais.ts`. A interface nunca manda caminho (D-050): projeto só entra pelo seletor que o principal abre
-// (`projetos.abrir`, `projetos.localizarPasta`). Os canais da árvore ficam em `canais-arvore.ts`.
+// (`pastas.abrir`, `projetos.localizarPasta`). Os canais da árvore ficam em `canais-arvore.ts`.
 // Os esquemas de saída conferem os tipos de `projetos/visao.ts` (`satisfies`): a forma que a interface consome é uma só.
 import { z } from 'zod';
 import { LARGURA_MAXIMA_DO_PAINEL, LARGURA_MINIMA_DO_PAINEL } from './contexto/contrato';
@@ -85,14 +85,41 @@ export const projetosListar = definirCanal('projetos.listar', SemEntrada, Esquem
   naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': SEM_ARQUIVO, 'recurso-inexistente': SEM_RECURSO },
 });
 
-/** O principal abre o seletor; cancelar, recusa e falha de leitura devolvem `null` (as duas últimas com aviso, M-8). */
-export const projetosAbrir = definirCanal('projetos.abrir', SemEntrada, z.strictObject({ projetoId: identificador }).nullable(), {
-  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
-  naoSeAplica: {
-    'projeto-inexistente': 'não recebe projeto: a pasta vem do seletor aberto pelo principal',
-    'fora-do-projeto': 'não recebe caminho (D-050)',
-    'recurso-inexistente': SEM_RECURSO,
+/**
+ * F-17 (R-17.7): "Abrir pasta…". O principal abre o seletor e devolve o que fazer com a pasta, sem o caminho (D-050): `projeto`
+ * ("Adicionar a", com `projetos.adicionarA`), `procura` (R-17.8), `raiz-aberta` (o workspace aberto daquela raiz) ou `recusa`
+ * (R-01.4, com o aviso). `escolhaId` é a pasta guardada no principal. Cancelar, outro seletor aberto e pasta ilegível (com o
+ * aviso de F-01) devolvem `null`.
+ */
+export const pastasAbrir = definirCanal(
+  'pastas.abrir',
+  SemEntrada,
+  z
+    .discriminatedUnion('tipo', [
+      z.strictObject({ tipo: z.literal('projeto'), escolhaId: identificador }),
+      z.strictObject({ tipo: z.literal('procura'), escolhaId: identificador }),
+      z.strictObject({ tipo: z.literal('raiz-aberta'), escolhaId: identificador, workspaceId: identificador }),
+      z.strictObject({ tipo: z.literal('recusa'), motivo: z.string().max(CAMINHO_MAXIMO) }),
+    ])
+    .nullable(),
+  {
+    casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],
+    naoSeAplica: {
+      'projeto-inexistente': 'não recebe projeto: a pasta vem do seletor aberto pelo principal',
+      'fora-do-projeto': 'não recebe caminho (D-050)',
+      'recurso-inexistente': SEM_RECURSO,
+    },
   },
+);
+
+/**
+ * F-17 (R-17.7): "Adicionar a". Abre como projeto a pasta escolhida em `pastas.abrir` (uso único) no workspace pedido, ou no
+ * ativo com `workspaceId` nulo. Recusa e pasta ilegível devolvem `null` com o aviso; a pasta de um projeto já aberto ativa o
+ * existente (R-01.3). Escolha ou workspace desconhecidos: `NAO_ENCONTRADO`.
+ */
+export const projetosAdicionarA = definirCanal('projetos.adicionarA', z.strictObject({ escolhaId: identificador, workspaceId: identificador.nullable() }), z.strictObject({ projetoId: identificador }).nullable(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho: só o id da escolha (D-050)' },
 });
 
 const acaoSobreProjeto = <N extends string>(nome: N) =>
@@ -142,6 +169,37 @@ export const workspacesConfigurar = definirCanal(
   { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'], naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' } },
 );
 
+/**
+ * F-17 (R-17.9): "Criar" do diálogo "Novo workspace". As pastas vêm do resultado da procura guardado no principal, por id e
+ * índices (nunca caminho, D-050); sem `itens`, o workspace nasce vazio e sem pasta-raiz. O principal confere cada pasta de novo
+ * e cria tudo numa gravação; `pulados` conta as marcadas que não entraram. Resultado desconhecido ou já usado: `NAO_ENCONTRADO`.
+ */
+export const workspacesCriar = definirCanal(
+  'workspaces.criar',
+  z.strictObject({
+    nome: z.string().max(400),
+    icone: z.enum(ICONES_DE_WORKSPACE).optional(),
+    cor: z.enum(CORES_DE_PROJETO).optional(),
+    tema: z.enum(TEMAS_DO_PROJETO).optional(),
+    perfil: z.string().max(200).nullable().optional(),
+    itens: z.strictObject({ resultadoId: identificador, indices: z.array(z.number().int().min(0).max(10_000)).max(10_000) }).optional(),
+  }),
+  z.strictObject({ workspaceId: identificador, pulados: contagem }),
+  { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'], naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho: só o id do resultado e índices (D-050)' } },
+);
+
+/** F-17 (R-17.10, R-17.11): o perfil do workspace, depois da confirmação; `null` é "Nenhum". Uma gravação. */
+export const workspacesDefinirPerfil = definirCanal('workspaces.definirPerfil', z.strictObject({ workspaceId: identificador, perfil: z.string().max(200).nullable() }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' },
+});
+
+/** F-17 (R-17.15): fecha o workspace e todos os projetos dele numa gravação, depois da confirmação única da interface. */
+export const workspacesFechar = definirCanal('workspaces.fechar', z.strictObject({ workspaceId: identificador }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' },
+});
+
 export const projetosRenomear = definirCanal('projetos.renomear', z.strictObject({ projetoId: identificador, nome: z.string().max(400) }), z.null(), {
   casos: [...CASOS_SOBRE_O_PROJETO],
   naoSeAplica: SOBRE_O_PROJETO,
@@ -189,7 +247,8 @@ export const appEstado = definirCanal('app.estado', SemEntrada, z.strictObject({
 export const CANAIS_DE_PROJETOS = [
   appEstado,
   projetosListar,
-  projetosAbrir,
+  pastasAbrir,
+  projetosAdicionarA,
   projetosAtivar,
   projetosFechar,
   projetosRemoverDaLista,
@@ -201,6 +260,9 @@ export const CANAIS_DE_PROJETOS = [
   projetosMoverPara,
   workspacesAtivar,
   workspacesConfigurar,
+  workspacesCriar,
+  workspacesDefinirPerfil,
+  workspacesFechar,
   projetosGuardarInterface,
   projetosConfiar,
   projetosRevogarConfianca,

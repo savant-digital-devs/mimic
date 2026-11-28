@@ -1,5 +1,5 @@
 // De onde a loja lê o estado do principal. Cada método corresponde a um canal ou evento do contrato (`projetos.listar`,
-// `avisos.listar`, `app.estado`, `projetos.abrir`, `avisos.dispensar`, `projetos.guardarInterface`, `projetos.mudou`,
+// `avisos.listar`, `app.estado`, `pastas.abrir` com `projetos.adicionarA`, `avisos.dispensar`, `projetos.guardarInterface`, `projetos.mudou`,
 // `avisos.novo`, `projetos.ativar`), com a mesma entrada e o mesmo `Resultado`. A porta deixa a loja ser testada sem Electron (D-120);
 // `fonteDoPrincipal` a liga ao `window.mimic` gerado pelo preload.
 import type { ApiMimic } from '../../compartilhado/canais';
@@ -27,7 +27,16 @@ export function fonteDoPrincipal(api: ApiMimic): FonteDaLoja {
     listarProjetos: () => api.projetos.listar({}),
     listarAvisos: () => api.avisos.listar({}),
     estadoDoApp: () => api.app.estado({}),
-    abrirProjeto: () => api.projetos.abrir({}),
+    // R-17.7: "Abrir pasta…" classifica a pasta no principal. Até o "Adicionar a" e o diálogo "Novo workspace" (tarefas 13 e 14),
+    // a pasta de projeto e a que iria para a procura abrem como projeto no workspace ativo, como antes; a recusa já saiu com o
+    // aviso, e a raiz de workspace aberto não abre nada.
+    abrirProjeto: async () => {
+      const aberta = await api.pastas.abrir({});
+      if (!aberta.ok) return aberta;
+      const pasta = aberta.valor;
+      if (pasta === null || pasta.tipo === 'recusa' || pasta.tipo === 'raiz-aberta') return { ok: true, valor: null };
+      return api.projetos.adicionarA({ escolhaId: pasta.escolhaId, workspaceId: null });
+    },
     dispensarAviso: (entrada) => api.avisos.dispensar(entrada),
     guardarInterface: (entrada) => api.projetos.guardarInterface(entrada),
     ativarProjeto: (entrada) => api.projetos.ativar(entrada),

@@ -6,13 +6,13 @@ import { fonteDoPrincipal } from './fonte';
 // A fonte da loja ligada à API gerada (a mesma que o preload expõe): cada método vai ao seu canal, com a entrada certa, e os
 // eventos chegam pelos ouvintes de `aoEvento`. O IPC é falso.
 
-function montar() {
+function montar(respostas: Record<string, unknown> = {}) {
   const pedidos: Array<{ canal: string; entrada: unknown }> = [];
   const ouvintes = new Map<string, (dados: unknown) => void>();
   const api = construirApi({
     invoke: (canal, entrada) => {
       pedidos.push({ canal, entrada });
-      return Promise.resolve(ok(null));
+      return Promise.resolve(ok(canal in respostas ? respostas[canal] : null));
     },
     on: (canal, ouvinte) => {
       ouvintes.set(canal, ouvinte);
@@ -36,11 +36,25 @@ describe('fonteDoPrincipal', () => {
       { canal: 'projetos.listar', entrada: {} },
       { canal: 'avisos.listar', entrada: {} },
       { canal: 'app.estado', entrada: {} },
-      { canal: 'projetos.abrir', entrada: {} },
+      { canal: 'pastas.abrir', entrada: {} },
       { canal: 'avisos.dispensar', entrada: { id: 'aviso-1' } },
       { canal: 'projetos.guardarInterface', entrada: { projetoId: 'p1', visao: 'terminal' } },
       { canal: 'projetos.ativar', entrada: { projetoId: 'p2' } },
     ]);
+  });
+
+  it('abrirProjeto: pasta de projeto e de procura vão a projetos.adicionarA no ativo; recusa e raiz aberta param (R-17.7, até as tarefas 13 e 14)', async () => {
+    for (const tipo of ['projeto', 'procura'] as const) {
+      const { fonte, pedidos } = montar({ 'pastas.abrir': { tipo, escolhaId: 'e1' }, 'projetos.adicionarA': { projetoId: 'p9' } });
+      await expect(fonte.abrirProjeto()).resolves.toEqual(ok({ projetoId: 'p9' }));
+      expect(pedidos.map((p) => p.canal)).toEqual(['pastas.abrir', 'projetos.adicionarA']);
+      expect(pedidos[1]!.entrada).toEqual({ escolhaId: 'e1', workspaceId: null });
+    }
+    for (const valor of [{ tipo: 'recusa', motivo: 'é a raiz de um disco' }, { tipo: 'raiz-aberta', escolhaId: 'e2', workspaceId: 'w1' }]) {
+      const { fonte, pedidos } = montar({ 'pastas.abrir': valor });
+      await expect(fonte.abrirProjeto()).resolves.toEqual(ok(null));
+      expect(pedidos.map((p) => p.canal)).toEqual(['pastas.abrir']);
+    }
   });
 
   it('projetos.mudou e avisos.novo chegam aos ouvintes, e a função devolvida desliga', () => {

@@ -11,8 +11,9 @@ import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, TEMAS_DO_PROJETO } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor, validarNome } from '../../compartilhado/projetos/regras';
 import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos, WorkspaceNaBarra } from '../../compartilhado/projetos/visao';
-import { ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
+import { ehWorkspaceGeral, ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, ID_DO_WORKSPACE_GERAL, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
 import {
+  AVISO_DA_MIGRACAO_PARA_WORKSPACES,
   MOTIVO_PASTA_DE_DADOS,
   MOTIVO_RAIZ_DE_DISCO,
   PASTA_EM_REDE,
@@ -29,8 +30,18 @@ import type { Armazem } from '../dados/armazem';
 import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProjeto, type WorkspaceGravado } from '../dados/esquemas';
 import { registrar, registrarErro } from '../log/log';
 import type { Supervisor } from '../terminais/supervisor';
+import { classificarPasta, contemRepositorio, type ClassificacaoDePasta, type PastaVerificada } from '../workspaces/classificar-pasta';
 import type { Sonda } from './sonda';
 import type { TipoDeUnidade } from './tipo-de-unidade';
+
+/**
+ * O que `criarWorkspace` usa da procura (tarefa 7): o resultado guardado no principal pelo id que a interface recebeu. `raiz` é
+ * a pasta escolhida em "Abrir pasta…" (vira a `pastaRaiz` do workspace) e `pastas` são as candidatas, na ordem dos índices
+ * que a interface mostrou. Uso único: `tomar` de um id desconhecido ou já usado devolve `null`.
+ */
+export interface ResultadosParaCriar {
+  tomar(resultadoId: string): { raiz: string; pastas: readonly string[] } | null;
+}
 
 export interface DependenciasDoServico {
   /** Só `alterar` é usado: a gravação (com atraso e repetição) é do armazém. */
@@ -48,6 +59,12 @@ export interface DependenciasDoServico {
   terminais: Pick<Supervisor, 'listar' | 'encerrar'>;
   avisar(aviso: Omit<Aviso, 'id'>): void;
   novoId(): string;
+  /** R-17.19: o perfil cujo `ghuser` casa com todas as contas da D-281, ou `null`. Chamado só na partida com o aviso pendente. */
+  perfilPreSelecionadoDaMigracao?(): string | null;
+  /** Os resultados da procura (tarefa 7). Sem eles, `criarWorkspace` com itens responde `NAO_ENCONTRADO`. */
+  resultados?: ResultadosParaCriar;
+  /** Busca rasa de R-17.7 (padrão: a do `fs`, em `workspaces/classificar-pasta.ts`). */
+  contemRepositorio?(real: string): Promise<boolean>;
 }
 
 /** Estado de um projeto aberto que não é gravado. */
@@ -84,6 +101,25 @@ const ParcialDoWorkspace = z.strictObject({
   tema: z.enum(TEMAS_DO_PROJETO).optional(),
 });
 export type ParcialDoWorkspace = z.input<typeof ParcialDoWorkspace>;
+
+/** O nome de um perfil (R-17.14: até 200 caracteres, sem caractere de controle), ou `null` em "Nenhum". */
+// eslint-disable-next-line no-control-regex -- é justamente o caractere de controle que o nome não pode ter
+const NomeDePerfil = z.string().min(1).max(200).regex(/^[^\u0000-\u001f\u007f]*$/u).nullable();
+
+/** "Novo workspace" (R-17.9): o nome passa por `validarNome`; ícone, cor e tema ausentes valem o padrão. */
+const DadosDoWorkspaceNovo = z.strictObject({
+  nome: z.string(),
+  icone: z.enum(ICONES_DE_WORKSPACE).optional(),
+  cor: z.enum(CORES_DE_PROJETO).optional(),
+  tema: z.enum(TEMAS_DO_PROJETO).optional(),
+  perfil: NomeDePerfil.optional(),
+});
+export type DadosDoWorkspaceNovo = z.input<typeof DadosDoWorkspaceNovo>;
+/** As pastas marcadas no diálogo: o resultado da procura guardado no principal e os índices (nunca caminhos, D-050). */
+export interface ItensDoWorkspaceNovo {
+  resultadoId: string;
+  indices: number[];
+}
 
 const comMotivo = (codigo: CodigoErro): CodigoComMotivo => (codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);
 
@@ -237,9 +273,22 @@ export class ServicoDeProjetos {
       if (primeiro !== projetoAtivoId) mudou = true;
       projetoAtivoId = primeiro;
     }
-    const valor = { ...saneado.projetos, projetoAtivoId, projetos };
+    let valor: Projetos = { ...saneado.projetos, projetoAtivoId, projetos };
+    // R-17.19: a primeira partida depois da migração pré-escolhe o perfil de "Geral" e publica o aviso único; o aviso pendente
+    // sai na mesma gravação, e a próxima partida não avisa de novo.
+    const avisarMigracao = valor.avisoDeWorkspacesPendente;
+    if (avisarMigracao) {
+      const perfil = this.perfilDaMigracao();
+      valor = {
+        ...valor,
+        avisoDeWorkspacesPendente: false,
+        workspaces: valor.workspaces.map((w) => (w.id === ID_DO_WORKSPACE_GERAL && w.perfil === null && perfil !== null ? { ...w, perfil } : w)),
+      };
+      mudou = true;
+    }
     if (mudou) this.gravar(valor, false);
     else this.dados = valor;
+    if (avisarMigracao) this.deps.avisar({ nivel: 'aviso', texto: AVISO_DA_MIGRACAO_PARA_WORKSPACES });
 
     this.escolhaDaPartidaPendente = true;
     this.usuarioTrocou = false;
@@ -257,7 +306,53 @@ export class ServicoDeProjetos {
 
   abrirCaminho(caminho: string): Promise<Resultado<{ projetoId: string } | null>> {
     if (typeof caminho !== 'string' || caminho === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
-    return this.naFila(() => this.abrirAgora(caminho));
+    return this.naFila(() => this.abrirAgora(caminho, null));
+  }
+
+  /**
+   * "Adicionar a" (R-17.7, primeiro caso): abre a pasta escolhida como projeto no workspace pedido (`null`: o ativo, ou "Geral"
+   * sem workspace). Mesmas recusas e mesma regra de pasta já aberta de `abrirCaminho` (R-01.3: ativa o existente, onde estiver).
+   */
+  adicionarProjeto(caminho: string, workspaceId: string | null): Promise<Resultado<{ projetoId: string } | null>> {
+    if (typeof caminho !== 'string' || caminho === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    if (workspaceId !== null && (typeof workspaceId !== 'string' || workspaceId === '')) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    return this.naFila(async () => {
+      if (workspaceId !== null && !this.comGeral().workspaces.some((w) => w.id === workspaceId && w.aberto)) return falha('NAO_ENCONTRADO');
+      return this.abrirAgora(caminho, workspaceId);
+    });
+  }
+
+  /** R-17.7: o que fazer com a pasta escolhida em "Abrir pasta…". Recusa e pasta ilegível já saem com o aviso de F-01. */
+  async classificar(caminho: string): Promise<ClassificacaoDePasta> {
+    const classificacao = await classificarPasta(caminho, {
+      verificar: async (c) => (await Promise.all([this.verificarPelaSonda(c), this.esperarVerificacoes()]))[0],
+      recusa: (r, contemRecusa) => this.recusaDaClassificacao(r, contemRecusa),
+      raizAberta: (r) => this.raizAberta(r),
+      igualAUmAberto: (r) => this.abertos().some((p) => this.relacaoCom(this.referenciaVerificada(r), p) === 'igual'),
+      contemRepositorio: (real) => (this.deps.contemRepositorio ?? contemRepositorio)(real),
+    });
+    if (classificacao.tipo === 'recusa') this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(classificacao.exibicao, classificacao.motivo) });
+    if (classificacao.tipo === 'ilegivel') this.avisarLeitura(normalizarParaExibicao(classificacao.exibicao), classificacao.codigo);
+    return classificacao;
+  }
+
+  /** R-01.4 na classificação: a mesma pasta de um aberto não é recusa (ativa o existente); "contém" só conta com `contemRecusa`. */
+  private recusaDaClassificacao(r: PastaVerificada, contemRecusa: boolean): string | null {
+    if (ehRaizDeDisco(r.chave)) return MOTIVO_RAIZ_DE_DISCO;
+    const nova = this.referenciaVerificada(r);
+    if (this.naPastaDeDados(nova)) return MOTIVO_PASTA_DE_DADOS;
+    const dentro = this.abertos().find((p) => this.relacaoCom(nova, p) === 'dentro');
+    if (dentro) return motivoDentroDoProjeto(dentro.nomeExibicao);
+    const contem = contemRecusa ? this.abertos().find((p) => this.relacaoCom(nova, p) === 'contem') : undefined;
+    if (contem) return motivoContemOProjeto(contem.nomeExibicao);
+    return null;
+  }
+
+  /** O workspace aberto cuja pasta-raiz é esta (pelo caminho gravado, sem caixa). */
+  private raizAberta(r: PastaVerificada): string | null {
+    const nova = this.referenciaVerificada(r);
+    const casa = (raiz: string) => [nova.caminho, nova.chave].includes(comparavel(raiz));
+    return this.dados.workspaces.find((w) => w.aberto && w.pastaRaiz !== null && casa(w.pastaRaiz))?.id ?? null;
   }
 
   localizar(id: string, caminho: string): Promise<Resultado<void>> {
@@ -266,7 +361,7 @@ export class ServicoDeProjetos {
     return this.naFila(() => this.localizarAgora(id, caminho));
   }
 
-  private async abrirAgora(caminho: string): Promise<Resultado<{ projetoId: string } | null>> {
+  private async abrirAgora(caminho: string, destino: string | null): Promise<Resultado<{ projetoId: string } | null>> {
     const exibicaoPedida = normalizarParaExibicao(caminho);
     // Em paralelo com a sonda: aquece o cache da letra (D-110). O tipo que vale é o da chave, pedido depois.
     void this.deps.tipoDeUnidade(exibicaoPedida).catch(() => undefined);
@@ -304,7 +399,9 @@ export class ServicoDeProjetos {
       return ok(null);
     }
 
-    const noAtivo = this.workspaceAtivoAberto();
+    // Com destino, o "Geral" que só existe na visão é gravado junto (o destino pode ser ele).
+    const base = destino === null ? this.dados : this.comGeral();
+    const noAtivo = destino ?? this.workspaceAtivoAberto();
     const coresAbertas = this.abertos().flatMap((p) => (p.cor === null ? [] : [p.cor]));
     const fechado = this.dados.projetos.find((p) => !p.aberto && p.pastas.some((pasta) => relacaoEntrePastas(nova, this.referenciaGravada(pasta)) === 'igual'));
     let projeto: ProjetoGravado;
@@ -329,13 +426,13 @@ export class ServicoDeProjetos {
         pastas: [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
         task: { modelo: MODELO_PADRAO, vinculos: {} },
         config: {},
-        // F-17: cai no workspace ativo; sem workspace aberto, a visão e a carga o põem em "Geral" (R-17.20). "Adicionar a" é da tarefa 14.
+        // F-17: cai no workspace pedido ("Adicionar a") ou no ativo; sem workspace aberto, a visão e a carga o põem em "Geral" (R-17.20).
         workspaceId: noAtivo,
       };
     }
     this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
     this.usuarioTrocou = true;
-    this.gravar(this.comAtivo({ ...this.dados, projetos: [...this.dados.projetos.filter((p) => p.id !== projeto.id), projeto] }, projeto.id));
+    this.gravar(this.comAtivo({ ...base, projetos: [...base.projetos.filter((p) => p.id !== projeto.id), projeto] }, projeto.id));
     // Fora da fila: o aviso da D-110 é informativo e não segura abrir (até 2 s de `powershell.exe`).
     void this.avisarUnidade(r.chave);
     return ok({ projetoId: projeto.id });
@@ -448,7 +545,7 @@ export class ServicoDeProjetos {
     const origem = this.workspaceDe(base, projeto);
     if (base === this.dados && origem === destino.id && projeto.workspaceId === destino.id) return ok(undefined);
     const ativo = base.projetoAtivoId === projetoId;
-    this.gravar({
+    const gravou = this.gravar({
       ...base,
       workspaceAtivoId: ativo ? destino.id : base.workspaceAtivoId,
       projetos: base.projetos.map((p) => (p.id === projetoId ? { ...p, workspaceId: destino.id } : p)),
@@ -458,7 +555,7 @@ export class ServicoDeProjetos {
         return w;
       }),
     });
-    return ok(undefined);
+    return gravou ? ok(undefined) : falha('INESPERADO');
   }
 
   /** Nome (1 a 40 caracteres visíveis), ícone, cor e tema do workspace valem na hora (R-17.10). */
@@ -481,6 +578,213 @@ export class ServicoDeProjetos {
     if ((Object.keys(definidos) as (keyof WorkspaceGravado)[]).every((chave) => novo[chave] === atual[chave])) return Promise.resolve(ok(undefined));
     this.gravar({ ...base, workspaces: base.workspaces.map((w) => (w.id === id ? novo : w)) });
     return Promise.resolve(ok(undefined));
+  }
+
+  /**
+   * "Criar" do diálogo "Novo workspace" (R-17.9): confere de novo cada pasta marcada (a que sumiu ou foi renomeada por fora sai
+   * com o aviso de leitura de F-01, a recusada por R-01.4 com o aviso de recusa), move os que estão abertos em "Geral" com o
+   * mesmo id (abas e terminais seguem), pula os abertos em outro workspace (R-01.3, CA-17.19) e cria o workspace e os projetos
+   * numa gravação só (R-17.20), ativando o workspace. Sem índice marcado, cria o workspace vazio; sem itens (o "Novo
+   * workspace…" do "+"), também sem pasta-raiz. `pulados` conta as pastas marcadas que não entraram.
+   */
+  criarWorkspace(dados: DadosDoWorkspaceNovo, itens: ItensDoWorkspaceNovo | null): Promise<Resultado<{ workspaceId: string; pulados: number }>> {
+    const lido = DadosDoWorkspaceNovo.safeParse(dados);
+    if (!lido.success) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    const nome = validarNome(lido.data.nome);
+    if (!nome.ok) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    if (itens !== null) {
+      const indices: unknown = itens?.indices;
+      const indicesValidos = Array.isArray(indices) && indices.every((i) => Number.isInteger(i) && (i as number) >= 0) && new Set(indices).size === indices.length;
+      if (typeof itens?.resultadoId !== 'string' || itens.resultadoId === '' || !indicesValidos) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    }
+    return this.naFila(() => this.criarAgora({ ...lido.data, nome: nome.nome }, itens));
+  }
+
+  private async criarAgora(dados: DadosDoWorkspaceNovo, itens: ItensDoWorkspaceNovo | null): Promise<Resultado<{ workspaceId: string; pulados: number }>> {
+    let raiz: string | null = null;
+    let pastas: string[] = [];
+    if (itens !== null) {
+      const resultado = this.deps.resultados?.tomar(itens.resultadoId) ?? null;
+      if (resultado === null) return falha('NAO_ENCONTRADO');
+      if (itens.indices.some((i) => i >= resultado.pastas.length)) return falha('ENTRADA_INVALIDA');
+      raiz = resultado.raiz;
+      pastas = itens.indices.map((i) => resultado.pastas[i]!);
+    }
+    const [verificadas] = await Promise.all([Promise.all(pastas.map((c) => this.verificarPelaSonda(c))), this.esperarVerificacoes()]);
+    const base = this.comGeral();
+    const workspaceId = this.deps.novoId();
+    const movidos = new Set<string>();
+    const novos: ProjetoGravado[] = [];
+    const vivosNovos = new Map<string, PastaVerificada>();
+    const aceitas: Array<{ ref: ReferenciaDePasta; nome: string }> = [];
+    const avisos: string[] = [];
+    const cores: CorDeProjeto[] = [];
+    let pulados = 0;
+    for (const [indice, r] of verificadas.entries()) {
+      if (r.estado === 'indisponivel') {
+        // Review Focus: a pasta renomeada por fora sai com aviso e não vira projeto indisponível.
+        pulados += 1;
+        const exibicao = normalizarParaExibicao(pastas[indice]!);
+        avisos.push(r.codigo === 'ACESSO_NEGADO' ? semLeitura(exibicao) : semLeitura(exibicao, motivoDe(comMotivo(r.codigo))));
+        continue;
+      }
+      const nova = this.referenciaVerificada(r);
+      // Duas marcadas que são a mesma pasta (junção) ou aninhadas: fica a primeira (R-01.3).
+      const conflito = aceitas.find((a) => relacaoEntrePastas(nova, a.ref) !== null);
+      if (conflito) {
+        pulados += 1;
+        const relacao = relacaoEntrePastas(nova, conflito.ref);
+        if (relacao !== 'igual') avisos.push(recusaDePasta(r.exibicao, relacao === 'dentro' ? motivoDentroDoProjeto(conflito.nome) : motivoContemOProjeto(conflito.nome)));
+        continue;
+      }
+      const existente = base.projetos.find((p) => p.aberto && this.relacaoCom(nova, p) === 'igual');
+      if (existente) {
+        // "Mover de Geral" (CA-17.14); aberto em outro workspace fica onde está (CA-17.19).
+        if (ehWorkspaceGeral(this.workspaceDe(base, existente) ?? '')) {
+          movidos.add(existente.id);
+          aceitas.push({ ref: nova, nome: existente.nomeExibicao });
+          if (existente.cor !== null) cores.push(existente.cor);
+        } else pulados += 1;
+        continue;
+      }
+      const motivo = this.motivoDeRecusa(r.chave, nova);
+      if (motivo !== null) {
+        pulados += 1;
+        avisos.push(recusaDePasta(r.exibicao, motivo));
+        continue;
+      }
+      const projeto = this.registroParaAbrir(r, nova, workspaceId, cores);
+      if (projeto.cor !== null) cores.push(projeto.cor);
+      novos.push(projeto);
+      vivosNovos.set(projeto.id, r);
+      aceitas.push({ ref: nova, nome: projeto.nomeExibicao });
+    }
+    const coresDosWorkspaces = base.workspaces.flatMap((w) => (w.aberto && w.cor !== null ? [w.cor] : []));
+    const ids = new Set(novos.map((p) => p.id));
+    const projetos = [...base.projetos.filter((p) => !ids.has(p.id)).map((p) => (movidos.has(p.id) ? { ...p, workspaceId } : p)), ...novos];
+    const primeiro = projetos.find((p) => p.aberto && p.workspaceId === workspaceId)?.id ?? null;
+    const workspace: WorkspaceGravado = {
+      id: workspaceId,
+      nome: dados.nome,
+      icone: dados.icone ?? ICONE_PADRAO_DO_WORKSPACE,
+      cor: dados.cor ?? proximaCor(coresDosWorkspaces),
+      tema: dados.tema ?? 'padrao',
+      perfil: dados.perfil ?? null,
+      aberto: true,
+      pastaRaiz: raiz,
+      ultimoProjetoAtivoId: primeiro,
+    };
+    const valor: Projetos = {
+      ...base,
+      projetoAtivoId: primeiro,
+      workspaceAtivoId: workspaceId,
+      projetos,
+      workspaces: [...base.workspaces.map((w) => (w.ultimoProjetoAtivoId !== null && movidos.has(w.ultimoProjetoAtivoId) ? { ...w, ultimoProjetoAtivoId: null } : w)), workspace],
+    };
+    for (const [id, r] of vivosNovos) this.vivos.set(id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
+    if (!this.gravar(valor)) {
+      for (const id of vivosNovos.keys()) this.vivos.delete(id);
+      return falha('INESPERADO');
+    }
+    this.usuarioTrocou = true;
+    this.escolhaDaPartidaPendente = false;
+    for (const texto of avisos) this.deps.avisar({ nivel: 'erro', texto });
+    return ok({ workspaceId, pulados });
+  }
+
+  /** O registro a abrir para a pasta verificada: o fechado da mesma pasta (D-064, nome e cor guardados) ou um novo. */
+  private registroParaAbrir(r: PastaVerificada, nova: ReferenciaDePasta, workspaceId: string | null, cores: CorDeProjeto[]): ProjetoGravado {
+    const fechado = this.dados.projetos.find((p) => !p.aberto && p.pastas.some((pasta) => relacaoEntrePastas(nova, this.referenciaGravada(pasta)) === 'igual'));
+    const pasta = { caminho: this.caminhoGravavel(r), ultimaChave: r.chave };
+    if (fechado) {
+      const [primeira, ...demais] = fechado.pastas;
+      return { ...fechado, aberto: true, cor: fechado.cor ?? proximaCor(cores), workspaceId, pastas: primeira ? [{ ...primeira, ...pasta }, ...demais] : [{ id: this.deps.novoId(), ...pasta }] };
+    }
+    return {
+      id: this.deps.novoId(),
+      nomeExibicao: nomeSeguro(win32.basename(r.exibicao), r.real),
+      cor: proximaCor(cores),
+      aberto: true,
+      interface: { ...INTERFACE_PADRAO, arvore: { ...INTERFACE_PADRAO.arvore } },
+      pastas: [{ id: this.deps.novoId(), ...pasta }],
+      task: { modelo: MODELO_PADRAO, vinculos: {} },
+      config: {},
+      workspaceId,
+    };
+  }
+
+  /** O perfil do workspace (R-17.10, depois da confirmação de R-17.11): o nome de um perfil, ou `null` em "Nenhum". Uma gravação. */
+  definirPerfil(id: string, perfil: string | null): Promise<Resultado<void>> {
+    if (typeof id !== 'string' || id === '' || !NomeDePerfil.safeParse(perfil).success) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    return this.naFila(() => {
+      const base = this.comGeral();
+      const atual = base.workspaces.find((w) => w.id === id && w.aberto);
+      if (!atual) return Promise.resolve(falha('NAO_ENCONTRADO'));
+      if (base === this.dados && atual.perfil === perfil) return Promise.resolve(ok(undefined));
+      if (!this.gravar({ ...base, workspaces: base.workspaces.map((w) => (w.id === id ? { ...w, perfil } : w)) })) return Promise.resolve(falha('INESPERADO'));
+      return Promise.resolve(ok(undefined));
+    });
+  }
+
+  /**
+   * "Fechar workspace" (R-17.15, depois da confirmação única da interface): fecha o workspace e todos os projetos dele numa
+   * gravação; se a gravação não vai, nada fecha. Era o ativo: o seguinte na coluna, senão o anterior, fica ativo, no último
+   * projeto ativo dele (R-17.5); sem outro, nenhum. Os terminais dos projetos encerram depois, em segundo plano. Guardar os
+   * valores pela pasta-raiz é da parte 2 (D-313).
+   */
+  fecharWorkspace(id: string): Promise<Resultado<void>> {
+    if (typeof id !== 'string' || id === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    return this.naFila(() => Promise.resolve(this.fecharWorkspaceAgora(id)));
+  }
+
+  private fecharWorkspaceAgora(id: string): Resultado<void> {
+    const base = this.comGeral();
+    const abertos = base.workspaces.filter((w) => w.aberto);
+    const posicao = abertos.findIndex((w) => w.id === id);
+    if (posicao < 0) return falha('NAO_ENCONTRADO');
+    const dele = new Set(base.projetos.filter((p) => p.aberto && this.workspaceDe(base, p) === id).map((p) => p.id));
+    const ativoAtual = abertos.some((w) => w.id === base.workspaceAtivoId) ? base.workspaceAtivoId : abertos[0]!.id;
+    let { projetoAtivoId, workspaceAtivoId } = base;
+    let lembrar: { workspaceId: string; projetoId: string } | null = null;
+    if (ativoAtual === id || (projetoAtivoId !== null && dele.has(projetoAtivoId))) {
+      const proximo = abertos[posicao + 1] ?? abertos[posicao - 1] ?? null;
+      const doProximo = proximo ? base.projetos.filter((p) => p.aberto && this.workspaceDe(base, p) === proximo.id) : [];
+      const alvo = proximo ? (doProximo.find((p) => p.id === proximo.ultimoProjetoAtivoId) ?? doProximo[0] ?? null) : null;
+      workspaceAtivoId = proximo?.id ?? null;
+      projetoAtivoId = alvo?.id ?? null;
+      if (proximo && alvo) lembrar = { workspaceId: proximo.id, projetoId: alvo.id };
+    }
+    const valor: Projetos = {
+      ...base,
+      projetoAtivoId,
+      workspaceAtivoId,
+      projetos: base.projetos.map((p) => (dele.has(p.id) ? { ...p, aberto: false } : p)),
+      workspaces: base.workspaces.map((w) => {
+        if (w.id === id) return { ...w, aberto: false };
+        if (lembrar && w.id === lembrar.workspaceId) return { ...w, ultimoProjetoAtivoId: lembrar.projetoId };
+        return w;
+      }),
+    };
+    const vivos = [...dele].map((projetoId) => [projetoId, this.vivos.get(projetoId)] as const);
+    for (const projetoId of dele) this.vivos.delete(projetoId);
+    if (!this.gravar(valor)) {
+      for (const [projetoId, vivo] of vivos) if (vivo) this.vivos.set(projetoId, vivo);
+      return falha('INESPERADO');
+    }
+    this.usuarioTrocou = true;
+    this.escolhaDaPartidaPendente = false;
+    for (const projetoId of dele) void this.encerrarTerminais(projetoId);
+    return ok(undefined);
+  }
+
+  /** R-17.19: o perfil pré-escolhido para "Geral"; função que falha ou nome inválido valem "Nenhum". */
+  private perfilDaMigracao(): string | null {
+    try {
+      const perfil = this.deps.perfilPreSelecionadoDaMigracao?.() ?? null;
+      return NomeDePerfil.safeParse(perfil).success ? perfil : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -934,11 +1238,22 @@ export class ServicoDeProjetos {
     this.gravar({ ...this.dados, projetos: this.dados.projetos.map((p) => (p.id === id ? fn(p) : p)) }, emitir);
   }
 
-  /** Troca o valor em memória e manda gravar (exceto em somente memória). */
-  private gravar(valor: Projetos, emitir = true): void {
+  /**
+   * Manda gravar o valor inteiro (exceto em somente memória) e só então o troca em memória: uma operação é uma gravação, e a
+   * que falha deixa o antes no disco e na memória (CA-17.31). Devolve se gravou.
+   */
+  private gravar(valor: Projetos, emitir = true): boolean {
+    if (!this.deps.somenteMemoria) {
+      try {
+        this.deps.armazem.alterar(() => valor);
+      } catch (erro) {
+        registrarErro('projetos', 'projetos.falha_ao_gravar', erro);
+        return false;
+      }
+    }
     this.dados = valor;
-    if (!this.deps.somenteMemoria) this.deps.armazem.alterar(() => valor);
     if (emitir) this.emitir();
+    return true;
   }
 
   private acusar(caminho: string): void {
