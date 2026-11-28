@@ -55,10 +55,12 @@
   flex: none;
 }
 
+/* Divisória decorativa (`<hr>`, separador estático): não é controle, não recebe foco nem arrasto. */
 .coluna-de-workspaces__divisoria {
   flex: none;
   height: 0;
   margin: 0 var(--espaco-3);
+  border: none;
   border-top: 1px solid var(--linha);
 }
 

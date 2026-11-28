@@ -53,7 +53,7 @@ test('CA-17.8: ícone do Mimic, workspaces sem iniciais, divisória, módulos', 
     // De cima para baixo: ícone, lista, divisória, módulos, pé.
     const ordem = await coluna.evaluate((nav) => {
       const y = (seletor: string) => nav.querySelector<HTMLElement>(seletor)!.getBoundingClientRect().top;
-      return [y('.coluna-de-workspaces__icone'), y('button[data-workspace-id]'), y('[role="separator"]'), y('[role="toolbar"]'), y('button[aria-label="Adicionar"]'), y('button[aria-label="Configurações"]')];
+      return [y('.coluna-de-workspaces__icone'), y('button[data-workspace-id]'), y('hr.coluna-de-workspaces__divisoria'), y('[role="toolbar"]'), y('button[aria-label="Adicionar"]'), y('button[aria-label="Configurações"]')];
     });
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
     await expect(coluna.getByRole('toolbar', { name: 'Módulos' })).toHaveCount(1);

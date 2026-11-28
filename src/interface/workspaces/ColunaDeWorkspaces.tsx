@@ -50,7 +50,7 @@ export function ColunaDeWorkspaces() {
   const navegacao = useRef<HTMLElement>(null);
   const topo = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLUListElement>(null);
-  const divisoria = useRef<HTMLDivElement>(null);
+  const divisoria = useRef<HTMLHRElement>(null);
   const modulos = useRef<HTMLDivElement>(null);
   const pe = useRef<HTMLDivElement>(null);
   const botaoAdicionar = useRef<HTMLButtonElement>(null);
@@ -176,7 +176,8 @@ export function ColunaDeWorkspaces() {
           </li>
         ))}
       </ul>
-      <div ref={divisoria} className="coluna-de-workspaces__divisoria" role="separator" />
+      {/* Separador estático (`<hr>`, papel implícito): o `role="separator"` explícito sem foco se passaria por divisória arrastável. */}
+      <hr ref={divisoria} className="coluna-de-workspaces__divisoria" />
       <BarraDeModulos ref={modulos} limite={limiteDeModulos} />
       <div ref={pe} className="coluna-de-workspaces__pe">
         <BotaoAdicionar ref={botaoAdicionar} />
