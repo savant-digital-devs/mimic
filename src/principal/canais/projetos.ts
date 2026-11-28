@@ -7,6 +7,9 @@ import {
   avisosListar,
   avisosNovo,
   pastasAbrir,
+  pastasCancelarProcura,
+  pastasProcurar,
+  pastasProgresso,
   projetosAdicionarA,
   projetosAtivar,
   projetosConfiar,
@@ -37,6 +40,7 @@ import type { ListaDeAvisos } from '../projetos/avisos';
 import type { ServicoDeProjetos } from '../projetos/servico';
 import type { Sistema } from '../sistema/sistema';
 import { EscolhasDePasta } from '../workspaces/escolhas-de-pasta';
+import type { ProcuraFeita } from '../workspaces/resultados-de-procura';
 import type { Registro } from './registrar';
 
 /** O que os canais usam do serviço de projetos. */
@@ -71,9 +75,19 @@ export interface DependenciasDosCanaisDeProjetos {
   workspaces?: Pick<ServicoDeProjetos, 'ativarWorkspace' | 'configurarWorkspace' | 'moverProjeto' | 'criarWorkspace' | 'definirPerfil' | 'fecharWorkspace'>;
   /** As pastas escolhidas em "Abrir pasta…", guardadas no principal por id (D-050). Padrão: uma lista própria. */
   escolhas?: EscolhasDePasta;
+  /**
+   * A procura de repositórios (R-17.8) na pasta escolhida: guarda o resultado no principal e devolve o id e os itens; rejeita
+   * quando o sinal cancela. Sem ela, `pastas.procurar` responde como escolha desconhecida.
+   */
+  procura?: {
+    procurar(caminho: string, opcoes: { sinal: AbortSignal; aoAvancar(n: number): void }): Promise<Resultado<ProcuraFeita>>;
+  };
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
 }
+
+/** Intervalo mínimo entre dois `pastas.progresso` da mesma procura. */
+const INTERVALO_DO_PROGRESSO_MS = 100;
 
 /** O que `pastas.abrir` devolve (sem o caminho, D-050). */
 type PastaAberta = { tipo: 'projeto' | 'procura'; escolhaId: string } | { tipo: 'raiz-aberta'; escolhaId: string; workspaceId: string } | { tipo: 'recusa'; motivo: string };
@@ -129,6 +143,38 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
       return ok(c.tipo === 'raiz-aberta' ? { tipo: c.tipo, escolhaId, workspaceId: c.workspaceId } : { tipo: c.tipo, escolhaId });
     }),
   );
+  // R-17.8: a procura lê a raiz pela escolha, sem consumi-la ("Adicionar a" e a procura da mesma pasta seguem valendo). Uma
+  // procura por escolha: outra da mesma escolha cancela a anterior. "Cancelar" responde null com ou sem procura em andamento.
+  const emAndamento = new Map<string, AbortController>();
+  const progresso = registro.emissor(pastasProgresso);
+  registro.registrarCanal(pastasProcurar, async ({ escolhaId }) => {
+    const caminho = escolhas.ver(escolhaId);
+    if (caminho === null || !deps.procura) return falha('NAO_ENCONTRADO');
+    emAndamento.get(escolhaId)?.abort();
+    const controle = new AbortController();
+    emAndamento.set(escolhaId, controle);
+    let ultimo = 0;
+    try {
+      return await deps.procura.procurar(caminho, {
+        sinal: controle.signal,
+        aoAvancar: (pastas) => {
+          const agora = Date.now();
+          if (agora - ultimo < INTERVALO_DO_PROGRESSO_MS) return;
+          ultimo = agora;
+          progresso.paraTodos({ escolhaId, pastas: Math.min(pastas, 10_000) });
+        },
+      });
+    } catch (erro) {
+      if (controle.signal.aborted) return ok(null);
+      throw erro;
+    } finally {
+      if (emAndamento.get(escolhaId) === controle) emAndamento.delete(escolhaId);
+    }
+  });
+  registro.registrarCanal(pastasCancelarProcura, ({ escolhaId }) => {
+    emAndamento.get(escolhaId)?.abort();
+    return ok(null);
+  });
   registro.registrarCanal(projetosAdicionarA, async ({ escolhaId, workspaceId }) => {
     const caminho = escolhas.tomar(escolhaId);
     if (caminho === null) return falha('NAO_ENCONTRADO');

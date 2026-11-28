@@ -832,3 +832,9 @@ export const TEXTOS_DO_GITHUB = {
   ghNaoRespondeu: 'O gh não respondeu.',
   loginNaoTerminou: 'O login no GitHub não terminou. Tente de novo.',
 } as const;
+/** F-17 (R-17.8): a procura de repositórios em andamento, no diálogo "Novo workspace". */
+export const procurandoRepositorios = (n: number): string => `Procurando repositórios… ${n === 1 ? '1 pasta' : `${NUMERO_PT_BR.format(n)} pastas`}`;
+/** F-17 (R-17.8): a procura passou do teto (2.000 pastas ou 3 segundos) e mostra o que achou. */
+export const procuraParouEm = (n: number): string => `A procura parou em ${n === 1 ? '1 pasta' : `${NUMERO_PT_BR.format(n)} pastas`}`;
+/** F-17 (R-17.8, CA-17.32): o `projetos.json` da pasta (manifesto do Kaiser) é inválido e foi ignorado; vale a procura. */
+export const AVISO_DO_MANIFESTO_INVALIDO = 'O projetos.json desta pasta não é um manifesto válido e foi ignorado; valeu a procura de repositórios';

@@ -23,7 +23,7 @@ import {
   recusaDePasta,
   semLeitura,
 } from '../../compartilhado/textos';
-import { ehRaizDeDisco, normalizarParaExibicao } from '../arquivos/canonico';
+import { chaveDeCaminhoReal, ehRaizDeDisco, normalizarParaExibicao } from '../arquivos/canonico';
 import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
 import { atribuirCores, comparavel, idDoGeral, relacaoEntrePastas, sanearProjetos, temaValido, type ReferenciaDePasta } from '../dados/carga-de-projetos';
 import type { Armazem } from '../dados/armazem';
@@ -31,6 +31,7 @@ import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProj
 import { registrar, registrarErro } from '../log/log';
 import type { Supervisor } from '../terminais/supervisor';
 import { classificarPasta, contemRepositorio, type ClassificacaoDePasta, type PastaVerificada } from '../workspaces/classificar-pasta';
+import type { SituacaoDaPasta } from '../workspaces/resultados-de-procura';
 import type { Sonda } from './sonda';
 import type { TipoDeUnidade } from './tipo-de-unidade';
 
@@ -354,6 +355,24 @@ export class ServicoDeProjetos {
     const nova = this.referenciaVerificada(r);
     const casa = (raiz: string) => [nova.caminho, nova.chave].includes(comparavel(raiz));
     return this.dados.workspaces.find((w) => w.aberto && w.pastaRaiz !== null && casa(w.pastaRaiz))?.id ?? null;
+  }
+
+  /**
+   * R-17.8 e R-17.9: a situação de cada pasta achada pela procura (caminho real) diante dos projetos abertos: a mesma pasta de
+   * um aberto dá o workspace dele ("Mover de Geral" ou "Já está no workspace"); a pasta de dados, dentro de um aberto ou que
+   * contém um aberto é a recusa de R-01.4 (sai da lista e é contada). "Criar" confere tudo de novo pela sonda.
+   */
+  situacaoDasPastas(reais: readonly string[]): SituacaoDaPasta[] {
+    const base = this.comGeral();
+    const abertos = base.projetos.filter((p) => p.aberto);
+    return reais.map((real): SituacaoDaPasta => {
+      const nova: ReferenciaDePasta = { caminho: comparavel(real), chave: comparavel(chaveDeCaminhoReal(real)) };
+      if (this.naPastaDeDados(nova)) return { tipo: 'recusa' };
+      const igual = abertos.find((p) => this.relacaoCom(nova, p) === 'igual');
+      if (igual) return { tipo: 'aberta', workspaceId: this.workspaceDe(base, igual) ?? ID_DO_WORKSPACE_GERAL };
+      if (abertos.some((p) => this.relacaoCom(nova, p) !== null)) return { tipo: 'recusa' };
+      return { tipo: 'livre' };
+    });
   }
 
   localizar(id: string, caminho: string): Promise<Resultado<void>> {

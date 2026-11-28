@@ -1580,15 +1580,74 @@
   },
   "CA-17.1": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "pasta com analise/, dev/ com 10 repositórios, dev/.worktrees/ e manifesto do Kaiser: só os 10 de dev/ e a contagem de analise/; sem o manifesto, os mesmos 10",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.1: dev e analise → só os 10 de dev e a contagem; worktree não conta; sem manifesto, os mesmos",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.2": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "entradas hostis do manifesto (.., C:, UNC, inexistente, repetida, não repositório) não entram e são contadas; manifesto quebrado vale a procura (procura com manifesto)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.2: entradas hostis não entram e são contadas; manifesto quebrado → vale a procura; resolverReal nunca recebe UNC nem absoluto",
+        "fatia": 18
+      },
+      {
+        "texto": "nenhuma entrada que sai da raiz chega a resolverReal (nenhuma conexão de rede); hostis, inexistente e repetida puladas e contadas (leitor)",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
+        "titulo": "manifesto do Kaiser (R-17.8) > CA-17.2 (manifesto): hostis, inexistente e repetida são puladas e contadas; resolverReal nunca recebe UNC, absoluto nem .. que sai da raiz",
+        "fatia": 18
+      },
+      {
+        "texto": "junção que leva para fora da raiz é pulada",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
+        "titulo": "manifesto do Kaiser (R-17.8) > CA-17.2 (manifesto): junção que leva para fora da raiz é pulada; a própria raiz também",
+        "fatia": 18
+      },
+      {
+        "texto": "manifesto quebrado é inválido",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
+        "titulo": "manifesto do Kaiser (R-17.8) > CA-17.2 (manifesto): manifesto quebrado é inválido",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.3": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "fs falso com 3.000 pastas para no teto de 2.000, o prazo também para, junções não são seguidas e o sinal cancela",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.3 @tempo: fs falso com 3.000 pastas para no teto; junções não seguidas; sinal cancela",
+        "fatia": 18
+      },
+      {
+        "texto": "disco real com 3.000 pastas, junção cíclica e para fora: termina em até 3 s com o aviso, não entra nas junções e o processo responde durante a procura",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/workspaces/procura-real.test.ts",
+        "titulo": "CA-17.3 > CA-17.3 @tempo: fs real com 3.000 pastas e junções reais termina em até 3 s e o processo principal responde a outro canal durante a procura",
+        "fatia": 18
+      },
+      {
+        "texto": "Cancelar no meio da procura real para em seguida",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/workspaces/procura-real.test.ts",
+        "titulo": "CA-17.3 > CA-17.3 @tempo: Cancelar no meio da procura real para em seguida",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.4": {
     "fechaNaFatia": 18,
@@ -1765,7 +1824,22 @@
   },
   "CA-17.32": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "manifesto de 300 KiB ou 250 entradas é ignorado com aviso e vale a procura",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/procura.test.ts",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.32: 300 KiB ou 250 entradas → ignorado com aviso",
+        "fatia": 18
+      },
+      {
+        "texto": "limites do leitor: acima de 256 KiB ou 200 entradas é inválido",
+        "tipo": "unitario",
+        "arquivo": "src/principal/workspaces/manifesto-do-kaiser.test.ts",
+        "titulo": "manifesto do Kaiser (R-17.8) > CA-17.32 (manifesto): 300 KiB ou 250 entradas → inválido; 256 KiB e 200 entradas ainda valem",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.33": {
     "fechaNaFatia": 18,

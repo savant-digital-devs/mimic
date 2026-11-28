@@ -439,3 +439,60 @@ describe('avisos e app.estado', () => {
     expect(enviados).toMatchObject([{ canal: 'avisos.novo', dados: { nivel: 'erro', texto: 'recusada' } }]);
   });
 });
+
+describe('pastas.procurar e pastas.cancelarProcura (R-17.8)', () => {
+  const escolhas = () => new EscolhasDePasta((() => { let n = 0; return () => `e${++n}`; })());
+  const feita = { resultadoId: 'r1', itens: [{ nome: 'api', repositorio: 'dono/api', situacao: 'livre' as const }], foraDeAnalise: 2, pulados: 1, parouNoTeto: false };
+
+  it('a interface que manda caminho em vez de resultadoId e índices é recusada', async () => {
+    const procurar = vi.fn();
+    const criarWorkspace = vi.fn();
+    const { chamar } = montar({ procura: { procurar }, workspaces: { criarWorkspace } as unknown as NonNullable<DependenciasDosCanaisDeProjetos['workspaces']> });
+    for (const entrada of [{ caminho: 'C:\\x' }, { escolhaId: 'e1', caminho: 'C:\\x' }, { escolhaId: 'e1', raiz: 'C:\\x' }]) {
+      expect(await chamar('pastas.procurar', entrada)).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    }
+    expect(await chamar('pastas.cancelarProcura', { caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    for (const itens of [{ resultadoId: 'r1', caminhos: ['C:\\x'] }, { resultadoId: 'r1', indices: [0], pastas: ['C:\\x'] }, { raiz: 'C:\\x', indices: [0] }, { resultadoId: 'r1', indices: ['C:\\x'] }]) {
+      expect(await chamar('workspaces.criar', { nome: 'X', itens })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    }
+    expect(procurar).not.toHaveBeenCalled();
+    expect(criarWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('procura a pasta da escolha (sem consumi-la), manda o andamento e devolve o resultado; escolha desconhecida é NAO_ENCONTRADO', async () => {
+    const pedidos: string[] = [];
+    const procura = {
+      procurar: async (caminho: string, opcoes: { aoAvancar(n: number): void }) => {
+        pedidos.push(caminho);
+        opcoes.aoAvancar(7);
+        return ok(feita);
+      },
+    };
+    const { chamar, enviados } = montar({ procura, escolhas: escolhas(), sistema: sistemaFalso({ pasta: 'C:\\k' }).sistema, servico: servicoFalso({ classificacao: { tipo: 'procura' } }).servico });
+    expect(await chamar('pastas.abrir', {})).toEqual({ ok: true, valor: { tipo: 'procura', escolhaId: 'e1' } });
+    expect(await chamar('pastas.procurar', { escolhaId: 'e1' })).toEqual({ ok: true, valor: feita });
+    expect(pedidos).toEqual(['C:\\k']);
+    expect(enviados).toContainEqual({ canal: 'pastas.progresso', dados: { escolhaId: 'e1', pastas: 7 } });
+    // A escolha continua valendo: procurar de novo e "Adicionar a" usam a mesma pasta.
+    expect(await chamar('pastas.procurar', { escolhaId: 'e1' })).toEqual({ ok: true, valor: feita });
+    expect(await chamar('pastas.procurar', { escolhaId: 'e9' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    // Sem a procura instalada: recurso desconhecido.
+    const sem = montar({ escolhas: escolhas(), sistema: sistemaFalso({ pasta: 'C:\\k' }).sistema });
+    await sem.chamar('pastas.abrir', {});
+    expect(await sem.chamar('pastas.procurar', { escolhaId: 'e1' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+  });
+
+  it('Cancelar para a procura em andamento, que devolve null; sem procura em andamento, Cancelar também devolve null', async () => {
+    const procura = {
+      procurar: (_caminho: string, opcoes: { sinal: AbortSignal }) =>
+        new Promise<Resultado<typeof feita>>((_ok, rejeitar) => opcoes.sinal.addEventListener('abort', () => rejeitar(opcoes.sinal.reason))),
+    };
+    const { chamar } = montar({ procura, escolhas: escolhas(), sistema: sistemaFalso({ pasta: 'C:\\k' }).sistema });
+    await chamar('pastas.abrir', {});
+    const andamento = chamar('pastas.procurar', { escolhaId: 'e1' });
+    expect(await chamar('pastas.cancelarProcura', { escolhaId: 'e1' })).toEqual({ ok: true, valor: null });
+    expect(await andamento).toEqual({ ok: true, valor: null });
+    expect(await chamar('pastas.cancelarProcura', { escolhaId: 'e1' })).toEqual({ ok: true, valor: null });
+    expect(await chamar('pastas.cancelarProcura', { escolhaId: 'nenhuma' })).toEqual({ ok: true, valor: null });
+  });
+});

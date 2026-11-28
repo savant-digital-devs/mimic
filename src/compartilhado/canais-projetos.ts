@@ -113,6 +113,45 @@ export const pastasAbrir = definirCanal(
 );
 
 /**
+ * F-17 (R-17.8): procura de repositórios na pasta escolhida em `pastas.abrir` (`procura` ou `raiz-aberta`), pelo id da escolha;
+ * a interface nunca manda caminho (D-050). O principal guarda o resultado e devolve o id dele com os itens (nome, `dono/repo`
+ * do `origin` e a situação), as contagens e se parou no teto (2.000 pastas ou 3 s). Cancelada, devolve `null`. Escolha
+ * desconhecida: `NAO_ENCONTRADO`. O andamento sai em `pastas.progresso`.
+ */
+export const pastasProcurar = definirCanal(
+  'pastas.procurar',
+  z.strictObject({ escolhaId: identificador }),
+  z
+    .strictObject({
+      resultadoId: identificador,
+      itens: z
+        .array(
+          z.strictObject({
+            nome: z.string().max(2_000),
+            repositorio: z.string().max(300).nullable(),
+            situacao: z.enum(['livre', 'em-geral', 'em-outro']),
+            workspace: z.strictObject({ nome: z.string().max(2_000), pastaRaiz: z.string().max(CAMINHO_MAXIMO).nullable() }).optional(),
+          }),
+        )
+        .max(10_000),
+      foraDeAnalise: contagem,
+      pulados: contagem,
+      parouNoTeto: z.boolean(),
+    })
+    .nullable(),
+  {
+    casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+    naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho: só o id da escolha (D-050)' },
+  },
+);
+
+/** F-17 (R-17.8): "Cancelar" da procura em andamento daquela escolha; sem procura em andamento, responde `null` também. */
+export const pastasCancelarProcura = definirCanal('pastas.cancelarProcura', z.strictObject({ escolhaId: identificador }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho: só o id da escolha (D-050)' },
+});
+
+/**
  * F-17 (R-17.7): "Adicionar a". Abre como projeto a pasta escolhida em `pastas.abrir` (uso único) no workspace pedido, ou no
  * ativo com `workspaceId` nulo. Recusa e pasta ilegível devolvem `null` com o aviso; a pasta de um projeto já aberto ativa o
  * existente (R-01.3). Escolha ou workspace desconhecidos: `NAO_ENCONTRADO`.
@@ -248,6 +287,8 @@ export const CANAIS_DE_PROJETOS = [
   appEstado,
   projetosListar,
   pastasAbrir,
+  pastasProcurar,
+  pastasCancelarProcura,
   projetosAdicionarA,
   projetosAtivar,
   projetosFechar,
@@ -276,4 +317,7 @@ export const projetosMudou = definirEvento('projetos.mudou', EsquemaVisaoDosProj
 /** Um aviso novo entrou na lista do principal. */
 export const avisosNovo = definirEvento('avisos.novo', EsquemaAviso);
 
-export const EVENTOS_DE_PROJETOS = [projetosMudou, avisosNovo] as const;
+/** F-17 (R-17.8): quantas pastas a procura daquela escolha já olhou ("Procurando repositórios… <n> pastas"). */
+export const pastasProgresso = definirEvento('pastas.progresso', z.strictObject({ escolhaId: identificador, pastas: contagem }));
+
+export const EVENTOS_DE_PROJETOS = [projetosMudou, avisosNovo, pastasProgresso] as const;

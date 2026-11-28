@@ -457,6 +457,68 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    describe('pastas.procurar e pastas.cancelarProcura', () => {
+      /** Uma pasta com `dev/` e `analise/` (R-17.8), escolhida pelo seletor; devolve o id da escolha. */
+      const escolherKaiser = async (nome: string): Promise<string> => {
+        const raiz = join(base, nome);
+        for (const relativo of ['dev/api/.git', 'dev/web/.git', 'analise/api/.git']) mkdirSync(join(raiz, relativo), { recursive: true });
+        const classificada = (await classificarPeloSeletor(raiz)) as { ok: boolean; valor: { tipo: string; escolhaId: string } };
+        expect(classificada).toEqual({ ok: true, valor: { tipo: 'procura', escolhaId: expect.any(String) } });
+        return classificada.valor.escolhaId;
+      };
+
+      it('pastas.procurar: sucesso', async () => {
+        const escolhaId = await escolherKaiser('kaiser-procura');
+        const resposta = await chamar('pastas', 'procurar', { escolhaId });
+        expect(resposta).toEqual({
+          ok: true,
+          valor: {
+            resultadoId: expect.any(String),
+            itens: [
+              { nome: 'api', repositorio: null, situacao: 'livre' },
+              { nome: 'web', repositorio: null, situacao: 'livre' },
+            ],
+            foraDeAnalise: 1,
+            pulados: 0,
+            parouNoTeto: false,
+          },
+        });
+        // O caminho das pastas achadas nunca vai à interface (D-050).
+        expect(JSON.stringify(resposta)).not.toContain(base.replaceAll('\\', '\\\\'));
+      });
+      it('pastas.procurar: entrada-invalida', async () => {
+        falhou(await chamar('pastas', 'procurar', { escolhaId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('pastas', 'procurar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('pastas.procurar: campo-desconhecido', async () => {
+        // A interface manda o id da escolha, nunca o caminho (D-050).
+        const resposta = await chamar('pastas', 'procurar', { escolhaId: 'e', caminho: join(base, 'fora'), [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('pastas.procurar: recurso-inexistente', async () => {
+        falhou(await chamar('pastas', 'procurar', { escolhaId: 'escolha-que-nao-existe' }), 'NAO_ENCONTRADO');
+      });
+
+      it('pastas.cancelarProcura: sucesso', async () => {
+        const escolhaId = await escolherKaiser('kaiser-cancelar');
+        const procura = chamar('pastas', 'procurar', { escolhaId });
+        expect(await chamar('pastas', 'cancelarProcura', { escolhaId })).toEqual({ ok: true, valor: null });
+        // Cancelada a tempo, devolve null; a procura desta pasta pequena pode ter terminado antes do cancelamento.
+        const fim = (await procura) as { ok: boolean; valor: unknown };
+        expect(fim.ok).toBe(true);
+      });
+      it('pastas.cancelarProcura: entrada-invalida', async () => {
+        falhou(await chamar('pastas', 'cancelarProcura', { escolhaId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('pastas.cancelarProcura: campo-desconhecido', async () => {
+        falhou(await chamar('pastas', 'cancelarProcura', { escolhaId: 'e', caminho: join(base, 'fora') }), 'ENTRADA_INVALIDA');
+      });
+      it('pastas.cancelarProcura: recurso-inexistente', async () => {
+        expect(await chamar('pastas', 'cancelarProcura', { escolhaId: 'escolha-que-nao-existe' })).toEqual({ ok: true, valor: null });
+      });
+    });
+
     describe('projetos.adicionarA', () => {
       const escolher = async (nome: string): Promise<string> => {
         const pasta = join(base, nome);

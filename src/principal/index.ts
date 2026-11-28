@@ -45,6 +45,9 @@ import { ehAdministrador } from './projetos/administrador';
 import { ListaDeAvisos } from './projetos/avisos';
 import { ServicoDeProjetos } from './projetos/servico';
 import { Sonda } from './projetos/sonda';
+import { EscolhasDePasta } from './workspaces/escolhas-de-pasta';
+import { criarProcuraDoPrincipal } from './workspaces/procura';
+import { ResultadosDeProcura } from './workspaces/resultados-de-procura';
 import { criarTipoDeUnidade } from './projetos/tipo-de-unidade';
 import { instalarCanais } from './canais/instalar';
 import { criarRegistroDoPrincipal } from './canais/principal';
@@ -227,7 +230,12 @@ if (instanciaDona) void app.whenReady().then(async () => {
   sonda.instalarEncerramento(app);
   // Um só `tipoDeUnidade` (com o cache por letra da D-110) para o serviço e para o gerente da observação.
   const tipoDeUnidade = criarTipoDeUnidade();
+  // F-17 (R-17.8, D-050): a pasta escolhida em "Abrir pasta…" e o resultado da procura ficam no principal; a interface só
+  // tem os ids. As mesmas instâncias servem os canais e o serviço ("Criar" toma o resultado).
+  const escolhasDePasta = new EscolhasDePasta(() => randomUUID());
+  const resultadosDaProcura = new ResultadosDeProcura(() => randomUUID());
   const servico = new ServicoDeProjetos({
+    resultados: resultadosDaProcura,
     armazem: dados.projetos,
     inicial: dados.inicial.projetos,
     descartados: dados.descartados.projetos,
@@ -569,6 +577,14 @@ if (instanciaDona) void app.whenReady().then(async () => {
       confianca: servico,
       // F-17: ativar, configurar, criar, perfil, fechar e mover workspaces.
       workspaces: servico,
+      escolhas: escolhasDePasta,
+      // R-17.8: a procura na pasta escolhida, com o manifesto do Kaiser; o resultado fica em `resultadosDaProcura`.
+      procura: criarProcuraDoPrincipal({
+        resultados: resultadosDaProcura,
+        situacoes: (reais) => servico.situacaoDasPastas(reais),
+        workspaces: () => servico.visao().workspaces,
+        avisar: (aviso) => avisos.acrescentar(aviso),
+      }),
       // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
       aoMudarProjetos: (visao) => {
         const janela = janelaAtual();

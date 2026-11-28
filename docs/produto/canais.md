@@ -584,6 +584,28 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho (D-050)
   - recurso-inexistente: não recebe identificador de recurso
 
+### `pastas.cancelarProcura`
+
+- API: `window.mimic.pastas.cancelarProcura(entrada)`
+- Entrada: `{ escolhaId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho: só o id da escolha (D-050)
+
+### `pastas.procurar`
+
+- API: `window.mimic.pastas.procurar(entrada)`
+- Entrada: `{ escolhaId: texto (1 a 128 caracteres) }`
+- Saída: `{ resultadoId: texto (1 a 128 caracteres), itens: lista de { nome: texto (até 2000 caracteres), repositorio: texto (até 300 caracteres) | nulo, situacao: "livre" | "em-geral" | "em-outro", workspace?: { nome: texto (até 2000 caracteres), pastaRaiz: texto (até 32767 caracteres) | nulo } } (até 10000 itens), foraDeAnalise: inteiro (0 a 10000), pulados: inteiro (0 a 10000), parouNoTeto: verdadeiro ou falso } | nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho: só o id da escolha (D-050)
+
 ### `projetos.adicionarA`
 
 - API: `window.mimic.projetos.adicionarA(entrada)`
@@ -998,6 +1020,11 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - Dados: `{ projetoId: texto (1 a 128 caracteres), mensagem: texto (2 a 10551296 caracteres) }`
 - Entrega: `window.mimic.aoEvento.linguagem.mensagem(ouvinte)`
+
+### `pastas.progresso`
+
+- Dados: `{ escolhaId: texto (1 a 128 caracteres), pastas: inteiro (0 a 10000) }`
+- Entrega: `window.mimic.aoEvento.pastas.progresso(ouvinte)`
 
 ### `projetos.mudou`
 
