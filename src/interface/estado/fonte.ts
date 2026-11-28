@@ -17,6 +17,8 @@ export interface FonteDaLoja {
   guardarInterface(entrada: { projetoId: string } & ParcialDaInterface): Promise<Resultado<null>>;
   /** A troca do ativo chega pela `projetos.mudou` que o principal publica. */
   ativarProjeto(entrada: { projetoId: string }): Promise<Resultado<null>>;
+  /** F-17 (R-17.5): ativa o workspace e, nele, o último projeto ativo; a troca chega pela `projetos.mudou`. */
+  ativarWorkspace(entrada: { workspaceId: string }): Promise<Resultado<null>>;
   aoMudarProjetos(ouvinte: (visao: VisaoDosProjetos) => void): () => void;
   aoNovoAviso(ouvinte: (aviso: Aviso) => void): () => void;
 }
@@ -40,6 +42,7 @@ export function fonteDoPrincipal(api: ApiMimic): FonteDaLoja {
     dispensarAviso: (entrada) => api.avisos.dispensar(entrada),
     guardarInterface: (entrada) => api.projetos.guardarInterface(entrada),
     ativarProjeto: (entrada) => api.projetos.ativar(entrada),
+    ativarWorkspace: (entrada) => api.workspaces.ativar(entrada),
     aoMudarProjetos: (ouvinte) => api.aoEvento.projetos.mudou(ouvinte),
     aoNovoAviso: (ouvinte) => api.aoEvento.avisos.novo(ouvinte),
   } satisfies FonteDaLoja;

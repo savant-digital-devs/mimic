@@ -802,6 +802,29 @@ export const NOME_DO_WORKSPACE_GERAL = 'Geral';
 export const AVISO_DA_MIGRACAO_PARA_WORKSPACES = 'Agora o Mimic agrupa projetos em workspaces. Seus projetos estão em Geral; use Abrir pasta… para montar um workspace ou Mover para… em cada projeto';
 /** F-17 (R-17.20, D-109): nome de um workspace sem nome visível e sem pasta-raiz de onde tirar um. */
 export const NOME_PADRAO_DO_WORKSPACE = 'Workspace';
+/** F-17 (R-17.1): a coluna da esquerda (`nav`) e a barra de módulos dentro dela (`toolbar`, D-266). */
+export const REGIAO_WORKSPACES = 'Workspaces';
+export const REGIAO_MODULOS = 'Módulos';
+/** F-17 (R-17.2): o botão que recolhe, num menu, os módulos que não cabem na coluna em janela baixa. */
+export const MAIS_MODULOS = 'Mais módulos';
+/** F-17 (R-17.1, R-17.6): a ação de abrir uma pasta (o "+" do pé, a tela inicial e o workspace vazio), com Ctrl+O. */
+export const ABRIR_PASTA = 'Abrir pasta…';
+/** F-17 (R-17.1): o "+" do pé da coluna (nome falado, e o do menu dele, com "Novo workspace…" e "Abrir pasta…"). */
+export const ADICIONAR_WORKSPACE_OU_PASTA = 'Adicionar';
+/** F-17 (R-17.1): a quantidade de projetos na dica e no nome falado do botão do workspace. */
+export const quantidadeDeProjetos = (n: number): string => (n === 1 ? '1 projeto' : `${NUMERO_PT_BR.format(n)} projetos`);
+/**
+ * F-17 (R-17.1, R-17.17): a linha da dica e o começo do nome falado do botão do workspace: "<nome> · N projetos · Ctrl+N"; com
+ * nome repetido entre os workspaces abertos, a pasta-raiz entra depois do nome ("<nome> · <pastaRaiz> · …"). Sem atalho do 10º em diante.
+ */
+export const dicaDoWorkspace = (nome: string, projetos: number, atalho: string | null, pastaRaiz: string | null = null): string =>
+  [nome, pastaRaiz, quantidadeDeProjetos(projetos), atalho].filter((parte): parte is string => parte !== null).join(' · ');
+/** F-17 (R-17.17): os indicadores do botão do workspace, com a contagem dos projetos (que não são o ativo) com cada condição. */
+const projetosCom = (n: number, condicao: string): string => `${quantidadeDeProjetos(n)} ${condicao}`;
+export const indicadorDeExecucao = (n: number): string => projetosCom(n, `com ${TERMINAL_EM_EXECUCAO}`);
+export const indicadorDeVerificando = (n: number): string => projetosCom(n, VERIFICANDO);
+export const indicadorDeIndisponivel = (n: number): string => projetosCom(n, `com ${PASTA_INDISPONIVEL_NA_BARRA}`);
+export const indicadorDeAlerta = (n: number): string => projetosCom(n, `com ${ABA_EM_ALERTA_NO_PROJETO}`);
 /** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
 export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;
 /** D-281, D-285, F-17: as contas do GitHub (Contas e consumo, barra de status e as mensagens do serviço das contas). */

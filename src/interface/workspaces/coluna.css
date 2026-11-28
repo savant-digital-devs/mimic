@@ -1,0 +1,162 @@
+/*
+ * Coluna de workspaces (F-17, R-17.1, R-17.2): o ícone do Mimic, os botões de workspace, a divisória, os módulos e o pé. Só
+ * tokens; a cor de cada botão vem do `data-cor` dele (tokens.css define --pc e os derivados ali). Medidas sem token (fonte da
+ * exclamação, o triângulo) seguem a barra de projetos de antes (D-122).
+ */
+
+.coluna-de-workspaces {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--largura-barra-projetos);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--painel);
+  border-right: 1px solid var(--linha);
+}
+
+/* O ícone do Mimic: decorativo, sempre no topo (R-17.2). */
+.coluna-de-workspaces__topo {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: var(--espaco-5) 0 var(--espaco-2);
+}
+.coluna-de-workspaces__icone {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/*
+ * A lista rola por dentro e nunca fica abaixo de 2 botões inteiros (R-17.2): a altura mínima é a de 2 botões com o vão e as
+ * folgas. Sem barra de rolagem visível: numa coluna de 54 px ela empurraria os botões.
+ */
+.coluna-de-workspaces__lista {
+  flex: 1 1 0;
+  min-height: calc(var(--espaco-5) + 2 * var(--icone-projeto) + var(--espaco-4) + var(--espaco-4));
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--espaco-5) 0 var(--espaco-4);
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  scroll-padding-block: var(--espaco-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+.coluna-de-workspaces__item {
+  display: flex;
+  justify-content: center;
+  flex: none;
+}
+
+.coluna-de-workspaces__divisoria {
+  flex: none;
+  height: 0;
+  margin: 0 var(--espaco-3);
+  border-top: 1px solid var(--linha);
+}
+
+/* O pé nunca sai (R-17.2): "+" e "Configurações". */
+.coluna-de-workspaces__pe {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) 0 var(--espaco-5);
+}
+
+/* O botão do workspace: o ícone sobre a cor do workspace como bloco cheio (R-17.1). */
+.botao-de-workspace {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--icone-projeto);
+  height: var(--icone-projeto);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-grande);
+  background: var(--pc);
+  cursor: pointer;
+}
+.botao-de-workspace__icone {
+  display: block;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.botao-de-workspace:hover {
+  box-shadow: inset 0 0 0 1px var(--borda-controle);
+}
+.botao-de-workspace:active {
+  transform: translateY(1px);
+}
+.botao-de-workspace:focus-visible {
+  box-shadow: 0 0 0 2px var(--foco-interno);
+}
+.botao-de-workspace:hover:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--borda-controle), 0 0 0 2px var(--foco-interno);
+}
+
+/* Ativo: o anel de 2 px na cor, afastado 2 px (segundo sinal além do `aria-current`). */
+.botao-de-workspace[aria-current='true'] {
+  box-shadow: 0 0 0 2px var(--painel), 0 0 0 4px var(--pc);
+}
+.botao-de-workspace[aria-current='true']:hover {
+  box-shadow: inset 0 0 0 1px var(--borda-controle), 0 0 0 2px var(--painel), 0 0 0 4px var(--pc);
+}
+.botao-de-workspace[aria-current='true']:focus-visible {
+  outline-offset: 6px;
+  box-shadow: 0 0 0 2px var(--painel), 0 0 0 4px var(--pc), 0 0 0 6px var(--foco-interno);
+}
+
+/* Indicadores (R-17.17): exclamação (indisponível ou aba em alerta) e o triângulo de terminal em execução. */
+.botao-de-workspace__alerta {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--marca-texto);
+  background: var(--aviso);
+  pointer-events: none;
+}
+.botao-de-workspace__execucao {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid var(--ok);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  pointer-events: none;
+}
+/* Verificando: anel tracejado em volta, girando; parado com movimento reduzido. */
+.botao-de-workspace[aria-busy='true']::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  box-sizing: border-box;
+  border: 2px dashed var(--esmaecido);
+  border-radius: calc(var(--raio-grande) + 4px);
+  animation: girar 2.4s linear infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .botao-de-workspace[aria-busy='true']::before {
+    animation: none;
+  }
+}

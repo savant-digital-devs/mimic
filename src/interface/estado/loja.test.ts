@@ -34,6 +34,7 @@ function fonteFalsa(inicial: { visao?: VisaoDosProjetos; avisos?: Aviso[]; admin
     dispensarAviso: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     guardarInterface: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     ativarProjeto: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
+    ativarWorkspace: vi.fn(async (): Promise<Resultado<null>> => ok(null)),
     aoMudarProjetos: (ouvinte: (visao: VisaoDosProjetos) => void) => {
       aoMudar.add(ouvinte);
       return () => aoMudar.delete(ouvinte);
@@ -296,6 +297,21 @@ describe('loja da interface', () => {
     expect(loja.obter().projetos.ativoId).toBe('a');
     falsa.mudou({ ...visao, ativoId: 'b', ...SEM_WORKSPACES });
     expect(loja.obter().projetos.ativoId).toBe('b');
+  });
+
+  it('ativarWorkspace pede ao principal pelo workspaceId; desconhecido não vai; canal que rejeita não quebra (F-17, R-17.5)', async () => {
+    const workspace = { id: 'w2', nome: 'B', icone: 'pasta', cor: 'c2', tema: 'padrao', perfil: null, pastaRaiz: null, projetoIds: ['b'], indicadores: { execucao: 0, indisponivel: 0, verificando: 0, alerta: 0 } } as const;
+    const visao: VisaoDosProjetos = { projetos: [projeto('a'), projeto('b', { workspaceId: 'w2' })], ativoId: 'a', workspaces: [{ ...workspace, id: 'w1', projetoIds: ['a'] }, { ...workspace, projetoIds: ['b'] }], workspaceAtivoId: 'w1' };
+    const falsa = fonteFalsa({ visao });
+    const loja = criarLoja(falsa.fonte);
+    await loja.iniciar();
+    await loja.ativarWorkspace('w2');
+    expect(falsa.fonte.ativarWorkspace).toHaveBeenCalledWith({ workspaceId: 'w2' });
+    expect(loja.obter().projetos.workspaceAtivoId).toBe('w1');
+    await loja.ativarWorkspace('fantasma');
+    expect(falsa.fonte.ativarWorkspace).toHaveBeenCalledTimes(1);
+    falsa.fonte.ativarWorkspace.mockRejectedValueOnce(new Error('canal caiu'));
+    await expect(loja.ativarWorkspace('w2')).resolves.toBeUndefined();
   });
 
   it('ativar projeto que a tela não conhece não vai ao principal; canal que rejeita ou devolve erro não quebra a tela', async () => {

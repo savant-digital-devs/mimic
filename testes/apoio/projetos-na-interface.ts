@@ -4,7 +4,7 @@ import { expect, type ElectronApplication, type Locator, type Page } from '@play
 import { LOCALIZAR_PASTA, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../src/compartilhado/textos';
 import { ALTURA_DA_LINHA } from '../../src/interface/arvore/virtualizacao';
 import type { MimicAberto } from './abrir-mimic';
-import { montarProjetosJson, type ProjetoGerado } from './dados-do-mimic';
+import { montarProjetosJson, type ProjetoGerado, type WorkspaceGerado } from './dados-do-mimic';
 
 // Apoio dos fluxos de projeto ponta a ponta (plano 03, tarefa 14; workspaces no plano 18a, tarefa 10): abrir pasta pela
 // interface, ler a coluna de workspaces e o seletor de projetos como a pessoa os vê e esperar a marca `pronto`. Os testes ficam
@@ -16,6 +16,10 @@ export const TITULO_DA_JANELA = 'Mimic Labs';
 
 /** A coluna da esquerda (R-17.1): um botão por workspace. */
 export const colunaDeWorkspaces = (janela: Page): Locator => janela.locator('nav[aria-label="Workspaces"]');
+/** Os botões de workspace da coluna, na ordem (R-17.1). */
+export const botoesDeWorkspace = (janela: Page): Locator => colunaDeWorkspaces(janela).locator('button[data-workspace-id]');
+/** O botão do workspace pelo id. */
+export const botaoDoWorkspace = (janela: Page, workspaceId: string): Locator => colunaDeWorkspaces(janela).locator(`button[data-workspace-id="${workspaceId}"]`);
 /** O seletor de projetos do topo do explorador (R-17.4). */
 export const seletorDeProjetos = (janela: Page): Locator => janela.locator('[role=combobox][aria-label="Projeto"]');
 /** As opções da lista do seletor (só existem com a lista aberta). */
@@ -290,7 +294,8 @@ export async function textosDaArvoreInteira(janela: Page): Promise<string[]> {
 
 /**
  * As `<img>` da página que não são do próprio Mimic, pelo `outerHTML` (lista vazia: nenhuma imagem estranha). São do Mimic só
- * o ícone da barra de título e o da tela inicial (pela classe) e os ícones de arquivo da árvore: `img.icone-do-arquivo`
+ * o ícone da barra de título, o da tela inicial e o do topo da coluna (pela classe), o ícone de cada botão de workspace (dentro
+ * do botão, com endereço `app://`) e os ícones de arquivo da árvore: `img.icone-do-arquivo`
  * dentro de um `treeitem` da árvore, com endereço `app://` e só os atributos que `IconeDoArquivo` põe. Qualquer outra (por
  * exemplo, uma nascida de um nome hostil, com `src=x` ou `onerror`, ou com a classe do ícone fora da árvore) é devolvida.
  */
@@ -298,7 +303,15 @@ export async function imagensEstranhas(janela: Page): Promise<string[]> {
   return janela.locator('img').evaluateAll((imagens) => {
     const atributosDoIcone = new Set(['class', 'src', 'alt', 'draggable', 'width', 'height']);
     const doMimic = (img: Element): boolean => {
-      if (img.matches('.barra-de-titulo__icone, .tela-inicial__icone')) return img.getAttributeNames().every((a) => !a.startsWith('on'));
+      if (img.matches('.barra-de-titulo__icone, .tela-inicial__icone, .coluna-de-workspaces__icone')) return img.getAttributeNames().every((a) => !a.startsWith('on'));
+      // O ícone do workspace (R-17.1): da biblioteca embutida, dentro do botão dele na coluna.
+      if (img.getAttribute('class') === 'botao-de-workspace__icone')
+        return (
+          img.parentElement?.matches('nav[aria-label="Workspaces"] button[data-workspace-id]') === true &&
+          (img as HTMLImageElement).src.startsWith('app://') &&
+          img.getAttribute('alt') === '' &&
+          img.getAttributeNames().every((a) => atributosDoIcone.has(a))
+        );
       if (img.getAttribute('class') !== 'icone-do-arquivo') return false;
       const item = img.closest('[role="treeitem"]');
       return (
@@ -317,6 +330,13 @@ export async function imagensEstranhas(janela: Page): Promise<string[]> {
 /** O elemento com o foco está dentro de `alvo`. */
 export async function focoDentroDe(alvo: Locator): Promise<boolean> {
   return alvo.evaluate((raiz) => raiz.contains(document.activeElement));
+}
+
+/** Grava `<pastaDados>\dados\projetos.json` com estes projetos e workspaces (formato 5) e o projeto ativo pedido. */
+export async function gravarWorkspaces(pastaDados: string, projetos: ProjetoGerado[], ativoId: string | null, workspaces: WorkspaceGerado[]): Promise<void> {
+  await mkdir(join(pastaDados, 'dados'), { recursive: true });
+  await writeFile(join(pastaDados, 'dados', 'projetos.json'), `${JSON.stringify(montarProjetosJson(projetos, ativoId, workspaces), null, 2)}
+`);
 }
 
 /** Grava `<pastaDados>\dados\projetos.json` com estes projetos (formato atual) e o ativo pedido. */

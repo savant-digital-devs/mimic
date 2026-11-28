@@ -60,6 +60,11 @@ export interface Loja {
    * `projetos.mudou`. Projeto que a tela não conhece não vai ao principal; erro e canal que rejeita não mudam nada.
    */
   ativar(projetoId: string): Promise<void>;
+  /**
+   * F-17 (R-17.5): pede ao principal para ativar o workspace (clique ou Ctrl+N na coluna). Como `ativar`: a troca chega por
+   * `projetos.mudou`; workspace que a tela não conhece não vai ao principal; erro e canal que rejeita não mudam nada.
+   */
+  ativarWorkspace(workspaceId: string): Promise<void>;
   dispensarAviso(id: string): Promise<void>;
   /**
    * Aviso de erro criado aqui (canal que rejeitou, sem resposta do principal): fica até ser dispensado e não vai ao principal.
@@ -285,6 +290,15 @@ export function criarLoja(fonte: FonteDaLoja): Loja {
         await fonte.ativarProjeto({ projetoId });
       } catch {
         // Canal que falha: a barra continua mostrando o ativo que o principal publicou.
+      }
+    },
+
+    async ativarWorkspace(workspaceId) {
+      if (!estado.projetos.workspaces.some((w) => w.id === workspaceId)) return;
+      try {
+        await fonte.ativarWorkspace({ workspaceId });
+      } catch {
+        // Canal que falha: a coluna continua mostrando o ativo que o principal publicou.
       }
     },
 

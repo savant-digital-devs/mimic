@@ -1,15 +1,14 @@
 /* Protótipo de interface (D-251): barra de módulos e painéis, no estilo da Activity Bar e da Side Bar do VS Code. */
 
-/* Barra de módulos: abaixo dos projetos, separada por um traço. */
+/* Barra de módulos: abaixo dos workspaces, depois da divisória da coluna (R-17.1; coluna.css). */
 .barra-de-modulos {
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: var(--espaco-1);
   margin: 0 var(--espaco-3);
   padding: var(--espaco-4) 0;
-  border-top: 1px solid var(--linha);
 }
 .botao-de-modulo {
   position: relative;
@@ -41,6 +40,21 @@
   width: 2px;
   border-radius: 0 2px 2px 0;
   background: var(--pc);
+}
+/* "Mais módulos" (R-17.2) com o módulo ativo recolhido no menu: a mesma barra de 2 px do ativo. */
+.botao-de-modulo[data-com-ativo]::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--espaco-3));
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--pc);
+}
+.botao-de-modulo__reticencias {
+  font-size: var(--tamanho-destaque);
+  line-height: 1;
 }
 .botao-de-modulo:focus-visible {
   outline-offset: -2px;

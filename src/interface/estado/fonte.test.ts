@@ -32,6 +32,7 @@ describe('fonteDoPrincipal', () => {
     await fonte.dispensarAviso({ id: 'aviso-1' });
     await fonte.guardarInterface({ projetoId: 'p1', visao: 'terminal' });
     await fonte.ativarProjeto({ projetoId: 'p2' });
+    await fonte.ativarWorkspace({ workspaceId: 'w2' });
     expect(pedidos).toEqual([
       { canal: 'projetos.listar', entrada: {} },
       { canal: 'avisos.listar', entrada: {} },
@@ -40,6 +41,7 @@ describe('fonteDoPrincipal', () => {
       { canal: 'avisos.dispensar', entrada: { id: 'aviso-1' } },
       { canal: 'projetos.guardarInterface', entrada: { projetoId: 'p1', visao: 'terminal' } },
       { canal: 'projetos.ativar', entrada: { projetoId: 'p2' } },
+      { canal: 'workspaces.ativar', entrada: { workspaceId: 'w2' } },
     ]);
   });
 
