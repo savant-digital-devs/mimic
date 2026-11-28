@@ -16,11 +16,14 @@ import {
   projetosListar,
   projetosLocalizarPasta,
   projetosMostrarNoExplorer,
+  projetosMoverPara,
   projetosMudarCor,
   projetosMudou,
   projetosRemoverDaLista,
   projetosRenomear,
   projetosTentarDeNovo,
+  workspacesAtivar,
+  workspacesConfigurar,
 } from '../../compartilhado/canais-projetos';
 import { falha, motivoDe, ok, type Resultado } from '../../compartilhado/erros';
 import type { VisaoDosProjetos } from '../../compartilhado/projetos/visao';
@@ -57,6 +60,8 @@ export interface DependenciasDosCanaisDeProjetos {
   administrador(): Promise<boolean>;
   /** Confiança na pasta (R-15.8): os canais `projetos.confiar`, `projetos.revogarConfianca` e `projetos.manterRestrito`. */
   confianca?: Pick<ServicoDeProjetos, 'confiar' | 'revogarConfianca' | 'manterRestrito'>;
+  /** Workspaces (F-17): `workspaces.ativar`, `workspaces.configurar` e `projetos.moverPara`. Sem o serviço, respondem como recurso desconhecido. */
+  workspaces?: Pick<ServicoDeProjetos, 'ativarWorkspace' | 'configurarWorkspace' | 'moverProjeto'>;
   /** Chamado a cada `projetos.mudou` (a cor da barra de título é do principal, tarefa 10). */
   aoMudarProjetos?: (visao: VisaoDosProjetos) => void;
 }
@@ -151,6 +156,12 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   registro.registrarCanal(projetosConfiar, ({ projetoId }) => (confianca ? nulo(confianca.confiar(projetoId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosRevogarConfianca, ({ projetoId }) => (confianca ? nulo(confianca.revogarConfianca(projetoId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosManterRestrito, ({ projetoId }) => (confianca ? nulo(confianca.manterRestrito(projetoId)) : falha('NAO_ENCONTRADO')));
+
+  // F-17: ativar, configurar e mover. O principal valida de novo (nome, ícone, cor, tema) e só aceita workspace aberto.
+  const { workspaces } = deps;
+  registro.registrarCanal(workspacesAtivar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.ativarWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(workspacesConfigurar, async ({ workspaceId, ...parcial }) => (workspaces ? nulo(await workspaces.configurarWorkspace(workspaceId, parcial)) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(projetosMoverPara, async ({ projetoId, workspaceId }) => (workspaces ? nulo(await workspaces.moverProjeto(projetoId, workspaceId)) : falha('NAO_ENCONTRADO')));
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));
   registro.registrarCanal(avisosDispensar, ({ id }) => {

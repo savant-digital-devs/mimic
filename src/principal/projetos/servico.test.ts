@@ -464,14 +464,14 @@ describe('fechar e reabrir (R-01.8, D-104, CA-01.10)', () => {
     expect(m.alterar.mock.calls.length).toBe(gravacoes);
   });
 
-  it('fechar o ativo do meio ativa o seguinte; o último ativa o anterior; o único deixa nenhum', async () => {
+  it('fechar o ativo do meio ativa o anterior (R-17.5); o primeiro ativa o seguinte; o único deixa nenhum', async () => {
     const m = montar({ projetos: [projeto('a', 'C:\\a'), projeto('b', 'C:\\b'), projeto('c', 'C:\\c')], ativo: 'b' });
     await m.servico.iniciar();
     await m.servico.fechar('b');
-    expect(m.servico.visao().ativoId).toBe('c');
-    await m.servico.fechar('c');
     expect(m.servico.visao().ativoId).toBe('a');
     await m.servico.fechar('a');
+    expect(m.servico.visao().ativoId).toBe('c');
+    await m.servico.fechar('c');
     expect(m.servico.visao()).toMatchObject({ projetos: [], ativoId: null });
   });
 
@@ -540,7 +540,7 @@ describe('partida (R-01.7, R-01.10)', () => {
     await m.servico.iniciar();
     expect(ids(m)).toEqual(['a', 'c']);
     expect(m.servico.descartados()).toEqual(['projetos[1].aberto']);
-    expect(m.servico.visao().ativoId).toBe('c');
+    expect(m.servico.visao().ativoId).toBe('a');
     expect(ultimoGravado(m).projetos.find((p) => p.id === 'b')?.aberto).toBe(false);
   });
 

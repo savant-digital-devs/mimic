@@ -116,6 +116,32 @@ export const projetosLocalizarPasta = acaoSobreProjeto('projetos.localizarPasta'
 /** R-07.4: só pasta local; pasta de rede ou projeto indisponível dão o aviso de pasta indisponível. */
 export const projetosMostrarNoExplorer = acaoSobreProjeto('projetos.mostrarNoExplorer');
 
+/** F-17 (R-17.10): "Mover para…". O projeto leva abas, terminais e estado; uma gravação. Projeto ou workspace desconhecido: `NAO_ENCONTRADO`. */
+export const projetosMoverPara = definirCanal('projetos.moverPara', z.strictObject({ projetoId: identificador, workspaceId: identificador }), z.null(), {
+  casos: [...CASOS_SOBRE_O_PROJETO, 'recurso-inexistente'],
+  naoSeAplica: { 'fora-do-projeto': 'não recebe caminho' },
+});
+
+/** F-17 (R-17.5): ativa o workspace e, nele, o último projeto ativo. Workspace desconhecido ou fechado: `NAO_ENCONTRADO`. */
+export const workspacesAtivar = definirCanal('workspaces.ativar', z.strictObject({ workspaceId: identificador }), z.null(), {
+  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'],
+  naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' },
+});
+
+/** F-17 (R-17.10): nome (1 a 40 caracteres visíveis), ícone, cor e tema, que valem na hora. O perfil tem confirmação própria. */
+export const workspacesConfigurar = definirCanal(
+  'workspaces.configurar',
+  z.strictObject({
+    workspaceId: identificador,
+    nome: z.string().max(400).optional(),
+    icone: z.enum(ICONES_DE_WORKSPACE).optional(),
+    cor: z.enum(CORES_DE_PROJETO).optional(),
+    tema: z.enum(TEMAS_DO_PROJETO).optional(),
+  }),
+  z.null(),
+  { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'], naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho' } },
+);
+
 export const projetosRenomear = definirCanal('projetos.renomear', z.strictObject({ projetoId: identificador, nome: z.string().max(400) }), z.null(), {
   casos: [...CASOS_SOBRE_O_PROJETO],
   naoSeAplica: SOBRE_O_PROJETO,
@@ -172,6 +198,9 @@ export const CANAIS_DE_PROJETOS = [
   projetosMostrarNoExplorer,
   projetosRenomear,
   projetosMudarCor,
+  projetosMoverPara,
+  workspacesAtivar,
+  workspacesConfigurar,
   projetosGuardarInterface,
   projetosConfiar,
   projetosRevogarConfianca,

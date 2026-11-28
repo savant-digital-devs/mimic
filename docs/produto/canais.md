@@ -673,6 +673,16 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não recebe caminho
   - recurso-inexistente: o único recurso é o projeto (caso projeto-inexistente)
 
+### `projetos.moverPara`
+
+- API: `window.mimic.projetos.moverPara(entrada)`
+- Entrada: `{ projetoId: texto (1 a 128 caracteres), workspaceId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente, recurso-inexistente
+- Casos que não se aplicam:
+  - fora-do-projeto: não recebe caminho
+
 ### `projetos.mudarCor`
 
 - API: `window.mimic.projetos.mudarCor(entrada)`
@@ -860,6 +870,28 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 - Casos que não se aplicam:
   - projeto-inexistente: recebe só o terminal; o projeto é o dele
   - fora-do-projeto: não recebe caminho: a pasta do terminal é a do projeto, resolvida no principal
+
+### `workspaces.ativar`
+
+- API: `window.mimic.workspaces.ativar(entrada)`
+- Entrada: `{ workspaceId: texto (1 a 128 caracteres) }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
+
+### `workspaces.configurar`
+
+- API: `window.mimic.workspaces.configurar(entrada)`
+- Entrada: `{ workspaceId: texto (1 a 128 caracteres), nome?: texto (até 400 caracteres), icone?: "react" | "react-ts" | "typescript" | "javascript" | "json" | "html" | "css" | "markdown" | "sql" | "yaml" | "python" | "shell" | "powershell" | "npm" | "vite" | "tsconfig" | "git" | "env" | "docker" | "leia-me" | "imagem" | "generico" | "pasta" | "pasta-aberta", cor?: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", tema?: "padrao" | "trabalho" | "free" | "pessoal" }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: não recebe projeto
+  - fora-do-projeto: não recebe caminho
 
 ## Eventos (principal → interface)
 

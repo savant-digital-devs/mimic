@@ -558,6 +558,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
       administrador: () => administrador,
       // R-15.8: confiar, revogar e "Manter restrito", sempre por gesto da pessoa na interface.
       confianca: servico,
+      // F-17: ativar, configurar e mover workspaces.
+      workspaces: servico,
       // A cada `projetos.mudou`, a barra de título ganha a cor do projeto ativo (ou o neutro sem projeto) — D-123.
       aoMudarProjetos: (visao) => {
         const janela = janelaAtual();

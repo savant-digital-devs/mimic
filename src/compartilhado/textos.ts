@@ -798,6 +798,8 @@ export const resultadoDaGravacao = (gravados: readonly string[], falhas: readonl
 export const LAMPADA_DE_CORRECOES = 'Correções rápidas desta linha';
 /** F-17 (R-17.19, R-17.20): o workspace que a migração para o formato 5 cria com os projetos abertos. */
 export const NOME_DO_WORKSPACE_GERAL = 'Geral';
+/** F-17 (R-17.20, D-109): nome de um workspace sem nome visível e sem pasta-raiz de onde tirar um. */
+export const NOME_PADRAO_DO_WORKSPACE = 'Workspace';
 /** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
 export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;
 /** D-281, D-285, F-17: as contas do GitHub (Contas e consumo, barra de status e as mensagens do serviço das contas). */

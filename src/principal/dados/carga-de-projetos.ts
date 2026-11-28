@@ -3,6 +3,7 @@ import type { CorDeProjeto } from '../../compartilhado/projetos/cores';
 import { TEMAS_DO_PROJETO, type TemaDoProjeto } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor } from '../../compartilhado/projetos/regras';
 import { ICONE_PADRAO_DO_WORKSPACE, ID_DO_WORKSPACE_GERAL, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
+import { NOME_PADRAO_DO_WORKSPACE } from '../../compartilhado/textos';
 import type { ProjetoGravado, Projetos, WorkspaceGravado } from './esquemas';
 
 // Carga saneada de `projetos.json` (I6): o que o esquema aceitou campo a campo ainda pode ser incoerente entre projetos.
@@ -75,7 +76,7 @@ export function atribuirCores<P extends { aberto: boolean; cor: CorDeProjeto | n
   });
 }
 
-const temaValido = (tema: unknown): TemaDoProjeto => ((TEMAS_DO_PROJETO as readonly unknown[]).includes(tema) ? (tema as TemaDoProjeto) : 'padrao');
+export const temaValido = (tema: unknown): TemaDoProjeto => ((TEMAS_DO_PROJETO as readonly unknown[]).includes(tema) ? (tema as TemaDoProjeto) : 'padrao');
 
 /** Id livre para o "Geral" criado na carga: `geral`, ou `geral-2`, `geral-3`… se um workspace (fechado) já o usa. */
 export function idDoGeral(usados: ReadonlySet<string>): string {
@@ -137,7 +138,7 @@ export function sanearProjetos(lido: Projetos, descartados: string[]): CargaSane
       return;
     }
     idsDeWorkspace.add(workspace.id);
-    const nome = nomeSeguro(workspace.nome, workspace.pastaRaiz ?? 'Workspace');
+    const nome = nomeSeguro(workspace.nome, workspace.pastaRaiz ?? NOME_PADRAO_DO_WORKSPACE);
     if (nome !== workspace.nome) {
       acusar(`workspaces[${indice}].nome`);
       mudou = true;

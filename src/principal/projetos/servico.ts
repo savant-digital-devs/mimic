@@ -11,7 +11,7 @@ import type { InterfaceDoProjeto } from '../../compartilhado/projetos/interface-
 import { DIVISORIA_MAXIMA, DIVISORIA_MINIMA, INTERFACE_PADRAO, LARGURA_MAXIMA_DA_ARVORE, LARGURA_MINIMA_DA_ARVORE, TEMAS_DO_PROJETO } from '../../compartilhado/projetos/interface-do-projeto';
 import { nomeSeguro, proximaCor, validarNome } from '../../compartilhado/projetos/regras';
 import type { Aviso, EstadoDoProjeto, ProjetoNaBarra, VisaoDosProjetos, WorkspaceNaBarra } from '../../compartilhado/projetos/visao';
-import { ICONE_PADRAO_DO_WORKSPACE, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
+import { ICONE_PADRAO_DO_WORKSPACE, ICONES_DE_WORKSPACE, NOME_DO_WORKSPACE_GERAL } from '../../compartilhado/workspaces';
 import {
   MOTIVO_PASTA_DE_DADOS,
   MOTIVO_RAIZ_DE_DISCO,
@@ -24,9 +24,9 @@ import {
 } from '../../compartilhado/textos';
 import { ehRaizDeDisco, normalizarParaExibicao } from '../arquivos/canonico';
 import type { ResultadoDaVerificacao } from '../arquivos/verificar-pasta';
-import { atribuirCores, comparavel, idDoGeral, relacaoEntrePastas, sanearProjetos, type ReferenciaDePasta } from '../dados/carga-de-projetos';
+import { atribuirCores, comparavel, idDoGeral, relacaoEntrePastas, sanearProjetos, temaValido, type ReferenciaDePasta } from '../dados/carga-de-projetos';
 import type { Armazem } from '../dados/armazem';
-import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProjeto } from '../dados/esquemas';
+import { LIMITE_DE_VINCULOS, type ProjetoGravado, type Projetos, type TaskDoProjeto, type WorkspaceGravado } from '../dados/esquemas';
 import { registrar, registrarErro } from '../log/log';
 import type { Supervisor } from '../terminais/supervisor';
 import type { Sonda } from './sonda';
@@ -75,6 +75,15 @@ const ParcialDaInterface = z.strictObject({
   tema: z.enum(TEMAS_DO_PROJETO).optional(),
 });
 export type ParcialDaInterface = z.input<typeof ParcialDaInterface>;
+
+/** R-17.10: o que as configurações do workspace mudam na hora (o perfil vale só depois da confirmação, tarefa própria). */
+const ParcialDoWorkspace = z.strictObject({
+  nome: z.string().optional(),
+  icone: z.enum(ICONES_DE_WORKSPACE).optional(),
+  cor: z.enum(CORES_DE_PROJETO).optional(),
+  tema: z.enum(TEMAS_DO_PROJETO).optional(),
+});
+export type ParcialDoWorkspace = z.input<typeof ParcialDoWorkspace>;
 
 const comMotivo = (codigo: CodigoErro): CodigoComMotivo => (codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);
 
@@ -172,7 +181,7 @@ export class ServicoDeProjetos {
         nome: NOME_DO_WORKSPACE_GERAL,
         icone: ICONE_PADRAO_DO_WORKSPACE,
         cor: proximaCor([]),
-        tema: ativo?.interface.tema ?? 'padrao',
+        tema: temaValido(ativo?.interface.tema),
         perfil: null,
         pastaRaiz: null,
         projetoIds: [],
@@ -295,6 +304,7 @@ export class ServicoDeProjetos {
       return ok(null);
     }
 
+    const noAtivo = this.workspaceAtivoAberto();
     const coresAbertas = this.abertos().flatMap((p) => (p.cor === null ? [] : [p.cor]));
     const fechado = this.dados.projetos.find((p) => !p.aberto && p.pastas.some((pasta) => relacaoEntrePastas(nova, this.referenciaGravada(pasta)) === 'igual'));
     let projeto: ProjetoGravado;
@@ -306,6 +316,7 @@ export class ServicoDeProjetos {
         ...fechado,
         aberto: true,
         cor: fechado.cor ?? proximaCor(coresAbertas),
+        workspaceId: noAtivo ?? fechado.workspaceId,
         pastas: primeira ? [{ ...primeira, caminho: this.caminhoGravavel(r), ultimaChave: r.chave }, ...demais] : [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
       };
     } else {
@@ -318,13 +329,13 @@ export class ServicoDeProjetos {
         pastas: [{ id: this.deps.novoId(), caminho: this.caminhoGravavel(r), ultimaChave: r.chave }],
         task: { modelo: MODELO_PADRAO, vinculos: {} },
         config: {},
-        // F-17: o workspace vem com "Adicionar a" (tarefa 14); até lá, a visão e a carga o põem no primeiro aberto (R-17.20).
-        workspaceId: null,
+        // F-17: cai no workspace ativo; sem workspace aberto, a visão e a carga o põem em "Geral" (R-17.20). "Adicionar a" é da tarefa 14.
+        workspaceId: noAtivo,
       };
     }
     this.vivos.set(projeto.id, { estado: 'disponivel', codigo: null, chave: r.chave, real: r.real, geracao: this.novaGeracao(), pendente: null });
     this.usuarioTrocou = true;
-    this.gravar({ ...this.dados, projetoAtivoId: projeto.id, projetos: [...this.dados.projetos.filter((p) => p.id !== projeto.id), projeto] });
+    this.gravar(this.comAtivo({ ...this.dados, projetos: [...this.dados.projetos.filter((p) => p.id !== projeto.id), projeto] }, projeto.id));
     // Fora da fila: o aviso da D-110 é informativo e não segura abrir (até 2 s de `powershell.exe`).
     void this.avisarUnidade(r.chave);
     return ok({ projetoId: projeto.id });
@@ -387,20 +398,88 @@ export class ServicoDeProjetos {
     return Promise.resolve(ok(undefined));
   }
 
-  /** Fecha (R-01.8, D-104, M-4): tira da barra e grava primeiro; os terminais encerram em segundo plano. */
+  /** Fecha (R-01.8, D-104, M-4, R-17.5): tira da barra e grava primeiro; os terminais encerram em segundo plano. */
   fechar(id: string): Promise<Resultado<void>> {
-    const projeto = this.aberto(id);
-    if (!projeto) return Promise.resolve(falha('NAO_ENCONTRADO'));
-    const ordem = this.abertos().map((p) => p.id);
-    const posicao = ordem.indexOf(id);
-    let ativo = this.dados.projetoAtivoId;
-    if (ativo === id) {
-      ativo = ordem[posicao + 1] ?? ordem[posicao - 1] ?? null;
-      this.usuarioTrocou = true;
-    }
+    if (!this.aberto(id)) return Promise.resolve(falha('NAO_ENCONTRADO'));
+    if (this.dados.projetoAtivoId === id) this.usuarioTrocou = true;
     this.vivos.delete(id);
-    this.gravar({ ...this.dados, projetoAtivoId: ativo, projetos: this.dados.projetos.map((p) => (p.id === id ? { ...p, aberto: false } : p)) });
+    this.gravar(this.semProjeto(this.dados, id));
     void this.encerrarTerminais(id);
+    return Promise.resolve(ok(undefined));
+  }
+
+  // ——— Workspaces (F-17, R-17.5, R-17.10) ———
+
+  /**
+   * R-17.5: ativa o workspace e, nele, o último projeto ativo; se esse não é mais dele, o primeiro da lista; se está
+   * indisponível, ativa assim mesmo (R-01.11). Workspace sem projeto fica ativo e vazio. O "Geral" que só existe na visão é
+   * gravado junto.
+   */
+  ativarWorkspace(id: string): Promise<Resultado<void>> {
+    if (typeof id !== 'string' || id === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    const base = this.comGeral();
+    const workspace = base.workspaces.find((w) => w.id === id && w.aberto);
+    if (!workspace) return Promise.resolve(falha('NAO_ENCONTRADO'));
+    const dele = base.projetos.filter((p) => p.aberto && this.workspaceDe(base, p) === id);
+    const alvo = dele.find((p) => p.id === workspace.ultimoProjetoAtivoId) ?? dele[0] ?? null;
+    if (base === this.dados && base.workspaceAtivoId === id && base.projetoAtivoId === (alvo?.id ?? null)) return Promise.resolve(ok(undefined));
+    this.usuarioTrocou = true;
+    this.escolhaDaPartidaPendente = false;
+    this.gravar({
+      ...base,
+      workspaceAtivoId: id,
+      projetoAtivoId: alvo?.id ?? null,
+      workspaces: base.workspaces.map((w) => (w.id === id && alvo ? { ...w, ultimoProjetoAtivoId: alvo.id } : w)),
+    });
+    return Promise.resolve(ok(undefined));
+  }
+
+  /** "Mover para…" (R-17.10): uma gravação, na fila única. O projeto movido que é o ativo continua ativo e leva o workspace ativo com ele. */
+  moverProjeto(projetoId: string, workspaceId: string): Promise<Resultado<void>> {
+    if (typeof projetoId !== 'string' || typeof workspaceId !== 'string' || projetoId === '' || workspaceId === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    return this.naFila(() => Promise.resolve(this.moverAgora(projetoId, workspaceId)));
+  }
+
+  private moverAgora(projetoId: string, workspaceId: string): Resultado<void> {
+    const base = this.comGeral();
+    const projeto = base.projetos.find((p) => p.id === projetoId && p.aberto);
+    const destino = base.workspaces.find((w) => w.id === workspaceId && w.aberto);
+    if (!projeto || !destino) return falha('NAO_ENCONTRADO');
+    const origem = this.workspaceDe(base, projeto);
+    if (base === this.dados && origem === destino.id && projeto.workspaceId === destino.id) return ok(undefined);
+    const ativo = base.projetoAtivoId === projetoId;
+    this.gravar({
+      ...base,
+      workspaceAtivoId: ativo ? destino.id : base.workspaceAtivoId,
+      projetos: base.projetos.map((p) => (p.id === projetoId ? { ...p, workspaceId: destino.id } : p)),
+      workspaces: base.workspaces.map((w) => {
+        if (w.id === destino.id && ativo) return { ...w, ultimoProjetoAtivoId: projetoId };
+        if (w.id === origem && w.ultimoProjetoAtivoId === projetoId) return { ...w, ultimoProjetoAtivoId: null };
+        return w;
+      }),
+    });
+    return ok(undefined);
+  }
+
+  /** Nome (1 a 40 caracteres visíveis), ícone, cor e tema do workspace valem na hora (R-17.10). */
+  configurarWorkspace(id: string, parcial: ParcialDoWorkspace): Promise<Resultado<void>> {
+    if (typeof id !== 'string' || id === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    const lido = ParcialDoWorkspace.safeParse(parcial);
+    if (!lido.success) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    const { nome, ...resto } = lido.data;
+    let nomeValido: string | undefined;
+    if (nome !== undefined) {
+      const validado = validarNome(nome);
+      if (!validado.ok) return Promise.resolve(falha('ENTRADA_INVALIDA'));
+      nomeValido = validado.nome;
+    }
+    const base = this.comGeral();
+    const atual = base.workspaces.find((w) => w.id === id && w.aberto);
+    if (!atual) return Promise.resolve(falha('NAO_ENCONTRADO'));
+    const definidos = Object.fromEntries(Object.entries({ ...resto, nome: nomeValido }).filter(([, v]) => v !== undefined)) as Partial<WorkspaceGravado>;
+    const novo: WorkspaceGravado = { ...atual, ...definidos };
+    if ((Object.keys(definidos) as (keyof WorkspaceGravado)[]).every((chave) => novo[chave] === atual[chave])) return Promise.resolve(ok(undefined));
+    this.gravar({ ...base, workspaces: base.workspaces.map((w) => (w.id === id ? novo : w)) });
     return Promise.resolve(ok(undefined));
   }
 
@@ -642,10 +721,7 @@ export class ServicoDeProjetos {
     const indice = this.dados.projetos.findIndex((p) => p.id === id);
     this.acusar(`projetos[${indice}].aberto`);
     this.vivos.delete(id);
-    const ordem = this.abertos().map((p) => p.id);
-    const posicao = ordem.indexOf(id);
-    const ativo = this.dados.projetoAtivoId === id ? (ordem[posicao + 1] ?? ordem[posicao - 1] ?? null) : this.dados.projetoAtivoId;
-    this.gravar({ ...this.dados, projetoAtivoId: ativo, projetos: this.dados.projetos.map((p) => (p.id === id ? { ...p, aberto: false } : p)) }, false);
+    this.gravar(this.semProjeto(this.dados, id), false);
   }
 
   /**
@@ -671,7 +747,7 @@ export class ServicoDeProjetos {
       if (estado === 'verificando') return;
       if (estado === 'disponivel') {
         this.escolhaDaPartidaPendente = false;
-        this.gravar({ ...this.dados, projetoAtivoId: p.id }, false);
+        this.gravar(this.comAtivo(this.dados, p.id), false);
         return;
       }
     }
@@ -779,7 +855,79 @@ export class ServicoDeProjetos {
     if (this.dados.projetoAtivoId === id) return;
     this.usuarioTrocou = true;
     this.escolhaDaPartidaPendente = false;
-    this.gravar({ ...this.dados, projetoAtivoId: id });
+    this.gravar(this.comAtivo(this.dados, id));
+  }
+
+  /** O workspace aberto de um projeto aberto: o dele, ou o primeiro aberto (R-17.20); `null` sem workspace aberto. */
+  private workspaceDe(dados: Projetos, projeto: ProjetoGravado): string | null {
+    const abertos = dados.workspaces.filter((w) => w.aberto);
+    return abertos.find((w) => w.id === projeto.workspaceId)?.id ?? abertos[0]?.id ?? null;
+  }
+
+  private workspaceAtivoAberto(): string | null {
+    const id = this.dados.workspaceAtivoId;
+    return this.dados.workspaces.some((w) => w.id === id && w.aberto) ? id : null;
+  }
+
+  /**
+   * O "Geral" que a visão mostra sem estar gravado (nenhum workspace aberto, projetos abertos) vira real aqui, com os mesmos
+   * id, nome, ícone e tema que a visão deu; quem muda um workspace grava o valor devolvido, então a criação e a mudança são
+   * uma gravação só. Com workspace aberto, devolve os dados como estão.
+   */
+  private comGeral(): Projetos {
+    const dados = this.dados;
+    if (dados.workspaces.some((w) => w.aberto) || !dados.projetos.some((p) => p.aberto)) return dados;
+    const ativo = this.aberto(dados.projetoAtivoId ?? '');
+    const id = idDoGeral(new Set(dados.workspaces.map((w) => w.id)));
+    const geral: WorkspaceGravado = {
+      id,
+      nome: NOME_DO_WORKSPACE_GERAL,
+      icone: ICONE_PADRAO_DO_WORKSPACE,
+      cor: proximaCor([]),
+      tema: temaValido(ativo?.interface.tema),
+      perfil: null,
+      aberto: true,
+      pastaRaiz: null,
+      ultimoProjetoAtivoId: ativo?.id ?? null,
+    };
+    return { ...dados, workspaceAtivoId: id, workspaces: [...dados.workspaces, geral], projetos: dados.projetos.map((p) => (p.aberto ? { ...p, workspaceId: id } : p)) };
+  }
+
+  /** Torna o projeto o ativo e, com workspace aberto, o workspace dele o ativo, lembrando o projeto (R-17.5). */
+  private comAtivo(dados: Projetos, projetoId: string): Projetos {
+    const projeto = dados.projetos.find((p) => p.id === projetoId && p.aberto);
+    const workspaceId = projeto ? this.workspaceDe(dados, projeto) : null;
+    if (workspaceId === null) return { ...dados, projetoAtivoId: projetoId };
+    return {
+      ...dados,
+      projetoAtivoId: projetoId,
+      workspaceAtivoId: workspaceId,
+      workspaces: dados.workspaces.map((w) => (w.id === workspaceId ? { ...w, ultimoProjetoAtivoId: projetoId } : w)),
+    };
+  }
+
+  /**
+   * Fecha o projeto (R-17.5): se era o ativo, ativa o anterior na lista do mesmo workspace, ou o seguinte; sem nenhum, o
+   * workspace fica ativo e vazio. O "último projeto ativo" do workspace nunca aponta para o projeto fechado.
+   */
+  private semProjeto(dados: Projetos, id: string): Projetos {
+    const projeto = dados.projetos.find((p) => p.id === id && p.aberto);
+    if (!projeto) return dados;
+    const grupo = this.workspaceDe(dados, projeto);
+    const irmaos = dados.projetos.filter((p) => p.aberto && this.workspaceDe(dados, p) === grupo).map((p) => p.id);
+    const posicao = irmaos.indexOf(id);
+    const eraAtivo = dados.projetoAtivoId === id;
+    const sucessor = eraAtivo ? (irmaos[posicao - 1] ?? irmaos[posicao + 1] ?? null) : dados.projetoAtivoId;
+    return {
+      ...dados,
+      projetoAtivoId: sucessor,
+      projetos: dados.projetos.map((p) => (p.id === id ? { ...p, aberto: false } : p)),
+      workspaces: dados.workspaces.map((w) => {
+        if (w.id !== grupo) return w;
+        if (eraAtivo) return { ...w, ultimoProjetoAtivoId: sucessor };
+        return w.ultimoProjetoAtivoId === id ? { ...w, ultimoProjetoAtivoId: null } : w;
+      }),
+    };
   }
 
   private alterarProjeto(id: string, fn: (p: ProjetoGravado) => ProjetoGravado, emitir = true): void {

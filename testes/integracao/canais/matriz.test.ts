@@ -601,6 +601,110 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // R-15.8: a confiança só muda por estes três (gesto da pessoa na interface). O projeto de teste está disponível.
+    describe('projetos.confiar, projetos.revogarConfianca e projetos.manterRestrito', () => {
+      it('projetos.confiar: sucesso', async () => {
+        expect(await chamar('projetos', 'confiar', { projetoId })).toEqual({ ok: true, valor: null });
+      });
+      it('projetos.confiar: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'confiar', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.confiar: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'confiar', { projetoId, [SENTINELA]: true }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.confiar: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'confiar', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('projetos.revogarConfianca: sucesso', async () => {
+        expect(await chamar('projetos', 'revogarConfianca', { projetoId })).toEqual({ ok: true, valor: null });
+      });
+      it('projetos.revogarConfianca: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'revogarConfianca', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.revogarConfianca: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'revogarConfianca', { projetoId, [SENTINELA]: true }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.revogarConfianca: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'revogarConfianca', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('projetos.manterRestrito: sucesso', async () => {
+        expect(await chamar('projetos', 'manterRestrito', { projetoId })).toEqual({ ok: true, valor: null });
+      });
+      it('projetos.manterRestrito: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'manterRestrito', { projetoId: 42 }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.manterRestrito: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'manterRestrito', { projetoId, [SENTINELA]: true }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.manterRestrito: projeto-inexistente', async () => {
+        for (const resposta of await semProjeto('projetos', 'manterRestrito', (id) => ({ projetoId: id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+    });
+
+    // F-17: sem workspace gravado, o projeto de teste está num "Geral" que só a primeira mudança grava.
+    describe('workspaces.ativar, workspaces.configurar e projetos.moverPara', () => {
+      const WORKSPACE_DESCONHECIDO = 'workspace-que-nao-existe';
+      const workspaces = async () => ((await chamar('projetos', 'listar', {})) as { valor: { workspaces: Array<{ id: string; nome: string; projetoIds: string[] }>; workspaceAtivoId: string | null } }).valor;
+
+      it('workspaces.ativar: sucesso', async () => {
+        const { workspaces: lista } = await workspaces();
+        const geral = lista.find((w) => w.projetoIds.includes(projetoId))!;
+        expect(await chamar('workspaces', 'ativar', { workspaceId: geral.id })).toEqual({ ok: true, valor: null });
+        expect((await workspaces()).workspaceAtivoId).toBe(geral.id);
+      });
+      it('workspaces.ativar: entrada-invalida', async () => {
+        falhou(await chamar('workspaces', 'ativar', { workspaceId: 42 }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'ativar', {}), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.ativar: campo-desconhecido', async () => {
+        falhou(await chamar('workspaces', 'ativar', { workspaceId: 'geral', caminho: 'C:/x' }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.ativar: recurso-inexistente', async () => {
+        falhou(await chamar('workspaces', 'ativar', { workspaceId: WORKSPACE_DESCONHECIDO }), 'NAO_ENCONTRADO');
+      });
+
+      it('workspaces.configurar: sucesso', async () => {
+        const geral = (await workspaces()).workspaces.find((w) => w.projetoIds.includes(projetoId))!;
+        expect(await chamar('workspaces', 'configurar', { workspaceId: geral.id, nome: 'Trabalho', icone: 'pasta', cor: 'c4', tema: 'trabalho' })).toEqual({ ok: true, valor: null });
+        expect((await workspaces()).workspaces.find((w) => w.id === geral.id)?.nome).toBe('Trabalho');
+      });
+      it('workspaces.configurar: entrada-invalida', async () => {
+        const geral = (await workspaces()).workspaces[0]!;
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, nome: 'n'.repeat(41) }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, icone: '../../x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, cor: '#ff0000' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, tema: 'neon' }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.configurar: campo-desconhecido', async () => {
+        const geral = (await workspaces()).workspaces[0]!;
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, pastaRaiz: 'C:/x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: geral.id, [SENTINELA]: true }), 'ENTRADA_INVALIDA');
+      });
+      it('workspaces.configurar: recurso-inexistente', async () => {
+        falhou(await chamar('workspaces', 'configurar', { workspaceId: WORKSPACE_DESCONHECIDO, nome: 'X' }), 'NAO_ENCONTRADO');
+      });
+
+      it('projetos.moverPara: sucesso', async () => {
+        const geral = (await workspaces()).workspaces.find((w) => w.projetoIds.includes(projetoId))!;
+        expect(await chamar('projetos', 'moverPara', { projetoId, workspaceId: geral.id })).toEqual({ ok: true, valor: null });
+        expect((await workspaces()).workspaces.find((w) => w.id === geral.id)?.projetoIds).toContain(projetoId);
+      });
+      it('projetos.moverPara: entrada-invalida', async () => {
+        falhou(await chamar('projetos', 'moverPara', { projetoId: 42, workspaceId: 'geral' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('projetos', 'moverPara', { projetoId }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.moverPara: campo-desconhecido', async () => {
+        falhou(await chamar('projetos', 'moverPara', { projetoId, workspaceId: 'geral', caminho: 'C:/x' }), 'ENTRADA_INVALIDA');
+      });
+      it('projetos.moverPara: projeto-inexistente', async () => {
+        const geral = (await workspaces()).workspaces[0]!;
+        for (const resposta of await semProjeto('projetos', 'moverPara', (id) => ({ projetoId: id, workspaceId: geral.id }))) falhou(resposta, 'NAO_ENCONTRADO');
+      });
+      it('projetos.moverPara: recurso-inexistente', async () => {
+        falhou(await chamar('projetos', 'moverPara', { projetoId, workspaceId: WORKSPACE_DESCONHECIDO }), 'NAO_ENCONTRADO');
+      });
+    });
+
     describe('projetos.guardarInterface', () => {
       it('projetos.guardarInterface: sucesso', async () => {
         // D-108: grava sem eco. Nenhum projetos.mudou chega enquanto a gravação acontece; a próxima leitura já traz o valor.
@@ -1412,7 +1516,7 @@ describe('contrato entre processos, no artefato de teste', () => {
           falhou(await chamar('arvore', 'listarPasta', item(42)), 'ENTRADA_INVALIDA');
           falhou(await chamar('arvore', 'listarPasta', { projetoId, pastaId: '', relativo: '' }), 'ENTRADA_INVALIDA');
           // Só relativo: absoluto, subida de pasta e caminho de rede não passam (D-050).
-          for (const relativo of [join(base, 'fora'), '..\\fora', '\\\\192.0.2.1\\x', 'C:']) {
+          for (const relativo of [join(base, 'fora'), '..\\fora', '\\\\192.0.2.1\\x', 'C:/x']) {
             const resposta = await chamar('arvore', 'listarPasta', item(relativo));
             falhou(resposta, 'ENTRADA_INVALIDA');
             semVazamento(resposta, SEGREDO);
