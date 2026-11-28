@@ -225,11 +225,13 @@ export function sanearProjetos(lido: Projetos, descartados: string[]): CargaSane
     mudou = true;
   }
 
-  // 13. Workspace ativo que não é um aberto (ou nulo com algum aberto) → o do projeto ativo, ou o primeiro aberto.
+  // 13. Workspace ativo que não é um aberto (ou nulo com algum aberto), ou que não é o do projeto ativo (o ativo, quando há,
+  // é sempre do workspace ativo: R-17.5) → o do projeto ativo, ou o primeiro aberto.
   let workspaceAtivoId = lido.workspaceAtivoId;
   const abertosW = workspaces.filter((w) => w.workspace.aberto).map((w) => w.workspace);
-  if (!abertosW.some((w) => w.id === workspaceAtivoId) && !(workspaceAtivoId === null && abertosW.length === 0)) {
-    const doAtivo = itens.find(({ projeto }) => projeto.id === projetoAtivoId)?.projeto.workspaceId ?? null;
+  const doAtivo = itens.find(({ projeto }) => projeto.id === projetoAtivoId)?.projeto.workspaceId ?? null;
+  const ativoForaDoWorkspace = projetoAtivoId !== null && abertosW.some((w) => w.id === doAtivo) && doAtivo !== workspaceAtivoId;
+  if (ativoForaDoWorkspace || (!abertosW.some((w) => w.id === workspaceAtivoId) && !(workspaceAtivoId === null && abertosW.length === 0))) {
     workspaceAtivoId = abertosW.find((w) => w.id === doAtivo)?.id ?? abertosW[0]?.id ?? null;
     acusar('workspaceAtivoId');
     mudou = true;

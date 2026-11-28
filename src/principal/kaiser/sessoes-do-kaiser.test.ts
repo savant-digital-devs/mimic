@@ -48,6 +48,20 @@ describe('argumentosDoClaude e ambienteDoClaude', () => {
   it('tira as variáveis do Electron e do Claude Code que abriu o Mimic', () => {
     expect(ambienteDoClaude({ PATH: 'p', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', ELECTRON_RUN_AS_NODE: '1', USERPROFILE: 'u' })).toEqual({ PATH: 'p', USERPROFILE: 'u' });
   });
+
+  it('R-17.12: tira as cinco variáveis do gh herdadas (em qualquer caixa) e põe a pasta do gh da conta do projeto', () => {
+    const base = { PATH: 'p', GH_CONFIG_DIR: 'C:\\herdada', gh_token: 'x', GITHUB_TOKEN: 'x', GH_ENTERPRISE_TOKEN: 'x', GH_HOST: 'h' };
+    expect(ambienteDoClaude(base, { pasta: 'C:\\Users\\eu\\.config\\gh-trabalho' })).toEqual({ PATH: 'p', GH_CONFIG_DIR: 'C:\\Users\\eu\\.config\\gh-trabalho' });
+    // Sem `ghdir` ou "Nenhum": a variável não é definida (a pasta padrão do gh), e nenhuma herdada passa.
+    expect(ambienteDoClaude(base, { pasta: null })).toEqual({ PATH: 'p' });
+    expect(ambienteDoClaude(base)).toEqual({ PATH: 'p' });
+  });
+
+  it('R-17.12: a sessão sobe com o ambiente da conta pedida', async () => {
+    const t = montar();
+    await t.kaiser.enviar('c9', 'C:\\proj', 'oi', { pasta: 'C:\\gh-vazio' });
+    expect(t.chamadas[0]!.env).toEqual({ PATH: 'x', GH_CONFIG_DIR: 'C:\\gh-vazio' });
+  });
 });
 
 describe('criarKaiser', () => {

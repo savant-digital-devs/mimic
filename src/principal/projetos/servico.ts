@@ -117,10 +117,16 @@ const DadosDoWorkspaceNovo = z.strictObject({
 });
 export type DadosDoWorkspaceNovo = z.input<typeof DadosDoWorkspaceNovo>;
 /** As pastas marcadas no diálogo: o resultado da procura guardado no principal e os índices (nunca caminhos, D-050). */
-export interface ItensDoWorkspaceNovo {
-  resultadoId: string;
-  indices: number[];
-}
+export type ItensDoWorkspaceNovo =
+  | {
+      resultadoId: string;
+      indices: number[];
+    }
+  /**
+   * A pasta escolhida em "Abrir pasta…" que vira projeto (R-17.7): o canal a tira da escolha guardada no principal. O workspace
+   * e o projeto nascem na mesma gravação (R-17.20), com a pasta como raiz; se ela não entra, nada é gravado.
+   */
+  | { pasta: string };
 
 const comMotivo = (codigo: CodigoErro): CodigoComMotivo => (codigo === 'CONFLITO_DISCO' ? 'INESPERADO' : codigo);
 
@@ -231,7 +237,7 @@ export class ServicoDeProjetos {
   /** D-137: id do ativo gravado que a escolha da partida ainda pode trocar (publicado como "verificando" se indisponível). */
   private seguradoNaPartida(): string | null {
     const ativo = this.dados.projetoAtivoId;
-    const podeTrocar = this.abertos().some((p) => p.id !== ativo && this.vivos.get(p.id)?.estado !== 'indisponivel');
+    const podeTrocar = this.abertosDoWorkspaceAtivo().some((p) => p.id !== ativo && this.vivos.get(p.id)?.estado !== 'indisponivel');
     return this.escolhaDaPartidaPendente && !this.usuarioTrocou && podeTrocar ? ativo : null;
   }
 
@@ -268,13 +274,23 @@ export class ServicoDeProjetos {
       return { ...p, aberto: false };
     });
     let projetoAtivoId = saneado.projetos.projetoAtivoId;
+    let workspaces = saneado.projetos.workspaces;
     const abertos = projetos.filter((p) => p.aberto);
-    if (!abertos.some((p) => p.id === projetoAtivoId)) {
-      const primeiro = abertos[0]?.id ?? null;
+    // CA-17.18, R-17.5: com workspace ativo aberto, o ativo sai só dele (o último ativo dele, senão o primeiro, senão nenhum:
+    // o workspace vazio continua ativo e vazio); o "último projeto ativo" do workspace acompanha o ativo (R-17.20).
+    const workspaceAtivo = workspaces.find((w) => w.aberto && w.id === saneado.projetos.workspaceAtivoId) ?? null;
+    const candidatos = workspaceAtivo ? abertos.filter((p) => p.workspaceId === workspaceAtivo.id) : abertos;
+    if (!candidatos.some((p) => p.id === projetoAtivoId)) {
+      const escolhido = (workspaceAtivo && candidatos.find((p) => p.id === workspaceAtivo.ultimoProjetoAtivoId)) || candidatos[0];
+      const primeiro = escolhido?.id ?? null;
       if (primeiro !== projetoAtivoId) mudou = true;
       projetoAtivoId = primeiro;
+      if (workspaceAtivo && primeiro !== null && workspaceAtivo.ultimoProjetoAtivoId !== primeiro) {
+        workspaces = workspaces.map((w) => (w.id === workspaceAtivo.id ? { ...w, ultimoProjetoAtivoId: primeiro } : w));
+        mudou = true;
+      }
     }
-    let valor: Projetos = { ...saneado.projetos, projetoAtivoId, projetos };
+    let valor: Projetos = { ...saneado.projetos, projetoAtivoId, projetos, workspaces };
     // R-17.19: a primeira partida depois da migração pré-escolhe o perfil de "Geral" e publica o aviso único; o aviso pendente
     // sai na mesma gravação, e a próxima partida não avisa de novo.
     const avisarMigracao = valor.avisoDeWorkspacesPendente;
@@ -625,7 +641,9 @@ export class ServicoDeProjetos {
     if (!lido.success) return Promise.resolve(falha('ENTRADA_INVALIDA'));
     const nome = validarNome(lido.data.nome);
     if (!nome.ok) return Promise.resolve(falha('ENTRADA_INVALIDA'));
-    if (itens !== null) {
+    if (itens !== null && typeof itens === 'object' && 'pasta' in itens) {
+      if (typeof itens.pasta !== 'string' || itens.pasta === '') return Promise.resolve(falha('ENTRADA_INVALIDA'));
+    } else if (itens !== null) {
       const indices: unknown = itens?.indices;
       const indicesValidos = Array.isArray(indices) && indices.every((i) => Number.isInteger(i) && (i as number) >= 0) && new Set(indices).size === indices.length;
       if (typeof itens?.resultadoId !== 'string' || itens.resultadoId === '' || !indicesValidos) return Promise.resolve(falha('ENTRADA_INVALIDA'));
@@ -636,7 +654,11 @@ export class ServicoDeProjetos {
   private async criarAgora(dados: DadosDoWorkspaceNovo, itens: ItensDoWorkspaceNovo | null): Promise<Resultado<{ workspaceId: string; pulados: number }>> {
     let raiz: string | null = null;
     let pastas: string[] = [];
-    if (itens !== null) {
+    const sozinha = itens !== null && 'pasta' in itens;
+    if (itens !== null && 'pasta' in itens) {
+      raiz = itens.pasta;
+      pastas = [itens.pasta];
+    } else if (itens !== null) {
       const resultado = this.deps.resultados?.tomar(itens.resultadoId) ?? null;
       if (resultado === null) return falha('NAO_ENCONTRADO');
       if (itens.indices.some((i) => i >= resultado.pastas.length)) return falha('ENTRADA_INVALIDA');
@@ -654,6 +676,8 @@ export class ServicoDeProjetos {
     const cores: CorDeProjeto[] = [];
     let pulados = 0;
     for (const [indice, r] of verificadas.entries()) {
+      // A pasta escolhida sozinha que sumiu: nada é gravado e o diálogo mostra o motivo (nenhum workspace vazio sobra).
+      if (r.estado === 'indisponivel' && sozinha) return falha(comMotivo(r.codigo));
       if (r.estado === 'indisponivel') {
         // Review Focus: a pasta renomeada por fora sai com aviso e não vira projeto indisponível.
         pulados += 1;
@@ -677,10 +701,19 @@ export class ServicoDeProjetos {
           movidos.add(existente.id);
           aceitas.push({ ref: nova, nome: existente.nomeExibicao });
           if (existente.cor !== null) cores.push(existente.cor);
+        } else if (sozinha) {
+          // R-01.3: a pasta escolhida já aberta em outro workspace ativa o projeto existente, sem criar workspace.
+          if (!this.ativarInterno(existente.id)) return falha('INESPERADO');
+          return ok({ workspaceId: this.workspaceDe(this.dados, existente) ?? workspaceId, pulados: 1 });
         } else pulados += 1;
         continue;
       }
       const motivo = this.motivoDeRecusa(r.chave, nova);
+      if (motivo !== null && sozinha) {
+        // Recusa de R-01.4 (corrida com outro projeto aberto depois da classificação): o aviso de recusa, e nada é gravado.
+        this.deps.avisar({ nivel: 'erro', texto: recusaDePasta(r.exibicao, motivo) });
+        return falha('ENTRADA_INVALIDA');
+      }
       if (motivo !== null) {
         pulados += 1;
         avisos.push(recusaDePasta(r.exibicao, motivo));
@@ -1078,7 +1111,8 @@ export class ServicoDeProjetos {
       this.escolhaDaPartidaPendente = false;
       return;
     }
-    for (const p of this.abertos()) {
+    // M-1: o substituto sai só do workspace ativo (R-17.5); sem disponível nele, o ativo continua.
+    for (const p of this.abertosDoWorkspaceAtivo()) {
       const estado = estadoDe(p.id);
       if (estado === 'verificando') return;
       if (estado === 'disponivel') {
@@ -1180,6 +1214,12 @@ export class ServicoDeProjetos {
 
   private abertos(): ProjetoGravado[] {
     return this.dados.projetos.filter((p) => p.aberto);
+  }
+
+  /** Os abertos do workspace ativo; sem workspace ativo aberto, todos os abertos. */
+  private abertosDoWorkspaceAtivo(): ProjetoGravado[] {
+    const ativo = this.workspaceAtivoAberto();
+    return ativo === null ? this.abertos() : this.abertos().filter((p) => p.workspaceId === ativo);
   }
 
   private aberto(id: string): ProjetoGravado | undefined {

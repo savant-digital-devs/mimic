@@ -51,7 +51,8 @@ export interface ContaDoProjeto {
  * R-17.12: a conta do perfil do workspace do projeto, resolvida agora (o `ghdir` é revalidado no uso). Perfil inválido, recusado
  * ou que sumiu dá a pasta vazia do Mimic (falha fechada); projeto da visão cujo workspace não está nela também (o perfil dele é
  * desconhecido, nunca "Nenhum"). Projeto fora da visão (o provisório do artefato de teste): sem perfil.
- * Serve aos terminais (cada início, também no "Reiniciar") e às chamadas do Mimic ao `gh` para o projeto (painel de PR).
+ * Serve aos terminais (cada início, também no "Reiniciar"), às sessões do Kaiser e às chamadas do Mimic ao `gh` para o projeto
+ * (painel de PR).
  */
 export function contaDoProjeto(perfis: Pick<ServicoDePerfis, 'pastaDaConta' | 'pastaVazia'>, visao: Pick<VisaoDosProjetos, 'projetos' | 'workspaces'>, projetoId: string): ContaDoProjeto {
   const projeto = visao.projetos.find((p) => p.id === projetoId);

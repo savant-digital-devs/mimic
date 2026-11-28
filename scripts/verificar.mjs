@@ -70,12 +70,14 @@ function conferirPulados() {
 
 // Fotografia da pasta pessoal REAL (D-312, plano 18a): nenhum teste lê nem grava nela (abrirMimic usa uma pasta pessoal temporária
 // e todo git e gh de teste usam o ambiente dela). A primeira etapa fotografa o que um teste que escapasse tocaria e a última
-// compara: nome, tamanho e data de cada arquivo de `~/.gitconfig`, `~/.config/gh*`, `%APPDATA%\GitHub CLI` e `~/.config/git`.
+// compara: nome, tamanho e data de cada arquivo de `~/.config/git-identidades` (o `perfis.conf`, CA-17.34), `~/.gitconfig`,
+// `~/.config/gh*`, `%APPDATA%\GitHub CLI` e `~/.config/git`. Só metadados: o conteúdo nunca é lido nem impresso. Limite aceito:
+// um teste que só lesse esses arquivos não muda tamanho nem data e passaria.
 function pastasPessoaisReais() {
   const casa = homedir();
   const configuracao = join(casa, '.config');
   const pastasDoGh = existsSync(configuracao) ? readdirSync(configuracao).filter((nome) => /^gh/i.test(nome)).map((nome) => join(configuracao, nome)) : [];
-  return [join(casa, '.gitconfig'), join(configuracao, 'git'), ...pastasDoGh, join(process.env.APPDATA ?? join(casa, 'AppData', 'Roaming'), 'GitHub CLI')];
+  return [join(configuracao, 'git-identidades'), join(casa, '.gitconfig'), join(configuracao, 'git'), ...pastasDoGh, join(process.env.APPDATA ?? join(casa, 'AppData', 'Roaming'), 'GitHub CLI')];
 }
 
 function fotografarPessoal(caminho, foto = {}) {
@@ -91,7 +93,7 @@ let pessoalAntes = {};
 
 function fotografarPessoalAntes() {
   pessoalAntes = fotografiaPessoal();
-  console.log(`pasta pessoal real fotografada (${Object.keys(pessoalAntes).length} itens em ~/.gitconfig, ~/.config/gh*, GitHub CLI).`);
+  console.log(`pasta pessoal real fotografada (${Object.keys(pessoalAntes).length} itens em ~/.config/git-identidades, ~/.gitconfig, ~/.config/git, ~/.config/gh*, GitHub CLI).`);
   return true;
 }
 

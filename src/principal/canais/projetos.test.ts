@@ -232,6 +232,29 @@ describe('workspaces.criar, workspaces.definirPerfil e workspaces.fechar', () =>
     const sem = montar();
     expect(await sem.chamar('workspaces.fechar', { workspaceId: 'w1' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
   });
+
+  it('R-17.7/R-17.20: criar com a escolha da pasta leva o caminho guardado ao serviço numa operação só; a escolha só é gasta no sucesso', async () => {
+    const pedidos: unknown[][] = [];
+    let resposta: unknown = ok({ workspaceId: 'w9', pulados: 0 });
+    const workspaces = {
+      criarWorkspace: (dados: unknown, itens: unknown) => (pedidos.push([dados, itens]), Promise.resolve(resposta)),
+    } as unknown as NonNullable<DependenciasDosCanaisDeProjetos['workspaces']>;
+    const falso = servicoFalso();
+    const { chamar } = montar({ workspaces, servico: falso.servico, sistema: sistemaFalso({ pasta: 'C:\\outra' }).sistema, escolhas: new EscolhasDePasta(() => 'e1') });
+    expect(await chamar('pastas.abrir', {})).toMatchObject({ ok: true, valor: { tipo: 'projeto', escolhaId: 'e1' } });
+    resposta = { ok: false, erro: { codigo: 'NAO_ENCONTRADO', mensagem: 'x' } };
+    expect(await chamar('workspaces.criar', { nome: 'outra', itens: { escolhaId: 'e1' } })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    resposta = ok({ workspaceId: 'w9', pulados: 0 });
+    expect(await chamar('workspaces.criar', { nome: 'outra', itens: { escolhaId: 'e1' } })).toEqual({ ok: true, valor: { workspaceId: 'w9', pulados: 0 } });
+    expect(pedidos).toEqual([
+      [{ nome: 'outra' }, { pasta: 'C:\\outra' }],
+      [{ nome: 'outra' }, { pasta: 'C:\\outra' }],
+    ]);
+    // Gasta: de novo é recurso desconhecido, sem chegar ao serviço. Caminho no lugar da escolha é recusado pelo esquema.
+    expect(await chamar('workspaces.criar', { nome: 'outra', itens: { escolhaId: 'e1' } })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    expect(await chamar('workspaces.criar', { nome: 'outra', itens: { pasta: 'C:\\outra' } })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    expect(pedidos).toHaveLength(2);
+  });
 });
 
 describe('ações sobre um projeto', () => {
@@ -513,5 +536,22 @@ describe('perfis.listar (R-17.9, R-17.14)', () => {
     expect(releu).toBe(1);
     expect(await chamar('perfis.listar', { caminho: 'C:\\x' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
     expect(await montar().chamar('perfis.listar', {})).toEqual({ ok: true, valor: { caminho: '', existe: false, perfis: [] } });
+  });
+
+  it('perfis.conf válido com mais perfis e owners que a resposta leva: corta na ordem do arquivo, nunca falha (M-3)', async () => {
+    const perfis = {
+      reler: () => undefined,
+      lista: () => Array.from({ length: 300 }, (_, i) => ({ nome: `p${i}`, owners: Array.from({ length: 250 }, (_, j) => `o${j}`) })),
+      caminho: () => 'C:\\u\\perfis.conf',
+      existe: () => true,
+    };
+    const { chamar } = montar({ perfis } as unknown as Parameters<typeof montar>[0]);
+    const resposta = await chamar('perfis.listar', {});
+    expect(resposta.ok).toBe(true);
+    const valor = (resposta as { valor: { perfis: Array<{ nome: string; owners: string[] }> } }).valor;
+    expect(valor.perfis).toHaveLength(256);
+    expect(valor.perfis[0]!.nome).toBe('p0');
+    expect(valor.perfis[255]!.nome).toBe('p255');
+    expect(valor.perfis.every((p) => p.owners.length === 200 && p.owners[0] === 'o0')).toBe(true);
   });
 });

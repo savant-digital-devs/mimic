@@ -11,6 +11,11 @@ export interface DependenciasDosCanaisDoKaiser {
   raizDe(projetoId: string): string | null;
   existe(projetoId: string): boolean;
   confiavel(projetoId: string): boolean;
+  /**
+   * R-17.12: a conta do `gh` do projeto (a pasta do perfil do workspace dele; a vazia do Mimic se o perfil é inválido), resolvida a
+   * cada pergunta. Lança se os perfis ainda não foram lidos: a sessão não sobe (falha fechada).
+   */
+  contaDoGh(projetoId: string): { pasta: string | null };
   /** Cria as sessões com o emissor do evento (o emissor só existe depois do registro). */
   criar(emitir: (evento: EventoDoKaiser) => void): Kaiser;
 }
@@ -24,7 +29,13 @@ export function instalarIpcDoKaiser(registro: Registro, deps: DependenciasDosCan
     const raiz = deps.raizDe(projetoId);
     if (raiz === null) return falha('UNIDADE_INDISPONIVEL');
     if (!deps.confiavel(projetoId)) return falha('ACESSO_NEGADO');
-    const estado = await kaiser.enviar(conversaId, raiz, texto);
+    let conta: { pasta: string | null };
+    try {
+      conta = deps.contaDoGh(projetoId);
+    } catch {
+      return falha('INESPERADO');
+    }
+    const estado = await kaiser.enviar(conversaId, raiz, texto, conta);
     if (estado === 'ocupado') return falha('EM_USO');
     return ok({ estado });
   });

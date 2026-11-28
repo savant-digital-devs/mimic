@@ -290,3 +290,57 @@ describe('procura de repositórios (R-17.8)', () => {
     expect(resultados.tomar('r1')).toBeNull();
   });
 });
+
+describe('revisão final (Task 7: N2, N4, Minor 9)', () => {
+  const nunca = new Promise<never>(() => undefined);
+
+  it('N2: parada pelo prazo dá parouNoTeto mesmo com o relógio disparando antes da hora (Date.now ainda antes do fim)', async () => {
+    const { fs } = fsFalso(['a/.git/', 'lenta/']);
+    const preso: SistemaDeArquivosDaProcura = { ...fs, listar: (p) => (p.endsWith('\\lenta') ? nunca : fs.listar(p)) };
+    // O temporizador do prazo dispara, mas para o `Date.now` o fim ainda não chegou (o ~1 ms adiantado do Windows, exagerado).
+    const agora = Date.now();
+    const relogio = vi.spyOn(Date, 'now').mockReturnValue(agora);
+    try {
+      const r = await procurarRepositorios(RAIZ, preso, opcoes({ prazoMs: 30 }));
+      expect(r).toEqual({ repositorios: [win32.join(RAIZ, 'a')], foraDeAnalise: 0, pulados: 0, parouNoTeto: true });
+    } finally {
+      relogio.mockRestore();
+    }
+  });
+
+  it('N4: com manifesto válido, a parada da procura ("A procura parou") continua valendo', async () => {
+    const { fs } = fsFalso(Array.from({ length: 50 }, (_, i) => `p${i}/`).concat(['dev/r/.git/']));
+    const r = await procurarNaPasta(RAIZ, opcoes({ teto: 10 }), { fs, lerManifesto: async () => ({ tipo: 'ok', texto: manifesto(['dev/r']) }) });
+    expect(r).toMatchObject({ repositorios: [win32.join(RAIZ, 'dev', 'r')], parouNoTeto: true, manifestoInvalido: false });
+  });
+
+  it('Minor 9: a leitura do .git/config presa não segura a procura: o prazo dá o item sem dono, e o Cancelar rejeita logo', async () => {
+    const { fs } = fsFalso(['a/.git/', 'b/.git/']);
+    const deps = (repositorioDe: (p: string) => Promise<string | null>) =>
+      criarProcuraDoPrincipal({
+        fs,
+        lerManifesto: async () => ({ tipo: 'ausente' }),
+        caminhoReal: async (c) => c,
+        repositorioDe,
+        resultados: new ResultadosDeProcura(() => 'r1'),
+        situacoes: (reais) => reais.map(() => ({ tipo: 'livre' })),
+        workspaces: () => [],
+        avisar: () => undefined,
+        prazoMs: 200,
+      });
+    const inicio = Date.now();
+    const r = await deps(async (p) => (p.endsWith('\\a') ? nunca : 'dono/b')).procurar(RAIZ, { sinal: new AbortController().signal, aoAvancar: () => undefined });
+    expect(Date.now() - inicio).toBeLessThan(1_000);
+    expect(r.ok && r.valor.itens.map((i) => [i.nome, i.repositorio])).toEqual([
+      ['a', null],
+      ['b', 'dono/b'],
+    ]);
+
+    const controle = new AbortController();
+    const procura = deps(() => nunca).procurar(RAIZ, { sinal: controle.signal, aoAvancar: () => undefined });
+    setTimeout(() => controle.abort(), 20);
+    const cancelou = Date.now();
+    await expect(procura).rejects.toThrow();
+    expect(Date.now() - cancelou).toBeLessThan(150);
+  });
+});

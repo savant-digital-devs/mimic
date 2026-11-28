@@ -408,3 +408,16 @@ describe('carga saneada no armazém de projetos.json', () => {
     }
   });
 });
+
+describe('sanearProjetos: projeto ativo e workspace ativo (CA-17.18)', () => {
+  it('projeto ativo fora do workspace ativo → o workspace ativo passa a ser o do projeto ativo', () => {
+    const r = sanearProjetos(
+      lista([projeto('a', { workspaceId: 'w1' }), projeto('b', { workspaceId: 'w2', cor: 'c1' })], 'b', { workspaces: [workspace('w1'), workspace('w2', { cor: 'c2' })] }),
+      [],
+    );
+    expect(r.projetos.workspaceAtivoId).toBe('w2');
+    expect(r.projetos.projetoAtivoId).toBe('b');
+    expect(r.descartados).toEqual(['workspaceAtivoId']);
+    expect(r.mudou).toBe(true);
+  });
+});

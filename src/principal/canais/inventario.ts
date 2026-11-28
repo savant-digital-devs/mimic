@@ -173,6 +173,7 @@ const KAISER_DE_MENTIRA: DependenciasDosCanaisDoKaiser = {
   raizDe: () => null,
   existe: () => false,
   confiavel: () => false,
+  contaDoGh: () => ({ pasta: null }),
   criar: () => ({ enviar: () => Promise.resolve('claude-nao-encontrado'), parar: () => undefined, pararTodas: () => undefined }),
 };
 

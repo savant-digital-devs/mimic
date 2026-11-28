@@ -2,6 +2,8 @@
 // ids (D-050): a pasta para abrir ou localizar vem do seletor que o principal abre (`Sistema.escolherPasta`), e a raiz para
 // mostrar no Explorer vem de `servico.raizDe`, só de projeto aberto e disponível. A árvore tem canais próprios (`arvore.ts`).
 import {
+  MAXIMO_DE_OWNERS_POR_PERFIL,
+  MAXIMO_DE_PERFIS_NA_LISTA,
   perfisListar,
   appEstado,
   avisosDispensar,
@@ -243,7 +245,16 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
   const { workspaces } = deps;
   registro.registrarCanal(workspacesAtivar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.ativarWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(workspacesConfigurar, async ({ workspaceId, ...parcial }) => (workspaces ? nulo(await workspaces.configurarWorkspace(workspaceId, parcial)) : falha('NAO_ENCONTRADO')));
-  registro.registrarCanal(workspacesCriar, async ({ itens, ...dados }) => (workspaces ? workspaces.criarWorkspace(dados, itens ?? null) : falha('NAO_ENCONTRADO')));
+  registro.registrarCanal(workspacesCriar, async ({ itens, ...dados }) => {
+    if (!workspaces) return falha('NAO_ENCONTRADO');
+    if (itens === undefined || !('escolhaId' in itens)) return workspaces.criarWorkspace(dados, itens ?? null);
+    // R-17.7, R-17.20: a pasta escolhida e o workspace nascem juntos; a escolha só é gasta quando o workspace foi criado.
+    const caminho = escolhas.ver(itens.escolhaId);
+    if (caminho === null) return falha('NAO_ENCONTRADO');
+    const criado = await workspaces.criarWorkspace(dados, { pasta: caminho });
+    if (criado.ok) escolhas.tomar(itens.escolhaId);
+    return criado;
+  });
   registro.registrarCanal(workspacesDefinirPerfil, async ({ workspaceId, perfil }) => (workspaces ? nulo(await workspaces.definirPerfil(workspaceId, perfil)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(workspacesFechar, async ({ workspaceId }) => (workspaces ? nulo(await workspaces.fecharWorkspace(workspaceId)) : falha('NAO_ENCONTRADO')));
   registro.registrarCanal(projetosMoverPara, async ({ projetoId, workspaceId }) => (workspaces ? nulo(await workspaces.moverProjeto(projetoId, workspaceId)) : falha('NAO_ENCONTRADO')));
@@ -253,7 +264,10 @@ export function instalarIpcDeProjetos(registro: Registro, deps: DependenciasDosC
     const { perfis } = deps;
     if (!perfis) return ok({ caminho: '', existe: false, perfis: [] });
     perfis.reler();
-    return ok({ caminho: perfis.caminho(), existe: perfis.existe(), perfis: perfis.lista().map((p) => ({ nome: p.nome, owners: [...p.owners] })) });
+    // Um `perfis.conf` válido (até 64 KiB) pode ter mais perfis e owners que a resposta leva: corta na ordem do arquivo, de
+    // modo determinístico, em vez de a validação da saída derrubar a lista inteira.
+    const lista = perfis.lista().slice(0, MAXIMO_DE_PERFIS_NA_LISTA);
+    return ok({ caminho: perfis.caminho(), existe: perfis.existe(), perfis: lista.map((p) => ({ nome: p.nome, owners: p.owners.slice(0, MAXIMO_DE_OWNERS_POR_PERFIL) })) });
   });
 
   registro.registrarCanal(avisosListar, () => ok(avisos.listar()));

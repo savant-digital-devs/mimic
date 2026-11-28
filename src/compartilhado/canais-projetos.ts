@@ -215,6 +215,8 @@ export const workspacesConfigurar = definirCanal(
  * F-17 (R-17.9): "Criar" do diálogo "Novo workspace". As pastas vêm do resultado da procura guardado no principal, por id e
  * índices (nunca caminho, D-050); sem `itens`, o workspace nasce vazio e sem pasta-raiz. O principal confere cada pasta de novo
  * e cria tudo numa gravação; `pulados` conta as marcadas que não entraram. Resultado desconhecido ou já usado: `NAO_ENCONTRADO`.
+ * Com `{ escolhaId }` (a pasta de "Abrir pasta…" que vira projeto, R-17.7), o workspace e o projeto nascem na mesma gravação,
+ * com a pasta como raiz; se a pasta não entra, nada é gravado e a escolha continua valendo (gasta só no sucesso).
  */
 export const workspacesCriar = definirCanal(
   'workspaces.criar',
@@ -224,7 +226,9 @@ export const workspacesCriar = definirCanal(
     cor: z.enum(CORES_DE_PROJETO).optional(),
     tema: z.enum(TEMAS_DO_PROJETO).optional(),
     perfil: z.string().max(200).nullable().optional(),
-    itens: z.strictObject({ resultadoId: identificador, indices: z.array(z.number().int().min(0).max(10_000)).max(10_000) }).optional(),
+    itens: z
+      .union([z.strictObject({ resultadoId: identificador, indices: z.array(z.number().int().min(0).max(10_000)).max(10_000) }), z.strictObject({ escolhaId: identificador })])
+      .optional(),
   }),
   z.strictObject({ workspaceId: identificador, pulados: contagem }),
   { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'recurso-inexistente'], naoSeAplica: { 'projeto-inexistente': SEM_PROJETO, 'fora-do-projeto': 'não recebe caminho: só o id do resultado e índices (D-050)' } },
@@ -247,13 +251,17 @@ export const workspacesFechar = definirCanal('workspaces.fechar', z.strictObject
  * pré-seleção; nunca e-mail, `ghdir` nem login), o caminho do arquivo (o texto de apoio) e se ele existe. O principal relê o
  * arquivo a cada pedido (ao abrir os diálogos de perfil).
  */
+/** Quantos perfis e quantos owners por perfil `perfis.listar` leva (o principal corta na ordem do arquivo). */
+export const MAXIMO_DE_PERFIS_NA_LISTA = 256;
+export const MAXIMO_DE_OWNERS_POR_PERFIL = 200;
+
 export const perfisListar = definirCanal(
   'perfis.listar',
   SemEntrada,
   z.strictObject({
     caminho: z.string().max(CAMINHO_MAXIMO),
     existe: z.boolean(),
-    perfis: z.array(z.strictObject({ nome: z.string().min(1).max(200), owners: z.array(z.string().max(200)).max(200) })).max(256),
+    perfis: z.array(z.strictObject({ nome: z.string().min(1).max(200), owners: z.array(z.string().max(200)).max(MAXIMO_DE_OWNERS_POR_PERFIL) })).max(MAXIMO_DE_PERFIS_NA_LISTA),
   }),
   {
     casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'],

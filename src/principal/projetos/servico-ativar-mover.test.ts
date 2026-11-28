@@ -265,3 +265,50 @@ describe('configurarWorkspace (R-17.10)', () => {
     expect(m.gravado().projetos[0]?.workspaceId).toBe('geral');
   });
 });
+
+describe('partida com workspaces (CA-17.18, R-17.5, R-01.7)', () => {
+  const ultimaGravacao = (alterar: ReturnType<typeof vi.fn>): Projetos | null =>
+    alterar.mock.lastCall ? (alterar.mock.lastCall[0] as (v: Projetos) => Projetos)({} as Projetos) : null;
+
+  it('o workspace vazio ativo continua ativo e vazio: nenhum projeto de outro workspace vira o ativo', async () => {
+    const m = await montar({ workspaces: [workspace('w1'), workspace('w2')], projetos: [projeto('a1', 'w1')], ativo: null, workspaceAtivo: 'w2' }, [], false);
+    await m.servico.iniciar();
+    expect(m.servico.visao()).toMatchObject({ ativoId: null, workspaceAtivoId: 'w2' });
+    expect(ultimaGravacao(m.alterar)?.projetoAtivoId ?? null).toBeNull();
+  });
+
+  it('sem ativo gravado, o ativo sai só do workspace ativo: o último ativo dele, senão o primeiro, lembrado no workspace', async () => {
+    const comUltimo = await montar(
+      { workspaces: [workspace('w1'), workspace('w2', { ultimoProjetoAtivoId: 'b2' })], projetos: [projeto('a1', 'w1'), projeto('b1', 'w2'), projeto('b2', 'w2')], ativo: null, workspaceAtivo: 'w2' },
+      [],
+      false,
+    );
+    await comUltimo.servico.iniciar();
+    expect(comUltimo.servico.visao()).toMatchObject({ ativoId: 'b2', workspaceAtivoId: 'w2' });
+
+    const semUltimo = await montar({ workspaces: [workspace('w1'), workspace('w2')], projetos: [projeto('a1', 'w1'), projeto('b1', 'w2')], ativo: null, workspaceAtivo: 'w2' }, [], false);
+    await semUltimo.servico.iniciar();
+    expect(semUltimo.servico.visao()).toMatchObject({ ativoId: 'b1', workspaceAtivoId: 'w2' });
+    // R-17.20: o "último projeto ativo" do workspace acompanha o ativo escolhido (CA-G.9).
+    expect(ultimaGravacao(semUltimo.alterar)).toMatchObject({ projetoAtivoId: 'b1', workspaceAtivoId: 'w2' });
+    expect(ultimaGravacao(semUltimo.alterar)?.workspaces.find((w) => w.id === 'w2')?.ultimoProjetoAtivoId).toBe('b1');
+  });
+
+  it('ativo gravado indisponível: o substituto sai só do workspace ativo; sem disponível nele, o ativo continua (M-1)', async () => {
+    const m = await montar(
+      { workspaces: [workspace('w1', { ultimoProjetoAtivoId: 'a1' }), workspace('w2')], projetos: [projeto('b1', 'w2'), projeto('a1', 'w1')], ativo: 'a1', workspaceAtivo: 'w1' },
+      ['C:\\a1'],
+      false,
+    );
+    await m.servico.iniciar();
+    expect(m.servico.visao()).toMatchObject({ ativoId: 'a1', workspaceAtivoId: 'w1' });
+
+    const comVizinho = await montar(
+      { workspaces: [workspace('w1', { ultimoProjetoAtivoId: 'a2' }), workspace('w2')], projetos: [projeto('b1', 'w2'), projeto('a1', 'w1'), projeto('a2', 'w1')], ativo: 'a2', workspaceAtivo: 'w1' },
+      ['C:\\a2'],
+      false,
+    );
+    await comVizinho.servico.iniciar();
+    expect(comVizinho.servico.visao()).toMatchObject({ ativoId: 'a1', workspaceAtivoId: 'w1' });
+  });
+});

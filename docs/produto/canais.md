@@ -941,7 +941,7 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `workspaces.criar`
 
 - API: `window.mimic.workspaces.criar(entrada)`
-- Entrada: `{ nome: texto (até 400 caracteres), icone?: "react" | "react-ts" | "typescript" | "javascript" | "json" | "html" | "css" | "markdown" | "sql" | "yaml" | "python" | "shell" | "powershell" | "npm" | "vite" | "tsconfig" | "git" | "env" | "docker" | "leia-me" | "imagem" | "generico" | "pasta" | "pasta-aberta", cor?: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", tema?: "padrao" | "trabalho" | "free" | "pessoal", perfil?: texto (até 200 caracteres) | nulo, itens?: { resultadoId: texto (1 a 128 caracteres), indices: lista de inteiro (0 a 10000) (até 10000 itens) } }`
+- Entrada: `{ nome: texto (até 400 caracteres), icone?: "react" | "react-ts" | "typescript" | "javascript" | "json" | "html" | "css" | "markdown" | "sql" | "yaml" | "python" | "shell" | "powershell" | "npm" | "vite" | "tsconfig" | "git" | "env" | "docker" | "leia-me" | "imagem" | "generico" | "pasta" | "pasta-aberta", cor?: "c1" | "c2" | "c3" | "c4" | "c5" | "c6" | "c7" | "c8", tema?: "padrao" | "trabalho" | "free" | "pessoal", perfil?: texto (até 200 caracteres) | nulo, itens?: { resultadoId: texto (1 a 128 caracteres), indices: lista de inteiro (0 a 10000) (até 10000 itens) } | { escolhaId: texto (1 a 128 caracteres) } }`
 - Saída: `{ workspaceId: texto (1 a 128 caracteres), pulados: inteiro (0 a 10000) }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente

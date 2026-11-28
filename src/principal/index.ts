@@ -636,6 +636,9 @@ if (instanciaDona) void app.whenReady().then(async () => {
       raizDe: raizDoProjeto,
       existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId),
       confiavel,
+      // R-17.12: a sessão roda `gh` no projeto com a conta do perfil do workspace dele, resolvida a cada pergunta (como os
+      // terminais); perfil inválido dá a pasta vazia do Mimic (falha fechada).
+      contaDoGh: (projetoId) => contaDoProjeto(perfis, servico.visao(), projetoId),
       criar: (emitir) => {
         const novo = criarKaiser({
           emitir,

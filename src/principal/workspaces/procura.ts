@@ -132,7 +132,11 @@ export async function procurarRepositorios(raiz: string, fs: SistemaDeArquivosDa
       if (item.profundidade === 1) {
         const caminho = win32.join(raiz, item.entrada.nome);
         const filhas = await limite.esperar(fs.listar(caminho)).catch(() => null);
-        if (filhas === PAROU) return;
+        if (filhas === PAROU) {
+          // O prazo chegou com a leitura em andamento (o cancelamento rejeita depois, por `throwIfAborted`).
+          parouNoTeto = true;
+          return;
+        }
         if (filhas === null) {
           pulados += 1;
           return;
@@ -151,7 +155,10 @@ export async function procurarRepositorios(raiz: string, fs: SistemaDeArquivosDa
         return;
       }
       const git = await limite.esperar(fs.git(item.caminho)).catch(() => null);
-      if (git === PAROU) return;
+      if (git === PAROU) {
+        parouNoTeto = true;
+        return;
+      }
       if (git === null) {
         pulados += 1;
         return;
@@ -169,7 +176,13 @@ export async function procurarRepositorios(raiz: string, fs: SistemaDeArquivosDa
         terminou = true;
         terminar();
       };
-      void limite.passou.then(acabar);
+      // O temporizador do prazo pode disparar ~1 ms antes de `Date.now()` passar do fim: a parada pelo limite é parada pelo
+      // prazo assim mesmo, sem depender do relógio (o cancelamento rejeita depois, por `throwIfAborted`).
+      void limite.passou.then(() => {
+        if (terminou) return;
+        parouNoTeto = true;
+        acabar();
+      });
       const puxar = (): void => {
         while (!terminou && ativos < PARALELAS && proximo < fila.length && !sinal.aborted && !passouDoPrazo()) {
           if (olhadas >= opcoes.teto) {
@@ -352,7 +365,7 @@ export async function procurarNaPasta(
       else puladas += 1;
     });
     // A lista é a do manifesto; a procura continua dando a contagem de `analise/` e as pastas sem permissão.
-    return { repositorios, foraDeAnalise: procura.foraDeAnalise, pulados: procura.pulados + puladas, parouNoTeto: parou, manifestoInvalido: false };
+    return { repositorios, foraDeAnalise: procura.foraDeAnalise, pulados: procura.pulados + puladas, parouNoTeto: parou || procura.parouNoTeto, manifestoInvalido: false };
   } finally {
     limite.encerrar();
   }
@@ -369,6 +382,8 @@ export interface DependenciasDaProcuraDoPrincipal extends DependenciasDaProcuraN
   caminhoReal?(caminho: string): Promise<string>;
   /** `dono/repositório` do `origin` (padrão: lido do `.git/config`). */
   repositorioDe?(pasta: string): Promise<string | null>;
+  /** O prazo da procura inteira, leituras do `origin` incluídas (padrão: `PRAZO_DA_PROCURA_MS`; menor só nos testes). */
+  prazoMs?: number;
 }
 
 /**
@@ -384,9 +399,20 @@ export function criarProcuraDoPrincipal(deps: DependenciasDaProcuraDoPrincipal) 
       } catch {
         return falha('NAO_ENCONTRADO');
       }
-      const achado = await procurarNaPasta(raiz, { teto: TETO_DA_PROCURA, prazoMs: PRAZO_DA_PROCURA_MS, ...opcoes }, deps);
+      const prazoMs = deps.prazoMs ?? PRAZO_DA_PROCURA_MS;
+      const fim = Date.now() + prazoMs;
+      const achado = await procurarNaPasta(raiz, { teto: TETO_DA_PROCURA, prazoMs, ...opcoes }, deps);
       if (achado.manifestoInvalido) deps.avisar({ nivel: 'aviso', texto: AVISO_DO_MANIFESTO_INVALIDO });
-      const repositorios = await Promise.all(achado.repositorios.map((p) => (deps.repositorioDe ?? lerRepositorioDoOrigin)(p)));
+      // O `origin` de cada achado corre contra o mesmo prazo e o mesmo cancelamento (antivírus, unidade de rede): a leitura que
+      // não termina a tempo dá o item sem dono, e "Cancelar" não espera nenhuma.
+      const limite = criarLimite(fim, opcoes.sinal);
+      let repositorios: Array<string | null>;
+      try {
+        const lidos = await Promise.all(achado.repositorios.map((p) => limite.esperar((deps.repositorioDe ?? lerRepositorioDoOrigin)(p)).catch(() => null)));
+        repositorios = lidos.map((r) => (r === PAROU ? null : r));
+      } finally {
+        limite.encerrar();
+      }
       opcoes.sinal.throwIfAborted();
       const montado = montarItens(achado.repositorios, deps.situacoes(achado.repositorios), repositorios, deps.workspaces());
       const resultadoId = deps.resultados.guardar(caminho, montado.pastas);

@@ -7,6 +7,7 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child
 import { join } from 'node:path';
 import { INSTRUCAO_DO_KAISER, LIMITE_DO_PEDACO, LIMITE_DO_RESUMO, type EventoDoKaiser } from '../../compartilhado/kaiser/contrato';
 import { registrar } from '../log/log';
+import { NOMES_DO_GH, type ContaDoTerminal } from '../terminais/ambiente';
 import { criarLeitorDeLinhas, interpretarLinha } from './interpretar';
 
 /** Quantas sessões (conversa → sessão do Claude Code) ficam lembradas; as mais antigas saem primeiro. */
@@ -37,7 +38,8 @@ export interface MemoriaDeSessoes {
 export type ResultadoDoEnvio = 'iniciado' | 'claude-nao-encontrado' | 'ocupado';
 
 export interface Kaiser {
-  enviar(conversaId: string, raiz: string, texto: string): Promise<ResultadoDoEnvio>;
+  /** `conta`: a pasta do `gh` do perfil do workspace do projeto (R-17.12), como nos terminais; sem ela, nenhuma é definida. */
+  enviar(conversaId: string, raiz: string, texto: string, conta?: ContaDoTerminal): Promise<ResultadoDoEnvio>;
   parar(conversaId: string): void;
   pararTodas(): void;
 }
@@ -52,14 +54,17 @@ export function argumentosDoClaude(sessao: string | undefined): string[] {
 /**
  * O ambiente do `claude`: o da pessoa (ele precisa do PATH para rodar git, node e os testes, e do perfil para a conta), sem
  * as variáveis do Electron e sem as que marcam "rodando dentro do Claude Code" (o Mimic pode ter sido aberto por um).
+ * R-17.12: o `claude` roda `gh` no projeto, então as cinco variáveis do `gh` herdadas do Mimic saem, e `GH_CONFIG_DIR` é a
+ * pasta da conta do perfil do workspace do projeto (nula: não é definida), como no terminal.
  */
-export function ambienteDoClaude(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function ambienteDoClaude(base: NodeJS.ProcessEnv, conta: ContaDoTerminal = { pasta: null }): NodeJS.ProcessEnv {
   const ambiente: NodeJS.ProcessEnv = {};
   for (const [nome, valor] of Object.entries(base)) {
     const maiusculo = nome.toUpperCase();
-    if (valor === undefined || maiusculo.startsWith('ELECTRON_') || maiusculo === 'CLAUDECODE' || maiusculo.startsWith('CLAUDE_CODE_')) continue;
+    if (valor === undefined || maiusculo.startsWith('ELECTRON_') || maiusculo === 'CLAUDECODE' || maiusculo.startsWith('CLAUDE_CODE_') || NOMES_DO_GH.includes(maiusculo)) continue;
     ambiente[nome] = valor;
   }
+  if (conta.pasta !== null) ambiente.GH_CONFIG_DIR = conta.pasta;
   return ambiente;
 }
 
@@ -97,7 +102,7 @@ export function criarKaiser(opcoes: OpcoesDoKaiser): Kaiser {
   };
 
   return {
-    async enviar(conversaId, raiz, texto) {
+    async enviar(conversaId, raiz, texto, conta = { pasta: null }) {
       if (rodando.has(conversaId)) return 'ocupado';
       const claude = await opcoes.localizar();
       if (claude === null) return 'claude-nao-encontrado';
@@ -106,7 +111,7 @@ export function criarKaiser(opcoes: OpcoesDoKaiser): Kaiser {
       const emitir = (evento: EventoDoKaiser): void => opcoes.emitir(evento);
       let filho: ChildProcessWithoutNullStreams;
       try {
-        filho = subir(claude, argumentosDoClaude(sessoes.get(conversaId)), { cwd: raiz, env: ambienteDoClaude(ambiente()) });
+        filho = subir(claude, argumentosDoClaude(sessoes.get(conversaId)), { cwd: raiz, env: ambienteDoClaude(ambiente(), conta) });
       } catch {
         registrar({ nivel: 'aviso', origem: 'kaiser', codigo: 'kaiser.nao_subiu' });
         return 'claude-nao-encontrado';

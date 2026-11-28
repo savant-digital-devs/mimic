@@ -243,6 +243,55 @@ describe('criarWorkspace (R-17.9)', () => {
   });
 });
 
+describe('criarWorkspace com a pasta escolhida (R-17.7, R-17.9, R-17.20)', () => {
+  it('cria o workspace e o projeto da pasta numa gravação só, com a pasta como raiz', async () => {
+    const m = await geralEOutro();
+    expect(await m.servico.criarWorkspace({ nome: 'nova' }, { pasta: 'C:\\nova' })).toEqual({ ok: true, valor: { workspaceId: 'novo1', pulados: 0 } });
+    expect(m.alterar).toHaveBeenCalledTimes(1);
+    const g = m.gravado();
+    const novo = g.projetos.find((p) => p.pastas[0]?.caminho === 'C:\\nova');
+    expect(novo).toMatchObject({ workspaceId: 'novo1', aberto: true, nomeExibicao: 'nova' });
+    expect(g.workspaces.find((w) => w.id === 'novo1')).toMatchObject({ pastaRaiz: 'C:\\nova', ultimoProjetoAtivoId: novo!.id });
+    expect(m.servico.visao()).toMatchObject({ ativoId: novo!.id, workspaceAtivoId: 'novo1' });
+  });
+
+  it('pasta que sumiu: nada é gravado e nenhum workspace sobra', async () => {
+    const m = await geralEOutro({ sumidos: ['C:\\sumiu'] });
+    expect(await m.servico.criarWorkspace({ nome: 'sumiu' }, { pasta: 'C:\\sumiu' })).toMatchObject({ ok: false, erro: { codigo: 'NAO_ENCONTRADO' } });
+    expect(m.alterar).not.toHaveBeenCalled();
+    expect(m.servico.visao().workspaces.map((w) => w.id)).toEqual(['geral', 'w2']);
+  });
+
+  it('pasta recusada por R-01.4: aviso de recusa, nada é gravado', async () => {
+    const m = await geralEOutro();
+    expect(await m.servico.criarWorkspace({ nome: 'dentro' }, { pasta: 'C:\\b1\\dentro' })).toMatchObject({ ok: false });
+    expect(m.alterar).not.toHaveBeenCalled();
+    expect(m.avisos.map((a) => a.texto)).toEqual(['Não é possível abrir C:\\b1\\dentro como projeto: está dentro do projeto b1']);
+    expect(m.servico.visao().workspaces.map((w) => w.id)).toEqual(['geral', 'w2']);
+  });
+
+  it('pasta já aberta em outro workspace: ativa o existente (R-01.3) e não cria workspace', async () => {
+    const m = await geralEOutro();
+    expect(await m.servico.criarWorkspace({ nome: 'b1' }, { pasta: 'C:\\b1' })).toEqual({ ok: true, valor: { workspaceId: 'w2', pulados: 1 } });
+    expect(m.servico.visao()).toMatchObject({ ativoId: 'b1', workspaceAtivoId: 'w2' });
+    expect(m.servico.visao().workspaces.map((w) => w.id)).toEqual(['geral', 'w2']);
+  });
+
+  it('pasta de um projeto em "Geral": move com o mesmo id para o workspace novo', async () => {
+    const m = await geralEOutro();
+    expect(await m.servico.criarWorkspace({ nome: 'a2' }, { pasta: 'C:\\a2' })).toEqual({ ok: true, valor: { workspaceId: 'novo1', pulados: 0 } });
+    expect(m.alterar).toHaveBeenCalledTimes(1);
+    expect(m.gravado().projetos.find((p) => p.id === 'a2')?.workspaceId).toBe('novo1');
+    expect(m.servico.visao()).toMatchObject({ ativoId: 'a2', workspaceAtivoId: 'novo1' });
+  });
+
+  it('pasta vazia é entrada inválida', async () => {
+    const m = await geralEOutro();
+    expect(await m.servico.criarWorkspace({ nome: 'x' }, { pasta: '' })).toMatchObject({ ok: false, erro: { codigo: 'ENTRADA_INVALIDA' } });
+    expect(m.alterar).not.toHaveBeenCalled();
+  });
+});
+
 describe('definirPerfil (R-17.10)', () => {
   it('grava o nome ou "Nenhum" numa gravação; o mesmo valor não grava; nome inválido e workspace desconhecido recusam', async () => {
     const m = await geralEOutro();
