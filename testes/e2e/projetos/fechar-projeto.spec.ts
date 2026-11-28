@@ -79,7 +79,7 @@ test('fechar o único mostra a tela inicial com o foco em "Abrir projeto"', asyn
     await expect(icones(janela)).toHaveCount(0);
     await expect(telaInicial(janela)).toBeVisible();
     await expect(abrirDaTelaInicial(janela)).toBeFocused();
-    await expect(janela).toHaveTitle('Mimic');
+    await expect(janela).toHaveTitle('Mimic Labs');
   } finally {
     await aberto.limpar();
   }

@@ -130,13 +130,13 @@ test('trocar de X (foco na árvore) para Y e voltar devolve o foco à árvore de
 
     // Y (p2): o foco vai para o editor de Y.
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await janela.locator('main [data-regiao="editor"] [data-foco="editor"]').focus();
     await expect.poll(() => regiaoComFoco(janela)).toBe('editor');
 
     // De volta a X: árvore, no item em que estava.
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p1' }));
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     await expect.poll(() => janela.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['foco'] ?? null)).toBe(item);
     // E de novo a Y: o editor de Y.
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));

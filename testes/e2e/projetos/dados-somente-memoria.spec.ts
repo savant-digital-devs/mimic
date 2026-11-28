@@ -12,8 +12,8 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 // Plano 03, tarefa 15 (foco de revisão 5; CA-G.9, D-104, D-126 item 4): com `projetos.json` de uma versão mais nova, o
 // serviço de projetos trabalha só em memória. Tudo funciona na tela, nada é gravado por cima e o aviso aparece uma vez.
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
-const icones = (janela: Page) => barra(janela).locator('button.icone-projeto');
+const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
+const icones = (janela: Page) => barra(janela).locator('[role=option][data-projeto-id]');
 const avisosDeVersao = (janela: Page) => janela.getByRole('region', { name: 'Avisos' }).getByRole('alert').filter({ hasText: DADOS_VERSAO_MAIS_NOVA });
 const hash = (arquivo: string) => createHash('sha256').update(readFileSync(arquivo)).digest('hex');
 
@@ -50,8 +50,8 @@ test('projetos.json de versão mais nova: abrir, renomear, mudar a cor e ativar 
     await abrirPelaBarra(janela, a.pasta);
     await abrirPelaBarra(janela, b.pasta);
     const [idA, idB] = [await idDe(janela, a.pasta), await idDe(janela, b.pasta)];
-    const iconeA = barra(janela).locator(`button.icone-projeto[data-foco="projeto:${idA}"]`);
-    const iconeB = barra(janela).locator(`button.icone-projeto[data-foco="projeto:${idB}"]`);
+    const iconeA = barra(janela).locator(`[role=option][data-projeto-id][data-foco="projeto:${idA}"]`);
+    const iconeB = barra(janela).locator(`[role=option][data-projeto-id][data-foco="projeto:${idB}"]`);
     // O último aberto é o ativo.
     await expect(iconeB).toHaveAttribute('aria-current', 'true');
 

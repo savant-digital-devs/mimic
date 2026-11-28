@@ -139,17 +139,17 @@ test('CA-06.9: trocar de projeto e voltar mantém a visão de cada um', async ()
     // X (p1) em Terminal; Y (p2) em Editor.
     await escolher(janela, 'Terminal');
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect(opcaoDaVisao(janela, 'Editor')).toHaveAttribute('aria-checked', 'true');
     expect(await ladoNaTela(janela, 'editor')).toBe(true);
 
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p1' }));
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     await expect(opcaoDaVisao(janela, 'Terminal')).toHaveAttribute('aria-checked', 'true');
     expect([await ladoNaTela(janela, 'editor'), await ladoNaTela(janela, 'terminal')]).toEqual([false, true]);
 
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect(opcaoDaVisao(janela, 'Editor')).toHaveAttribute('aria-checked', 'true');
   } finally {
     await limpar();
@@ -183,18 +183,18 @@ test('CA-D.3: reabrir o Mimic mantém visão, árvore por visão e divisória de
     expect(gravadaP1.divisoria).not.toBeNull();
     // p2: Terminal.
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await escolher(janela, 'Terminal');
     await expect.poll(async () => (await interfaceGravada(janela, 'p2')).visao).toBe('terminal');
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p1' }));
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     await primeiro.mimic.fechar();
 
     const segundo = await abrirMimic({ pastaDados });
     aberto = segundo;
     const outra = segundo.janela;
     await redimensionarJanela(segundo, 1400, 800);
-    await expect(outra).toHaveTitle('Loja — Mimic');
+    await expect(outra).toHaveTitle('Loja — Mimic Labs');
     await expect(opcaoDaVisao(outra, 'Dividir')).toHaveAttribute('aria-checked', 'true');
     await expect(outra.getByRole('complementary', { name: 'Árvore de arquivos' })).toBeVisible();
     expect(await interfaceGravada(outra, 'p1')).toEqual(gravadaP1);

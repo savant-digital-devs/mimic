@@ -1,8 +1,9 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { registrarEstado } from '../montador';
 import { pastaLenta } from '../pasta-lenta';
+import { escolherPasta } from '../projetos-na-interface';
 import { pastaTemporaria } from '../temporaria';
 
 // Estados de tela da barra de projetos (plano 03, tarefa 11). `preparar` recebe a janela de um Mimic recém-aberto; os
@@ -16,8 +17,19 @@ process.once('exit', () => {
 
 const NOMES = ['loja', 'blog', 'notas', 'painel', 'api', 'site', 'docs', 'app', 'lab'];
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
-const icones = (janela: Page) => barra(janela).locator('button.icone-projeto');
+/** Os projetos abertos, como o principal os publica (a lista do seletor só existe aberta, R-17.4). */
+async function projetosAbertos(janela: Page): Promise<Array<{ id: string; estado: string }>> {
+  return janela.evaluate(async () => {
+    const visao = await window.mimic.projetos.listar({});
+    if (!visao.ok) throw new Error('projetos.listar falhou');
+    return visao.valor.projetos.map((p) => ({ id: p.id, estado: p.estado }));
+  });
+}
+
+/** Espera o principal publicar `quantos` projetos abertos. */
+async function esperarProjetos(janela: Page, quantos: number): Promise<void> {
+  await expect.poll(async () => (await projetosAbertos(janela)).length).toBe(quantos);
+}
 
 /** Abre `quantos` projetos novos pela barra; devolve as pastas, na ordem. O último aberto fica ativo. */
 export async function abrirProjetosPelaBarra(janela: Page, quantos: number): Promise<string[]> {
@@ -27,10 +39,9 @@ export async function abrirProjetosPelaBarra(janela: Page, quantos: number): Pro
   for (let i = 0; i < quantos; i++) {
     const pasta = join(base, NOMES[i % NOMES.length]! + (i >= NOMES.length ? `-${i}` : ''));
     mkdirSync(pasta);
-    const antes = await icones(janela).count();
-    await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-    await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
-    await icones(janela).nth(antes).waitFor();
+    const antes = (await projetosAbertos(janela)).length;
+    await escolherPasta(janela, pasta);
+    await esperarProjetos(janela, antes + 1);
     pastas.push(pasta);
   }
   return pastas;
@@ -43,7 +54,7 @@ registrarEstado(2, 'barra-3-projetos', async (janela) => {
 /** Nove projetos: a lista rola e o nono (o último aberto) é o ativo; "Abrir projeto" continua no pé (R-01.13). */
 registrarEstado(2, 'barra-9-projetos', async (janela) => {
   await abrirProjetosPelaBarra(janela, 9);
-  await icones(janela).nth(8).and(janela.locator('[aria-current="true"]')).waitFor();
+  await esperarProjetos(janela, 9);
 });
 
 /**
@@ -60,7 +71,7 @@ registrarEstado(2, 'projeto-indisponivel', async (janela) => {
     if (!projeto) throw new Error('projeto aberto pela montagem não encontrado');
     await window.mimic.arvore.listarPasta({ projetoId: projeto.id, pastaId: projeto.pastaId, relativo: '' });
   }, pasta!);
-  await barra(janela).locator('button.icone-projeto[data-estado="indisponivel"]').waitFor();
+  await expect.poll(async () => (await projetosAbertos(janela)).map((p) => p.estado)).toEqual(['indisponivel']);
 });
 
 /** Id do projeto aberto com este caminho, ou `null`. */
@@ -83,15 +94,14 @@ registrarEstado(2, 'projeto-verificando', async (janela) => {
   const pasta = pastaLenta();
   let id = await idPeloCaminho(janela, pasta);
   if (id === null) {
-    const antes = await icones(janela).count();
-    await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), `${pasta}\\`);
-    await barra(janela).getByRole('button', { name: 'Abrir projeto' }).click();
-    await icones(janela).nth(antes).waitFor();
+    const antes = (await projetosAbertos(janela)).length;
+    await escolherPasta(janela, `${pasta}\\`);
+    await esperarProjetos(janela, antes + 1);
     id = await idPeloCaminho(janela, pasta);
     if (id === null) throw new Error('a pasta lenta não virou projeto com o caminho sem a barra final');
   }
   await janela.evaluate((projetoId) => {
     void window.mimic.projetos.tentarDeNovo({ projetoId });
   }, id);
-  await barra(janela).locator(`button.icone-projeto[data-projeto-id="${id}"][aria-busy="true"]`).waitFor();
+  await expect.poll(async () => (await projetosAbertos(janela)).find((p) => p.id === id)?.estado).toBe('verificando');
 });

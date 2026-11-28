@@ -1,16 +1,29 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, type Locator, type Page } from '@playwright/test';
-import { ABRIR_PROJETO, LOCALIZAR_PASTA, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../src/compartilhado/textos';
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { LOCALIZAR_PASTA, REMOVER_DA_LISTA, TENTAR_DE_NOVO } from '../../src/compartilhado/textos';
 import { ALTURA_DA_LINHA } from '../../src/interface/arvore/virtualizacao';
 import type { MimicAberto } from './abrir-mimic';
 import { montarProjetosJson, type ProjetoGerado } from './dados-do-mimic';
 
-// Apoio dos fluxos de projeto ponta a ponta (plano 03, tarefa 14): abrir pela interface, ler a barra como a pessoa a vê e
-// esperar a marca `pronto`. Os testes ficam em testes/e2e/projetos/ e testes/desempenho/CA-01.5-partida.spec.ts.
+// Apoio dos fluxos de projeto ponta a ponta (plano 03, tarefa 14; workspaces no plano 18a, tarefa 10): abrir pasta pela
+// interface, ler a coluna de workspaces e o seletor de projetos como a pessoa os vê e esperar a marca `pronto`. Os testes ficam
+// em testes/e2e/projetos/, testes/e2e/workspaces/ e testes/desempenho/CA-01.5-partida.spec.ts. Os seletores são os das tarefas
+// 11 (coluna) e 12 (seletor e menu do projeto) do plano 18a: os e2e que dependem deles só passam depois dessas tarefas.
 
-export const barra = (janela: Page): Locator => janela.getByRole('navigation', { name: 'Projetos' });
-export const icones = (janela: Page): Locator => barra(janela).locator('button.icone-projeto');
+export const ABRIR_PASTA = 'Abrir pasta…';
+export const TITULO_DA_JANELA = 'Mimic Labs';
+
+/** A coluna da esquerda (R-17.1): um botão por workspace. */
+export const colunaDeWorkspaces = (janela: Page): Locator => janela.locator('nav[aria-label="Workspaces"]');
+/** O seletor de projetos do topo do explorador (R-17.4). */
+export const seletorDeProjetos = (janela: Page): Locator => janela.locator('[role=combobox][aria-label="Projeto"]');
+/** As opções da lista do seletor (só existem com a lista aberta). */
+export const opcoesDoSeletor = (janela: Page): Locator => janela.getByRole('listbox').getByRole('option');
+/** Nome antigo da coluna, mantido para os testes que ainda a chamam de barra. */
+export const barra = colunaDeWorkspaces;
+/** Os projetos do workspace ativo: opções da lista do seletor (os ícones de projeto saíram da coluna, R-17.1). */
+export const icones = opcoesDoSeletor;
 export const telaInicial = (janela: Page): Locator => janela.getByRole('main', { name: 'Tela inicial' });
 export const areaPrincipal = (janela: Page): Locator => janela.getByRole('main', { name: 'Área principal' });
 export const arvore = (janela: Page): Locator => janela.getByRole('complementary', { name: 'Árvore de arquivos' });
@@ -26,36 +39,127 @@ export const areaDoIndisponivel = (janela: Page): Locator => areaPrincipal(janel
 export const botaoDoIndisponivel = (janela: Page, acao: 'tentar' | 'localizar' | 'remover'): Locator =>
   areaDoIndisponivel(janela).getByRole('button', { name: { tentar: TENTAR_DE_NOVO, localizar: LOCALIZAR_PASTA, remover: REMOVER_DA_LISTA }[acao], exact: true });
 
-export const abrirDoPe = (janela: Page): Locator => barra(janela).getByRole('button', { name: ABRIR_PROJETO });
-export const abrirDaTelaInicial = (janela: Page): Locator => telaInicial(janela).getByRole('button', { name: ABRIR_PROJETO });
+/** O "+" do pé da coluna (R-17.1): menu com "Novo workspace…" e "Abrir pasta…". */
+export const abrirDoPe = (janela: Page): Locator => colunaDeWorkspaces(janela).getByRole('button', { name: /^(\+|Abrir pasta|Novo workspace|Adicionar)/ });
+export const abrirDaTelaInicial = (janela: Page): Locator => telaInicial(janela).getByRole('button', { name: ABRIR_PASTA });
 
-/** "Abrir projeto" que a pessoa usaria agora: o da tela inicial, se ela está na tela; senão o do pé da barra. */
-export async function botaoAbrirProjeto(janela: Page): Promise<Locator> {
-  return (await telaInicial(janela).count()) > 0 ? abrirDaTelaInicial(janela) : abrirDoPe(janela);
-}
+/**
+ * O diálogo que a pasta escolhida abre (R-17.7): "Adicionar a" (pasta que vira projeto) ou "Novo workspace" (sem workspace, ou
+ * pasta com repositórios).
+ */
+export const dialogoDaPasta = (janela: Page): Locator => janela.getByRole('dialog', { name: /^(Adicionar a|Novo workspace)/ });
 
 /** Quantas vezes o principal abriu o seletor de pasta (Sistema de teste). */
 export async function seletoresAbertos(janela: Page): Promise<number> {
   return (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta').length;
 }
 
+/** O diálogo da pasta escolhida, se aparecer em pouco tempo (recusa e aviso não abrem diálogo). */
+async function dialogoQueApareceu(janela: Page): Promise<Locator | null> {
+  const dialogo = dialogoDaPasta(janela);
+  const apareceu = await Promise.race([
+    dialogo.first().waitFor({ timeout: 1_500 }).then(() => true),
+    janela.getByRole('alert').first().waitFor({ timeout: 1_500 }).then(() => false),
+  ]).catch(() => false);
+  return apareceu ? dialogo : null;
+}
+
 /**
- * Escolhe `pasta` em "Abrir projeto" como a pessoa faria: o Sistema de teste devolve a pasta no próximo seletor e o botão
- * visível é clicado. Espera o seletor ser aberto e o pedido terminar (o botão volta a aceitar clique); o resultado (projeto
- * novo, ativado, recusa ou aviso) o teste confere pela barra e pelos avisos.
+ * Escolhe `pasta` em "Abrir pasta…" como a pessoa faria, pelo caminho mais curto: o Sistema de teste devolve a pasta no próximo
+ * seletor (Ctrl+O, R-17.6, vale com e sem a tela inicial) e, se a pasta abre o diálogo "Adicionar a" ou "Novo workspace",
+ * ele é confirmado com os valores que vêm preenchidos (workspace ativo pré-selecionado; nome da pasta). Espera o seletor ser
+ * aberto e o pedido terminar; o resultado (projeto novo, ativado, recusa ou aviso) o teste confere pelo seletor e pelos avisos.
  */
 export async function abrirPelaInterface(mimic: MimicAberto, pasta: string | null): Promise<void> {
-  const { janela } = mimic;
+  await escolherPasta(mimic.janela, pasta);
+}
+
+/** O mesmo de `abrirPelaInterface`, só com a janela (as montagens de estado não têm o Mimic aberto inteiro). */
+export async function escolherPasta(janela: Page, pasta: string | null): Promise<void> {
   const antes = await seletoresAbertos(janela);
   await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), pasta);
-  await (await botaoAbrirProjeto(janela)).click();
+  await janela.keyboard.press('Control+O');
   await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
-  // O pé da barra existe com e sem projeto, e o bloqueio vale para os dois botões (o mesmo `abrindo` da loja).
-  await expect(abrirDoPe(janela)).not.toHaveAttribute('aria-disabled', 'true');
+  if (pasta === null) return;
+  const dialogo = await dialogoQueApareceu(janela);
+  if (dialogo !== null) {
+    await dialogo.getByRole('button', { name: /^(Adicionar|Criar)$/ }).click();
+    await dialogo.waitFor({ state: 'detached' });
+  }
+}
+
+/**
+ * Monta um workspace com estas pastas (cada uma vira um projeto): a primeira passa por "Abrir pasta…" e "Novo workspace" (ou
+ * vai direto ao diálogo, sem workspace nenhum), com `nome` se vier; as outras entram nele por "Abrir pasta…" e "Adicionar a"
+ * (o workspace ativo, o novo, vem pré-selecionado).
+ */
+export async function abrirWorkspaceCom(mimic: MimicAberto, pastas: string[], nome?: string): Promise<void> {
+  const { janela } = mimic;
+  const [primeira, ...outras] = pastas;
+  if (primeira === undefined) throw new Error('abrirWorkspaceCom pede ao menos uma pasta');
+  const antes = await seletoresAbertos(janela);
+  await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), primeira);
+  await janela.keyboard.press('Control+O');
+  await expect.poll(() => seletoresAbertos(janela)).toBe(antes + 1);
+  let dialogo = await dialogoQueApareceu(janela);
+  if (dialogo === null) throw new Error(`a pasta ${primeira} não abriu o diálogo "Adicionar a" nem "Novo workspace"`);
+  if (/^Adicionar a/.test((await dialogo.getAttribute('aria-label')) ?? '')) {
+    await dialogo.getByRole('radio', { name: /^Novo workspace/ }).check();
+    await dialogo.getByRole('button', { name: /^Adicionar$/ }).click();
+    dialogo = janela.getByRole('dialog', { name: /^Novo workspace/ });
+    await dialogo.waitFor();
+  }
+  if (nome !== undefined) await dialogo.getByRole('textbox', { name: /^Nome/ }).fill(nome);
+  await dialogo.getByRole('button', { name: 'Criar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
+  for (const pasta of outras) await abrirPelaInterface(mimic, pasta);
+}
+
+/** A opção da lista do seletor cujo nome falado ("<nome>, <indicadores>") começa por `nome`. */
+function opcaoDoProjeto(janela: Page, nome: string): Locator {
+  const escapado = nome.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+  return opcoesDoSeletor(janela).filter({ hasText: new RegExp(`^${escapado}(,|$)`) }).first();
+}
+
+/** Escolhe o projeto `nome` pelo seletor (R-17.4): abre a lista e clica a opção. */
+export async function ativarProjetoPeloSeletor(janela: Page, nome: string): Promise<void> {
+  await seletorDeProjetos(janela).click();
+  await opcaoDoProjeto(janela, nome).click();
+  await expect(opcoesDoSeletor(janela)).toHaveCount(0);
+  await expect(seletorDeProjetos(janela)).toContainText(nome);
+}
+
+/** O menu do projeto `nome` (R-17.4): botão direito na opção da lista do seletor; devolve o menu aberto. */
+export async function menuDoProjeto(janela: Page, nome: string): Promise<Locator> {
+  await seletorDeProjetos(janela).click();
+  await opcaoDoProjeto(janela, nome).click({ button: 'right' });
+  const menu = janela.getByRole('menu');
+  await menu.getByRole('menuitem').first().waitFor();
+  return menu;
+}
+
+/**
+ * A janela do Mimic, achada pelo título "Mimic Labs" (R-17.3: os quatro títulos o têm; a janela do DevTools não). Falha em
+ * 10 s com a lista dos títulos que havia, em vez de pegar a primeira janela.
+ */
+export async function janelaDoMimic(app: ElectronApplication, prazoMs = 10_000): Promise<Page> {
+  const limite = Date.now() + prazoMs;
+  let vistos: string[];
+  do {
+    vistos = [];
+    for (const janela of app.windows()) {
+      const titulo = await janela.title().catch(() => '');
+      vistos.push(titulo);
+      if (titulo.includes(TITULO_DA_JANELA)) return janela;
+    }
+    await new Promise((resolver) => setTimeout(resolver, 100));
+  } while (Date.now() < limite);
+  const lista = vistos.length === 0 ? '(nenhuma janela)' : vistos.map((t) => `"${t}"`).join(', ');
+  throw new Error(`Nenhuma janela com o título "${TITULO_DA_JANELA}" em ${prazoMs / 1000} s. Títulos vistos: ${lista}.`);
 }
 
 export interface ProjetoDaBarra {
-  /** As iniciais desenhadas no ícone (R-01.5). */
+  /** Sem iniciais desde R-17.1 (os ícones de projeto saíram); fica vazio. */
   iniciais: string;
   nome: string;
   /** A chave da paleta (`c1` a `c8`, D-071). */
@@ -65,28 +169,24 @@ export interface ProjetoDaBarra {
 }
 
 /**
- * A barra de projetos como a pessoa a vê, na ordem: iniciais, nome (do nome acessível "<nome> (<caminho>)", sem o caminho
- * que o principal publica), cor, ativo (`aria-current`) e estado (`data-estado`).
+ * Os projetos do workspace ativo como a pessoa os vê no seletor, na ordem: nome (do nome falado "<nome>, <indicadores>"), cor
+ * (`data-cor`), ativo (`aria-selected`) e estado (`data-estado`). Abre a lista, lê e a fecha com Esc.
  */
 export async function projetosDaBarra(janela: Page): Promise<ProjetoDaBarra[]> {
-  const resposta = await janela.evaluate(() => window.mimic.projetos.listar({}));
-  if (!resposta.ok) throw new Error('projetos.listar falhou');
-  const caminhos = new Map(resposta.valor.projetos.map((p) => [p.id, p.caminho]));
-  const lidos = await icones(janela).evaluateAll((botoes) =>
-    botoes.map((b) => ({
-      id: b.getAttribute('data-projeto-id') ?? '',
-      rotulo: b.getAttribute('aria-label') ?? '',
-      iniciais: b.querySelector('span')?.textContent ?? '',
-      cor: b.getAttribute('data-cor') ?? '',
-      ativo: b.getAttribute('aria-current') === 'true',
-      estado: b.getAttribute('data-estado') ?? '',
+  const aberta = (await opcoesDoSeletor(janela).count()) > 0;
+  if (!aberta) await seletorDeProjetos(janela).click();
+  const lidos = await opcoesDoSeletor(janela).evaluateAll((opcoes) =>
+    opcoes.map((o) => ({
+      rotulo: o.getAttribute('aria-label') ?? '',
+      cor: o.getAttribute('data-cor') ?? '',
+      ativo: o.getAttribute('aria-selected') === 'true',
+      estado: o.getAttribute('data-estado') ?? '',
     })),
   );
-  return lidos.map(({ id, rotulo, ...resto }) => {
-    const sufixo = ` (${caminhos.get(id) ?? ''})`;
-    return { ...resto, nome: rotulo.endsWith(sufixo) ? rotulo.slice(0, -sufixo.length) : rotulo };
-  });
+  if (!aberta) await janela.keyboard.press('Escape');
+  return lidos.map(({ rotulo, ...resto }) => ({ iniciais: '', nome: rotulo.split(',')[0]!, ...resto }));
 }
+
 
 /** O id do projeto aberto com este caminho de exibição, pelo principal. */
 export async function idDoProjeto(janela: Page, caminho: string): Promise<string> {

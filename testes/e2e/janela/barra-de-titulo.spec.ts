@@ -71,19 +71,19 @@ test('o fundo calculado da barra é corDaBarraDeTitulo(cor).fundo, sem projeto e
   }
 });
 
-test('o título da janela é "<projeto> — Mimic" e, sem projeto, "Mimic"', async () => {
+test('o título da janela é "<projeto> — Mimic Labs" e, sem projeto, "Mimic"', async () => {
   const tituloNativo = (m: { app: import('@playwright/test').ElectronApplication }) => m.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle());
   const semProjeto = await abrirMimic();
   try {
-    await expect(semProjeto.janela).toHaveTitle('Mimic');
-    await expect.poll(() => tituloNativo(semProjeto)).toBe('Mimic');
+    await expect(semProjeto.janela).toHaveTitle('Mimic Labs');
+    await expect.poll(() => tituloNativo(semProjeto)).toBe('Mimic Labs');
   } finally {
     await semProjeto.fechar();
   }
   const { mimic, limpar } = await abrirComProjetos([{ nome: 'Loja', cor: 'c1' }]);
   try {
-    await expect(mimic.janela).toHaveTitle('Loja — Mimic');
-    await expect.poll(() => tituloNativo(mimic)).toBe('Loja — Mimic');
+    await expect(mimic.janela).toHaveTitle('Loja — Mimic Labs');
+    await expect.poll(() => tituloNativo(mimic)).toBe('Loja — Mimic Labs');
   } finally {
     await limpar();
   }
@@ -213,7 +213,7 @@ test('setTitleBarOverlay recebe a cor do projeto ativo ao trocar de projeto', as
 
     // Abre um segundo projeto: ele vira o ativo, com a cor seguinte da paleta (R-01.6).
     await janela.evaluate((p) => window.mimicTeste!.sistema.proximaPasta(p), outraPasta);
-    await janela.getByRole('navigation', { name: 'Projetos' }).getByRole('button', { name: 'Abrir projeto' }).click();
+    await janela.getByRole('navigation', { name: 'Workspaces' }).getByRole('button', { name: 'Abrir projeto' }).click();
     await expect(nomeDoProjeto(janela)).toHaveText('Blog');
     const corNova = (await janela.evaluate(() => document.documentElement.dataset['cor'] ?? null)) as CorDeProjeto | null;
     expect(corNova).not.toBeNull();

@@ -1,16 +1,17 @@
 import type { Page } from '@playwright/test';
-import { abrirConfiguracoes, abrirMenu, campoDoNome, erroDoNome, iconesDaBarra } from '../configuracoes-do-projeto';
+import { abrirConfiguracoes, abrirMenu, campoDoNome, erroDoNome } from '../configuracoes-do-projeto';
 import { registrarEstado } from '../montador';
+import { seletorDeProjetos } from '../projetos-na-interface';
 import { abrirProjetosPelaBarra } from './barra-de-projetos';
 
 // Estados de tela do menu e das configurações do projeto (plano 03, tarefa 13). `preparar` recebe a janela de um Mimic
 // recém-aberto ou recarregado (o rastreador remonta pela recarga, D-128): o projeto aberto por uma montagem anterior no
 // mesmo Mimic continua lá e é reaproveitado, para a tela remontar igual.
 
-/** Um projeto na barra: o que já está aberto, ou um novo pela barra. */
+/** Um projeto no seletor: o que já está aberto, ou um novo por "Abrir pasta…". */
 async function umProjeto(janela: Page): Promise<void> {
-  await janela.locator('button.icone-projeto, main[aria-label="Tela inicial"]').first().waitFor();
-  if ((await iconesDaBarra(janela).count()) === 0) await abrirProjetosPelaBarra(janela, 1);
+  await seletorDeProjetos(janela).or(janela.locator('main[aria-label="Tela inicial"]')).first().waitFor();
+  if ((await seletorDeProjetos(janela).count()) === 0) await abrirProjetosPelaBarra(janela, 1);
 }
 
 /** O menu do projeto aberto pelo botão direito no primeiro ícone, com o foco no primeiro item (R-07.2). */

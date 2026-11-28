@@ -19,7 +19,7 @@ function repositorio(pasta: string, branch: string): void {
   git(pasta, 'commit', '-q', '-m', 'primeiro');
 }
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
+const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
 const branch = (janela: Page) => janela.locator('.branch-na-barra');
 
 let mimic: MimicAberto;

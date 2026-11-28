@@ -37,7 +37,7 @@ test('CA-01.10: "Loja" com Menta, fechado pelo menu e aberto de novo, volta com 
     // A mesma pasta de novo: "Loja" e Menta (c4), não o nome da pasta nem a primeira cor livre.
     await abrirPelaInterface(mimic, pasta);
     await expect.poll(() => projetosDaBarra(janela)).toEqual([{ iniciais: 'LO', nome: 'Loja', cor: 'c4', ativo: true, estado: 'disponivel' }]);
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     expect(mimic.violacoesDePolitica()).toEqual([]);
   } finally {
     await mimic.fechar();

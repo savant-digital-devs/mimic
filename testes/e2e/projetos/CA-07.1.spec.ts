@@ -15,7 +15,7 @@ test('CA-07.1: trocar o nome para "Loja" muda o ícone para "LO" e a barra de t�
 
     await expect(iconesDaBarra(janela).nth(0)).toHaveText('LO');
     await expect(barraDeTitulo(janela).locator('[data-parte="projeto"]')).toHaveText('Loja');
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     await expect.poll(() => nomeNoPrincipal(janela)).toBe('Loja');
     await expect.poll(async () => (await projetosNoDisco(aberto.pastaDados))[0]?.nomeExibicao).toBe('Loja');
 

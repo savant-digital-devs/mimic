@@ -11,8 +11,8 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 // arquivo de versão mais nova não é sobrescrito e o Mimic avisa; valores hostis são ignorados com aviso (textos da D-104;
 // avisos dos dados na tarefa 15 do plano 03).
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
-const icones = (janela: Page) => barra(janela).locator('button.icone-projeto');
+const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
+const icones = (janela: Page) => barra(janela).locator('[role=option][data-projeto-id]');
 const erroComTexto = (janela: Page, texto: string) => janela.getByRole('region', { name: 'Avisos' }).getByRole('alert').filter({ hasText: texto });
 
 function novaPasta(): { pasta: string; dados: string; apagar(): void } {

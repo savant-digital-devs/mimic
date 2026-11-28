@@ -10,7 +10,7 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 
 const telaInicial = (janela: Page) => janela.getByRole('main', { name: 'Tela inicial' });
 const botaoDaTela = (janela: Page) => telaInicial(janela).getByRole('button', { name: 'Abrir projeto' });
-const botaoDaBarra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' }).getByRole('button', { name: 'Abrir projeto' });
+const botaoDaBarra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' }).getByRole('button', { name: 'Abrir projeto' });
 const seletoresAbertos = async (janela: Page) => (await janela.evaluate(() => window.mimicTeste!.sistema.chamadas())).filter((c) => c.acao === 'escolherPasta').length;
 
 /**
@@ -47,9 +47,9 @@ test('sem dados: ícone, "Abra uma pasta para começar" e "Abrir projeto" com o 
     await expect(janela.getByRole('contentinfo', { name: 'Barra de status' })).toHaveCount(0);
     // A barra de projetos fica, com "Abrir projeto" no pé e sem "Configurações" (D-104).
     await expect(botaoDaBarra(janela)).toBeVisible();
-    await expect(janela.getByRole('navigation', { name: 'Projetos' }).getByRole('button')).toHaveCount(1);
+    await expect(janela.getByRole('navigation', { name: 'Workspaces' }).getByRole('button')).toHaveCount(1);
     await expect(janela.getByRole('banner', { name: 'Barra de título' })).toContainText('Mimic');
-    await expect(janela).toHaveTitle('Mimic');
+    await expect(janela).toHaveTitle('Mimic Labs');
 
     // Sem projeto, o destaque é o neutro: nenhum data-cor no <html>.
     expect(await janela.evaluate(() => document.documentElement.dataset['cor'] ?? null)).toBeNull();
@@ -94,7 +94,7 @@ test('seletor cancelado (proximaPasta(null)) não muda nada', async () => {
     await expect(telaInicial(janela)).toBeVisible();
     await expect(janela.getByRole('main', { name: 'Área principal' })).toHaveCount(0);
     await expect(janela.getByRole('alert')).toHaveCount(0);
-    await expect(janela).toHaveTitle('Mimic');
+    await expect(janela).toHaveTitle('Mimic Labs');
   } finally {
     await mimic.fechar();
   }

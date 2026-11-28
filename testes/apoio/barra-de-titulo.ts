@@ -6,11 +6,13 @@ import { abrirMimic, type MimicAberto, type OpcoesAbrirMimic } from './abrir-mim
 import { montarProjetosJson } from './dados-do-mimic';
 import type { AreaDaBarra } from './entrada-do-sistema';
 import { criarProjeto, type ProjetoDeTeste } from './projeto-de-teste';
+import { TITULO_DA_JANELA as MARCA } from './projetos-na-interface';
 import { pastaTemporaria } from './temporaria';
 
 // Apoio dos testes da barra de título (plano 03, tarefa 10): e2e (testes/e2e/janela) e entrada real (testes/entrada-real).
 
 export { NOME_LONGO } from './nome-longo';
+export { TITULO_DA_JANELA } from './projetos-na-interface';
 
 export const barraDeTitulo = (janela: Page): Locator => janela.getByRole('banner', { name: 'Barra de título' });
 
@@ -91,4 +93,13 @@ export async function estadoDaJanela(mimic: MimicAberto): Promise<{ minimizada: 
     const j = BrowserWindow.getAllWindows().find((jj) => jj.webContents.getURL().startsWith('app://'))!;
     return { minimizada: j.isMinimized(), maximizada: j.isMaximized(), visivel: j.isVisible() };
   });
+}
+
+/**
+ * O título da janela pelos quatro casos de R-17.3: "<item> — <projeto> — Mimic Labs", "<projeto> — Mimic Labs" sem item,
+ * "<workspace> — Mimic Labs" com workspace vazio e "Mimic Labs" sem workspace.
+ */
+export function tituloEsperado(partes: { workspace?: string; projeto?: string; item?: string } = {}): string {
+  if (partes.projeto !== undefined) return [partes.item, partes.projeto, MARCA].filter((p) => p !== undefined).join(' — ');
+  return partes.workspace !== undefined ? `${partes.workspace} — ${MARCA}` : MARCA;
 }

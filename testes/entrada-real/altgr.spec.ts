@@ -19,8 +19,8 @@ test('AltGr+2 real, com layout ABNT2 e o foco na barra de projetos, não troca d
   const mimic = await abrirMimic({ pastaDados });
   const { janela } = mimic;
   try {
-    const barra = janela.getByRole('navigation', { name: 'Projetos' });
-    const icones = barra.locator('button.icone-projeto');
+    const barra = janela.getByRole('navigation', { name: 'Workspaces' });
+    const icones = barra.locator('[role=option][data-projeto-id]');
     await expect(icones).toHaveCount(3);
     await expect(icones.nth(0)).toHaveAttribute('aria-current', 'true');
 

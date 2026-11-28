@@ -51,7 +51,7 @@ async function estadoNoLog(pastaDados: string, codigo: string, limiteMs = 30_000
 
 /**
  * O título da janela depois de a interface pôr o projeto ativo nele. Os eventos do log saem do principal antes de a
- * interface receber a lista e trocar "Mimic" por "<projeto> — Mimic" (medido: o título lido logo depois do log ainda era
+ * interface receber a lista e trocar "Mimic" por "<projeto> — Mimic Labs" (medido: o título lido logo depois do log ainda era
  * "Mimic" e, na leitura seguinte, já o do projeto); então espera sair de "Mimic" por até `limiteMs` e devolve o último lido.
  */
 async function tituloComProjeto(pid: number | undefined, limiteMs = 5_000): Promise<string | undefined> {

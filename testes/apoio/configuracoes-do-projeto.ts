@@ -5,14 +5,16 @@ import type { Locator, Page } from '@playwright/test';
 import { CONFIGURACOES_DO_PROJETO, ROTULO_NOME_DE_EXIBICAO } from '../../src/compartilhado/textos';
 import { abrirMimic, type MimicAberto, type OpcoesAbrirMimic } from './abrir-mimic';
 import { montarProjetosJson } from './dados-do-mimic';
+import { colunaDeWorkspaces, opcoesDoSeletor, seletorDeProjetos } from './projetos-na-interface';
 import { criarProjeto } from './projeto-de-teste';
 import { pastaTemporaria } from './temporaria';
 
 // Apoio dos testes do menu e das configurações do projeto (plano 03, tarefa 13): e2e de testes/e2e/projetos e as montagens
 // de testes/apoio/montagens/menu-do-projeto.ts.
 
-export const barraDeProjetos = (janela: Page): Locator => janela.getByRole('navigation', { name: 'Projetos' });
-export const iconesDaBarra = (janela: Page): Locator => barraDeProjetos(janela).locator('button.icone-projeto');
+export const barraDeProjetos = colunaDeWorkspaces;
+/** Os projetos do workspace ativo: opções da lista do seletor, que `abrirMenu` abre antes de usar. */
+export const iconesDaBarra = opcoesDoSeletor;
 export const menuDoProjeto = (janela: Page): Locator => janela.getByRole('menu');
 export const dialogoDeConfiguracoes = (janela: Page): Locator => janela.getByRole('dialog', { name: CONFIGURACOES_DO_PROJETO });
 export const campoDoNome = (janela: Page): Locator => dialogoDeConfiguracoes(janela).getByRole('textbox', { name: ROTULO_NOME_DE_EXIBICAO });
@@ -22,8 +24,10 @@ export const opcaoDeCor = (janela: Page, nome: string): Locator => dialogoDeConf
 
 export type ComoAbrirOMenu = 'botao-direito' | 'tecla-de-menu' | 'shift-f10';
 
-/** Abre o menu do projeto na posição `indice` da barra, pelo caminho pedido (R-07.2), e espera o primeiro item com o foco. */
+/** Abre o menu do projeto na posição `indice` do seletor, pelo caminho pedido (R-07.2), e espera o primeiro item com o foco. */
 export async function abrirMenu(janela: Page, indice: number, como: ComoAbrirOMenu = 'botao-direito'): Promise<Locator> {
+  // Os projetos são opções da lista do seletor (R-17.4): abre a lista antes, se estiver fechada.
+  if ((await iconesDaBarra(janela).count()) === 0) await seletorDeProjetos(janela).click();
   const icone = iconesDaBarra(janela).nth(indice);
   if (como === 'botao-direito') {
     await icone.click({ button: 'right' });

@@ -194,7 +194,7 @@ test('arvore.listarPasta atrasado mostra o indicador só depois de 200 ms', asyn
     await janela.evaluate(() => window.mimicTeste!.segurarArvore());
 
     await janela.evaluate(() => window.mimic.projetos.ativar({ projetoId: 'p2' }));
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect(arvore(janela).getByRole('tree')).toHaveAttribute('aria-busy', 'true');
     await expect(arvore(janela).locator('.arvore__indicador')).toHaveCount(0);
     await janela.clock.runFor(199);

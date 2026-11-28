@@ -76,7 +76,7 @@ test('CA-01.5: projeto com a pasta apagada aparece indisponível com a mensagem 
   try {
     // O ativo gravado está indisponível e ninguém trocou de projeto: o primeiro disponível vira o ativo (R-01.7, D-118).
     await expect(icones(janela).nth(0)).toHaveAttribute('data-estado', 'indisponivel');
-    await expect(icones(janela).nth(0).locator('.icone-projeto__alerta')).toHaveText('!');
+    await expect(icones(janela).nth(0).locator('.projeto-alerta')).toHaveText('!');
     await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
     await expect(icones(janela).nth(1)).toHaveAttribute('data-estado', 'disponivel');
     // Nada foi removido sozinho (R-01.11).

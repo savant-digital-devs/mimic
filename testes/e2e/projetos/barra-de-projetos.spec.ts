@@ -14,8 +14,8 @@ import { pastaTemporaria } from '../../apoio/temporaria';
 // Plano 03, tarefa 11: a barra de projetos (F-01, R-01.5, R-01.11, R-01.13, R-06.7, R-06.8; auditoria I11 e M8). Dados
 // gerados por criarDadosDoMimic: 'Loja', 'Blog', 'Notas'… com c1, c2, c3…, o primeiro ativo.
 
-const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Projetos' });
-const icones = (janela: Page) => barra(janela).locator('button.icone-projeto');
+const barra = (janela: Page) => janela.getByRole('navigation', { name: 'Workspaces' });
+const icones = (janela: Page) => barra(janela).locator('[role=option][data-projeto-id]');
 const lista = (janela: Page) => barra(janela).locator('.barra-de-projetos__lista');
 const abrirProjetoDaBarra = (janela: Page) => barra(janela).getByRole('button', { name: 'Abrir projeto' });
 
@@ -129,7 +129,7 @@ test('Ctrl+2 ativa o segundo; Ctrl+Alt+2 (como o AltGr chega) não ativa nada (I
     await expect(icones(janela)).toHaveCount(3);
     await janela.keyboard.press('Control+Digit2');
     await expect(icones(janela).nth(1)).toHaveAttribute('aria-current', 'true');
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect.poll(() => ativoNoPrincipal(janela)).toBe('p2');
 
     // Pelo teclado do Playwright e por evento despachado com ctrlKey e altKey: nenhum troca o ativo.
@@ -222,7 +222,7 @@ test('clique ativa; teclado: um ícone só na tabulação, setas e Home/End anda
     await expect.poll(() => ativoNoPrincipal(janela)).toBe('p3');
 
     // Um só na tabulação: o último focado (o clicado).
-    await expect(barra(janela).locator('button.icone-projeto[tabindex="0"]')).toHaveCount(1);
+    await expect(barra(janela).locator('[role=option][data-projeto-id][tabindex="0"]')).toHaveCount(1);
     await icones(janela).nth(2).focus();
     await janela.keyboard.press('ArrowUp');
     await expect(icones(janela).nth(1)).toBeFocused();
@@ -265,7 +265,7 @@ test('nove projetos em 800 × 500: a lista rola, Ctrl+9 ativa o nono e o traz à
 
     const visivelNaLista = (i: number) =>
       lista(janela).evaluate((l, n) => {
-        const icone = l.querySelectorAll('button.icone-projeto')[n]!.getBoundingClientRect();
+        const icone = l.querySelectorAll('[role=option][data-projeto-id]')[n]!.getBoundingClientRect();
         const area = l.getBoundingClientRect();
         return icone.top >= area.top && icone.bottom <= area.bottom;
       }, i);
@@ -306,7 +306,7 @@ test('projeto indisponível: exclamação, traço e "pasta indisponível" na des
   try {
     const terceiro = icones(janela).nth(2);
     await expect(terceiro).toHaveAttribute('data-estado', 'indisponivel');
-    await expect(terceiro.locator('.icone-projeto__alerta')).toHaveText('!');
+    await expect(terceiro.locator('.projeto-alerta')).toHaveText('!');
     await expect(terceiro).toHaveAccessibleDescription(new RegExp(PASTA_INDISPONIVEL_NA_BARRA));
     // O traço diagonal --esmaecido sobre o ícone.
     const traco = await terceiro.evaluate((e) => getComputedStyle(e, '::after').getPropertyValue('content'));

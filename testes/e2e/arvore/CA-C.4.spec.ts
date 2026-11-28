@@ -46,12 +46,12 @@ test('CA-C.4: abrir a e a\\b, trocar de projeto e voltar mantém as duas abertas
     expect(await rolagemDaLista(janela)).toBe(rolagem);
 
     await icones(janela).nth(1).click();
-    await expect(janela).toHaveTitle('Blog — Mimic');
+    await expect(janela).toHaveTitle('Blog — Mimic Labs');
     await expect(linhaDoNome(janela, 'a')).toHaveCount(0);
     await expect(itensDaArvore(janela).first()).toBeVisible();
 
     await icones(janela).nth(0).click();
-    await expect(janela).toHaveTitle('Loja — Mimic');
+    await expect(janela).toHaveTitle('Loja — Mimic Labs');
     // A linha escolhida (dentro de `a\b`) de volta, selecionada, na mesma rolagem e à vista.
     await expect(escolhida).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => rolagemDaLista(janela)).toBe(rolagem);

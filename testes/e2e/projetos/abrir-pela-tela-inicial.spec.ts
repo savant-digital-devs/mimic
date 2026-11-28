@@ -29,7 +29,7 @@ test('"Abrir projeto" da tela inicial abre o seletor do principal e a pasta esco
     // janela, a cor do projeto vai para o <html> e a barra de status mostra a pasta.
     await expect(telaInicial(janela)).toHaveCount(0);
     await expect(janela.getByRole('banner', { name: 'Barra de título' })).toContainText(nome);
-    await expect(janela).toHaveTitle(`${nome} — Mimic`);
+    await expect(janela).toHaveTitle(`${nome} — Mimic Labs`);
     await expect.poll(() => janela.evaluate(() => document.documentElement.dataset['cor'] ?? null)).toMatch(/^c[1-8]$/);
     await expect(janela.getByRole('contentinfo', { name: 'Barra de status' })).toContainText(projeto.pasta);
     await expect(janela.getByRole('complementary', { name: 'Árvore de arquivos' })).toContainText(nome);
@@ -57,13 +57,13 @@ test('reaberto com a mesma pasta de dados, o projeto volta sozinho como ativo (l
   try {
     await primeiro.janela.evaluate((caminho) => window.mimicTeste!.sistema.proximaPasta(caminho), projeto.pasta);
     await botaoDaTela(primeiro.janela).click();
-    await expect(primeiro.janela).toHaveTitle(`${nome} — Mimic`);
+    await expect(primeiro.janela).toHaveTitle(`${nome} — Mimic Labs`);
   } finally {
     await primeiro.fechar();
   }
   const segundo = await abrirMimic({ pastaDados });
   try {
-    await expect(segundo.janela).toHaveTitle(`${nome} — Mimic`);
+    await expect(segundo.janela).toHaveTitle(`${nome} — Mimic Labs`);
     await expect(telaInicial(segundo.janela)).toHaveCount(0);
     expect(await seletoresAbertos(segundo.janela)).toBe(0);
   } finally {
