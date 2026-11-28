@@ -22,6 +22,11 @@ export type Terminal = {
   sessaoClaude: string | null;
   /** Faixa da aba recriada na partida (R-19.6, R-19.7): some ao retomar, ao dispensar e quando algo roda na aba. */
   faixa: FaixaDaAba;
-  /** Só no estado `falha`: se o shell não chegou a iniciar ou se o processo de terminais caiu, e o código do `<motivo>`. */
+  /**
+   * R-17.12, R-17.13: o perfil do workspace (só o nome; `null` em "Nenhum") com que o ambiente do shell foi montado. Ausente até o
+   * shell ser pedido; o terminal fica com ele até ser reiniciado, mesmo que o perfil do workspace mude. Nunca vai a log nem à interface.
+   */
+  perfilDeOrigem?: string | null;
+  /** Só no estado `falha`:se o shell não chegou a iniciar ou se o processo de terminais caiu, e o código do `<motivo>`. */
   falha?: { causa: 'inicio' | 'queda'; codigo: CodigoComMotivo };
 };

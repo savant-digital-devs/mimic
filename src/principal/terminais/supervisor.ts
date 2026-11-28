@@ -42,6 +42,11 @@ export interface OpcoesSupervisor {
   caminhoVigia?: string;
   /** Padrão: process.env. */
   ambienteBase?: NodeJS.ProcessEnv;
+  /**
+   * R-17.12: a conta do `gh` do workspace do projeto (o perfil e a pasta do `gh`; nula = a pasta padrão), resolvida a cada início
+   * do shell, também no "Reiniciar". Padrão: sem perfil e sem pasta. Se lançar, o terminal falha ao iniciar (nunca sobe com outra conta).
+   */
+  ambienteDoProjeto?(projetoId: string): { pasta: string | null; perfil: string | null };
   mecanismos?: Partial<Mecanismos>;
   /** Prazo para o shell confirmar que iniciou (padrão 30 s). */
   prazoDeInicioMs?: number;
@@ -255,6 +260,16 @@ export class Supervisor {
       .map((r) => copia(r.terminal));
   }
 
+  /**
+   * R-17.13: as abas do projeto cujo shell, ainda de pé, nasceu com outro perfil que não `perfilAtual` (a marca "perfil anterior"
+   * e o aviso de quantos continuam com ele até serem reiniciados). Na ordem da barra.
+   */
+  terminaisComPerfilAnterior(projetoId: string, perfilAtual: string | null): string[] {
+    return this.abas(projetoId)
+      .filter((t) => (t.estado === 'iniciando' || t.estado === 'vivo') && t.perfilDeOrigem !== undefined && t.perfilDeOrigem !== perfilAtual)
+      .map((t) => t.id);
+  }
+
   /** O terminal com este id, se tem aba (a fechada não conta). */
   obter(id: string): Terminal | undefined {
     const registro = this.registros.get(id);
@@ -434,6 +449,15 @@ export class Supervisor {
       }
       throw new Error('o terminal foi encerrado antes de iniciar');
     }
+    // A conta do perfil vale a de agora (R-17.12): resolvida depois das esperas acima, logo antes de pedir o shell.
+    let conta: { pasta: string | null; perfil: string | null };
+    try {
+      conta = this.opcoes.ambienteDoProjeto?.(terminal.projetoId) ?? { pasta: null, perfil: null };
+    } catch (erro) {
+      this.falhar(registro, 'INESPERADO');
+      throw erro;
+    }
+    terminal.perfilDeOrigem = conta.perfil;
     const iniciado = new Promise<Terminal>((resolver, rejeitar) => {
       const limite = setTimeout(() => {
         this.pendentes.delete(id);
@@ -450,7 +474,7 @@ export class Supervisor {
       caminho: shell.caminho,
       args: terminal.comando.args,
       pasta,
-      env: montarAmbiente(base, terminal.envAdicional),
+      env: montarAmbiente(base, terminal.envAdicional, { pasta: conta.pasta }),
       colunas: 120,
       linhas: 30,
     });

@@ -8,7 +8,7 @@ import type { Terminal } from './entidade';
  * O estado `falha` do principal tem duas leituras para quem usa (F-05, "Erros"): o shell que não chegou a iniciar é
  * "falha ao iniciar", com o motivo; o que estava de pé quando o processo de terminais caiu é "encerrado", com outra linha.
  */
-export function abaDoTerminal(terminal: Terminal, ativa = false, naoVoltaram = 0): AbaDeTerminal {
+export function abaDoTerminal(terminal: Terminal, ativa = false, naoVoltaram = 0, perfilAnterior = false): AbaDeTerminal {
   const porQueda = terminal.estado === 'falha' && terminal.falha?.causa === 'queda';
   const estado = terminal.estado === 'falha' ? (porQueda ? 'encerrado' : 'falha-ao-iniciar') : terminal.estado;
   return {
@@ -22,5 +22,6 @@ export function abaDoTerminal(terminal: Terminal, ativa = false, naoVoltaram = 0
     faixa: terminal.faixa,
     ativa,
     naoVoltaram,
+    perfilAnterior,
   };
 }

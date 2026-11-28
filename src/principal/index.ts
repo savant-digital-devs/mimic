@@ -24,7 +24,7 @@ import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-gith
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
 import { ServicoDePerfis } from './identidade/perfis';
-import { pastasDoGh, perfilDasContasDaMigracao } from './identidade/conta-do-perfil';
+import { contaDoProjeto, pastasDoGh, perfilDasContasDaMigracao } from './identidade/conta-do-perfil';
 import { lerContasDaD281 } from './dados/github-dos-projetos-legado';
 import { ID_DO_WORKSPACE_GERAL } from '../compartilhado/workspaces';
 import { criarPastaDoMimic, inspecionarPastaDoGh, lerArquivoDePerfis, observarPerfis } from './identidade/disco-de-perfis';
@@ -204,7 +204,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // O supervisor sobe o processo de terminais e o vigia sob demanda, no primeiro terminal; aqui só é criado.
   // O terminal abre na pasta do projeto, e o shell nunca é procurado dentro de pasta de projeto (R-05.1, R-05.2): as duas
   // coisas saem do serviço de projetos, que nasce logo abaixo (ele precisa do supervisor para encerrar os terminais).
-  const dosTerminais: { servico?: ServicoDeProjetos } = {};
+  // A conta do `gh` de cada terminal (R-17.12) sai do perfil do workspace do projeto, pelo leitor de perfis, que nasce mais abaixo.
+  const dosTerminais: { servico?: ServicoDeProjetos; perfis?: ServicoDePerfis } = {};
   const pastasDosTerminais = criarPastasDosTerminais({
     projetos: () => dosTerminais.servico?.visao().projetos ?? [],
     raizDe: (projetoId, pastaId) => dosTerminais.servico?.raizDe(projetoId, pastaId) ?? null,
@@ -216,6 +217,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
     pastaDoProjeto: pastasDosTerminais.pastaDoProjeto,
     pastasDeProjeto: pastasDosTerminais.pastasDeProjeto,
     ambienteBase: ambienteParaProgramas(),
+    // R-17.12: resolvida a cada início do shell, também no "Reiniciar". Sem o leitor de perfis ainda, o terminal falha ao
+    // iniciar em vez de subir com outra conta.
+    ambienteDoProjeto: (projetoId) => {
+      const { servico: projetos, perfis: leitor } = dosTerminais;
+      if (!projetos || !leitor) throw new Error('os perfis ainda não foram lidos');
+      return contaDoProjeto(leitor, projetos.visao(), projetoId);
+    },
   });
   supervisor.instalarEncerramento(app);
   // Ponto único de pasta, Explorer e link. No artefato de teste é o substituto (sem diálogo, Explorer nem navegador),
@@ -331,6 +339,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     pastaDoUsuario: pastaPessoal,
     pastasDeProjeto: () => [...pastasDosTerminais.pastasDeProjeto()],
   });
+  dosTerminais.perfis = perfis;
   /** As pastas do `gh` a tentar na atualização: as mesmas das contas (a padrão primeiro). */
   const pastasDosPerfis = (): Array<string | null> => pastasDoGh(perfis).map((g) => g.pasta);
   const gerenteDeContexto = criarGerenteDeContexto({
@@ -349,6 +358,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
         return local.erro.codigo === 'FORA_DO_PROJETO' || local.erro.codigo === 'ENTRADA_INVALIDA' ? 'fora-do-projeto' : 'nao-existe';
       },
     }),
+    // R-17.12: o painel de PR usa a conta do perfil do workspace do projeto; perfil inválido, a pasta vazia (falha fechada).
+    pastaDoGh: (projetoId) => contaDoProjeto(perfis, servico.visao(), projetoId).pasta,
     // Janela minimizada ou escondida: nenhum pedido automático sai (CA-16.18).
     janelaVisivel: () => {
       const janela = janelaAtual();

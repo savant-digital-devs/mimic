@@ -21,6 +21,7 @@ export const EsquemaAbaDeTerminal = z.strictObject({
   faixa: z.enum(FAIXAS_DA_ABA).nullable(),
   ativa: z.boolean(),
   naoVoltaram: z.number().int().min(0).max(100_000),
+  perfilAnterior: z.boolean(),
 }) satisfies z.ZodType<AbaDeTerminal>;
 
 const ListaDeAbas = z.array(EsquemaAbaDeTerminal).max(LIMITE_DE_TERMINAIS_POR_PROJETO);

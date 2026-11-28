@@ -1687,11 +1687,55 @@
   },
   "CA-17.6": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "dois workspaces com perfis de ghdir diferentes, um terminal em cada: $env:GH_CONFIG_DIR mostra a pasta de cada um; com GH_TOKEN no ambiente do Mimic, os terminais não o têm; o substituto não recebe auth switch nem auth token",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/CA-17.6.test.ts",
+        "titulo": "CA-17.6 > CA-17.6 @terminal: dois workspaces de perfis diferentes, $env:GH_CONFIG_DIR de cada terminal, GH_TOKEN do Mimic ausente no terminal, nenhum auth switch no registro",
+        "fatia": 18
+      },
+      {
+        "texto": "os cinco nomes do gh herdados (GH_CONFIG_DIR, GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GH_HOST) saem do ambiente do terminal, em qualquer caixa",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/ambiente.test.ts",
+        "titulo": "montarAmbiente: a conta do gh do perfil (R-17.12, CA-17.6) > os cinco nomes do gh herdados saem, em qualquer caixa, e sem pasta GH_CONFIG_DIR não é definida",
+        "fatia": 18
+      },
+      {
+        "texto": "o ambiente é resolvido a cada início: o \"Reiniciar\" pega o perfil novo",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/CA-17.6.test.ts",
+        "titulo": "CA-17.6 > Reiniciar pega o perfil novo @terminal: o terminal aberto fica com o perfil anterior até ser reiniciado",
+        "fatia": 18
+      },
+      {
+        "texto": "o painel de PR chega ao gh com a pasta do perfil do projeto",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/contexto/CA-17.6-painel.test.ts",
+        "titulo": "CA-17.6 (painel de PR) > CA-17.6: o painel de PR chega ao gh com a pasta do perfil do projeto; CA-17.7: nenhum gh roda com o ghdir recusado",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.7": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "nenhum gh roda com o ghdir recusado: os terminais do workspace do perfil recusado (registro do substituto)",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/CA-17.6.test.ts",
+        "titulo": "CA-17.6 > CA-17.7: nenhum gh roda com o ghdir recusado (registro do substituto)",
+        "fatia": 18
+      },
+      {
+        "texto": "nenhum gh do painel de PR roda com o ghdir recusado",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/contexto/CA-17.6-painel.test.ts",
+        "titulo": "CA-17.6 (painel de PR) > CA-17.6: o painel de PR chega ao gh com a pasta do perfil do projeto; CA-17.7: nenhum gh roda com o ghdir recusado",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.8": {
     "fechaNaFatia": 18,
@@ -1824,7 +1868,22 @@
   },
   "CA-17.27": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "um terminal do workspace de perfil inválido nasce com a pasta vazia do Mimic (gh auth status diz sem login)",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/CA-17.6.test.ts",
+        "titulo": "CA-17.6 > CA-17.27 @terminal: terminal de perfil inválido roda gh auth status e o substituto diz sem login",
+        "fatia": 18
+      },
+      {
+        "texto": "perfil inválido dá a pasta vazia do Mimic no ambiente do terminal",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/ambiente.test.ts",
+        "titulo": "contaDoProjeto: a conta do gh do workspace do projeto (R-17.12) > CA-17.27: perfil inválido dá gh-vazio: ghdir recusado (dentro de projeto aberto) e perfil que sumiu, também no ambiente do terminal",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.28": {
     "fechaNaFatia": 18,

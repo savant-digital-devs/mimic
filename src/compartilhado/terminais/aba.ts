@@ -41,6 +41,11 @@ export interface AbaDeTerminal {
    * todas as abas do projeto, 0 se nenhuma ficou. A área de terminais mostra a faixa "Só as 20 primeiras abas voltaram".
    */
   naoVoltaram: number;
+  /**
+   * R-17.13: o shell desta aba nasceu com outro perfil que não o atual do workspace do projeto (trocado o perfil ou movido o
+   * projeto) e continua com ele até ser reiniciado: a aba ganha a marca "perfil anterior". Nunca diz qual perfil.
+   */
+  perfilAnterior: boolean;
 }
 
 /** Evento `terminais.mudou`: as abas do projeto, na ordem da barra de abas. */

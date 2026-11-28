@@ -42,6 +42,11 @@ export interface DependenciasDoGerenteDeContexto {
   clickup: ClienteDoClickUp;
   remoto: LeitorDeRemoto;
   prs: LeitorDePr;
+  /**
+   * R-17.12: a pasta do `gh` da conta do perfil do workspace do projeto (nula = a pasta padrão; perfil inválido, a pasta vazia do
+   * Mimic), resolvida a cada busca. Padrão: a pasta padrão.
+   */
+  pastaDoGh?(projetoId: string): string | null;
   /** A janela está na tela (nem minimizada nem escondida)? Com ela fora, nenhum pedido automático sai (CA-16.18). */
   janelaVisivel(): boolean;
   agora?: () => number;
@@ -303,8 +308,9 @@ export function criarGerenteDeContexto(deps: DependenciasDoGerenteDeContexto): G
     void (async () => {
       const pastas = pastasDeProjeto();
       const remoto = await deps.remoto.ler(raiz, pastas, branch);
-      // Provisório: a pasta padrão do `gh`; a conta do perfil do workspace entra com os workspaces (F-17).
-      const leitura = await deps.prs.ler({ raiz, pastasDeProjeto: pastas, branch, remoto, pasta: null });
+      // A conta do perfil do workspace do projeto (R-17.12), a de agora: o perfil pode ter mudado desde a última busca.
+      const pasta = deps.pastaDoGh?.(a.projetoId) ?? null;
+      const leitura = await deps.prs.ler({ raiz, pastasDeProjeto: pastas, branch, remoto, pasta });
       if (!aindaVale()) return;
       const em = agora();
       const repositorio = remoto.tipo === 'github' ? { dono: remoto.dono, nome: remoto.nome } : null;

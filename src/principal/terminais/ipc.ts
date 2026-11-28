@@ -26,7 +26,7 @@ import type { Supervisor } from './supervisor';
 export const PROJETO_PROVISORIO = 'provisorio';
 
 export interface DependenciasDosCanaisDeTerminais {
-  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'podeRetomar' | 'dispensarFaixa' | 'naoVoltaram' | 'fechar' | 'conceder' | 'aoMudar'>;
+  supervisor: Pick<Supervisor, 'abas' | 'obter' | 'abrir' | 'reiniciar' | 'retomar' | 'podeRetomar' | 'dispensarFaixa' | 'naoVoltaram' | 'fechar' | 'conceder' | 'aoMudar' | 'terminaisComPerfilAnterior'>;
   servico: Pick<ServicoDeProjetos, 'visao' | 'raizDe' | 'aoMudar'>;
   /** A aba ativa de cada projeto vai para `terminais.json` (F-19), e a que o principal conhece volta em cada aba (`ativa`). */
   guardados: Pick<TerminaisGuardados, 'ativar' | 'abaAtiva'>;
@@ -37,12 +37,19 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
   const avisarMudanca = registro.emissor(terminaisMudou);
 
   const projetoAberto = (projetoId: string) => servico.visao().projetos.find((p) => p.id === projetoId);
+  /** O perfil atual do workspace do projeto (R-17.13); `null` em "Nenhum" e para o projeto fora da visão. */
+  const perfilAtual = (projetoId: string): string | null => {
+    const visao = servico.visao();
+    const workspaceId = visao.projetos.find((p) => p.id === projetoId)?.workspaceId;
+    return visao.workspaces.find((w) => w.id === workspaceId)?.perfil ?? null;
+  };
   const abasDe = (projetoId: string): AbaDeTerminal[] => {
     const ativa = guardados.abaAtiva(projetoId);
+    const anteriores = new Set(supervisor.terminaisComPerfilAnterior(projetoId, perfilAtual(projetoId)));
     return supervisor
       .abas(projetoId)
       .slice(0, LIMITE_DE_TERMINAIS_POR_PROJETO)
-      .map((terminal) => abaDoTerminal(terminal, terminal.numero === ativa, supervisor.naoVoltaram(projetoId)));
+      .map((terminal) => abaDoTerminal(terminal, terminal.numero === ativa, supervisor.naoVoltaram(projetoId), anteriores.has(terminal.id)));
   };
 
   /** A última lista publicada de cada projeto: mudança do terminal que não muda a aba (PID, aba já fechada) não vira evento. */
@@ -69,6 +76,8 @@ export function instalarIpcDeTerminais(registro: Registro, { supervisor, servico
       publicadas.delete(projetoId);
     }
     abertos = agora;
+    // Perfil do workspace trocado ou projeto movido (R-17.13): a marca "perfil anterior" das abas acompanha (sem mudança, sem evento).
+    for (const projetoId of agora) if (publicadas.has(projetoId)) publicar(projetoId);
   });
 
   registro.registrarCanal(terminaisListar, ({ projetoId }) => {
