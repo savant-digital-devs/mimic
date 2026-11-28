@@ -1632,7 +1632,7 @@
         "texto": "junção do manifesto para um caminho de rede não é seguida nem resolvida: nada fora da raiz ou UNC chega ao fs",
         "tipo": "unitario",
         "arquivo": "src/principal/workspaces/procura.test.ts",
-        "titulo": "procura de repositórios (R-17.8) > CA-17.2: junção do manifesto para um caminho de rede (\\hostshare) não é seguida nem resolvida",
+        "titulo": "procura de repositórios (R-17.8) > CA-17.2: junção do manifesto para um caminho de rede (\\\\host\\share) não é seguida nem resolvida",
         "fatia": 18
       },
       {
@@ -1965,7 +1965,36 @@
   },
   "CA-17.20": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "perfil sem email, nome repetido, valores com aspas, acento, = e quebra de linha: os válidos aparecem, os inválidos não, o aviso diz linha e campo",
+        "tipo": "unitario",
+        "arquivo": "src/principal/identidade/perfis.test.ts",
+        "titulo": "perfis.conf > CA-17.20: perfis válidos aparecem e inválidos dizem linha e campo",
+        "fatia": 18
+      },
+      {
+        "texto": "perfis.conf de 70 KiB e binário são recusados inteiros",
+        "tipo": "unitario",
+        "arquivo": "src/principal/identidade/perfis.test.ts",
+        "titulo": "perfis.conf > CA-17.20: arquivo de 70 KiB e binário são recusados inteiros",
+        "fatia": 18
+      },
+      {
+        "texto": "nenhum valor de perfil (canário no e-mail) aparece no log",
+        "tipo": "unitario",
+        "arquivo": "src/principal/identidade/perfis.test.ts",
+        "titulo": "perfis.conf > CA-17.20: nenhum valor de perfil vai ao log",
+        "fatia": 18
+      },
+      {
+        "texto": "ghuser, owner e nome do perfil também recusam caractere de controle e tamanho",
+        "tipo": "unitario",
+        "arquivo": "src/principal/identidade/perfis.test.ts",
+        "titulo": "perfis.conf > CA-17.20: ghuser, owner e nome do perfil também recusam controle e tamanho",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.21": {
     "fechaNaFatia": 18,
@@ -2014,11 +2043,27 @@
   },
   "CA-17.23": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "6 workspaces com temas alternados, 25 projetos e 15 terminais: p95 de 20 trocas entre temas diferentes em até 200 ms (CA-05.8) e nenhum processo da árvore do Mimic sobra ao fechar",
+        "tipo": "e2e",
+        "arquivo": "testes/desempenho/CA-17.23.spec.ts",
+        "titulo": "CA-17.23: 6 workspaces, 25 projetos e 15 terminais: troca entre temas diferentes e nenhum órfão ao fechar",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.24": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "com a conta que tem acesso ao repositório do Mimic só na pasta de um perfil, a verificação da atualização acha a versão",
+        "tipo": "unitario",
+        "arquivo": "src/principal/atualizacao/gh-da-atualizacao.test.ts",
+        "titulo": "gh da atualização por pasta de perfil (F-17) > CA-17.24: a atualização acha a versão pela pasta de um perfil",
+        "fatia": 18
+      }
+    ]
   },
   "CA-17.25": {
     "fechaNaFatia": 18,
@@ -2184,7 +2229,22 @@
   },
   "CA-17.34": {
     "fechaNaFatia": 18,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "a fotografia do verificar cobre ~/.config/git-identidades (perfis.conf), ~/.gitconfig, ~/.config/git, ~/.config/gh* e GitHub CLI",
+        "tipo": "unitario",
+        "arquivo": "testes/meta/verificar-pasta-pessoal.test.ts",
+        "titulo": "verificar.mjs: fotografia da pasta pessoal real (CA-17.34) > inclui ~/.config/git-identidades (perfis.conf), ~/.gitconfig, ~/.config/git, ~/.config/gh* e GitHub CLI",
+        "fatia": 18
+      },
+      {
+        "texto": "a fotografia só guarda metadados, nunca o conteúdo",
+        "tipo": "unitario",
+        "arquivo": "testes/meta/verificar-pasta-pessoal.test.ts",
+        "titulo": "verificar.mjs: fotografia da pasta pessoal real (CA-17.34) > a fotografia só guarda metadados: nunca lê o conteúdo dos arquivos",
+        "fatia": 18
+      }
+    ]
   },
   "CA-18.1": {
     "fechaNaFatia": 19,

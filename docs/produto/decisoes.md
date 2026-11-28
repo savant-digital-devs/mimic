@@ -2881,3 +2881,21 @@ Alternativas descartadas: congelar para sempre no `query-session-end`, como R-19
 Motivo: o `query-session-end` é só a pergunta do Windows. Com o desligamento cancelado (outro programa vetou, ou a pessoa clicou em "Cancelar"), o Mimic continuava aberto com o arquivo congelado pelo resto da execução: abas criadas, fechadas e sessões novas daí em diante se perdiam sem aviso, e a próxima abertura voltava ao estado do desligamento cancelado.
 Custo de reverter: baixo (tirar o prazo de `sessao-do-windows.ts`).
 Status: vigente
+
+## D-315 — Workspaces, parte 1 (plano 18a): decisões tomadas na execução
+Data: 2026-11-28
+Decidido por: Claude (rulings do controlador durante as tarefas 7 a 15 e a onda final; registradas na auditoria de entrega `auditorias/2026-11-28-entrega-fatia-18a.md`)
+Decisão (cada item muda comportamento ou texto):
+1. Manifesto do Kaiser (ajusta R-17.8 e CA-17.2): entrada `dev` absoluta que, pelo texto, fica dentro da raiz vira o caminho relativo correspondente antes das checagens (caminho real dentro da raiz, repositório, R-01.4). Qualquer outro absoluto (outra unidade, `C:\`, `C:x`, `\x`, UNC) continua recusado e contado. Motivo: o `projetos.json` real do Kaiser grava `dev` como absoluto (`C:/…/raiz/dev/x`); pela R-17.8 ao pé da letra o manifesto real não ofereceria nada. A spec foi ajustada nos dois pontos.
+2. Canal `perfis.listar` (no lugar da tarefa 9, cortada pela D-313): devolve só o nome e os `owner` de cada perfil válido (até 256 perfis e 200 owners por perfil), o caminho do `perfis.conf` e se ele existe (o texto de apoio do campo "Perfil do git"). Nunca e-mail, `ghdir` nem login. O principal relê o arquivo a cada pedido.
+3. Textos: `AVISO_DO_MANIFESTO_INVALIDO` = "O projetos.json desta pasta não é um manifesto válido e foi ignorado; valeu a procura de repositórios"; falha ao ativar um workspace = "Não foi possível ativar o workspace: <motivo>".
+4. Pré-seleção do perfil no "Novo workspace" (R-17.9): só o perfil cujo `owner` casa com o dono do `origin` de mais da metade dos repositórios marcados (os sem `origin` contam no total). Empate, pluralidade sem maioria ou nenhum que case: nenhum pré-selecionado.
+5. Os diálogos de workspace ("Novo workspace", "Adicionar a") têm "Cancelar" no rodapé, com o mesmo efeito do Esc (fecha, ou pergunta se houve alteração).
+6. "Abrir pasta…" (`abrirCaminho`) com a pasta de um projeto que está num workspace fechado, sem workspace ativo que o receba: o projeto vai para Geral.
+7. "Novo workspace" com uma pasta única que já é projeto aberto em outro workspace ativa esse projeto (R-01.3) e não cria workspace; pasta ausente ou recusada não grava nada; a `pastaRaiz` do workspace criado é a pasta escolhida.
+8. "Mover para…" nas configurações do workspace é uma caixa de escolha nativa (`select`), com "Mover para…" como rótulo e primeira opção, listando os outros workspaces.
+9. Contraste do tema Free: `--alca` do Free passou a ser `#62646c` (herdava `#5f6169`, 2,99:1 sobre o fundo do Free; agora 3,13:1, mínimo 3:1 de CA-06.14), achado por CA-17.30.
+10. `src/interface/estilo/temas.css` é arquivo de tokens (as cores dos 4 temas, iguais a `TEMAS` em `tokens.ts`, conferidas por `estilo/temas.test.ts`) e fica liberado no meta `cores-literais`.
+11. "Abrir pasta…" numa pasta que é a raiz de um workspace aberto e também a própria pasta de um projeto gravado (aberto, ou fechado e lembrado; o caso do "Novo workspace" de pasta única, item 7) classifica como a pasta do projeto: o aberto é ativado (R-01.3, CA-01.3) e o fechado volta pelo "Adicionar a" com nome e cor lembrados (R-01.8, CA-01.10). Só a raiz que não é pasta de projeto nenhum ativa o workspace (CA-17.25, parte 1). Achado na verificação final (`009601c`).
+Custo de reverter: baixo em cada item (uma normalização, um canal, constantes de texto, uma regra de contagem, um botão, um ramo de `abrirCaminho`, um controle, um token e uma checagem na classificação).
+Status: vigente
