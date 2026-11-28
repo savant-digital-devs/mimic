@@ -188,13 +188,13 @@ export class ServicoDePerfis {
   private perfis: Perfil[] = [];
   private invalidosAtuais: MotivoDePerfil[] = [];
   private readonly ouvintes = new Set<() => void>();
-  private readonly pastaVazia: string;
+  private readonly vazia: string;
   private ultimo = '';
 
   constructor(private readonly deps: DependenciasDePerfis) {
-    this.pastaVazia = win32.join(deps.pastaDeDados, 'gh-vazio');
+    this.vazia = win32.join(deps.pastaDeDados, 'gh-vazio');
     try {
-      deps.criarPasta(this.pastaVazia);
+      deps.criarPasta(this.vazia);
     } catch {
       deps.registrar({ nivel: 'aviso', origem: 'identidade', codigo: 'gh-vazio-nao-criada' });
     }
@@ -231,13 +231,18 @@ export class ServicoDePerfis {
     this.reler();
   }
 
+  /** A pasta vazia do Mimic (`<dados>\gh-vazio`): a conta de quem não pode ter conta nenhuma (o `gh` responde "sem login"). */
+  pastaVazia(): string {
+    return this.vazia;
+  }
+
   /** `null` é a pasta padrão do `gh`; perfil inválido, sumido ou de nome desconhecido usa a pasta vazia do Mimic (falha fechada). */
   pastaDaConta(nome: string | null): string | null {
     if (nome === null) return null;
     const perfil = this.perfis.find((p) => p.nome === nome);
-    if (!perfil) return this.pastaVazia;
+    if (!perfil) return this.vazia;
     // A pasta pode ter mudado no disco desde a leitura (apagada, ou trocada por uma junção): confere de novo no uso.
-    return perfil.ghdir === null || this.veredito(perfil.ghdir) === 'ok' ? perfil.ghdir : this.pastaVazia;
+    return perfil.ghdir === null || this.veredito(perfil.ghdir) === 'ok' ? perfil.ghdir : this.vazia;
   }
 
   /** O caminho real decide: junção em qualquer ponto do caminho ou nome curto 8.3 fazem o real diferir do declarado (reanálise). */

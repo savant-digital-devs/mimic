@@ -173,4 +173,15 @@ describe('CA-17.6', () => {
     const semPerfil = (await ponte.chamar('reiniciar', novo)) as string;
     expect((await ambienteDoTerminal(semPerfil)).pasta).toBe('');
   }, 300_000);
+
+  it('CA-17.27 @terminal: resolver a conta do perfil lança e o terminal falha ao iniciar, sem shell nenhum (nunca com a conta padrão do gh)', async () => {
+    await ponte.chamar('contaLanca', 'p-b', true);
+    try {
+      // A folga deixa aparecer um shell que tivesse sido pedido mesmo assim (falha marcada depois do pedido).
+      const r = (await ponte.chamar('abrirEsperando', 'p-b', 5_000)) as { estado: string | null; codigo: string | null; shell: boolean };
+      expect(r).toEqual({ estado: 'falha', codigo: 'INESPERADO', shell: false });
+    } finally {
+      await ponte.chamar('contaLanca', 'p-b', false);
+    }
+  }, 120_000);
 });

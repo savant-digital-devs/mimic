@@ -27,6 +27,6 @@ export type Terminal = {
    * shell ser pedido; o terminal fica com ele até ser reiniciado, mesmo que o perfil do workspace mude. Nunca vai a log nem à interface.
    */
   perfilDeOrigem?: string | null;
-  /** Só no estado `falha`:se o shell não chegou a iniciar ou se o processo de terminais caiu, e o código do `<motivo>`. */
+  /** Só no estado `falha`: se o shell não chegou a iniciar ou se o processo de terminais caiu, e o código do `<motivo>`. */
   falha?: { causa: 'inicio' | 'queda'; codigo: CodigoComMotivo };
 };

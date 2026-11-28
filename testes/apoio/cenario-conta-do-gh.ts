@@ -29,6 +29,8 @@ let perfis: ServicoDePerfis | undefined;
 let opcoes: OpcoesDoCenario | undefined;
 const saidas = new Map<string, string>();
 const portas = new Map<string, MessagePortMain>();
+/** Projetos cuja conta do `gh`, ao ser resolvida, lança. */
+const contaQueLanca = new Set<string>();
 
 function atual(): { supervisor: Supervisor; perfis: ServicoDePerfis; opcoes: OpcoesDoCenario } {
   if (!supervisor || !perfis || !opcoes) throw new Error('chame iniciar() antes');
@@ -75,9 +77,36 @@ export function iniciar(dados: OpcoesDoCenario): void {
     caminhoTerminais: process.env.MIMIC_TERMINAIS_CJS,
     caminhoVigia: process.env.MIMIC_VIGIA_CJS,
     ambienteBase,
-    ambienteDoProjeto: (projetoId) => contaDoProjeto(servicoDePerfis, visao(), projetoId),
+    ambienteDoProjeto: (projetoId) => {
+      // Como o `index.ts` quando o leitor de perfis ainda não existe: resolver a conta lança.
+      if (contaQueLanca.has(projetoId)) throw new Error('os perfis ainda não foram lidos');
+      return contaDoProjeto(servicoDePerfis, visao(), projetoId);
+    },
   });
   supervisor.instalarEncerramento(app);
+}
+
+/** Daqui em diante, resolver a conta do `gh` deste projeto lança (R-17.12: o terminal tem de falhar fechado). */
+export function contaLanca(projetoId: string, lanca: boolean): void {
+  if (lanca) contaQueLanca.add(projetoId);
+  else contaQueLanca.delete(projetoId);
+}
+
+/**
+ * Abre um terminal no projeto e espera o início terminar (bem ou mal), mais `folgaMs` para um shell tardio aparecer. Devolve o
+ * estado, o código do motivo da falha e se algum shell nasceu para ele (PID conhecido), e a saída que chegou.
+ */
+export async function abrirEsperando(projetoId: string, folgaMs: number): Promise<{ estado: string | null; codigo: string | null; shell: boolean }> {
+  const { supervisor: s } = atual();
+  const aberto = s.abrir(projetoId, { args: ['-NoProfile', '-NoLogo'] });
+  await aberto.iniciado.catch(() => undefined);
+  await dormir(folgaMs);
+  const terminal = s.obter(aberto.terminal.id);
+  return {
+    estado: terminal?.estado ?? null,
+    codigo: terminal?.falha?.codigo ?? null,
+    shell: s.pidsDosShells().some((p) => p.id === aberto.terminal.id),
+  };
 }
 
 /** Os perfis válidos lidos do `perfis.conf` e a pasta da conta de cada um (o que o cenário montou). */

@@ -1882,6 +1882,20 @@
         "arquivo": "src/principal/terminais/ambiente.test.ts",
         "titulo": "contaDoProjeto: a conta do gh do workspace do projeto (R-17.12) > CA-17.27: perfil inválido dá gh-vazio: ghdir recusado (dentro de projeto aberto) e perfil que sumiu, também no ambiente do terminal",
         "fatia": 18
+      },
+      {
+        "texto": "resolver a conta do perfil lança: o terminal falha ao iniciar, sem shell nenhum (falha fechada, nunca a conta padrão do gh)",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/terminais/CA-17.6.test.ts",
+        "titulo": "CA-17.6 > CA-17.27 @terminal: resolver a conta do perfil lança e o terminal falha ao iniciar, sem shell nenhum (nunca com a conta padrão do gh)",
+        "fatia": 18
+      },
+      {
+        "texto": "projeto cujo workspace não está na visão dá a pasta vazia do Mimic, nunca a conta padrão do gh",
+        "tipo": "unitario",
+        "arquivo": "src/principal/terminais/ambiente.test.ts",
+        "titulo": "contaDoProjeto: a conta do gh do workspace do projeto (R-17.12) > CA-17.27: projeto da visão cujo workspace não está na visão falha fechado: a pasta vazia, nunca a conta padrão do gh",
+        "fatia": 18
       }
     ]
   },

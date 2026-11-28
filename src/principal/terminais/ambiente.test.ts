@@ -122,7 +122,7 @@ describe('contaDoProjeto: a conta do gh do workspace do projeto (R-17.12)', () =
   const projeto = (id: string, workspaceId: string) => ({ id, workspaceId }) as VisaoDosProjetos['projetos'][number];
   const visao = {
     workspaces: [workspace('w-a', 'a'), workspace('w-nenhum', null), workspace('w-sem', 'sem-pasta'), workspace('w-rec', 'recusado'), workspace('w-sumiu', 'nao-existe')],
-    projetos: [projeto('p-a', 'w-a'), projeto('p-nenhum', 'w-nenhum'), projeto('p-sem', 'w-sem'), projeto('p-rec', 'w-rec'), projeto('p-sumiu', 'w-sumiu')],
+    projetos: [projeto('p-a', 'w-a'), projeto('p-nenhum', 'w-nenhum'), projeto('p-sem', 'w-sem'), projeto('p-rec', 'w-rec'), projeto('p-sumiu', 'w-sumiu'), projeto('p-orfao', 'w-inexistente')],
   };
 
   it('perfil válido com ghdir: a pasta dele; "Nenhum" e perfil sem ghdir: sem pasta (a padrão do gh)', () => {
@@ -137,6 +137,12 @@ describe('contaDoProjeto: a conta do gh do workspace do projeto (R-17.12)', () =
     expect(contaDoProjeto(perfis, visao, 'p-sumiu')).toEqual({ perfil: 'nao-existe', pasta: vazia });
     const env = montarAmbiente({ PATH: 'p', GH_CONFIG_DIR: `${PROJETO_P3}\\gh`, GH_TOKEN: 't' }, {}, contaDoProjeto(perfis, visao, 'p-rec'));
     expect(env).toEqual({ PATH: 'p', GH_CONFIG_DIR: vazia });
+  });
+
+  it('CA-17.27: projeto da visão cujo workspace não está na visão falha fechado: a pasta vazia, nunca a conta padrão do gh', () => {
+    const conta = contaDoProjeto(perfis, visao, 'p-orfao');
+    expect(conta).toEqual({ perfil: null, pasta: `${DADOS}\\gh-vazio` });
+    expect(montarAmbiente({ PATH: 'p', GH_TOKEN: 't' }, {}, conta)).toEqual({ PATH: 'p', GH_CONFIG_DIR: `${DADOS}\\gh-vazio` });
   });
 
   it('projeto que não está na visão: sem perfil e sem pasta', () => {
