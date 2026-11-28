@@ -115,3 +115,16 @@ export function criarBuscaAutomatica(deps: DependenciasDaBusca): BuscaAutomatica
     },
   };
 }
+
+/**
+ * Liga a busca ao projeto ativo: cada troca do ativo dispara `ativoMudou`, direto, sem trocar conta do `gh` antes (F-17: a
+ * conta é a da pasta do perfil, nunca uma troca global).
+ */
+export function seguirOAtivo(aoMudar: (fn: (visao: { ativoId: string | null }) => void) => unknown, busca: Pick<BuscaAutomatica, 'ativoMudou'>): void {
+  let ativoDaBusca: string | null = null;
+  aoMudar((visao) => {
+    if (visao.ativoId === ativoDaBusca) return;
+    ativoDaBusca = visao.ativoId;
+    busca.ativoMudou();
+  });
+}

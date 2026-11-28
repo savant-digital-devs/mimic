@@ -485,31 +485,20 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 ### `github.agir`
 
 - API: `window.mimic.github.agir(entrada)`
-- Entrada: `{ acao: "trocar", login: texto (1 a 39 caracteres) } | { acao: "sair", login: texto (1 a 39 caracteres) } | { acao: "conectar" } | { acao: "cancelar" }`
+- Entrada: `{ acao: "sair", perfil: texto (1 a 200 caracteres) | nulo, login: texto (1 a 39 caracteres) } | { acao: "conectar", perfil: texto (1 a 200 caracteres) | nulo } | { acao: "cancelar" }`
 - Saída: `nulo` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:
   - projeto-inexistente: as contas do gh são da pessoa, não de um projeto
   - fora-do-projeto: não recebe caminho
-  - recurso-inexistente: quem confere a conta é o gh; o resultado aparece em github.contas
-
-### `github.contaDoProjeto`
-
-- API: `window.mimic.github.contaDoProjeto(entrada)`
-- Entrada: `{ projetoId: texto (1 a 128 caracteres), login: texto (1 a 39 caracteres) | nulo }`
-- Saída: `nulo` (dentro de `Resultado`)
-- Limite da mensagem: 1048576 bytes
-- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, projeto-inexistente
-- Casos que não se aplicam:
-  - fora-do-projeto: não recebe caminho
-  - recurso-inexistente: a conta é conferida pelo gh ao trocar
+  - recurso-inexistente: perfil que sumiu e conta que não existe aparecem no erro de github.contas
 
 ### `github.contas`
 
 - API: `window.mimic.github.contas(entrada)`
 - Entrada: `{}`
-- Saída: `{ gh: "ok" | "sem-gh", contas: lista de { login: texto (1 a 39 caracteres), ativa: verdadeiro ou falso, valida: verdadeiro ou falso } (até 20 itens), projetos: mapa de texto para texto (1 a 39 caracteres), conectando: { codigo: texto (até 20 caracteres), endereco: texto (até 100 caracteres) } | nulo, erro: texto (até 300 caracteres) | nulo }` (dentro de `Resultado`)
+- Saída: `{ gh: "ok" | "sem-gh", perfis: lista de { perfil: texto (1 a 200 caracteres) | nulo, contas: lista de { login: texto (1 a 39 caracteres), ativa: verdadeiro ou falso, valida: verdadeiro ou falso } (até 20 itens) } (até 64 itens), conectando: { perfil: texto (1 a 200 caracteres) | nulo, codigo: texto (até 20 caracteres), endereco: texto (até 100 caracteres) } | nulo, erro: texto (até 300 caracteres) | nulo }` (dentro de `Resultado`)
 - Limite da mensagem: 1048576 bytes
 - Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
 - Casos que não se aplicam:

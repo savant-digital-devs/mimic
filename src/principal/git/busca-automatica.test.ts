@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARGUMENTOS_DA_BUSCA, BUSCA_RECENTE_MS, criarBuscaAutomatica, INTERVALO_DA_BUSCA_MS, type ProjetoParaBuscar } from './busca-automatica';
+import { ARGUMENTOS_DA_BUSCA, BUSCA_RECENTE_MS, criarBuscaAutomatica, INTERVALO_DA_BUSCA_MS, seguirOAtivo, type ProjetoParaBuscar } from './busca-automatica';
 
 function montar(projetos: ProjetoParaBuscar[], ativo: string | null = projetos[0]?.id ?? null) {
   const buscas: string[] = [];
@@ -61,5 +61,18 @@ describe('busca automática do git (D-283)', () => {
     t.busca.ativoMudou();
     await esperar();
     expect(t.buscas).toEqual([]);
+  });
+});
+
+describe('busca automática e o projeto ativo (F-17)', () => {
+  it('trocar o projeto ativo dispara a busca automática', () => {
+    const ouvintes: Array<(visao: { ativoId: string | null }) => void> = [];
+    let disparos = 0;
+    seguirOAtivo((fn) => ouvintes.push(fn), { ativoMudou: () => (disparos += 1) });
+    const avisar = (ativoId: string | null) => ouvintes.forEach((fn) => fn({ ativoId }));
+    avisar('a');
+    avisar('a');
+    avisar('b');
+    expect(disparos).toBe(2);
   });
 });

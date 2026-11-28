@@ -3,9 +3,11 @@
 // nunca a do projeto: nenhum `.git/config` é lido pelo `gh`), ambiente limpo, repositório sempre explícito e só as
 // operações da lista fechada abaixo — quem chama escolhe a operação e os valores já validados, nunca os argumentos. Tempo
 // limite de 10 s (mata o processo e os filhos), teto de saída de 5 MiB. O Mimic não guarda credencial do GitHub:
-// `GH_TOKEN` e `GITHUB_TOKEN` do ambiente do Mimic não passam. D-281: para rodar como uma conta que não é a ativa no `gh`,
-// o executor pede ao `gh` o token dessa conta e o passa só ao processo filho, sem guardar nem registrar. Nunca rejeita, e
-// o log leva só códigos.
+// `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GH_HOST` e `GH_CONFIG_DIR` do ambiente do Mimic não passam. F-17:
+// cada pedido diz a pasta do `gh` da conta (`GH_CONFIG_DIR`; nula = a pasta padrão) e a fila; nunca há troca global de conta
+// (`gh auth switch`) nem leitura de token (`gh auth token`). Três filas independentes, cada uma com um `gh` por vez: a
+// interativa (painel de PR, contas), a de fundo (verificação da atualização) e a do download. Nunca rejeita, e o log leva só
+// códigos.
 import { execFile, type ChildProcess } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { branchAceita } from '../../compartilhado/contexto/contrato';
@@ -26,15 +28,10 @@ export type PedidoAoGh =
   | { operacao: 'lancamentos-do-mimic' }
   /** D-278: baixa um arquivo de um lançamento do Mimic para uma pasta dos dados do Mimic. */
   | { operacao: 'baixar-do-mimic'; etiqueta: string; arquivo: string; pasta: string }
-  /** D-281: as contas logadas no `gh` (login, ativa, estado), sem token. */
+  /** D-281: as contas logadas na pasta do `gh` do pedido (login, ativa, estado), sem token. */
   | { operacao: 'contas-do-gh' }
-  /** D-281: troca a conta ativa do `gh` (vale para o `gh` e o git de todo o computador). */
-  | { operacao: 'trocar-conta-do-gh'; login: string }
-  /** D-281: tira a conta do `gh` (e do cofre do Windows). */
+  /** D-281: tira a conta da pasta do `gh` do pedido (e do cofre do Windows). */
   | { operacao: 'sair-da-conta-do-gh'; login: string };
-
-/** D-281: só o executor usa, para rodar um pedido como outra conta; nunca sai daqui. */
-type PedidoInterno = PedidoAoGh | { operacao: 'token-da-conta'; login: string };
 
 /** D-278: o repositório dos lançamentos do Mimic. Fixo no código; não vem de dado nem de configuração. */
 export const REPOSITORIO_DO_MIMIC = 'savant-digital-devs/mimic';
@@ -49,14 +46,24 @@ export type RespostaDoGh =
   | { tipo: 'nao-encontrado' }
   | { tipo: 'falhou' };
 
-/** `conta`: o login de uma conta do `gh` que não é a ativa (D-281); sem ela, vale a conta ativa. */
-export type ExecutorDoGh = (gh: ProgramaDoGh, pedido: PedidoAoGh, conta?: string) => Promise<RespostaDoGh>;
+/** As filas do executor: cada uma roda um `gh` por vez, sem esperar as outras. */
+export type FilaDoGh = 'interativa' | 'fundo' | 'download';
+
+/** A pasta do `gh` da conta (`GH_CONFIG_DIR`; nula = a pasta padrão do `gh`) e a fila do pedido. */
+export interface ContextoDoGh {
+  pasta: string | null;
+  fila: FilaDoGh;
+}
+
+export type ExecutorDoGh = (gh: ResolvidoDoGh, pedido: PedidoAoGh, contexto: ContextoDoGh) => Promise<RespostaDoGh>;
 
 /**
  * O `gh` a rodar: o caminho do `gh.exe` ou, no artefato de teste, o programa que o substitui (o node dos testes com o script do
  * substituto em `prefixo`, que vem antes dos argumentos, e as variáveis de ambiente a mais em `env`).
  */
 export type ProgramaDoGh = string | { arquivo: string; prefixo?: readonly string[]; env?: Readonly<Record<string, string>> };
+/** O `gh` como o localizador o resolveu. */
+export type ResolvidoDoGh = ProgramaDoGh;
 
 /** O arquivo, os argumentos (com o prefixo à frente) e as variáveis a mais de uma chamada ao programa. */
 export function chamadaDoGh(programa: ProgramaDoGh, args: readonly string[]): { arquivo: string; args: string[]; env: Record<string, string> } {
@@ -78,19 +85,16 @@ const REPOSITORIO = /^[A-Za-z0-9._-]{1,100}$/;
 export const LOGIN = DONO;
 
 /** Os argumentos da operação, ou `null` se algum valor não passa na lista fechada (nada é executado). */
-export function argumentosDoGh(pedido: PedidoInterno): string[] | null {
+export function argumentosDoGh(pedido: PedidoAoGh): string[] | null {
   if (pedido.operacao === 'contas-do-gh') return ['auth', 'status', '--hostname', HOST, '--json', 'hosts'];
-  if (pedido.operacao === 'token-da-conta' || pedido.operacao === 'trocar-conta-do-gh' || pedido.operacao === 'sair-da-conta-do-gh') {
-    if (!LOGIN.test(pedido.login)) return null;
-    const verbo = pedido.operacao === 'token-da-conta' ? 'token' : pedido.operacao === 'trocar-conta-do-gh' ? 'switch' : 'logout';
-    return ['auth', verbo, '--hostname', HOST, `--user=${pedido.login}`];
-  }
+  if (pedido.operacao === 'sair-da-conta-do-gh') return LOGIN.test(pedido.login) ? ['auth', 'logout', '--hostname', HOST, `--user=${pedido.login}`] : null;
   if (pedido.operacao === 'lancamentos-do-mimic') return ['api', '--hostname', HOST, `repos/${REPOSITORIO_DO_MIMIC}/releases?per_page=20`];
   if (pedido.operacao === 'baixar-do-mimic') {
     // A pasta é absoluta (vem do principal, dentro dos dados do Mimic) e vai colada à opção, como a branch (CA-16.11).
     if (!ETIQUETA_DE_VERSAO.test(pedido.etiqueta) || !ARQUIVO_DA_VERSAO.test(pedido.arquivo) || !/^[A-Za-z]:\\[^-]/.test(pedido.pasta)) return null;
     return ['release', 'download', pedido.etiqueta, '--repo', `${HOST}/${REPOSITORIO_DO_MIMIC}`, `--pattern=${pedido.arquivo}`, `--dir=${pedido.pasta}`, '--clobber'];
   }
+  if (pedido.operacao !== 'listar-prs' && pedido.operacao !== 'ver-pr' && pedido.operacao !== 'conversas') return null;
   if (!DONO.test(pedido.dono) || !REPOSITORIO.test(pedido.nome)) return null;
   const repositorio = `${HOST}/${pedido.dono}/${pedido.nome}`;
   if (pedido.operacao === 'listar-prs') {
@@ -107,10 +111,17 @@ export function argumentosDoGh(pedido: PedidoInterno): string[] | null {
 /** O que o `gh` precisa do Windows para achar a própria configuração e o cofre de credenciais do usuário. Nada mais passa. */
 const VARIAVEIS_QUE_PASSAM: ReadonlySet<string> = new Set(['SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'USERNAME', 'USERDOMAIN']);
 
-export function ambienteDoGh(base: NodeJS.ProcessEnv, gh: string): Record<string, string> {
+/** Nunca vêm do ambiente do Mimic: a conta é só a da pasta pedida (R-17.12). */
+const VARIAVEIS_QUE_NUNCA_PASSAM: ReadonlySet<string> = new Set(['GH_CONFIG_DIR', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GH_HOST']);
+/** O `gh` nunca abre o navegador sozinho: quando é preciso, quem abre é o Mimic. */
+const NAVEGADOR_NEUTRO = 'cmd /c exit';
+
+/** O ambiente do `gh`: o mínimo do Windows, sem credencial herdada, e `GH_CONFIG_DIR` só quando há pasta. */
+export function ambienteDoGh(base: NodeJS.ProcessEnv, gh: string, pasta: string | null): Record<string, string> {
   const ambiente: Record<string, string> = {};
   for (const [nome, valor] of Object.entries(base)) {
-    if (valor !== undefined && VARIAVEIS_QUE_PASSAM.has(nome.toUpperCase())) ambiente[nome] = valor;
+    const chave = nome.toUpperCase();
+    if (valor !== undefined && VARIAVEIS_QUE_PASSAM.has(chave) && !VARIAVEIS_QUE_NUNCA_PASSAM.has(chave)) ambiente[nome] = valor;
   }
   const raizDoSistema = base.SystemRoot ?? 'C:\\Windows';
   return {
@@ -123,7 +134,16 @@ export function ambienteDoGh(base: NodeJS.ProcessEnv, gh: string): Record<string
     GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',
     GH_PAGER: '',
     NO_COLOR: '1',
+    GH_BROWSER: NAVEGADOR_NEUTRO,
+    BROWSER: NAVEGADOR_NEUTRO,
+    ...(pasta === null ? {} : { GH_CONFIG_DIR: pasta }),
   };
+}
+
+/** O ambiente da chamada: o do `gh` com as variáveis a mais do programa, sem que elas tragam conta ou credencial por cima. */
+export function ambienteDaChamada(base: NodeJS.ProcessEnv, chamada: { arquivo: string; env: Record<string, string> }, pasta: string | null): Record<string, string> {
+  const extras = Object.fromEntries(Object.entries(chamada.env).filter(([nome]) => !VARIAVEIS_QUE_NUNCA_PASSAM.has(nome.toUpperCase())));
+  return { ...ambienteDoGh(base, chamada.arquivo, pasta), ...extras };
 }
 
 export type SubirGh = (
@@ -156,10 +176,10 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
   const ambiente = opcoes.ambiente ?? (() => process.env);
   const subir = opcoes.subir ?? subirDeVerdade;
   const matar = opcoes.matar ?? matarDeVerdade;
-  /** Um `gh` por vez, para todos os projetos (o limitador único de R-16.5 do lado do GitHub). */
-  let fila: Promise<unknown> = Promise.resolve();
+  /** Um `gh` por vez em cada fila (o limitador de R-16.5 do lado do GitHub); uma fila não espera a outra. */
+  const filas: Record<FilaDoGh, Promise<unknown>> = { interativa: Promise.resolve(), fundo: Promise.resolve(), download: Promise.resolve() };
 
-  const executar = (programa: ProgramaDoGh, pedido: PedidoInterno, token?: string): Promise<RespostaDoGh> =>
+  const executar = (programa: ProgramaDoGh, pedido: PedidoAoGh, pasta: string | null): Promise<RespostaDoGh> =>
     new Promise<RespostaDoGh>((resolver) => {
       const args = argumentosDoGh(pedido);
       if (args === null) {
@@ -183,8 +203,7 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
       }
       try {
         const chamada = chamadaDoGh(programa, args);
-        const env = { ...ambienteDoGh(ambiente(), chamada.arquivo), ...chamada.env };
-        if (token !== undefined) env.GH_TOKEN = token;
+        const env = ambienteDaChamada(ambiente(), chamada, pasta);
         // Pasta de trabalho neutra: a do Windows, que nunca é repositório nem pasta de projeto (CA-16.15).
         const cwd = env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows';
         filho = subir(chamada.arquivo, chamada.args, { cwd, env }, (erro, saida, saidaDeErro) => {
@@ -200,19 +219,9 @@ export function criarExecutorDoGh(opcoes: OpcoesDoExecutorDoGh = {}): ExecutorDo
       }
     });
 
-  /** D-281: roda como `conta`: pede o token dela ao `gh` e o passa só a este processo. */
-  const executarComo = async (gh: ProgramaDoGh, pedido: PedidoAoGh, conta: string | undefined): Promise<RespostaDoGh> => {
-    if (conta === undefined) return executar(gh, pedido);
-    const resposta = await executar(gh, { operacao: 'token-da-conta', login: conta });
-    if (resposta.tipo !== 'saiu' || resposta.codigo !== 0) return resposta;
-    const token = resposta.saida.trim();
-    if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) return { tipo: 'falhou' };
-    return executar(gh, pedido, token);
-  };
-
-  return (gh, pedido, conta) => {
-    const vez = fila.then(() => executarComo(gh, pedido, conta));
-    fila = vez.catch(() => undefined);
+  return (gh, pedido, contexto) => {
+    const vez = filas[contexto.fila].then(() => executar(gh, pedido, contexto.pasta));
+    filas[contexto.fila] = vez.catch(() => undefined);
     return vez;
   };
 }

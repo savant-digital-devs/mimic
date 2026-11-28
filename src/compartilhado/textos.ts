@@ -796,3 +796,5 @@ export const arquivoComMotivo = (arquivo: string, motivo: string): string => (ar
 export const resultadoDaGravacao = (gravados: readonly string[], falhas: readonly string[]): string =>
   `Gravados: ${gravados.length === 0 ? 'nenhum' : gravados.join(', ')}. Não gravados: ${falhas.join(', ')}.`;
 export const LAMPADA_DE_CORRECOES = 'Correções rápidas desta linha';
+/** F-17 (R-17.14): o perfil do workspace sumiu do `perfis.conf` ou ficou inválido. */
+export const perfilNaoEncontrado = (nome: string): string => `Perfil ${nome} não encontrado`;

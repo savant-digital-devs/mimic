@@ -18,12 +18,13 @@ import { arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
 import { criarLeitorDeRemoto } from './git/remoto';
 import { criarLeitorDeDetalhes } from './git/detalhes';
 import { resolverGit, resolverNoPath } from './git/resolver-git';
-import { criarBuscaAutomatica } from './git/busca-automatica';
+import { criarBuscaAutomatica, seguirOAtivo } from './git/busca-automatica';
 import { ehRepositorio } from '../compartilhado/git/estado';
 import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-github';
 import { iniciarLoginDoGh } from './github/login-do-gh';
-import { criarArquivoDoGithubDosProjetos } from './dados/github-dos-projetos';
 import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
+import { ServicoDePerfis } from './identidade/perfis';
+import { criarPastaDoMimic, inspecionarPastaDoGh, lerArquivoDePerfis, observarPerfis } from './identidade/disco-de-perfis';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
 import { criarServicoDoEditor } from './editor/servico-do-editor';
@@ -293,6 +294,31 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // recusa tudo ("sem conexão") e o `gh` conta como não instalado, até os substitutos da bateria de testes entrarem por aqui.
   // Na cópia de uso diário este desvio não existe (a constante é resolvida no build).
   const clickup = criarClienteDoClickUp({ versao: app.getVersion(), ...(__MIMIC_TESTE__ ? { transporte: () => Promise.reject(new Error('sem rede no artefato de teste')) } : {}) });
+  // F-17: um executor do `gh` só, com as filas interativa, de fundo e do download; a conta vem da pasta do `gh` de cada pedido.
+  const executorDoGh = criarExecutorDoGh();
+  // F-17 (R-17.14): os perfis do git. No artefato de teste o arquivo vem de MIMIC_TESTE_PERFIS e, sem ela, a lista é vazia: o
+  // `perfis.conf` real nunca é lido por um teste.
+  const pastaPessoal = process.env.USERPROFILE ?? app.getPath('home');
+  const caminhoDosPerfis = __MIMIC_TESTE__ ? (process.env.MIMIC_TESTE_PERFIS ?? '') : join(pastaPessoal, '.config', 'git-identidades', 'perfis.conf');
+  const perfis = new ServicoDePerfis({
+    caminho: caminhoDosPerfis,
+    lerArquivo: (caminho) => (caminho === '' ? { tipo: 'ausente' } : lerArquivoDePerfis(caminho)),
+    observar: (caminho, aoMudar) => (caminho === '' ? () => undefined : observarPerfis(caminho, aoMudar)),
+    inspecionarPasta: inspecionarPastaDoGh,
+    criarPasta: criarPastaDoMimic,
+    registrar,
+    pastaDeDados: pastaDados,
+    pastaDoUsuario: pastaPessoal,
+    pastasDeProjeto: () => [...pastasDosTerminais.pastasDeProjeto()],
+  });
+  /** As pastas do `gh` a tentar na atualização: a padrão primeiro e a de cada perfil com `ghdir` válido agora. */
+  const pastasDosPerfis = (): Array<string | null> => {
+    const pastas: Array<string | null> = [null];
+    for (const perfil of perfis.lista()) {
+      if (perfil.ghdir !== null && perfis.pastaDaConta(perfil.nome) === perfil.ghdir && !pastas.includes(perfil.ghdir)) pastas.push(perfil.ghdir);
+    }
+    return pastas;
+  };
   const gerenteDeContexto = criarGerenteDeContexto({
     servico,
     git: gerenteDeGit,
@@ -300,7 +326,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     clickup,
     remoto: criarLeitorDeRemoto(),
     prs: criarLeitorDePr({
-      executar: criarExecutorDoGh(),
+      executar: executorDoGh,
       resolver: (pastasDeProjeto) => localizarGhDoMimic(pastasDeProjeto),
       // O caminho de arquivo da PR passa pelo mesmo confinamento do editor (R-16.8): link ou junção para fora conta como fora.
       situacaoDoArquivo: async (raiz, relativo) => {
@@ -413,20 +439,23 @@ if (instanciaDona) void app.whenReady().then(async () => {
     ativo: () => servico.visao().ativoId,
     localizarGit: () => resolverGit(process.env.PATH ?? '', pastasDosTerminais.pastasDeProjeto()),
   });
-  // D-281: as contas do GitHub (as do `gh`) e a conta de cada projeto. No artefato de teste não há `gh`.
+  // D-281, F-17: as contas do GitHub (as do `gh`), por pasta do `gh` de cada perfil; sem troca de conta global. No artefato de
+  // teste o `gh` é o substituto, ou nenhum.
   const contasDoGithub = criarServicoDeContasDoGithub({
-    executar: criarExecutorDoGh(),
+    executar: executorDoGh,
     localizarGh: () => localizarGhDoMimic(pastasDosTerminais.pastasDeProjeto()),
-    arquivo: criarArquivoDoGithubDosProjetos(pastaDados),
-    iniciarLogin: iniciarLoginDoGh,
+    perfis,
+    iniciarLogin: (gh, pasta, avisos) => iniciarLoginDoGh(gh, pasta, avisos),
     abrirNoNavegador: (endereco) => void sistema.abrirLink(endereco),
   });
-  let ativoDaBusca: string | null = null;
-  servico.aoMudar((visao) => {
-    if (visao.ativoId === ativoDaBusca) return;
-    ativoDaBusca = visao.ativoId;
-    // A conta do projeto entra antes do fetch, para o git buscar com ela (quando o git usa o `gh` como credencial).
-    void contasDoGithub.projetoAtivado(visao.ativoId).finally(() => buscaAutomatica.ativoMudou());
+  seguirOAtivo((fn) => servico.aoMudar(fn), buscaAutomatica);
+  // Um `ghdir` que passou a ficar dentro de um projeto aberto deixa de valer (R-17.12): revalida quando as pastas mudam.
+  let pastasVistas = '';
+  servico.aoMudar(() => {
+    const agora = JSON.stringify(pastasDosTerminais.pastasDeProjeto());
+    if (agora === pastasVistas) return;
+    pastasVistas = agora;
+    perfis.projetosMudaram();
   });
   let ativoVisto: string | null = null;
   servico.aoMudar((visao) => {
@@ -476,12 +505,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
     pastaDoAtalho: join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     pastaDoWindows: process.env.SystemRoot ?? 'C:\\Windows',
   };
-  const ghDaAtualizacao = criarGhDaAtualizacao(
-    criarExecutorDoGh(),
-    () => localizarGhDoMimic(pastasDosProjetos()),
-    join(dadosDoApp, 'atualizacao'),
-    prepararPastaDeDownload,
-  );
+  const ghDaAtualizacao = criarGhDaAtualizacao({
+    executar: executorDoGh,
+    localizarGh: () => localizarGhDoMimic(pastasDosProjetos()),
+    pastasDosPerfis,
+    pastaDeDownload: join(dadosDoApp, 'atualizacao'),
+    prepararPasta: prepararPastaDeDownload,
+  });
   // "Reiniciar" da atualização (D-278): relança a versão instalada e sai. Sem executável (só o gancho de teste), só sai.
   const reiniciarParaAtualizar = (executavel: string | null): void => {
     guardados.congelar('reiniciar');
@@ -591,7 +621,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     contas: { servico: contas },
     atualizacao: { servico: atualizacao },
-    github: { servico: contasDoGithub, existe: (projetoId) => servico.visao().projetos.some((p) => p.id === projetoId) },
+    github: { servico: contasDoGithub },
     linguagem: {
       servico,
       criar: (saidas) => {

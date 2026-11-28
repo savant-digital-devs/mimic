@@ -905,10 +905,10 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
-    // D-281: contas do GitHub. No artefato de teste não há `gh`: a lista vem vazia com `sem-gh`, e nada roda.
+    // D-281, F-17: contas do GitHub por perfil. Com MIMIC_TESTE_GH=0 não há `gh`: a lista vem vazia com `sem-gh`, e nada roda.
     describe('github', () => {
       it('github.contas: sucesso', async () => {
-        expect(await chamar('github', 'contas', {})).toEqual({ ok: true, valor: { gh: 'sem-gh', contas: [], projetos: {}, conectando: null, erro: null } });
+        expect(await chamar('github', 'contas', {})).toEqual({ ok: true, valor: { gh: 'sem-gh', perfis: [], conectando: null, erro: null } });
       });
       it('github.contas: entrada-invalida', async () => {
         falhou(await chamar('github', 'contas', null), 'ENTRADA_INVALIDA');
@@ -917,35 +917,23 @@ describe('contrato entre processos, no artefato de teste', () => {
         falhou(await chamar('github', 'contas', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
       });
       it('github.agir: sucesso', async () => {
-        expect(await chamar('github', 'agir', { acao: 'trocar', login: 'alguem' })).toEqual({ ok: true, valor: null });
+        expect(await chamar('github', 'agir', { acao: 'sair', perfil: null, login: 'alguem' })).toEqual({ ok: true, valor: null });
         expect(await chamar('github', 'contas', {})).toMatchObject({ ok: true, valor: { gh: 'sem-gh', erro: 'O GitHub CLI (gh) não está instalado.' } });
+        expect(await chamar('github', 'agir', { acao: 'conectar', perfil: 'trabalho' })).toEqual({ ok: true, valor: null });
         expect(await chamar('github', 'agir', { acao: 'cancelar' })).toEqual({ ok: true, valor: null });
       });
       it('github.agir: entrada-invalida', async () => {
-        falhou(await chamar('github', 'agir', { acao: 'trocar', login: '-x' }), 'ENTRADA_INVALIDA');
-        falhou(await chamar('github', 'agir', { acao: 'trocar' }), 'ENTRADA_INVALIDA');
+        // F-17: não há mais troca de conta.
+        falhou(await chamar('github', 'agir', { acao: 'trocar', login: 'alguem' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('github', 'agir', { acao: 'sair', perfil: null, login: '-x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('github', 'agir', { acao: 'sair', login: 'x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('github', 'agir', { acao: 'conectar', perfil: '' }), 'ENTRADA_INVALIDA');
         falhou(await chamar('github', 'agir', { acao: 'apagar', login: 'x' }), 'ENTRADA_INVALIDA');
       });
       it('github.agir: campo-desconhecido', async () => {
-        const resposta = await chamar('github', 'agir', { acao: 'conectar', [SENTINELA]: SENTINELA });
+        const resposta = await chamar('github', 'agir', { acao: 'conectar', perfil: null, [SENTINELA]: SENTINELA });
         falhou(resposta, 'ENTRADA_INVALIDA');
         semVazamento(resposta);
-      });
-      it('github.contaDoProjeto: sucesso', async () => {
-        expect(await chamar('github', 'contaDoProjeto', { projetoId, login: 'alguem' })).toEqual({ ok: true, valor: null });
-        expect(await chamar('github', 'contas', {})).toMatchObject({ ok: true, valor: { projetos: { [projetoId]: 'alguem' } } });
-        expect(await chamar('github', 'contaDoProjeto', { projetoId, login: null })).toEqual({ ok: true, valor: null });
-        expect(await chamar('github', 'contas', {})).toMatchObject({ ok: true, valor: { projetos: {} } });
-      });
-      it('github.contaDoProjeto: entrada-invalida', async () => {
-        falhou(await chamar('github', 'contaDoProjeto', { projetoId, login: 'a b' }), 'ENTRADA_INVALIDA');
-        falhou(await chamar('github', 'contaDoProjeto', { login: 'x' }), 'ENTRADA_INVALIDA');
-      });
-      it('github.contaDoProjeto: campo-desconhecido', async () => {
-        falhou(await chamar('github', 'contaDoProjeto', { projetoId, login: 'x', [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
-      });
-      it('github.contaDoProjeto: projeto-inexistente', async () => {
-        for (const resposta of await semProjeto('github', 'contaDoProjeto', (id) => ({ projetoId: id, login: 'x' }))) falhou(resposta, 'NAO_ENCONTRADO');
       });
     });
 

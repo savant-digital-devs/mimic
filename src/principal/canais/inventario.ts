@@ -180,7 +180,7 @@ const CLAUDE_DE_MENTIRA: DependenciasDosCanaisDoClaude = { pastaGlobal: () => ''
 
 const CONTAS_DE_MENTIRA = { servico: {} } as unknown as DependenciasDosCanaisDasContas;
 const ATUALIZACAO_DE_MENTIRA = { servico: {} } as unknown as DependenciasDosCanaisDaAtualizacao;
-const GITHUB_DE_MENTIRA = { servico: {}, existe: () => false } as unknown as DependenciasDosCanaisDoGithub;
+const GITHUB_DE_MENTIRA = { servico: {} } as unknown as DependenciasDosCanaisDoGithub;
 
 const LINGUAGEM_DE_MENTIRA = { servico: { visao: () => ({ projetos: [], ativoId: null }), aoMudar: () => () => undefined }, criar: () => ({}) } as unknown as DependenciasDosCanaisDaLinguagem;
 

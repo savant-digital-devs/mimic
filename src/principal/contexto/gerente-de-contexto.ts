@@ -303,7 +303,8 @@ export function criarGerenteDeContexto(deps: DependenciasDoGerenteDeContexto): G
     void (async () => {
       const pastas = pastasDeProjeto();
       const remoto = await deps.remoto.ler(raiz, pastas, branch);
-      const leitura = await deps.prs.ler({ raiz, pastasDeProjeto: pastas, branch, remoto });
+      // Provisório: a pasta padrão do `gh`; a conta do perfil do workspace entra com os workspaces (F-17).
+      const leitura = await deps.prs.ler({ raiz, pastasDeProjeto: pastas, branch, remoto, pasta: null });
       if (!aindaVale()) return;
       const em = agora();
       const repositorio = remoto.tipo === 'github' ? { dono: remoto.dono, nome: remoto.nome } : null;

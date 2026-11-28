@@ -37,6 +37,8 @@ export interface PedidoDePr {
   pastasDeProjeto: readonly string[];
   branch: string;
   remoto: RemotoDoProjeto;
+  /** A pasta do `gh` da conta do perfil do projeto (nula = a pasta padrão do `gh`). */
+  pasta: string | null;
 }
 
 export interface LeitorDePr {
@@ -123,7 +125,7 @@ export function criarLeitorDePr(deps: DependenciasDoLeitorDePr): LeitorDePr {
     return erro('inesperada');
   };
 
-  const lerAgora = async ({ raiz, pastasDeProjeto, branch, remoto }: PedidoDePr): Promise<LeituraDaPr> => {
+  const lerAgora = async ({ raiz, pastasDeProjeto, branch, remoto, pasta }: PedidoDePr): Promise<LeituraDaPr> => {
     if (remoto.tipo === 'sem-remoto') return { tipo: 'situacao', situacao: 'sem-remoto' };
     if (remoto.tipo === 'host-nao-permitido') return { tipo: 'situacao', situacao: 'host-nao-permitido' };
     if (remoto.tipo === 'indisponivel') return erro('inesperada');
@@ -131,9 +133,11 @@ export function criarLeitorDePr(deps: DependenciasDoLeitorDePr): LeitorDePr {
     const gh = await deps.resolver(pastasDeProjeto);
     if (gh === null) return { tipo: 'situacao', situacao: 'sem-gh' };
     const { dono, nome, prefixo } = remoto;
+    // O painel é o que a pessoa está olhando: fila interativa, que não espera a atualização nem o download.
+    const contexto = { pasta, fila: 'interativa' } as const;
 
     // 1. As PRs da branch, em qualquer estado: vale a mais recente (R-16.1, CA-D.21).
-    const listada = await deps.executar(gh, { operacao: 'listar-prs', dono, nome, branch });
+    const listada = await deps.executar(gh, { operacao: 'listar-prs', dono, nome, branch }, contexto);
     const falhaDaLista = falhaDe(listada, 'listar-prs');
     if (falhaDaLista) return falhaDaLista;
     const prs = json((listada as { saida: string }).saida);
@@ -146,14 +150,14 @@ export function criarLeitorDePr(deps: DependenciasDoLeitorDePr): LeitorDePr {
     if (!escolhida) return { tipo: 'situacao', situacao: 'sem-pr' };
 
     // 2. A PR.
-    const vista = await deps.executar(gh, { operacao: 'ver-pr', dono, nome, numero: escolhida.numero });
+    const vista = await deps.executar(gh, { operacao: 'ver-pr', dono, nome, numero: escolhida.numero }, contexto);
     const falhaDaPr = falhaDe(vista, 'ver-pr');
     if (falhaDaPr) return falhaDaPr;
     const p = objeto(json((vista as { saida: string }).saida));
     if (!p || p.number !== escolhida.numero) return erro('inesperada');
 
     // 3. As conversas de revisão. Falhando, a PR aparece sem elas (o resto já está em mãos).
-    const conversas = await deps.executar(gh, { operacao: 'conversas', dono, nome, numero: escolhida.numero });
+    const conversas = await deps.executar(gh, { operacao: 'conversas', dono, nome, numero: escolhida.numero }, contexto);
     const comentariosDeRevisao: ComentarioDeRevisao[] = [];
     if (conversas.tipo === 'saiu' && conversas.codigo === 0) {
       const raizDaResposta = objeto(objeto(objeto(objeto(objeto(json(conversas.saida))?.data)?.repository)?.pullRequest)?.reviewThreads);

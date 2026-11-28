@@ -1,5 +1,6 @@
-// D-281: canais das contas do GitHub, que são as contas logadas no `gh` da pessoa. A interface manda só o login e o id do
-// projeto; nunca token nem comando. O Mimic não guarda credencial: listar, trocar, conectar e sair são do próprio `gh`.
+// D-281, F-17: canais das contas do GitHub, que são as contas logadas no `gh` da pessoa, por pasta do `gh` (a padrão e a de
+// cada perfil com `ghdir`). A interface manda só o nome do perfil e o login; nunca caminho, token nem comando. O Mimic não
+// guarda credencial nem troca a conta ativa: listar, conectar e sair são do próprio `gh`, na pasta do perfil.
 import { z } from 'zod';
 import { definirCanal } from './definir';
 
@@ -12,21 +13,23 @@ export const LoginDoGithub = z
 
 export const ContaDoGithub = z.strictObject({
   login: LoginDoGithub,
-  /** A conta ativa do `gh`: a que o `gh` e o git (pelo `gh`) usam agora. */
+  /** A conta ativa da pasta do `gh`: a que o `gh` usa com essa pasta. */
   ativa: z.boolean(),
   /** `false`: o `gh` diz que o login não vale mais (entre de novo). */
   valida: z.boolean(),
 });
 export type ContaDoGithub = z.infer<typeof ContaDoGithub>;
 
+/** O nome de um perfil do `perfis.conf` (R-17.14: até 200 caracteres); nulo é a pasta padrão do `gh`. */
+export const PerfilDasContas = z.string().min(1).max(200).nullable();
+
 export const EstadoDasContasDoGithub = z.strictObject({
   /** `sem-gh`: o GitHub CLI não está instalado. */
   gh: z.enum(['ok', 'sem-gh']),
-  contas: z.array(ContaDoGithub).max(20),
-  /** A conta escolhida para cada projeto (id do projeto → login). */
-  projetos: z.record(z.string().max(128), LoginDoGithub),
-  /** O login em andamento pelo navegador: o código para colar em github.com/login/device. */
-  conectando: z.strictObject({ codigo: z.string().max(20), endereco: z.string().max(100) }).nullable(),
+  /** As contas de cada pasta do `gh`: a padrão (`perfil` nulo) primeiro e a de cada perfil com pasta própria. */
+  perfis: z.array(z.strictObject({ perfil: PerfilDasContas, contas: z.array(ContaDoGithub).max(20) })).max(64),
+  /** O login em andamento pelo navegador: o perfil e o código para colar em github.com/login/device. */
+  conectando: z.strictObject({ perfil: PerfilDasContas, codigo: z.string().max(20), endereco: z.string().max(100) }).nullable(),
   /** O motivo da última ação que não deu certo. */
   erro: z.string().max(300).nullable(),
 });
@@ -42,23 +45,16 @@ export const githubContas = definirCanal('github.contas', z.strictObject({}), Es
   naoSeAplica: { ...SEM_PROJETO, 'recurso-inexistente': 'sem contas é lista vazia' },
 });
 
-/** `trocar` muda a conta ativa do `gh`; `sair` tira a conta do `gh`; `conectar` abre o login pelo navegador. */
+/** `sair` tira a conta da pasta do `gh` do perfil; `conectar` abre o login pelo navegador nessa pasta. Não há troca de conta. */
 export const githubAgir = definirCanal(
   'github.agir',
   z.union([
-    z.strictObject({ acao: z.literal('trocar'), login: LoginDoGithub }),
-    z.strictObject({ acao: z.literal('sair'), login: LoginDoGithub }),
-    z.strictObject({ acao: z.literal('conectar') }),
+    z.strictObject({ acao: z.literal('sair'), perfil: PerfilDasContas, login: LoginDoGithub }),
+    z.strictObject({ acao: z.literal('conectar'), perfil: PerfilDasContas }),
     z.strictObject({ acao: z.literal('cancelar') }),
   ]),
   z.null(),
-  { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'], naoSeAplica: { ...SEM_PROJETO, 'recurso-inexistente': 'quem confere a conta é o gh; o resultado aparece em github.contas' } },
+  { casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido'], naoSeAplica: { ...SEM_PROJETO, 'recurso-inexistente': 'perfil que sumiu e conta que não existe aparecem no erro de github.contas' } },
 );
 
-/** A conta do GitHub de um projeto (`null` tira a escolha). Ao ativar o projeto, o Mimic troca a conta ativa do `gh` por ela. */
-export const githubContaDoProjeto = definirCanal('github.contaDoProjeto', z.strictObject({ projetoId: z.string().min(1).max(128), login: LoginDoGithub.nullable() }), z.null(), {
-  casos: ['sucesso', 'entrada-invalida', 'campo-desconhecido', 'projeto-inexistente'],
-  naoSeAplica: { 'fora-do-projeto': 'não recebe caminho', 'recurso-inexistente': 'a conta é conferida pelo gh ao trocar' },
-});
-
-export const CANAIS_DO_GITHUB = [githubContas, githubAgir, githubContaDoProjeto] as const;
+export const CANAIS_DO_GITHUB = [githubContas, githubAgir] as const;
