@@ -1,4 +1,5 @@
-// O arquivo de segredo do Mimic (R-16.6, D-086): `<dados>\segredos\clickup.bin`, na pasta de dados deste ambiente, fora dos
+// Os arquivos de segredo do Mimic (R-16.6, D-086): `<dados>\segredos\<nome>` (`clickup.bin`, o token do ClickUp;
+// `notificacoes.bin`, o segredo das chaves dos avisos, F-18), na pasta de dados deste ambiente, fora dos
 // arquivos de dados do produto. Guarda só os bytes já cifrados que recebe (quem cifra é o cofre, pela proteção de dados do
 // Windows): aqui nada sabe o que há dentro. Sem cópia de segurança (`.bak`) e sem versão antiga: gravar troca o arquivo
 // inteiro (temporário + renomear) e remover apaga o arquivo e o temporário que tiver sobrado. Nada do conteúdo vai ao log.
@@ -17,9 +18,13 @@ export interface ArquivoDeSegredo {
   remover(): Promise<void>;
 }
 
-export function arquivoDeSegredoDoClickUp(pastaDados: string): ArquivoDeSegredo {
+/** Nome de arquivo de segredo: fixo no código, nunca vindo de fora; outro nome é erro de programação. */
+const NOME_DE_SEGREDO = /^[a-z0-9-]{1,40}\.bin$/;
+
+export function arquivoDeSegredo(pastaDados: string, nome: string): ArquivoDeSegredo {
+  if (!NOME_DE_SEGREDO.test(nome)) throw new Error('nome de arquivo de segredo inválido');
   const pasta = join(pastaDados, 'segredos');
-  const arquivo = join(pasta, 'clickup.bin');
+  const arquivo = join(pasta, nome);
   const temporario = `${arquivo}.tmp`;
   return {
     async ler() {
@@ -40,4 +45,8 @@ export function arquivoDeSegredoDoClickUp(pastaDados: string): ArquivoDeSegredo 
       await rm(arquivo, { force: true });
     },
   };
+}
+
+export function arquivoDeSegredoDoClickUp(pastaDados: string): ArquivoDeSegredo {
+  return arquivoDeSegredo(pastaDados, 'clickup.bin');
 }

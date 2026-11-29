@@ -9,6 +9,7 @@ import {
   MODELOS_DE_TASK,
   type ModeloDeTask,
 } from '../../compartilhado/contexto/contrato';
+import { PRIORIDADE_DOS_EVENTOS, type TipoDeEvento } from '../../compartilhado/notificacoes';
 import { FONTE_MAXIMA, FONTE_MINIMA, FONTE_PADRAO, type IconesEscolhidos } from '../../compartilhado/editor/contrato';
 import { TIPOS_DE_ICONE, type TipoDeIcone } from '../../compartilhado/icones/tipos-de-arquivo';
 import { CORES_DE_PROJETO } from '../../compartilhado/projetos/cores';
@@ -315,3 +316,91 @@ export const EsquemaTerminaisGuardados = z.looseObject({
 });
 export type TerminaisGuardadosDados = { versaoEsquema: number; projetos: Record<string, EntradaGuardada> };
 export const TerminaisGuardadosPadrao: TerminaisGuardadosDados = { versaoEsquema: 1, projetos: {} };
+
+// notificacoes.json (F-18, D-316): o registro dos avisos. A conta é só a sua chave HMAC (`contaChave`, decisão 5), nunca o login;
+// as chaves dos eventos vistos são HMAC; nada de título, nome, login de pessoa nem conteúdo. O segredo das chaves fica no arquivo
+// de segredo (`segredos\notificacoes.bin`), fora daqui.
+
+export const VERSAO_NOTIFICACOES = 1;
+export const MIGRACOES_NOTIFICACOES: Record<number, (antigo: unknown) => unknown> = {};
+/** Tetos do registro (R-18.6, CA-18.15). */
+export const MAXIMO_DE_AVISOS = 200;
+export const MAXIMO_DE_CHAVES = 5_000;
+
+/** `contaChave`: HMAC-SHA256 em base64url cortado em 22 caracteres. */
+export const CONTA_CHAVE = /^[A-Za-z0-9_-]{22}$/;
+/** Chave de evento: HMAC-SHA256 inteiro em base64url (43 caracteres). */
+const CHAVE_DE_EVENTO = /^[A-Za-z0-9_-]{43}$/;
+/** As mesmas expressões do executor do `gh` (`DONO`, `REPOSITORIO`) e da etiqueta de versão sem o `v` (`ETIQUETA_DE_VERSAO`). */
+const DONO_DO_AVISO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const REPOSITORIO_DO_AVISO = /^[A-Za-z0-9._-]{1,100}$/;
+export const VERSAO_DO_AVISO = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]{1,30})?$/;
+const INSTANTE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+const instante = z
+  .string()
+  .max(40)
+  .refine((texto) => INSTANTE_ISO.test(texto) && Number.isFinite(Date.parse(texto)));
+
+const TIPOS_DE_EVENTO = new Set<string>(PRIORIDADE_DOS_EVENTOS);
+const contagens = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((bruto) => {
+    const lido: Partial<Record<TipoDeEvento, number>> = {};
+    for (const [tipo, n] of Object.entries(bruto)) {
+      if (TIPOS_DE_EVENTO.has(tipo) && typeof n === 'number' && Number.isSafeInteger(n) && n > 0) lido[tipo as TipoDeEvento] = n;
+    }
+    return lido;
+  });
+
+const EsquemaAvisoGuardado = z.discriminatedUnion('tipo', [
+  z.object({
+    id: identificador,
+    tipo: z.literal('github'),
+    contaChave: z.string().regex(CONTA_CHAVE),
+    dono: z.string().regex(DONO_DO_AVISO),
+    nome: z.string().regex(REPOSITORIO_DO_AVISO),
+    pr: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    contagens,
+    inicio: instante,
+    atualizado: instante,
+    lido: z.boolean().catch(false),
+  }),
+  z.object({ id: identificador, tipo: z.literal('versao'), versao: z.string().regex(VERSAO_DO_AVISO), atualizado: instante, lido: z.boolean().catch(false) }),
+]);
+export type AvisoGuardado = z.output<typeof EsquemaAvisoGuardado>;
+
+export const EsquemaNotificacoes = z.looseObject({
+  versaoEsquema: z.number().int(),
+  contas: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((bruto) => {
+      const lido: Record<string, { marca: string; ultima: string }> = {};
+      const Conta = z.object({ marca: instante, ultima: instante });
+      for (const [chave, conta] of Object.entries(bruto)) {
+        const valida = Conta.safeParse(conta);
+        if (CONTA_CHAVE.test(chave) && valida.success) lido[chave] = valida.data;
+      }
+      return lido;
+    }),
+  chaves: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((bruto) => {
+      const validas = Object.entries(bruto).filter(
+        (par): par is [string, number] => CHAVE_DE_EVENTO.test(par[0]) && typeof par[1] === 'number' && Number.isFinite(par[1]) && par[1] >= 0,
+      );
+      // Arquivo com mais chaves que o teto: ficam as vistas por último.
+      if (validas.length > MAXIMO_DE_CHAVES) validas.sort((a, b) => b[1] - a[1]).splice(MAXIMO_DE_CHAVES);
+      return Object.fromEntries(validas);
+    }),
+  avisos: listaTolerante(EsquemaAvisoGuardado).transform((avisos) => avisos.slice(-MAXIMO_DE_AVISOS)),
+});
+export type Notificacoes = {
+  versaoEsquema: number;
+  contas: Record<string, { marca: string; ultima: string }>;
+  chaves: Record<string, number>;
+  avisos: AvisoGuardado[];
+};
+export const NotificacoesPadrao: Notificacoes = { versaoEsquema: 1, contas: {}, chaves: {}, avisos: [] };

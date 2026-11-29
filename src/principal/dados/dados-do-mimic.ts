@@ -6,13 +6,18 @@ import {
   ConfiguracoesPadrao,
   EsquemaConfiguracoes,
   EsquemaJanela,
+  EsquemaNotificacoes,
   EsquemaProjetos,
   EsquemaTerminaisGuardados,
   JanelaPadrao,
+  MIGRACOES_NOTIFICACOES,
+  NotificacoesPadrao,
   ProjetosPadrao,
   TerminaisGuardadosPadrao,
+  VERSAO_NOTIFICACOES,
   type Configuracoes,
   type Janela,
+  type Notificacoes,
   type Projetos,
   type TerminaisGuardadosDados,
 } from './esquemas';
@@ -27,6 +32,11 @@ export interface DadosDoMimic {
   janela: Armazem<Janela>;
   /** `terminais.json` (F-19): fora dos avisos da partida; falha de leitura só tira a restauração. */
   terminais: Armazem<TerminaisGuardadosDados>;
+  /**
+   * `notificacoes.json` (F-18): fora dos avisos da partida. Não é lido aqui: quem o lê é o `RegistroDeAvisos.carregar()`, que
+   * precisa do aviso da leitura (`reiniciado` vira linha de base); nada deve alterá-lo antes disso.
+   */
+  notificacoes: Armazem<Notificacoes>;
   /** Valores lidos na partida; `projetos` já passou por `sanearProjetos`. */
   inicial: { projetos: Projetos; configuracoes: Configuracoes; janela: Janela; terminais: TerminaisGuardadosDados };
   /** Aviso da leitura de `terminais.json`: com `versao-mais-nova` ou `ilegivel` nada é restaurado nem gravado (R-19.9). */
@@ -86,6 +96,8 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
   });
   terminais.aoFalharGravacao((motivo) => registrar({ nivel: 'erro', origem: 'terminais', codigo: 'terminais.falha_de_gravacao', dados: { estado: motivo } }));
   const t = await terminais.ler();
+  const notificacoes = new Armazem(join(pasta, 'notificacoes.json'), EsquemaNotificacoes, NotificacoesPadrao, VERSAO_NOTIFICACOES, MIGRACOES_NOTIFICACOES);
+  notificacoes.aoFalharGravacao((motivo) => registrar({ nivel: 'erro', origem: 'notificacoes', codigo: 'notificacoes.falha_de_gravacao', dados: { estado: motivo } }));
   const leituras: LeiturasDosDados = { projetos: leituraDe(p), configuracoes: leituraDe(c), janela: leituraDe(j) };
   for (const arquivo of ['projetos', 'configuracoes', 'janela'] as const) {
     const { aviso, motivo } = leituras[arquivo];
@@ -97,13 +109,14 @@ export async function abrirDadosDoMimic(pastaDados: string, ouvintes: OuvintesDe
     configuracoes,
     janela,
     terminais,
+    notificacoes,
     inicial: { projetos: p.valor, configuracoes: c.valor, janela: j.valor, terminais: t.valor },
     avisoDosTerminais: t.aviso,
     descartados: { projetos: p.descartados, configuracoes: c.descartados, janela: j.descartados },
     leituras,
     async descarregar() {
-      await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar(), terminais.descarregar()]);
+      await Promise.all([projetos.descarregar(), configuracoes.descarregar(), janela.descarregar(), terminais.descarregar(), notificacoes.descarregar()]);
     },
-    temPendente: () => projetos.temPendente || configuracoes.temPendente || janela.temPendente || terminais.temPendente,
+    temPendente: () => projetos.temPendente || configuracoes.temPendente || janela.temPendente || terminais.temPendente || notificacoes.temPendente,
   };
 }
