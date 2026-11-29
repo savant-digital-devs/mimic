@@ -136,7 +136,9 @@ test('janela.json ilegível sozinho é reiniciado sem nenhum aviso na tela', asy
 test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o Mimic', async () => {
   const { pasta, dados, apagar } = novaPasta();
   const original = `{"versaoEsquema":99,"projetoAtivoId":null,"projetos":[],"recursoDoFuturo":{"a":[1,2,3]}}`;
-  for (const nome of ['projetos.json', 'configuracoes.json', 'janela.json']) writeFileSync(join(dados, nome), original);
+  // F-18: notificacoes.json também é do Armazem; sem ele, o Mimic o criaria (linha de base) e a lista abaixo mudaria.
+  const arquivos = ['configuracoes.json', 'janela.json', 'notificacoes.json', 'projetos.json'];
+  for (const nome of arquivos) writeFileSync(join(dados, nome), original);
   const mimic = await abrirMimic({ pastaDados: pasta });
   try {
     // A janela abre com os padrões e se move: mesmo assim nada é gravado por cima.
@@ -145,9 +147,9 @@ test('CA-G.9: arquivo de versão mais nova não é sobrescrito, nem ao fechar o 
     await mimic.fechar();
   }
   try {
-    for (const nome of ['projetos.json', 'configuracoes.json', 'janela.json']) expect(readFileSync(join(dados, nome), 'utf8')).toBe(original);
-    expect(readdirSync(dados).sort()).toEqual(['configuracoes.json', 'janela.json', 'projetos.json']);
-    expect(eventosDoLog(pasta, 'dados.aviso').map((l) => l.estado)).toEqual(['versao-mais-nova', 'versao-mais-nova', 'versao-mais-nova']);
+    for (const nome of arquivos) expect(readFileSync(join(dados, nome), 'utf8')).toBe(original);
+    expect(readdirSync(dados).sort()).toEqual(arquivos);
+    expect(eventosDoLog(pasta, 'dados.aviso').map((l) => l.estado)).toEqual(arquivos.map(() => 'versao-mais-nova'));
   } finally {
     apagar();
   }

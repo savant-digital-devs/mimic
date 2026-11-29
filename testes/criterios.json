@@ -2256,35 +2256,190 @@
   },
   "CA-18.3": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "waiting fora da tela gera um aviso; busy para idle fora da tela gera um aviso; waiting com o terminal visível e a janela em foco não gera",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/avisos-do-agente.test.ts",
+        "titulo": "AvisosDoAgente > CA-18.3: waiting fora da tela gera um aviso; busy para idle fora da tela gera um aviso; waiting com o terminal visível e a janela em foco não gera",
+        "fatia": 19
+      },
+      {
+        "texto": "o terminal ficar visível com a janela em foco tira o aviso; visível sem foco não tira",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/avisos-do-agente.test.ts",
+        "titulo": "AvisosDoAgente > CA-18.3: o terminal ficar visível com a janela em foco tira o aviso; visível sem foco não tira",
+        "fatia": 19
+      },
+      {
+        "texto": "status waiting num terminal de projeto em segundo plano gera \"Agente aguardando\"; clicar leva à aba; o aviso some",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.3-agente.spec.ts",
+        "titulo": "CA-18.3 @terminal: claude-status waiting num terminal de projeto em segundo plano gera \"Agente aguardando\"; clicar leva à aba; o aviso some",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.4": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "o mesmo evento no ciclo seguinte e depois de reiniciar não gera de novo; comentário de 40 dias num thread relido não gera",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.4: o mesmo evento no ciclo seguinte e depois de recarregar não gera de novo; comentário de 40 dias num thread relido não gera",
+        "fatia": 19
+      },
+      {
+        "texto": "pedido de review novo gera aviso; reabrir o Mimic e consultar de novo não duplica",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.4-github.spec.ts",
+        "titulo": "CA-18.4, CA-18.5 e CA-18.7: primeira consulta sem aviso com a frase de linha de base; pedido de review novo aparece em Outros repositórios (<login>) com \"Notificações, 1 não lidas\"; reabrir o Mimic e consultar de novo não duplica; canários do título, do revisor e do comentário não aparecem na lista, em notificacoes.json nem no log, antes e depois de reabrir",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.5": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "primeira consulta com 40 eventos antigos: nenhum aviso, a frase de linha de base; evento novo depois aparece",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.5: primeira consulta com 40 eventos antigos não gera aviso e diz linha de base; evento novo depois gera",
+        "fatia": 19
+      },
+      {
+        "texto": "apagar notificacoes.json vale como linha de base",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/dados/notificacoes.test.ts",
+        "titulo": "notificacoes.json (F-18) > CA-18.5: notificacoes.json apagado vale como linha de base",
+        "fatia": 19
+      },
+      {
+        "texto": "na tela, a primeira consulta mostra a frase de linha de base e nenhum aviso",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.4-github.spec.ts",
+        "titulo": "CA-18.4, CA-18.5 e CA-18.7: primeira consulta sem aviso com a frase de linha de base; pedido de review novo aparece em Outros repositórios (<login>) com \"Notificações, 1 não lidas\"; reabrir o Mimic e consultar de novo não duplica; canários do título, do revisor e do comentário não aparecem na lista, em notificacoes.json nem no log, antes e depois de reabrir",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.6": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "três comentários e uma aprovação na mesma PR em 5 minutos viram um aviso com a contagem",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.6: três comentários e uma aprovação em 5 min viram um aviso com as contagens; o sexto minuto abre outro",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.7": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "canários no título, no corpo, no nome e no login do revisor não aparecem no que a leitura da consulta devolve",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/consulta-do-github.test.ts",
+        "titulo": "eventosDaConta > CA-18.7: canários em title, body, author.name e no login do revisor não aparecem em nada que eventosDaConta devolve",
+        "fatia": 19
+      },
+      {
+        "texto": "o login da conta não aparece em notificacoes.json",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/dados/notificacoes.test.ts",
+        "titulo": "notificacoes.json (F-18) > CA-18.7: canário do login da conta não aparece em notificacoes.json",
+        "fatia": 19
+      },
+      {
+        "texto": "canários não aparecem na lista do sino, em notificacoes.json nem no log, antes e depois de reabrir; a lista mostra tipo e dono/repo",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.4-github.spec.ts",
+        "titulo": "CA-18.4, CA-18.5 e CA-18.7: primeira consulta sem aviso com a frase de linha de base; pedido de review novo aparece em Outros repositórios (<login>) com \"Notificações, 1 não lidas\"; reabrir o Mimic e consultar de novo não duplica; canários do título, do revisor e do comentário não aparecem na lista, em notificacoes.json nem no log, antes e depois de reabrir",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.8": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "dois projetos na mesma branch em repositórios diferentes: ativa o do repositório da PR; sem projeto, o ponto único recebe o endereço montado",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/servico-de-notificacoes.test.ts",
+        "titulo": "ServicoDeNotificacoes > CA-18.8: dois projetos na mesma branch em repositórios diferentes: abrir ativa o do repositório da PR; sem projeto, abrirLink recebe https://github.com/dono/repo/pull/7",
+        "fatia": 19
+      },
+      {
+        "texto": "na tela, clicar no aviso de PR ativa o projeto do repositório e abre o painel na aba PR",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.4-github.spec.ts",
+        "titulo": "CA-18.8: clicar no aviso de PR ativa o projeto do repositório e abre o painel na aba PR",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.9": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "429 com retry-after: 120 não deixa sair consulta antes de 120 s",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/agenda-das-contas.test.ts",
+        "titulo": "AgendaDasContas > CA-18.9: 429 com retry-after 120 não deixa consulta sair antes de 120 s",
+        "fatia": 19
+      },
+      {
+        "texto": "403 sem limite é \"sem acesso\"; 403 e 429 com retry-after ou remaining 0 são limite",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/consulta-do-github.test.ts",
+        "titulo": "classificarConsulta > CA-18.9: classificarConsulta: cada ramo, com retry-after: 120 dando limite de 120 s",
+        "fatia": 19
+      },
+      {
+        "texto": "o pedido interativo do painel de PR passa à frente das consultas de fundo",
+        "tipo": "unitario",
+        "arquivo": "src/principal/github/executor-do-gh.test.ts",
+        "titulo": "executor do gh (F-17, R-17.12) > CA-18.9: pedidos de fundo esperam um ao outro e não a interativa",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.10": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "dois workspaces de perfis com pastas diferentes dão duas contas; a mesma pasta por dois perfis dá uma",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/contas-a-consultar.test.ts",
+        "titulo": "contasAConsultar > CA-18.10: dois workspaces de perfis com pastas diferentes dão duas contas; mesma pasta por dois perfis dá uma, com os owners unidos",
+        "fatia": 19
+      },
+      {
+        "texto": "\"Geral\" com \"Nenhum\" consulta a conta da pasta padrão; perfil inválido não é consultado",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/contas-a-consultar.test.ts",
+        "titulo": "contasAConsultar > CA-18.10: Geral com Nenhum é a conta padrão; perfil inválido não é consultado",
+        "fatia": 19
+      },
+      {
+        "texto": "fechar os workspaces de uma conta para as consultas dela",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/agenda-das-contas.test.ts",
+        "titulo": "AgendaDasContas > CA-18.10: tirar os workspaces de uma conta para as consultas dela e descarta o resultado em andamento",
+        "fatia": 19
+      },
+      {
+        "texto": "na tela, cada conta é consultada com a própria pasta, uma consulta por pasta",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.4-github.spec.ts",
+        "titulo": "CA-18.10: dois workspaces com perfis de pastas diferentes: o registro do substituto tem uma consulta MimicAvisos por pasta a cada consultarAvisosAgora",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.11": {
     "fechaNaFatia": 19,
@@ -2292,7 +2447,15 @@
   },
   "CA-18.12": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "sem gh ou sem login, o erro da conta aparece e os avisos de agente continuam",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/servico-de-notificacoes.test.ts",
+        "titulo": "ServicoDeNotificacoes > CA-18.12: sem gh ou sem login, o erro da conta aparece e os avisos de agente continuam",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.13": {
     "fechaNaFatia": 19,
@@ -2304,27 +2467,138 @@
   },
   "CA-18.15": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "\"99+\" com 120 não lidos",
+        "tipo": "unitario",
+        "arquivo": "src/interface/notificacoes/formatar.test.ts",
+        "titulo": "formatar > CA-18.15: selo 99+ com 120 não lidos; rótulo do sino com o número",
+        "fatia": 19
+      },
+      {
+        "texto": "com 200 itens sai o mais antigo lido; \"Marcar todos\" zera",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.15: com 200 avisos sai o lido mais antigo; todos não lidos, sai o mais antigo; marcarTodos zera",
+        "fatia": 19
+      },
+      {
+        "texto": "na tela, \"Marcar todos como lidos\" zera e o aviso de versão leva às Configurações",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.19-sino.spec.ts",
+        "titulo": "CA-18.15: Marcar todos como lidos zera; aviso de versão (gancho avisarVersao) leva às Configurações",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.16": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "o aviso some quando o terminal sai, quando o projeto fecha e quando o status volta a busy",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/avisos-do-agente.test.ts",
+        "titulo": "AvisosDoAgente > CA-18.16: o aviso some quando o terminal sai, quando o projeto fecha e quando o status volta a busy",
+        "fatia": 19
+      },
+      {
+        "texto": "na tela, fechar o terminal tira o aviso",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.3-agente.spec.ts",
+        "titulo": "CA-18.16 @terminal: fechar o terminal tira o aviso",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.17": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "verificação que passa e PR mesclada ficam só no sino",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/servico-de-notificacoes.test.ts",
+        "titulo": "ServicoDeNotificacoes > CA-18.17: verificação que passa e PR mesclada ficam só no sino",
+        "fatia": 19
+      },
+      {
+        "texto": "a mesma versão nova gera um aviso só, também depois de reiniciar",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.17: a mesma versão gera um aviso só, também depois de recarregar",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.18": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "volta da suspensão com 3 contas: uma consulta por conta em até 30 s",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/agenda-das-contas.test.ts",
+        "titulo": "AgendaDasContas > CA-18.18: retomou com 3 contas consulta cada uma uma vez em até 30 s",
+        "fatia": 19
+      },
+      {
+        "texto": "retomada seguida de rede de volta não duplica a consulta",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/agenda-das-contas.test.ts",
+        "titulo": "AgendaDasContas > CA-18.18: retomou seguido de redeVoltou não duplica a já marcada: no máximo adianta, uma por conta",
+        "fatia": 19
+      },
+      {
+        "texto": "a consulta pede no máximo 50 PRs",
+        "tipo": "unitario",
+        "arquivo": "src/principal/github/executor-do-gh.test.ts",
+        "titulo": "avisos da conta (F-18, D-316) > CA-18.18: a soma dos first da consulta é 50",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.19": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "aviso de repositório aberto cai no workspace dele, de repositório não aberto em \"Outros repositórios (<login>)\", a versão em \"Mimic\"",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/servico-de-notificacoes.test.ts",
+        "titulo": "ServicoDeNotificacoes > CA-18.19: aviso de repositório aberto cai no workspace dele, de repositório não aberto em Outros repositórios (<login>), a versão em Mimic",
+        "fatia": 19
+      },
+      {
+        "texto": "a lista abre no primeiro não lido",
+        "tipo": "unitario",
+        "arquivo": "src/interface/notificacoes/formatar.test.ts",
+        "titulo": "formatar > CA-18.19: a lista abre no primeiro não lido; sem não lido, no primeiro aviso; vazia, em nenhum",
+        "fatia": 19
+      },
+      {
+        "texto": "um evento novo num aviso lido o volta a não lido",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/registro-de-avisos.test.ts",
+        "titulo": "RegistroDeAvisos > CA-18.19: evento novo num aviso lido o volta a não lido",
+        "fatia": 19
+      },
+      {
+        "texto": "pelo teclado a lista abre no primeiro não lido, as setas andam e Esc devolve o foco ao sino; axe sem violação com a lista aberta",
+        "tipo": "e2e",
+        "arquivo": "testes/e2e/notificacoes/CA-18.19-sino.spec.ts",
+        "titulo": "CA-18.19: pelo teclado a lista abre no primeiro não lido, as setas andam e Esc devolve o foco ao sino; axe com a lista aberta",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.20": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "clicar num aviso de terminal já fechado dá \"Terminal fechado\" e não abre nada",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/servico-de-notificacoes.test.ts",
+        "titulo": "ServicoDeNotificacoes > CA-18.20: abrir um aviso de terminal já fechado dá terminal-fechado e não ativa nada",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.21": {
     "fechaNaFatia": 19,
@@ -2332,11 +2606,27 @@
   },
   "CA-18.22": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "o aviso agrupado mantém as contagens depois de reiniciar",
+        "tipo": "integracao",
+        "arquivo": "testes/integracao/dados/notificacoes.test.ts",
+        "titulo": "notificacoes.json (F-18) > CA-18.22: as contagens voltam iguais depois de reabrir o armazém",
+        "fatia": 19
+      }
+    ]
   },
   "CA-18.23": {
     "fechaNaFatia": 19,
-    "clausulas": []
+    "clausulas": [
+      {
+        "texto": "comentário novo de outra pessoa num thread meu, numa PR de outra pessoa, gera aviso; resposta minha não gera",
+        "tipo": "unitario",
+        "arquivo": "src/principal/notificacoes/consulta-do-github.test.ts",
+        "titulo": "eventosDaConta > eventosDaConta: aprovação, mudanças, comentário e resposta de outros; review e resposta da própria conta não contam; CA-18.23: resposta de outra pessoa num thread meu de PR alheia conta e a minha não",
+        "fatia": 19
+      }
+    ]
   },
   "CA-19.1": {
     "fechaNaFatia": 20,

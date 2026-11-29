@@ -75,7 +75,7 @@ describe('executor do gh (F-17, R-17.12)', () => {
     expect(await pr).toMatchObject({ tipo: 'saiu', codigo: 0 });
   });
 
-  it('pedidos de fundo esperam um ao outro e não a interativa', async () => {
+  it('CA-18.9: pedidos de fundo esperam um ao outro e não a interativa', async () => {
     const t = montar();
     const primeiro = t.executar(GH, { operacao: 'lancamentos-do-mimic' }, { pasta: null, fila: 'fundo' });
     const segundo = t.executar(GH, { operacao: 'contas-do-gh' }, { pasta: null, fila: 'fundo' });

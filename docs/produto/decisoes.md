@@ -2906,10 +2906,10 @@ Decidido por: Claude (plano `19-notificacoes.md`, sobre a D-313; sem auditoria d
 Decisão (cada item muda comportamento):
 1. Agente aguardando (no lugar do BEL e do OSC de R-18.2): um terminal fora da tela cujo arquivo de sessão válido (o da fatia 20: `pid` e `procStart` conferidos) passa a `status: "waiting"`, ou passa de `busy` para `idle`, gera um aviso por terminal, só em memória. Some quando o terminal fica visível com a janela em foco, quando o `status` volta a `busy`, quando o terminal encerra ou fecha e quando o projeto fecha.
 2. Uma consulta GraphQL por conta e ciclo, de texto fixo (nenhum valor de fora entra nela), com quatro buscas e no máximo 50 PRs (10 pedidos de review, 20 PRs abertas minhas, 10 PRs de outros que revisei, 10 PRs minhas fechadas). O teto de 4 pedidos por conta e ciclo vale para a agenda inteira (ciclo, retomada e rede de volta somados). O filtro pelos `owner` do perfil é feito no Mimic, sem diferenciar caixa; perfil sem `owner` (e "Nenhum") não filtra. Pedidos de review valem em qualquer repositório (R-18.3).
-3. Nada que não precisa é pedido: a consulta não pede título, corpo nem nome; o login de quem revisou ou comentou só é comparado com o da conta e descartado.
+3. Nada que não precisa é pedido: a consulta não pede título, corpo nem nome; o login de quem revisou ou comentou só é comparado com o da conta e descartado. Os canários de CA-18.7 são provados pelo substituto, que manda título, corpo e nome na resposta.
 4. Verificações não têm data na API: o evento de verificação (commit e estado final, `SUCCESS` ou `FAILURE`/`ERROR`) é deduplicado só pela chave; a marca d'água vale para os eventos com data.
 5. Disco sem login: em `notificacoes.json` a conta é uma chave HMAC do login (`contaChave`); o grupo é calculado na hora (não gravado); a frase da linha de base e a branch da PR ficam só em memória.
-6. Erros: 403 sem limite é "GitHub: sem acesso (<login>)"; conta sem login é "GitHub: sem login no perfil <perfil>" ou "GitHub: sem login na conta padrão", com "Entrar", que abre Contas e consumo; sem `gh` é "GitHub: gh não encontrado"; perfil inválido ou sumido não é consultado.
+6. Erros: 403 sem limite é "GitHub: sem acesso (<login>)" (a consulta única não diz o dono; o `errors` parcial do GraphQL, como o de SSO, só tira os nós afetados); conta sem login é "GitHub: sem login no perfil <perfil>" ou "GitHub: sem login na conta padrão", com "Entrar", que abre Contas e consumo; sem `gh` é "GitHub: gh não encontrado"; perfil inválido ou sumido (pasta vazia do Mimic) não é consultado.
 7. Clique numa PR: entre os projetos abertos cujo `origin` é o `dono/repo` do aviso, primeiro os do workspace da conta do aviso, depois os de branch igual à da PR (se ainda está em memória), depois o primeiro na ordem; sem nenhum, o navegador pelo ponto único. "PR apagada" de CA-18.20 fica para depois (pediria um `gh` a cada clique).
 8. Rótulo do aviso agrupado: o do tipo de maior prioridade entre as contagens, nesta ordem: pedido de review, mudanças pedidas, verificações com falha, resposta, aprovação, comentário, verificações passaram, mesclada, fechada.
 Fato conferido (2026-11-28, só nomes de campo e valores de `status`): o arquivo `%USERPROFILE%\.claude\sessions\<pid>.json` do Claude Code 2.1.332 tem o campo `status` (`idle`, `busy` ou `waiting`, este com `waitingFor` em texto livre, que o Mimic nunca lê). O Mimic lê só `status` e só aceita esses três valores.
@@ -2917,4 +2917,28 @@ Prova do `gh` real (passo 0 da tarefa 1, só leitura): `gh api graphql --include
 Alternativas descartadas: manter BEL e OSC como gatilho do aviso do agente (dependem do que o terminal emite e não distinguem espera de fim de turno); uma consulta por repositório (estoura o limite com muitos projetos); gravar o login ou o grupo em disco.
 Motivo: o escopo cortado pela D-313 só tem o sino, os avisos de PR e o aviso de versão; o `status` do arquivo de sessão é a fonte direta do estado do agente, sem depender do terminal.
 Custo de reverter: médio (o leitor de sessão, a consulta e o registro de avisos nascem em torno destas decisões; a spec é ajustada na tarefa 8).
+Status: vigente
+
+## D-317 — Notificações simples (plano 19): decisões tomadas na execução
+Data: 2026-11-28
+Decidido por: Claude (rulings do controlador durante as tarefas 2 a 7, ledger `.superpowers/sdd/19-notificacoes/progress.md`; registradas na auditoria de entrega `auditorias/2026-11-28-entrega-fatia-19.md`)
+Decisão (cada item muda comportamento ou texto; a spec F-18 foi ajustada):
+1. `status` que deixa de existir (`null`: o Claude saiu, a sessão foi limpa) também tira o aviso "Agente aguardando": o agente não espera mais ninguém (tarefa 2, `c29da53`). Um `waiting` que começou com o terminal na tela não vira aviso quando o terminal sai dela (a spec fala da passagem para `waiting` fora da tela).
+2. Pedido de review: vale o último `requestedReviewer` que é a própria conta (`User` com o login igual ao da conta) ou um `Team` (sem pedir o nome do time); pedido a outra pessoa não conta. O login é comparado e descartado (tarefa 3, `a34c835`). Custo aceito: pedido a um time em que a pessoa não está vira aviso.
+3. Conta usada por vários perfis (mesma pasta do `gh`): os `owner` são a união dos perfis; se algum desses perfis não tem `owner` (ou é "Nenhum"), a conta não filtra. Esconder um aviso é pior que mostrar um a mais (tarefa 4).
+4. Qualquer aviso do armazém na leitura de `notificacoes.json` (`reiniciado`, `recuperado`, `versao-mais-nova`, `ilegivel`), como o segredo novo, vale como linha de base: marcas d'água e chaves zeradas, a lista do sino fica. Um `.bak` antigo não traz de volta uma marca velha sem as chaves da sessão (tarefa 5, `0144b60`).
+5. Aviso cuja `contaChave` não é de nenhuma conta conhecida nesta sessão (a conta saiu dos workspaces abertos ou mudou de login): vai a "Outros repositórios", sem login, e o clique procura o projeto só pelo `origin` (tarefas 5 e 6, `9799927`). A lista de contas conhecidas é podada quando a conta sai.
+6. Contagens do aviso agrupado: da maior contagem para a menor; no empate, a ordem da decisão 8 da D-316 ("3 comentários e 1 aprovação", "2 aprovações e 2 comentários"). O rótulo continua o do tipo de maior prioridade (D-316, decisão 8) (tarefa 7, `ed960cc`).
+7. Textos de erro sem login conhecido da conta: "GitHub: sem acesso no perfil <perfil>" ou "GitHub: sem acesso na conta padrão" (nunca "sem acesso ()"); limite sem o fim conhecido: "GitHub: limite de pedidos", sem "volta às" (tarefa 7, `ed960cc`, `85aee92`).
+8. O aviso de versão leva às Configurações com o foco na linha Atualização, também sem projeto ativo (tarefa 7, `ed960cc`). A região viva do sino anuncia cada aviso novo, também dois seguidos do mesmo tipo (`85aee92`).
+9. `sem-substitutos` (meta) confere os ganchos de teste do sino pela chave do objeto (`avisarVersao:` e `consultarAvisosAgora:`) no build de uso diário (tarefa 6).
+Alternativas descartadas: manter o aviso do agente até o terminal ficar visível mesmo com o Claude encerrado; contar pedido de review a qualquer pessoa; filtrar pela interseção dos `owner`; confiar na marca do `.bak`; esconder avisos de conta desconhecida; contagens na ordem fixa da decisão 8 (contradiz o exemplo da spec).
+Motivo: cada item fecha um caso que a spec e o plano deixavam aberto, sempre para o lado de não repetir aviso e não esconder aviso.
+Custo de reverter: baixo em cada item (uma condição, um filtro, uma regra de união, uma condição na carga, um grupo de reserva, uma ordenação, constantes de texto, um destino de foco, uma expressão do meta).
+Status: vigente
+
+## D-318 — Fatia 19 entregue sem a verificação completa
+Data: 2026-11-28
+Decidido por: Eduardo ("cancela todas as verificações e foca no desenvolvimento")
+Decisão: a verificação completa da fatia 19 (tarefa 8 do plano 19) foi interrompida na primeira rodada, na etapa 12 de 15. Cada tarefa 1 a 7 teve os próprios testes verdes, revisão independente e correções revisadas; o gancho de pré-commit (lint, tipos e unitário) passou em todos os commits. Não foram feitos: a reexecução das etapas reprovadas (meta, integração, ponta a ponta e carga, com falhas ainda não classificadas), o `sem-substitutos` com o empacotado, a auditoria de entrega e o `ESTADO.md`. A fatia não é chamada de verificada; a verificação volta antes da próxima release.
 Status: vigente

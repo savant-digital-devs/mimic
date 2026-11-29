@@ -33,7 +33,7 @@ describe('lerRespostaHttp', () => {
 });
 
 describe('classificarConsulta', () => {
-  it('classificarConsulta: cada ramo, com retry-after: 120 dando limite de 120 s', () => {
+  it('CA-18.9: classificarConsulta: cada ramo, com retry-after: 120 dando limite de 120 s', () => {
     expect(classificarConsulta({ tipo: 'nao-encontrado' }, AGORA)).toEqual({ tipo: 'sem-gh' });
     expect(classificarConsulta({ tipo: 'tempo-esgotado' }, AGORA)).toEqual({ tipo: 'sem-rede' });
     expect(classificarConsulta({ tipo: 'falhou' }, AGORA)).toEqual({ tipo: 'sem-rede' });
