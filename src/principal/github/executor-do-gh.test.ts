@@ -38,6 +38,9 @@ describe('avisos da conta (F-18, D-316)', () => {
     expect(CONSULTA_DOS_AVISOS.match(/sort:updated-desc/g)).toHaveLength(4);
     expect(CONSULTA_DOS_AVISOS.match(/archived:false/g)).toHaveLength(4);
     expect(CONSULTA_DOS_AVISOS.match(/id number repository \{ name owner \{ login \} \}/g)).toHaveLength(4);
+    // Para quem foi o pedido: o login de uma pessoa (só comparado) ou só o tipo do time, sem nome nem slug.
+    expect(CONSULTA_DOS_AVISOS).toContain('... on ReviewRequestedEvent { id createdAt requestedReviewer { ... on User { login } ... on Team { __typename } } }');
+    expect(CONSULTA_DOS_AVISOS).not.toMatch(/\bslug\b/);
     expect(CONSULTA_DOS_AVISOS).not.toMatch(/\btitle\b/);
     expect(CONSULTA_DOS_AVISOS).not.toMatch(/\bbody\b/);
     // `name` só como o nome do repositório, nunca o de uma pessoa.

@@ -52,6 +52,17 @@ describe('classificarConsulta', () => {
     expect(classificarConsulta(saiu('', 1, 'algo estranho'), AGORA)).toEqual({ tipo: 'inesperada' });
   });
 
+  it('200 com x-ratelimit-remaining: 0 sem data é limite até o reset; com data continua ok', () => {
+    const cabecalhos = [`Date: ${DATA}`, 'X-RateLimit-Remaining: 0', 'X-RateLimit-Reset: 1800000000'];
+    const limitado = '{"data":null,"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}';
+    expect(classificarConsulta(saiu(http('200 OK', cabecalhos, limitado)), AGORA)).toEqual({ tipo: 'limite', ate: 1_800_000_000_000 });
+    expect(classificarConsulta(saiu(http('200 OK', cabecalhos, '{"errors":[{"type":"RATE_LIMITED"}]}')), AGORA)).toEqual({ tipo: 'limite', ate: 1_800_000_000_000 });
+    expect(classificarConsulta(saiu(http('200 OK', [`Date: ${DATA}`, 'X-RateLimit-Remaining: 0', 'X-RateLimit-Reset: logo'], limitado)), AGORA)).toEqual({ tipo: 'inesperada' });
+    expect(classificarConsulta(saiu(http('200 OK', [`Date: ${DATA}`, 'X-RateLimit-Remaining: 0'], limitado)), AGORA)).toEqual({ tipo: 'inesperada' });
+    const comDados = '{"data":{"viewer":{"login":"eu"}}}';
+    expect(classificarConsulta(saiu(http('200 OK', cabecalhos, comDados)), AGORA)).toEqual({ tipo: 'ok', data: DATA_MS, corpo: { data: { viewer: { login: 'eu' } } } });
+  });
+
   it('Date ausente ou inválido é inesperada', () => {
     const corpo = '{"data":{"viewer":{"login":"eu"}}}';
     expect(classificarConsulta(saiu(http('200 OK', ['Content-Type: application/json'], corpo)), AGORA)).toEqual({ tipo: 'inesperada' });
@@ -147,17 +158,62 @@ describe('eventosDaConta', () => {
         'mudancas-pedidas:dona/repo#1:R_mu',
         'comentario:dona/repo#1:R_co',
         'resposta:dona/repo#1:C_resp',
-        `verificacao-falhou:dona/repo#1:${SHA}:FAILURE`,
-        `verificacao-passou:dona/repo#3:${'b'.repeat(40)}:SUCCESS`,
+        `verificacao-falhou:dona/repo#1:${SHA}_FAILURE`,
+        `verificacao-passou:dona/repo#3:${'b'.repeat(40)}_SUCCESS`,
         'resposta:outro-dono/lib#2:C_a2',
       ].sort(),
     );
     const evento = (id: string) => r?.eventos.find((e) => e.id === id);
     expect(evento('R_ap')?.quando).toBe(Date.parse('2026-11-28T10:00:00Z'));
     expect(evento('C_a2')?.quando).toBe(Date.parse('2026-11-28T08:01:00Z'));
-    expect(evento(`${SHA}:FAILURE`)?.quando).toBeNull();
+    expect(evento(`${SHA}_FAILURE`)?.quando).toBeNull();
     expect(r?.branches.get('dona/repo#1')).toBe('feat/x');
     expect(r?.branches.get('outro-dono/lib#2')).toBe('fix/y');
+  });
+
+  it('pedido de review pelo último evento para a conta ou para um time; pedido a outra pessoa não conta', () => {
+    const pedido = (id: string, quando: string, requestedReviewer: unknown) => ({ id, createdAt: quando, requestedReviewer });
+    const r = eventosDaConta(
+      corpo({
+        pedidos: [
+          {
+            id: 'PR_p1',
+            number: 1,
+            repository: repo(),
+            timelineItems: {
+              nodes: [
+                pedido('RR_eu', '2026-11-27T10:00:00Z', { login: 'eu-mesma' }),
+                pedido('RR_time', '2026-11-28T10:00:00Z', { __typename: 'Team' }),
+                pedido('RR_colega', '2026-11-28T12:00:00Z', { login: 'COLEGA_CANARIO' }),
+                pedido('RR_bot', '2026-11-28T13:00:00Z', {}),
+                pedido('RR_nulo', '2026-11-28T14:00:00Z', null),
+              ],
+            },
+          },
+          { id: 'PR_p2', number: 2, repository: repo(), timelineItems: { nodes: [pedido('RR_meu', '2026-11-28T10:00:00Z', { login: EU }), pedido('RR_outro', '2026-11-28T11:00:00Z', { login: 'colega' })] } },
+          { id: 'PR_p3', number: 3, repository: repo(), timelineItems: { nodes: [pedido('RR_so_outro', '2026-11-28T11:00:00Z', { login: 'colega' })] } },
+        ],
+      }),
+      [],
+    );
+    expect(resumo(r?.eventos ?? [])).toEqual(['pedido-de-review:dona/repo#1:RR_time', 'pedido-de-review:dona/repo#2:RR_meu', 'pedido-de-review:dona/repo#3:PR_p3_pedido']);
+    expect(JSON.stringify(r?.eventos)).not.toContain('COLEGA_CANARIO');
+  });
+
+  it('ids compostos usam _ e passam de 100 caracteres saem', () => {
+    const longo = 'P'.repeat(95);
+    const r = eventosDaConta(
+      corpo({
+        pedidos: [{ id: longo, number: 1, repository: repo(), timelineItems: { nodes: [] } }],
+        fechadas: [
+          { id: longo, number: 2, repository: repo(), state: 'MERGED', mergedAt: '2026-11-28T11:00:00Z' },
+          { id: 'P'.repeat(92), number: 3, repository: repo(), state: 'CLOSED', closedAt: '2026-11-28T11:00:00Z' },
+        ],
+      }),
+      [],
+    );
+    expect(r?.eventos.map((e) => e.id)).toEqual([`${'P'.repeat(92)}_fechada`]);
+    for (const evento of r?.eventos ?? []) expect(evento.id).toMatch(/^[A-Za-z0-9_=-]{1,100}$/);
   });
 
   it('pedido de review pelo último evento, sem ele pela PR; mesclada e fechada pelas datas', () => {
@@ -170,8 +226,8 @@ describe('eventosDaConta', () => {
             repository: repo(),
             timelineItems: {
               nodes: [
-                { id: 'RR_1', createdAt: '2026-11-27T10:00:00Z' },
-                { id: 'RR_2', createdAt: '2026-11-28T10:00:00Z' },
+                { id: 'RR_1', createdAt: '2026-11-27T10:00:00Z', requestedReviewer: { login: EU } },
+                { id: 'RR_2', createdAt: '2026-11-28T10:00:00Z', requestedReviewer: { login: EU } },
               ],
             },
           },
@@ -188,9 +244,9 @@ describe('eventosDaConta', () => {
     expect(r?.eventos).toEqual(
       expect.arrayContaining([
         { tipo: 'pedido-de-review', dono: 'dona', nome: 'repo', pr: 5, id: 'RR_2', quando: Date.parse('2026-11-28T10:00:00Z') },
-        { tipo: 'pedido-de-review', dono: 'dona', nome: 'repo', pr: 6, id: 'PR_p2:pedido', quando: null },
-        { tipo: 'mesclada', dono: 'dona', nome: 'repo', pr: 7, id: 'PR_m:mesclada', quando: Date.parse('2026-11-28T11:00:00Z') },
-        { tipo: 'fechada', dono: 'dona', nome: 'repo', pr: 8, id: 'PR_f:fechada', quando: Date.parse('2026-11-28T11:30:00Z') },
+        { tipo: 'pedido-de-review', dono: 'dona', nome: 'repo', pr: 6, id: 'PR_p2_pedido', quando: null },
+        { tipo: 'mesclada', dono: 'dona', nome: 'repo', pr: 7, id: 'PR_m_mesclada', quando: Date.parse('2026-11-28T11:00:00Z') },
+        { tipo: 'fechada', dono: 'dona', nome: 'repo', pr: 8, id: 'PR_f_fechada', quando: Date.parse('2026-11-28T11:30:00Z') },
       ]),
     );
     expect(r?.eventos).toHaveLength(4);
@@ -204,7 +260,7 @@ describe('eventosDaConta', () => {
       revisadas: [{ id: 'PR_c', number: 4, repository: repo('outro'), headRefName: 'b', reviewThreads: { nodes: [{ comments: { nodes: [{ id: 'C1', createdAt: '2026-11-28T08:00:00Z', author: { login: EU } }, { id: 'C2', createdAt: '2026-11-28T08:01:00Z', author: { login: 'x' } }] } }] } }],
     };
     const filtrado = eventosDaConta(corpo(buscas), ['savant-digital']);
-    expect(resumo(filtrado?.eventos ?? [])).toEqual(['mesclada:Savant-Digital/repo#2:PR_a:mesclada', 'pedido-de-review:Estranho/repo#1:PR_fora:pedido']);
+    expect(resumo(filtrado?.eventos ?? [])).toEqual(['mesclada:Savant-Digital/repo#2:PR_a_mesclada', 'pedido-de-review:Estranho/repo#1:PR_fora_pedido']);
     expect(filtrado?.branches.has('outro/repo#4')).toBe(false);
     const semFiltro = eventosDaConta(corpo(buscas), []);
     expect(semFiltro?.eventos).toHaveLength(4);
@@ -269,7 +325,7 @@ describe('eventosDaConta', () => {
       }),
       [],
     );
-    expect(resumo(r?.eventos ?? [])).toEqual(['aprovacao:dona/repo#2:R_ok', 'fechada:dona/repo#1:PR_bom:fechada']);
+    expect(resumo(r?.eventos ?? [])).toEqual(['aprovacao:dona/repo#2:R_ok', 'fechada:dona/repo#1:PR_bom_fechada']);
     expect(r?.branches.size).toBe(0);
   });
 

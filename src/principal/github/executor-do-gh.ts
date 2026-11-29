@@ -92,7 +92,7 @@ const busca = (alias: string, primeiros: number, filtro: string, campos: string)
   `${alias}: search(type: ISSUE, first: ${primeiros}, query: "${filtro} archived:false sort:updated-desc") { nodes { ... on PullRequest { ${PR_DO_AVISO} ${campos} } } }`;
 export const CONSULTA_DOS_AVISOS = [
   'query MimicAvisos { viewer { login }',
-  busca('pedidos', 10, 'is:pr is:open review-requested:@me', 'timelineItems(last: 5, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes { ... on ReviewRequestedEvent { id createdAt } } }'),
+  busca('pedidos', 10, 'is:pr is:open review-requested:@me', 'timelineItems(last: 5, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes { ... on ReviewRequestedEvent { id createdAt requestedReviewer { ... on User { login } ... on Team { __typename } } } } }'),
   busca(
     'minhas',
     20,

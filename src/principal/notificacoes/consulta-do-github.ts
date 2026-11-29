@@ -83,18 +83,24 @@ export function classificarConsulta(resposta: RespostaDoGh, agora: number): Resu
     return { tipo: 'inesperada' };
   }
   const { status, cabecalhos } = http;
+  const ateOReset = (): ResultadoDaConsulta => {
+    const reset = cabecalhos.get('x-ratelimit-reset');
+    return reset !== undefined && SEGUNDOS.test(reset) ? { tipo: 'limite', ate: Number(reset) * 1000 } : { tipo: 'inesperada' };
+  };
+  const semRestante = cabecalhos.get('x-ratelimit-remaining') === '0';
   if (status === 200) {
     const data = dataHttp(cabecalhos.get('date'));
     const corpo = json(http.corpo);
+    // O limite do GraphQL vem num 200 (`errors` com RATE_LIMITED, sem `data`): sem dados aproveitáveis, espera o reset; com
+    // dados, a última consulta permitida vale.
+    const temDados = typeof corpo === 'object' && corpo !== null && typeof (corpo as { data?: unknown }).data === 'object' && (corpo as { data?: unknown }).data !== null;
+    if (semRestante && !temDados) return ateOReset();
     return data === null || corpo === undefined ? { tipo: 'inesperada' } : { tipo: 'ok', data, corpo };
   }
   if (status === 401) return { tipo: 'sem-login' };
   const espera = cabecalhos.get('retry-after');
   if ((status === 403 || status === 429) && espera !== undefined && SEGUNDOS.test(espera)) return { tipo: 'limite', ate: agora + Number(espera) * 1000 };
-  if (cabecalhos.get('x-ratelimit-remaining') === '0') {
-    const reset = cabecalhos.get('x-ratelimit-reset');
-    return reset !== undefined && SEGUNDOS.test(reset) ? { tipo: 'limite', ate: Number(reset) * 1000 } : { tipo: 'inesperada' };
-  }
+  if (semRestante) return ateOReset();
   if (status === 403) return { tipo: 'sem-acesso' };
   return { tipo: 'inesperada' };
 }
@@ -181,6 +187,9 @@ export function eventosDaConta(corpo: unknown, owners: readonly string[]): Event
   const vistos = new Set<string>();
   const branches = new Map<string, string>();
   const emitir = (pr: PrDoAviso, tipo: TipoDeEvento, idDoEvento: string, quando: number | null): void => {
+    // Os ids compostos (`<id da PR>_pedido`, `<oid>_<estado>`, `_mesclada`, `_fechada`) seguem a mesma regra dos ids do
+    // GitHub (`[A-Za-z0-9_=-]{1,100}`); o que passa de 100 caracteres sai.
+    if (!ID.test(idDoEvento)) return;
     const chave = `${tipo}\n${pr.dono}/${pr.nome}#${pr.pr}\n${idDoEvento}`;
     if (vistos.has(chave)) return;
     vistos.add(chave);
@@ -208,14 +217,21 @@ export function eventosDaConta(corpo: unknown, owners: readonly string[]): Event
     }
   };
 
+  /** O pedido foi para a conta (o login é só comparado e descartado) ou para um time; pedido a outra pessoa não conta. */
+  const pedidoParaMim = (no: Objeto): boolean => {
+    const revisor = objeto(no.requestedReviewer);
+    if (revisor === null) return false;
+    if (revisor.__typename === 'Team') return true;
+    return typeof revisor.login === 'string' && revisor.login.toLowerCase() === eu;
+  };
   for (const pr of lerBusca('pedidos', false)) {
     const pedidos = nos(pr.no.timelineItems)
       .map(objeto)
-      .map((no) => (no === null ? null : { id: id(no.id), quando: instante(no.createdAt) }))
+      .map((no) => (no === null || !pedidoParaMim(no) ? null : { id: id(no.id), quando: instante(no.createdAt) }))
       .filter((no): no is { id: string; quando: number } => no !== null && no.id !== null && no.quando !== null);
     const ultimo = pedidos.at(-1);
     if (ultimo) emitir(pr, 'pedido-de-review', ultimo.id, ultimo.quando);
-    else emitir(pr, 'pedido-de-review', `${pr.idDaPr}:pedido`, null);
+    else emitir(pr, 'pedido-de-review', `${pr.idDaPr}_pedido`, null);
   }
 
   for (const pr of lerBusca('minhas', true)) {
@@ -233,7 +249,7 @@ export function eventosDaConta(corpo: unknown, owners: readonly string[]): Event
     const oid = commit?.oid;
     const estado = objeto(commit?.statusCheckRollup)?.state;
     const tipo = typeof estado === 'string' ? VERIFICACOES[estado] : undefined;
-    if (typeof oid === 'string' && OID.test(oid) && tipo !== undefined) emitir(pr, tipo, `${oid}:${estado as string}`, null);
+    if (typeof oid === 'string' && OID.test(oid) && tipo !== undefined) emitir(pr, tipo, `${oid}_${estado as string}`, null);
   }
 
   for (const pr of lerBusca('revisadas', true)) {
@@ -244,8 +260,8 @@ export function eventosDaConta(corpo: unknown, owners: readonly string[]): Event
   for (const pr of lerBusca('fechadas', true)) {
     const mesclada = instante(pr.no.mergedAt);
     const fechada = instante(pr.no.closedAt);
-    if (mesclada !== null) emitir(pr, 'mesclada', `${pr.idDaPr}:mesclada`, mesclada);
-    else if (pr.no.state === 'CLOSED' && fechada !== null) emitir(pr, 'fechada', `${pr.idDaPr}:fechada`, fechada);
+    if (mesclada !== null) emitir(pr, 'mesclada', `${pr.idDaPr}_mesclada`, mesclada);
+    else if (pr.no.state === 'CLOSED' && fechada !== null) emitir(pr, 'fechada', `${pr.idDaPr}_fechada`, fechada);
   }
 
   return { login, eventos, branches };
