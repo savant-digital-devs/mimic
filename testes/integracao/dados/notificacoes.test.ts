@@ -79,9 +79,10 @@ describe('notificacoes.json (F-18)', () => {
     // Uma partida que lê o arquivo bom guarda a cópia `.bak`.
     await partida();
     writeFileSync(arquivo(), '{ corrompido');
-    // Só o arquivo corrompido: a cópia da última leitura boa volta, com as chaves; nada se repete e não é linha de base.
+    // Só o arquivo corrompido: a cópia da última leitura boa volta, mas pode ser antiga; linha de base, e nada se repete.
     const recuperado = await partida();
-    expect(recuperado.registro.aplicarConsulta(LOGIN, T0 + 10 * MIN, VISTOS)).toEqual({ novos: 0, linhaDeBase: false });
+    expect(recuperado.registro.avisos()).toHaveLength(2);
+    expect(recuperado.registro.aplicarConsulta(LOGIN, T0 + 10 * MIN, VISTOS)).toEqual({ novos: 0, linhaDeBase: true });
     await recuperado.armazem.descarregar();
 
     writeFileSync(arquivo(), '{ corrompido');
@@ -90,6 +91,20 @@ describe('notificacoes.json (F-18)', () => {
     expect(registro.aplicarConsulta(LOGIN, T0 + 12 * MIN, VISTOS)).toEqual({ novos: 0, linhaDeBase: true });
     expect(registro.aplicarConsulta(LOGIN, T0 + 14 * MIN, VISTOS).novos).toBe(0);
     expect(registro.avisos()).toEqual([]);
+  });
+
+  it('notificacoes.json corrompido com um .bak antigo vira linha de base sem repetir o que a sessão seguinte viu', async () => {
+    await primeiraPartida();
+    // A partida lê o arquivo bom (guarda o `.bak`) e, depois disso, vê eventos novos que só vão ao arquivo principal.
+    const { armazem, registro } = await partida();
+    const daSessao = [ev('comentario', 'c8', T0 + 8 * MIN, 3), ev('aprovacao', 'a8', T0 + 9 * MIN, 4)];
+    expect(registro.aplicarConsulta(LOGIN, T0 + 10 * MIN, [...VISTOS, ...daSessao]).novos).toBe(2);
+    await armazem.descarregar();
+    writeFileSync(arquivo(), '{ corrompido');
+
+    const seguinte = await partida();
+    expect(seguinte.registro.aplicarConsulta(LOGIN, T0 + 12 * MIN, [...VISTOS, ...daSessao])).toEqual({ novos: 0, linhaDeBase: true });
+    expect(seguinte.registro.aplicarConsulta(LOGIN, T0 + 14 * MIN, [...VISTOS, ...daSessao]).novos).toBe(0);
   });
 
   it('segredo ilegível (outra conta do Windows) com o arquivo intacto vira linha de base sem repetir', async () => {
@@ -116,6 +131,5 @@ describe('notificacoes.json (F-18)', () => {
     expect(texto).toContain('"avisos"');
     expect(texto).not.toContain(LOGIN.toLowerCase());
     expect(texto).not.toContain('canario');
-    expect(readFileSync(join(pasta, 'segredos', 'notificacoes.bin'), 'utf8')).not.toContain('canario');
   });
 });

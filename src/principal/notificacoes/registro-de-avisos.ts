@@ -4,7 +4,8 @@
 //   o id de uma verificação (`<oid>_<ESTADO>`) não diz a PR, por isso a chave leva conta, repositório, PR, tipo e id;
 // - a conta é `contaChave` (HMAC de `conta\0login`, 22 caracteres): o login nunca vai a disco;
 // - linha de base (tudo vira visto, nenhum aviso, marca = `data`): conta sem marca, marca de mais de 7 dias, ou segredo novo
-//   / armazém reiniciado no `carregar` (aí as contas e as chaves recomeçam, e os avisos guardados ficam);
+//   / qualquer aviso do armazém no `carregar` (reiniciado, recuperado de um `.bak` talvez antigo, versão mais nova, ilegível):
+//   aí as contas e as chaves recomeçam, e os avisos guardados ficam;
 // - fora da linha de base, evento com data anterior à marca menos 10 minutos nunca vira aviso; verificações (sem data) só
 //   pela chave (decisão 4); chave já vista só renova o `vistoEm`;
 // - agrupamento: mesma conta, `dono/nome` e PR, com o evento até 5 minutos depois do `inicio` do aviso (pelo `quando`, ou pela
@@ -58,9 +59,11 @@ export class RegistroDeAvisos {
       this.segredo = randomBytes(32);
       novo = true;
     }
-    // Segredo novo: as chaves e as contas guardadas foram calculadas com o antigo e não valem mais. Armazém reiniciado: o que
-    // havia se perdeu. Nos dois casos cada conta recomeça pela linha de base, sem repetir os avisos antigos.
-    if (novo || aviso === 'reiniciado') {
+    // Segredo novo: as chaves e as contas guardadas foram calculadas com o antigo e não valem mais. Qualquer aviso do armazém:
+    // o que veio pode ser antigo (o `.bak` é o da última leitura boa, a cópia `.v<N>` é de antes da versão mais nova) ou nada
+    // (reiniciado, ilegível), e uma marca antiga com chaves perdidas repetiria avisos. Cada conta recomeça pela linha de base,
+    // sem repetir os avisos antigos. Com o armazém bloqueado (versão mais nova, ilegível) o `alterar` não vai ao disco.
+    if (novo || aviso !== undefined) {
       this.estado = { ...this.estado, contas: {}, chaves: {} };
       this.gravar();
     }
@@ -81,6 +84,7 @@ export class RegistroDeAvisos {
 
     const chaves = { ...this.estado.chaves };
     const avisos = [...this.estado.avisos];
+    const guardados = new Set(this.estado.avisos.map((a) => a.id));
     let novos = 0;
     const comInstante = eventos.map((evento) => ({ evento, instante: evento.quando ?? data })).filter((e) => instanteValido(e.instante));
     if (linhaDeBase) {
@@ -106,7 +110,8 @@ export class RegistroDeAvisos {
       ...this.estado,
       contas: { ...this.estado.contas, [conta]: { marca: iso(novaMarca), ultima: iso(agora) } },
       chaves: podarChaves(chaves, agora),
-      avisos: limitarAvisos(avisos),
+      // Os criados nesta chamada não saem pelo teto: `novos` sempre fala de avisos que existem.
+      avisos: limitarAvisos(avisos, (a) => guardados.has(a.id)),
     };
     this.gravar();
     if (novos > 0) this.avisar();
@@ -123,7 +128,7 @@ export class RegistroDeAvisos {
     this.estado = {
       ...this.estado,
       chaves: podarChaves({ ...this.estado.chaves, [chave]: agora }, agora),
-      avisos: limitarAvisos([...this.estado.avisos, aviso]),
+      avisos: limitarAvisos([...this.estado.avisos, aviso], (a) => a !== aviso),
     };
     this.gravar();
     this.avisar();
@@ -220,11 +225,15 @@ function podarChaves(chaves: Record<string, number>, agora: number): Record<stri
   return Object.fromEntries(vivas);
 }
 
-/** Acima de 200 avisos sai o lido mais antigo; sem lido, o mais antigo (pelo `atualizado`). */
-function limitarAvisos(avisos: AvisoGuardado[]): AvisoGuardado[] {
+/**
+ * Acima de 200 avisos sai o lido mais antigo; sem lido, o mais antigo (pelo `atualizado`), só entre os que `podeSair` aceita
+ * (os de antes da chamada). Se só restarem os da chamada, sai o mais antigo deles.
+ */
+function limitarAvisos(avisos: AvisoGuardado[], podeSair: (aviso: AvisoGuardado) => boolean): AvisoGuardado[] {
   const lista = [...avisos];
   while (lista.length > MAXIMO_DE_AVISOS) {
-    const candidatos = lista.some((a) => a.lido) ? lista.filter((a) => a.lido) : lista;
+    const elegiveis = lista.some(podeSair) ? lista.filter(podeSair) : lista;
+    const candidatos = elegiveis.some((a) => a.lido) ? elegiveis.filter((a) => a.lido) : elegiveis;
     const maisAntigo = candidatos.reduce((a, b) => (Date.parse(b.atualizado) < Date.parse(a.atualizado) ? b : a));
     lista.splice(lista.indexOf(maisAntigo), 1);
   }

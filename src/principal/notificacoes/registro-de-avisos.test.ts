@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TipoDeEvento } from '../../compartilhado/notificacoes';
 import type { Leitura } from '../dados/armazem';
-import { NotificacoesPadrao, type Notificacoes } from '../dados/esquemas';
+import { DONO_DO_AVISO, NotificacoesPadrao, REPOSITORIO_DO_AVISO, VERSAO_DO_AVISO, type Notificacoes } from '../dados/esquemas';
+import { DONO, ETIQUETA_DE_VERSAO, REPOSITORIO } from '../github/executor-do-gh';
 import type { EventoDoGithub } from './consulta-do-github';
 import { RegistroDeAvisos } from './registro-de-avisos';
 
@@ -192,15 +193,42 @@ describe('RegistroDeAvisos', () => {
     expect(outro.registro.aplicarConsulta('ana', T0 + 6 * MIN, vistos).novos).toBe(0);
   });
 
-  it('armazém reiniciado (arquivo corrompido sem cópia boa) vira linha de base para todas as contas', async () => {
+  it.each(['reiniciado', 'recuperado', 'versao-mais-nova', 'ilegivel'] as const)('armazém com aviso %s vira linha de base para todas as contas, e os avisos guardados ficam', async (aviso) => {
     const { registro, armazem } = montar();
     await registro.carregar();
     registro.aplicarConsulta('ana', T0, []);
     registro.aplicarConsulta('ana', T0 + 2 * MIN, [ev('comentario', 'c1', T0 + MIN)]);
-    armazem.estado.aviso = 'reiniciado';
+    armazem.estado.aviso = aviso;
     const outro = montar(armazem);
     await outro.registro.carregar();
+    expect(outro.registro.avisos()).toHaveLength(1);
     expect(outro.registro.aplicarConsulta('ana', T0 + 4 * MIN, [ev('comentario', 'c2', T0 + 3 * MIN)])).toEqual({ novos: 0, linhaDeBase: true });
+  });
+
+  it('a folga da marca é de 10 minutos exatos: no limite vale, 1 ms antes não', async () => {
+    const { registro } = montar();
+    await registro.carregar();
+    registro.aplicarConsulta('ana', T0, []);
+    expect(registro.aplicarConsulta('ana', T0 + MIN, [ev('comentario', 'fora', T0 - 10 * MIN - 1)]).novos).toBe(0);
+    expect(registro.aplicarConsulta('ana', T0 + 2 * MIN, [ev('comentario', 'dentro', T0 + MIN - 10 * MIN)]).novos).toBe(1);
+  });
+
+  it('o teto de 200 nunca tira o aviso criado na mesma chamada', async () => {
+    const { registro } = montar();
+    await registro.carregar();
+    registro.aplicarConsulta('ana', T0, []);
+    registro.aplicarConsulta('ana', T0 + 20 * MIN, Array.from({ length: 200 }, (_, i) => ev('comentario', `c${i}`, T0 + 15 * MIN + i * 1_000, i + 1)));
+    // Dentro da folga e mais antigo que todos os guardados (todos não lidos).
+    expect(registro.aplicarConsulta('ana', T0 + 22 * MIN, [ev('comentario', 'velho', T0 + 11 * MIN, 999)]).novos).toBe(1);
+    expect(registro.avisos()).toHaveLength(200);
+    expect(registro.avisos().some((a) => a.tipo === 'github' && a.pr === 999)).toBe(true);
+    expect(registro.avisos().some((a) => a.tipo === 'github' && a.pr === 1)).toBe(false);
+  });
+
+  it('as expressões de dono e repositório do esquema são as do executor do gh', () => {
+    expect(DONO_DO_AVISO.source).toBe(DONO.source);
+    expect(REPOSITORIO_DO_AVISO.source).toBe(REPOSITORIO.source);
+    expect(`v${VERSAO_DO_AVISO.source.slice(1)}`).toBe(ETIQUETA_DE_VERSAO.source.replace('^v', 'v'));
   });
 
   it('uma gravação por chamada (nenhuma quando nada muda); chaves sem uso há 30 dias saem; contaChave não revela o login', async () => {

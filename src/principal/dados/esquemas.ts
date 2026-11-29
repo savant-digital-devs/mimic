@@ -331,9 +331,12 @@ export const MAXIMO_DE_CHAVES = 5_000;
 export const CONTA_CHAVE = /^[A-Za-z0-9_-]{22}$/;
 /** Chave de evento: HMAC-SHA256 inteiro em base64url (43 caracteres). */
 const CHAVE_DE_EVENTO = /^[A-Za-z0-9_-]{43}$/;
-/** As mesmas expressões do executor do `gh` (`DONO`, `REPOSITORIO`) e da etiqueta de versão sem o `v` (`ETIQUETA_DE_VERSAO`). */
-const DONO_DO_AVISO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const REPOSITORIO_DO_AVISO = /^[A-Za-z0-9._-]{1,100}$/;
+/**
+ * As mesmas expressões do executor do `gh` (`DONO`, `REPOSITORIO`) e da etiqueta de versão sem o `v` (`ETIQUETA_DE_VERSAO`),
+ * copiadas para o esquema não importar o executor; um teste do registro confere que continuam iguais.
+ */
+export const DONO_DO_AVISO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const REPOSITORIO_DO_AVISO = /^[A-Za-z0-9._-]{1,100}$/;
 export const VERSAO_DO_AVISO = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]{1,30})?$/;
 const INSTANTE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 const instante = z
