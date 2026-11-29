@@ -1,0 +1,190 @@
+/* F-18 (D-316): o sino de notificações na barra de título e a lista dele. Só tokens (tokens.css e temas.css). */
+.sino {
+  position: relative;
+  display: flex;
+}
+.sino__botao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  color: var(--esmaecido);
+  cursor: pointer;
+}
+.sino__botao:hover,
+.sino__botao[aria-expanded='true'] {
+  color: var(--texto);
+  background: var(--sobre);
+}
+.sino__selo {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  font-size: 9.5px;
+  font-weight: var(--peso-forte);
+  line-height: 14px;
+  text-align: center;
+  color: var(--sobre-cor);
+  background: var(--pc);
+}
+.sino__anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.sino__lista {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: min(70vh, 520px);
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--borda-dialogo);
+  border-radius: var(--raio-medio);
+  background: var(--dialogo);
+  color: var(--texto);
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--fundo) 60%, transparent);
+}
+.sino__topo {
+  padding: 4px 6px 8px;
+  font-size: 11px;
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--esmaecido);
+}
+.sino__grupos {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sino__grupo + .sino__grupo {
+  margin-top: 6px;
+}
+.sino__rotulo-do-grupo {
+  padding: 4px 8px;
+  font-size: var(--tamanho-rotulo);
+  font-weight: var(--peso-forte);
+  color: var(--esmaecido);
+}
+.sino__aviso {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--raio);
+}
+.sino__aviso:hover {
+  background: var(--sobre);
+}
+.sino__abrir {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--raio);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--texto);
+  cursor: pointer;
+}
+.sino__aviso[data-lido='true'] .sino__abrir {
+  color: var(--esmaecido);
+}
+.sino__aviso[data-fechado] .sino__abrir {
+  cursor: default;
+}
+.sino__ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--pc);
+}
+.sino__aviso[data-lido='true'] .sino__ponto {
+  background: var(--elevado);
+}
+.sino__textos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sino__titulo {
+  font-size: 13px;
+}
+.sino__detalhe,
+.sino__quando {
+  font-size: var(--tamanho-pequeno);
+  color: var(--fraco);
+}
+.sino__detalhe {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sino__quando {
+  flex: none;
+}
+.sino__acao {
+  flex: none;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  color: var(--texto);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.sino__acao:hover {
+  background: var(--elevado);
+}
+.sino__erro,
+.sino__nota {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--tamanho-pequeno);
+  color: var(--esmaecido);
+}
+.sino__erro {
+  color: var(--aviso);
+}
+.sino__pe {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--linha);
+  margin-top: 4px;
+}

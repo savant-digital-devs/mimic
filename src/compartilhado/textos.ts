@@ -937,3 +937,46 @@ export const fecharOWorkspace = (nome: string, projetos: number): string =>
 export const GRUPO_DO_MIMIC = 'Mimic';
 export const GRUPO_OUTROS_REPOSITORIOS = 'Outros repositórios';
 export const grupoOutrosRepositorios = (login: string): string => `${GRUPO_OUTROS_REPOSITORIOS} (${login})`;
+
+// F-18 (D-316, tarefa 7): o sino na barra de título.
+export const NOTIFICACOES = 'Notificações';
+export const rotuloDoSino = (n: number): string => `${NOTIFICACOES}, ${n} não lidas`;
+/** O selo do sino: até 99, o número; acima, "99+". */
+export const seloDoSino = (n: number): string => (n > 99 ? '99+' : String(n));
+export const NENHUMA_NOTIFICACAO = 'Nenhuma notificação';
+export const BUSCANDO_AVISOS = 'Buscando avisos do GitHub…';
+export const MARCAR_COMO_LIDO = 'Marcar como lido';
+export const MARCAR_TODOS_COMO_LIDOS = 'Marcar todos como lidos';
+export const TERMINAL_FECHADO = 'Terminal fechado';
+export const OUTROS_REPOSITORIOS = (login: string): string => grupoOutrosRepositorios(login);
+export const GRUPO_MIMIC = GRUPO_DO_MIMIC;
+export const linhaDeBase = (data: string, login: string): string => `Avisos anteriores a ${data} de ${login} foram marcados como vistos`;
+export const GITHUB_SEM_GH = 'GitHub: gh não encontrado';
+export const githubSemLogin = (perfil: string | null): string => (perfil === null ? 'GitHub: sem login na conta padrão' : `GitHub: sem login no perfil ${perfil}`);
+export const ENTRAR = 'Entrar';
+export const githubSemAcesso = (login: string): string => `GitHub: sem acesso (${login})`;
+export const githubLimite = (hora: string): string => `GitHub: limite de pedidos; volta às ${hora}`;
+export const novaNotificacao = (rotulo: string): string => `Nova notificação: ${rotulo}`;
+export const prNumero = (n: number): string => `PR #${n}`;
+/** O rótulo de cada tipo de aviso (o de GitHub agrupado leva o do tipo de maior prioridade, D-316 decisão 8). */
+export const ROTULOS_DOS_AVISOS = {
+  'pedido-de-review': 'Pedido de review',
+  'mudancas-pedidas': 'Mudanças pedidas',
+  'verificacao-falhou': 'Verificações com falha',
+  resposta: 'Resposta ao seu review',
+  aprovacao: 'PR aprovada',
+  comentario: 'Review com comentário',
+  'verificacao-passou': 'Verificações passaram',
+  mesclada: 'PR mesclada',
+  fechada: 'PR fechada',
+  versao: 'Versão nova do Mimic',
+  agente: 'Agente aguardando',
+} as const;
+/** As contagens do aviso agrupado (singular e plural), só para os tipos que as mostram. */
+export const CONTAGENS_DOS_AVISOS = {
+  'pedido-de-review': ['pedido de review', 'pedidos de review'],
+  'mudancas-pedidas': ['pedido de mudanças', 'pedidos de mudanças'],
+  resposta: ['resposta', 'respostas'],
+  aprovacao: ['aprovação', 'aprovações'],
+  comentario: ['comentário', 'comentários'],
+} as const;

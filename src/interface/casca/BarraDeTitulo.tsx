@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { moduloAtivo } from '../modulos/modulos';
 import { SeletorDeContas } from '../modulos/SeletorDeContas';
-import { SinoDeNotificacoes } from '../modulos/SinoDeNotificacoes';
+import { NotificacaoDeRevisao, notificacoesDeRevisao } from '../modulos/NotificacaoDeRevisao';
+import { SinoDeNotificacoes } from '../notificacoes/SinoDeNotificacoes';
 import { corDaBarraDeTitulo } from '../../compartilhado/barra-de-titulo';
 import { ADMINISTRADOR, MARCA_DA_BARRA_DE_TITULO, REGIAO_BARRA_DE_TITULO, tituloDaJanela } from '../../compartilhado/textos';
 import { Tooltip } from '../comum/Tooltip';
@@ -15,7 +16,7 @@ const CARACTERES_MINIMOS_DO_NOME = 8;
 
 /**
  * R-06.12 (alterada por F-17), o que a barra corta quando nem as reticências bastam, um nível por passo: no 1 o chip mostra só
- * a task; no 2, só um ícone; no 3 as contas de IA saem; no 4, o sino; no 5 o seletor vira três ícones; no 6 o nome do arquivo
+ * a task; no 2, só um ícone; no 3 as contas de IA saem; no 4, o sino (F-18, sempre presente até aqui); no 5 o seletor vira três ícones; no 6 o nome do arquivo
  * ou do terminal some. Antes disso (nível 0) é o próprio layout que encolhe: primeiro o nome do arquivo ou do terminal, depois
  * o do projeto, até 8 caracteres. "Mimic Labs" nunca encolhe (R-17.3). Sem chip (projeto sem git), os primeiros níveis não
  * mudam nada e a medição passa por eles.
@@ -165,9 +166,20 @@ export function BarraDeTitulo({ ativo, workspace = null, aoEscolherProjeto, admi
         {comChip && chip && (
           <div className="barra-de-titulo__chip sem-arrasto">{chip(nivel >= NIVEL_DO_CHIP_SO_COM_O_ICONE ? 'so-icone' : nivel >= NIVEL_DO_CHIP_SO_COM_A_TASK ? 'so-task' : 'inteiro')}</div>
         )}
-        {/* D-266: o sino de notificações (protótipo, só em dev). */}
-        {__MIMIC_DEV__ && nivel < NIVEL_SEM_SINO && <SinoDeNotificacoes />}
+        {/* F-18 (D-316): o sino de notificações, sempre (também sem projeto), cortado no seu nível. */}
+        {nivel < NIVEL_SEM_SINO && <SinoDeNotificacoes />}
       </div>
+      {/* D-266: o aviso de resposta a uma revisão continua protótipo, só em dev; fora da direita, que a barra mede. */}
+      {__MIMIC_DEV__ && (
+        <NotificacaoDeRevisao
+          aoVer={() => {
+            notificacoesDeRevisao.fechar();
+            moduloAtivo.definir('revisao');
+          }}
+          aoAutomatizar={() => notificacoesDeRevisao.fechar()}
+          aoFechar={() => notificacoesDeRevisao.fechar()}
+        />
+      )}
     </header>
   );
 }

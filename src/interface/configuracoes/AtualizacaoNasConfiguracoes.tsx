@@ -36,7 +36,7 @@ export function AtualizacaoNasConfiguracoes({ versaoDoPacote }: { versaoDoPacote
 
   const d = descreverAtualizacao(estado, versaoDoPacote);
   return (
-    <div className="config-mimic__linha" data-parte="atualizacao">
+    <div className="config-mimic__linha" data-parte="atualizacao" data-foco="atualizacao">
       <span className="config-mimic__rotulo">Versão instalada</span>
       <span className="config-mimic__texto">
         <span className="config-mimic__nome" data-parte="versao-instalada">

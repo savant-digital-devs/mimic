@@ -203,6 +203,16 @@ export function Casca({ caixaDeTeste }: Propriedades) {
 
   const trocarVisao = useTrocarVisao(ativo);
 
+  // F-18 (D-316): o principal sabe qual terminal está na tela ("Agente aguardando" só vale fora dela): o da aba ativa do
+  // projeto ativo e disponível, com a visão Terminal ou Dividir; senão, nenhum. Um terminal que acabou de fechar dá
+  // NAO_ENCONTRADO, que não muda nada aqui (o principal já o trata como nenhum).
+  const terminais = estadoDosTerminais();
+  const comTerminalNaTela = ativo !== null && ativo.estado === 'disponivel' && ativo.interface.visao !== 'editor';
+  const terminalNaTela = useSyncExternalStore(terminais.assinar, () => (comTerminalNaTela ? terminais.doProjeto(ativo.id).ativaId : null));
+  useEffect(() => {
+    void window.mimic.notificacoes.terminalVisivel({ terminalId: terminalNaTela }).catch(() => undefined);
+  }, [terminalNaTela]);
+
   // O texto do chip do projeto ativo, para a barra de título medir de novo quando ele muda (R-06.12).
   const contextos = estadoDoContexto();
   const contextoDoAtivo = useSyncExternalStore(contextos.assinar, () => (ativoId === null ? null : contextos.retrato(ativoId)));
