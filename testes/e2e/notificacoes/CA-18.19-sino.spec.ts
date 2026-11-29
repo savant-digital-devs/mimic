@@ -41,6 +41,14 @@ test('CA-18.19: pelo teclado a lista abre no primeiro não lido, as setas andam 
   try {
     const { janela } = mimic;
     await esperarPronto(janela);
+    // A lista vazia abre com o foco em "Marcar todos como lidos".
+    await sino(janela).focus();
+    await janela.keyboard.press('Enter');
+    await expect(listaDoSino(janela).getByText('Nenhuma notificação')).toBeVisible();
+    await expect(listaDoSino(janela).getByRole('button', { name: 'Marcar todos como lidos' })).toBeFocused();
+    await janela.keyboard.press('Escape');
+    await expect(sino(janela)).toBeFocused();
+
     await versoes(mimic, ['9.0.1', '9.0.2', '9.0.3']);
     // A mais nova (a primeira da lista) já lida: o primeiro não lido é a 9.0.2.
     const ids = (await visaoDoSino(janela)).grupos.flatMap((g) => g.avisos.map((a) => a.id));
@@ -99,11 +107,20 @@ test('CA-18.15: Marcar todos como lidos zera; aviso de versão (gancho avisarVer
   try {
     const { janela } = mimic;
     await esperarPronto(janela);
-    await versoes(mimic, ['9.0.1', '9.0.2']);
+    // A região viva anuncia cada aviso novo, também dois do mesmo tipo seguidos: o texto é igual, mas o nó muda a cada anúncio.
+    const anuncio = janela.locator('[data-parte="anuncio-do-sino"] > [data-anuncio-de]');
+    await versoes(mimic, ['9.0.1']);
+    await expect(anuncio).toHaveText('Nova notificação: Versão nova do Mimic');
+    await expect(anuncio).toHaveAttribute('data-anuncio-de', /.+/);
+    const primeiro = (await anuncio.getAttribute('data-anuncio-de')) ?? '';
+    await anuncio.evaluate((no) => no.setAttribute('data-anuncio-visto', ''));
+    await versoes(mimic, ['9.0.2']);
+    await expect(anuncio).toHaveText('Nova notificação: Versão nova do Mimic');
+    await expect(anuncio).not.toHaveAttribute('data-anuncio-de', primeiro);
+    // Um nó novo (o de antes, marcado, saiu do DOM): o leitor de tela anuncia de novo.
+    await expect(janela.locator('[data-anuncio-visto]')).toHaveCount(0);
     await expect(sino(janela)).toHaveAccessibleName('Notificações, 2 não lidas');
     await expect(sino(janela).locator('[data-parte="selo-do-sino"]')).toHaveText('2');
-    // A região viva anuncia o aviso novo.
-    await expect(janela.locator('[data-parte="anuncio-do-sino"]')).toHaveText('Nova notificação: Versão nova do Mimic');
 
     await sino(janela).click();
     await listaDoSino(janela).getByRole('button', { name: 'Marcar todos como lidos' }).click();

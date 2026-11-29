@@ -959,7 +959,8 @@ export const ENTRAR = 'Entrar';
 export const githubSemAcesso = (login: string): string => `GitHub: sem acesso (${login})`;
 /** Sem acesso e sem login conhecido da conta: o perfil, ou a conta padrão (como os de sem login). */
 export const githubSemAcessoSemLogin = (perfil: string | null): string => (perfil === null ? 'GitHub: sem acesso na conta padrão' : `GitHub: sem acesso no perfil ${perfil}`);
-export const githubLimite = (hora: string): string => `GitHub: limite de pedidos; volta às ${hora}`;
+export const GITHUB_LIMITE = 'GitHub: limite de pedidos';
+export const githubLimite = (hora: string): string => `${GITHUB_LIMITE}; volta às ${hora}`;
 export const novaNotificacao = (rotulo: string): string => `Nova notificação: ${rotulo}`;
 export const prNumero = (n: number): string => `PR #${n}`;
 /** O rótulo de cada tipo de aviso (o de GitHub agrupado leva o do tipo de maior prioridade, D-316 decisão 8). */

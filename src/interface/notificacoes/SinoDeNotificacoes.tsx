@@ -37,7 +37,9 @@ export function SinoDeNotificacoes() {
   const [agora, setAgora] = useState(() => Date.now());
   // Os avisos cujo clique deu "terminal fechado": continuam na lista aberta, com "Terminal fechado" no lugar do tempo.
   const [fechados, setFechados] = useState<ReadonlyMap<string, { grupo: Grupo; aviso: AvisoNaLista }>>(new Map());
-  const [anuncio, setAnuncio] = useState('');
+  // Um nó por anúncio (chave = id do aviso): dois avisos novos do mesmo tipo têm o mesmo texto, e só um nó novo faz o
+  // leitor de tela anunciar de novo.
+  const [anuncio, setAnuncio] = useState<{ id: string; texto: string } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const marcarTodos = useRef<HTMLButtonElement>(null);
@@ -53,6 +55,7 @@ export function SinoDeNotificacoes() {
         lista.push(destino);
       }
       destino.avisos.push(aviso);
+      destino.avisos.sort((a, b) => b.quando - a.quando);
     }
     return lista;
   }, [visao, fechados]);
@@ -69,7 +72,7 @@ export function SinoDeNotificacoes() {
     }
     const novo = todos.find((a) => !a.lido && !vistos.current!.has(a.id));
     for (const a of todos) vistos.current.add(a.id);
-    if (novo) setAnuncio(novaNotificacao(rotuloDoAviso(novo)));
+    if (novo) setAnuncio({ id: novo.id, texto: novaNotificacao(rotuloDoAviso(novo)) });
   }, [visao]);
 
   const focarAviso = (id: string | null): void => {
@@ -200,7 +203,11 @@ export function SinoDeNotificacoes() {
         )}
       </button>
       <span className="sino__anuncio" aria-live="polite" data-parte="anuncio-do-sino">
-        {anuncio}
+        {anuncio && (
+          <span key={anuncio.id} data-anuncio-de={anuncio.id}>
+            {anuncio.texto}
+          </span>
+        )}
       </span>
       {aberto && (
         <div id={idDaLista} className="sino__lista" role="dialog" aria-label={NOTIFICACOES}>

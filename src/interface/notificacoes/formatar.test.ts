@@ -58,6 +58,7 @@ describe('formatar', () => {
     expect(textoDoErro({ chave: 'conta-1', codigo: 'sem-acesso', login: null, perfil: 'trabalho', ate: null })).toBe('GitHub: sem acesso no perfil trabalho');
     expect(textoDoErro({ chave: 'conta-1', codigo: 'sem-acesso', login: null, perfil: null, ate: null })).toBe('GitHub: sem acesso na conta padrão');
     expect(textoDoErro({ chave: 'conta-1', codigo: 'limite', login: 'ana', perfil: null, ate })).toBe('GitHub: limite de pedidos; volta às 09:05');
+    expect(textoDoErro({ chave: 'conta-1', codigo: 'limite', login: 'ana', perfil: null, ate: null })).toBe('GitHub: limite de pedidos');
   });
 
   it('CA-18.19: a lista abre no primeiro não lido; sem não lido, no primeiro aviso; vazia, em nenhum', () => {

@@ -1,7 +1,7 @@
 // Os textos de cada aviso do sino (F-18, D-316): o tempo, a contagem do aviso agrupado, o rótulo e o erro da conta. Puro:
 // recebe o instante de agora, para a lista recalcular a cada minuto sem depender do relógio aqui.
 import { PRIORIDADE_DOS_EVENTOS, type AvisoNaLista, type TipoDeEvento, type VisaoDasNotificacoes } from '../../compartilhado/notificacoes';
-import { CONTAGENS_DOS_AVISOS, GITHUB_SEM_GH, githubLimite, githubSemAcesso, githubSemAcessoSemLogin, githubSemLogin, ROTULOS_DOS_AVISOS, TEMPO_AGORA, TEMPO_ONTEM, tempoHaHoras, tempoHaMinutos } from '../../compartilhado/textos';
+import { CONTAGENS_DOS_AVISOS, GITHUB_LIMITE, GITHUB_SEM_GH, githubLimite, githubSemAcesso, githubSemAcessoSemLogin, githubSemLogin, ROTULOS_DOS_AVISOS, TEMPO_AGORA, TEMPO_ONTEM, tempoHaHoras, tempoHaMinutos } from '../../compartilhado/textos';
 
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
@@ -70,7 +70,7 @@ export function textoDoErro(erro: VisaoDasNotificacoes['erros'][number]): string
     case 'sem-acesso':
       return erro.login === null ? githubSemAcessoSemLogin(erro.perfil) : githubSemAcesso(erro.login);
     case 'limite':
-      return githubLimite(erro.ate === null ? '' : horaDoLimite(erro.ate));
+      return erro.ate === null ? GITHUB_LIMITE : githubLimite(horaDoLimite(erro.ate));
   }
 }
 
