@@ -56,3 +56,18 @@ describe('o PATH de teste e os ganchos do principal não existem no artefato de 
     expect(MARCAS_QUE_ENTRAM_DEPOIS.filter((marca) => codigo.includes(marca))).toEqual([]);
   });
 });
+
+// F-18: os ganchos do sino (`consultarAvisosAgora` e `avisarVersao`) só existem no artefato de teste. O registro dos avisos tem
+// um método `avisarVersao(` de uso diário: a marca do gancho é a chave do objeto dos ganchos (`avisarVersao:`).
+const MARCAS_DO_SINO = ['consultarAvisosAgora', 'avisarVersao:'];
+
+describe('os ganchos de teste do sino não existem no artefato de uso diário', () => {
+  it.each(MARCAS_DO_SINO)('controle positivo: o artefato de teste contém "%s"', (marca) => {
+    expect(codigoDoAplicativo(artefatoEmpacotado('teste'))).toContain(marca);
+  });
+
+  it('a cópia de uso diário não tem consultarAvisosAgora nem avisarVersao', () => {
+    const codigo = codigoDoAplicativo(artefatoEmpacotado('diario'));
+    expect(MARCAS_DO_SINO.filter((marca) => codigo.includes(marca))).toEqual([]);
+  });
+});

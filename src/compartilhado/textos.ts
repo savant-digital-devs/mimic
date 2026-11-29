@@ -932,3 +932,8 @@ export const falhaAoFecharProjeto = 'Não foi possível fechar o projeto';
  */
 export const fecharOWorkspace = (nome: string, projetos: number): string =>
   projetos === 0 ? `Fechar o workspace ${nome}?` : projetos === 1 ? `Fechar o workspace ${nome} e o projeto dele?` : `Fechar o workspace ${nome} e os ${NUMERO_PT_BR.format(projetos)} projetos dele?`;
+
+// F-18 (D-316): os rótulos dos grupos do sino que o principal monta. Os outros textos do sino são da tarefa 7.
+export const GRUPO_DO_MIMIC = 'Mimic';
+export const GRUPO_OUTROS_REPOSITORIOS = 'Outros repositórios';
+export const grupoOutrosRepositorios = (login: string): string => `${GRUPO_OUTROS_REPOSITORIOS} (${login})`;

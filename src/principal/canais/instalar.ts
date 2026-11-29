@@ -15,6 +15,7 @@ import { instalarIpcDoClaude, type DependenciasDosCanaisDoClaude } from './claud
 import { instalarIpcDasContas, type DependenciasDosCanaisDasContas } from './contas';
 import { instalarIpcDaAtualizacao, type DependenciasDosCanaisDaAtualizacao } from './atualizacao';
 import { instalarIpcDoGithub, type DependenciasDosCanaisDoGithub } from './github';
+import { instalarIpcDasNotificacoes, type DependenciasDosCanaisDasNotificacoes } from './notificacoes';
 import { instalarIpcDaLinguagem, type DependenciasDosCanaisDaLinguagem } from './linguagem';
 import { instalarIpcDeProjetos, type DependenciasDosCanaisDeProjetos } from './projetos';
 import type { ProjetosDeTeste } from './projetos-de-teste';
@@ -58,6 +59,8 @@ export interface DependenciasDoPrincipal {
   atualizacao: DependenciasDosCanaisDaAtualizacao;
   /** As contas do GitHub, que são as do `gh`, e a conta de cada projeto (D-281). */
   github: DependenciasDosCanaisDoGithub;
+  /** O sino: avisos do agente, das PRs e da versão (F-18, D-316). */
+  notificacoes: DependenciasDosCanaisDasNotificacoes;
   /** Só usadas no artefato de teste. */
   contagemDeBarradas(): number;
   projetosDeTeste: ProjetosDeTeste;
@@ -83,6 +86,7 @@ export function instalarCanais(registro: Registro, dependencias: DependenciasDoP
   instalarIpcDasContas(registro, dependencias.contas);
   instalarIpcDaAtualizacao(registro, dependencias.atualizacao);
   instalarIpcDoGithub(registro, dependencias.github);
+  instalarIpcDasNotificacoes(registro, dependencias.notificacoes);
   if (__MIMIC_TESTE__) {
     instalarIpcDeTeste(registro, {
       supervisor: dependencias.supervisor,

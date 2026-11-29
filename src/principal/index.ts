@@ -1,7 +1,7 @@
 import './seguranca/recusar-depuracao';
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { app, BrowserWindow, safeStorage } from 'electron';
+import { app, BrowserWindow, powerMonitor, safeStorage } from 'electron';
 import { caminhoEscondido } from '../compartilhado/arvore/escondidos';
 import { caminhoRealNativo, chaveCanonica } from './arquivos/canonico';
 import { aoFalharDeDisco } from './arquivos/erro-de-disco';
@@ -14,12 +14,19 @@ import type { ItemDeConfianca } from '../compartilhado/linguagem/contrato';
 import { criarGerenteDeObservacao } from './arvore/gerente-de-observacao';
 import { criarCofreDoClickUp } from './contexto/cofre-do-clickup';
 import { criarGerenteDeContexto } from './contexto/gerente-de-contexto';
-import { arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
+import { arquivoDeSegredo, arquivoDeSegredoDoClickUp } from './dados/arquivo-de-segredo';
 import { criarLeitorDeRemoto } from './git/remoto';
 import { criarLeitorDeDetalhes } from './git/detalhes';
 import { resolverGit, resolverNoPath } from './git/resolver-git';
 import { criarBuscaAutomatica, seguirOAtivo } from './git/busca-automatica';
-import { ehRepositorio } from '../compartilhado/git/estado';
+import { ehRepositorio, partesDoGit } from '../compartilhado/git/estado';
+import { branchAceita } from '../compartilhado/contexto/contrato';
+import { AvisosDoAgente } from './notificacoes/avisos-do-agente';
+import { classificarConsulta } from './notificacoes/consulta-do-github';
+import { RegistroDeAvisos } from './notificacoes/registro-de-avisos';
+import { repositoriosDosProjetos } from './notificacoes/repositorios-dos-projetos';
+import { segredoDosAvisos } from './notificacoes/segredo-dos-avisos';
+import { ServicoDeNotificacoes } from './notificacoes/servico-de-notificacoes';
 import { criarServicoDeContasDoGithub } from './github/servico-de-contas-do-github';
 import { iniciarLoginDoGh } from './github/login-do-gh';
 import { criarExecutorDoGh, type ProgramaDoGh } from './github/executor-do-gh';
@@ -30,6 +37,7 @@ import { ID_DO_WORKSPACE_GERAL } from '../compartilhado/workspaces';
 import { criarPastaDoMimic, inspecionarPastaDoGh, lerArquivoDePerfis, observarPerfis } from './identidade/disco-de-perfis';
 import { criarLeitorDePr } from './github/pr-do-github';
 import { criarClienteDoClickUp } from './rede/clickup';
+import { redeOnline } from './rede/rede-online';
 import { criarServicoDoEditor } from './editor/servico-do-editor';
 import { criarVigiaDosAbertos } from './editor/vigia-dos-abertos';
 import { criarGerenteDeGit } from './git/gerente-de-git';
@@ -134,6 +142,10 @@ interface GanchosDeTeste {
   pidsDosShells(): { id: string; pid: number }[];
   /** A sessão do Claude que o principal leu para a aba (D-308), ou `null`. */
   sessaoDoClaude(terminalId: string): string | null;
+  /** F-18: consulta já cada conta do sino (respeitando o teto e o limite da agenda). */
+  consultarAvisosAgora(): Promise<void>;
+  /** F-18: o aviso de versão nova, sem a atualização (desligada no artefato de teste). */
+  avisarVersao(versao: string): void;
 }
 
 // Primeira coisa do principal: a pasta de dados do ambiente (antes do `ready` e da trava de instância).
@@ -311,11 +323,13 @@ if (instanciaDona) void app.whenReady().then(async () => {
   // do ClickUp; a PR vem do `gh` instalado, por caminho absoluto fora das pastas de projeto. O token fica cifrado pela proteção
   // de dados do Windows num arquivo só de segredo, dentro da pasta de dados deste ambiente. Nada disto roda antes de a janela
   // estar utilizável: o gerente começa junto com a leitura de git, lá embaixo.
-  const cofre = criarCofreDoClickUp(arquivoDeSegredoDoClickUp(pastaDados), {
+  // A proteção de dados do Windows: a mesma cifra para o token do ClickUp e para o segredo dos avisos do sino (F-18).
+  const cifraDoWindows = {
     disponivel: () => safeStorage.isEncryptionAvailable(),
-    cifrar: (texto) => safeStorage.encryptString(texto),
-    decifrar: (bytes) => safeStorage.decryptString(bytes),
-  });
+    cifrar: (texto: string) => safeStorage.encryptString(texto),
+    decifrar: (bytes: Buffer) => safeStorage.decryptString(bytes),
+  };
+  const cofre = criarCofreDoClickUp(arquivoDeSegredoDoClickUp(pastaDados), cifraDoWindows);
   // No artefato de teste nenhum pedido sai para o ClickUp de verdade e o `gh` de verdade não roda (D-207): a borda de rede
   // recusa tudo ("sem conexão") e o `gh` conta como não instalado, até os substitutos da bateria de testes entrarem por aqui.
   // Na cópia de uso diário este desvio não existe (a constante é resolvida no build).
@@ -523,6 +537,49 @@ if (instanciaDona) void app.whenReady().then(async () => {
     localizar: (provedor) => (__MIMIC_TESTE__ ? Promise.resolve('programa-de-teste') : localizarPrograma(provedor, process.env.PATH ?? process.env.Path ?? '', pastasDosProjetos(), process.env.USERPROFILE)),
     subirLogin: __MIMIC_TESTE__ ? () => ({ aoTerminar: (retorno) => queueMicrotask(() => retorno(1)), parar: () => undefined }) : subirLoginDeVerdade,
   });
+  // F-18 (D-316): o sino. "Agente aguardando" pelo `status` da sessão do Claude de cada terminal (o supervisor avisa) e os avisos
+  // das PRs de cada conta do `gh` (a operação nomeada `avisos-da-conta`, fila de fundo, pasta da conta por pedido). O registro
+  // grava `notificacoes.json` pelo armazém e o segredo das chaves cifrado em `segredos\notificacoes.bin`; ele só é lido em
+  // `iniciar`, antes de qualquer gravação. As consultas só começam com a janela utilizável, lá embaixo.
+  const branchDoProjeto = (projetoId: string): string | null => {
+    const estado = gerenteDeGit.estado(projetoId);
+    if (estado === null || !ehRepositorio(estado)) return null;
+    const nome = partesDoGit(estado).nome;
+    return branchAceita(nome) ? nome : null;
+  };
+  const notificacoes = new ServicoDeNotificacoes({
+    registro: new RegistroDeAvisos({
+      armazem: dados.notificacoes,
+      segredo: segredoDosAvisos(arquivoDeSegredo(pastaDados, 'notificacoes.bin'), cifraDoWindows),
+      agora: () => Date.now(),
+      idNovo: () => randomUUID(),
+    }),
+    agente: new AvisosDoAgente({ agora: () => Date.now(), idNovo: () => randomUUID() }),
+    projetos: servico,
+    perfis,
+    repositorios: repositoriosDosProjetos({ remoto: criarLeitorDeRemoto(), branch: branchDoProjeto, pastasDeProjeto: () => pastasDosTerminais.pastasDeProjeto() }),
+    branch: branchDoProjeto,
+    terminalExiste: (terminalId) => supervisor.obter(terminalId) !== undefined,
+    consultar: async (conta) => {
+      const gh = await localizarGhDoMimic(pastasDosTerminais.pastasDeProjeto());
+      if (gh === null) return { tipo: 'sem-gh' };
+      return classificarConsulta(await executorDoGh(gh, { operacao: 'avisos-da-conta' }, { pasta: conta.pasta, fila: 'fundo' }), Date.now());
+    },
+    abrirLink: (url) => sistema.abrirLink(url),
+    online: redeOnline,
+    registrar,
+    agora: () => Date.now(),
+    agendar: (fn, ms) => {
+      const relogio = setTimeout(fn, ms);
+      return () => clearTimeout(relogio);
+    },
+    aleatorio: () => Math.random(),
+  });
+  supervisor.aoAgente((terminal, status) => notificacoes.agenteMudou(terminal, status));
+  supervisor.aoTerminalSaiu((terminalId) => notificacoes.terminalSaiu(terminalId));
+  gerenteDeGit.aoMudar(() => notificacoes.gitMudou());
+  // Voltou da suspensão: uma consulta por conta em até 30 s (a agenda respeita o teto e o limite).
+  powerMonitor.on('resume', () => notificacoes.retomou());
   // D-278: a atualização automática, só na cópia de uso diário que saiu de um commit. Instala onde o `npm run instalar`
   // instala (D-054) e aponta o atalho do Menu Iniciar para a versão nova.
   const lugaresDaInstalacao = {
@@ -558,10 +615,15 @@ if (instanciaDona) void app.whenReady().then(async () => {
     },
     apagarDownload: apagarArquivo,
     reiniciar: (executavel) => reiniciarParaAtualizar(executavel),
+    // F-18: a versão nova também vira aviso no sino (uma vez por versão).
+    aoMudar: (estado) => {
+      if (estado.nova !== null) notificacoes.versaoNova(estado.nova);
+    },
   });
   atualizacao.iniciar();
   encerrarObservacao = () => {
     pararKaiser();
+    notificacoes.encerrar();
     contas.pararTodos();
     atualizacao.encerrar();
     vigia.encerrar();
@@ -665,6 +727,7 @@ if (instanciaDona) void app.whenReady().then(async () => {
     contas: { servico: contas },
     atualizacao: { servico: atualizacao },
     github: { servico: contasDoGithub },
+    notificacoes: { servico: notificacoes },
     linguagem: {
       servico,
       criar: (saidas) => {
@@ -799,6 +862,8 @@ if (instanciaDona) void app.whenReady().then(async () => {
       reiniciarSemRelancar: () => reiniciarParaAtualizar(null),
       pidsDosShells: () => supervisor.pidsDosShells(),
       sessaoDoClaude: (terminalId) => supervisor.sessaoDoClaude(terminalId),
+      consultarAvisosAgora: () => notificacoes.consultarAgora(),
+      avisarVersao: (versao) => notificacoes.versaoNova(versao),
     };
     (globalThis as { mimicTeste?: GanchosDeTeste }).mimicTeste = ganchos;
   }
@@ -810,10 +875,16 @@ if (instanciaDona) void app.whenReady().then(async () => {
       vigia.iniciar();
       // R-16.5: a consulta automática da PR do projeto que já nasce ativo só sai daqui em diante, com o Mimic utilizável.
       void cofre.carregar().then(() => gerenteDeContexto.iniciar());
+      // F-18: o registro do sino é lido e as consultas das contas começam (o artefato de teste chama o gancho também).
+      void notificacoes.iniciar().catch((erro: unknown) => registrarErro('notificacoes', 'notificacoes.inicio_falhou', erro));
     }
   });
   // R-16.5: ao voltar (janela restaurada ou mostrada de novo), uma atualização, se alguma volta do intervalo foi perdida.
   janela.on('restore', () => gerenteDeContexto.janelaVoltou());
+  // F-18 (D-316, decisão 1): o terminal visível só conta como "na tela" com a janela em foco.
+  notificacoes.janelaComFoco(janela.isFocused());
+  janela.on('focus', () => notificacoes.janelaComFoco(true));
+  janela.on('blur', () => notificacoes.janelaComFoco(false));
   janela.on('show', () => gerenteDeContexto.janelaVoltou());
   // Controles da janela na cor e no tema do workspace ativo (D-123, R-17.16): já os da carga (a janela nasce neutra, no
   // padrão) e, a cada `projetos.mudou`, de novo com os do workspace ativo.

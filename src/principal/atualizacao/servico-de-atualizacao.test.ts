@@ -48,6 +48,19 @@ describe('atualização automática', () => {
     expect(t.servico.estado().fase).toBe('desligada');
   });
 
+  it('D-316: a versão nova chega a aoMudar com `nova` (o aviso do sino); quem ouve e lança não muda a atualização', async () => {
+    const vistos: Array<string | null> = [];
+    const t = montar({
+      aoMudar: (estado) => {
+        vistos.push(estado.nova);
+        throw new Error('ouvinte quebrado');
+      },
+    });
+    await t.servico.verificar();
+    expect(vistos.at(-1)).toBe('0.18.0-alpha.1');
+    expect(t.servico.estado().fase).toBe('disponivel');
+  });
+
   it('confere 15 s depois de abrir e depois a cada 4 h', async () => {
     const t = montar();
     t.servico.iniciar();

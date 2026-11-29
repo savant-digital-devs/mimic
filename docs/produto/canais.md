@@ -572,6 +572,63 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
   - fora-do-projeto: não toca arquivos
   - recurso-inexistente: não recebe identificador de recurso
 
+### `notificacoes.abrir`
+
+- API: `window.mimic.notificacoes.abrir(entrada)`
+- Entrada: `{ avisoId: texto }`
+- Saída: `{ tipo: "terminal", workspaceId: texto (1 a 128 caracteres), projetoId: texto (1 a 128 caracteres), terminalId: texto (1 a 128 caracteres) } | { tipo: "terminal-fechado" } | { tipo: "pr-no-projeto", workspaceId: texto (1 a 128 caracteres), projetoId: texto (1 a 128 caracteres) } | { tipo: "navegador", aberto: verdadeiro ou falso } | { tipo: "configuracoes" } | { tipo: "nao-encontrado" }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: os avisos são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho
+
+### `notificacoes.estado`
+
+- API: `window.mimic.notificacoes.estado(entrada)`
+- Entrada: `{}`
+- Saída: `{ naoLidos: inteiro (a partir de 0), buscando: verdadeiro ou falso, erros: lista de { chave: texto, codigo: "sem-gh" | "sem-login" | "sem-acesso" | "limite", login: texto (1 a 39 caracteres) | nulo, perfil: texto (1 a 200 caracteres) | nulo, ate: inteiro (a partir de 0) | nulo } (até 64 itens), linhasDeBase: lista de { login: texto (1 a 39 caracteres), data: inteiro (a partir de 0) } (até 64 itens), grupos: lista de { id: texto (1 a 140 caracteres), tipo: "workspace" | "outros" | "mimic", rotulo: texto (1 a 300 caracteres), avisos: lista de { id: texto, tipo: "pedido-de-review" | "mudancas-pedidas" | "verificacao-falhou" | "resposta" | "aprovacao" | "comentario" | "verificacao-passou" | "mesclada" | "fechada" | "versao" | "agente", contagens: mapa de texto para inteiro (a partir de 1), projeto: texto (1 a 128 caracteres) | nulo, repositorio: texto (3 a 140 caracteres) | nulo, pr: inteiro (a partir de 1) | nulo, versao: texto (1 a 60 caracteres) | nulo, quando: inteiro (a partir de 0), lido: verdadeiro ou falso } (até 1000 itens) } (até 200 itens) }` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: os avisos são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `notificacoes.marcarLido`
+
+- API: `window.mimic.notificacoes.marcarLido(entrada)`
+- Entrada: `{ avisoId: texto }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: os avisos são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho
+
+### `notificacoes.marcarTodos`
+
+- API: `window.mimic.notificacoes.marcarTodos(entrada)`
+- Entrada: `{}`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido
+- Casos que não se aplicam:
+  - projeto-inexistente: os avisos são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho
+  - recurso-inexistente: não recebe identificador de recurso
+
+### `notificacoes.terminalVisivel`
+
+- API: `window.mimic.notificacoes.terminalVisivel(entrada)`
+- Entrada: `{ terminalId: texto (1 a 128 caracteres) | nulo }`
+- Saída: `nulo` (dentro de `Resultado`)
+- Limite da mensagem: 1048576 bytes
+- Casos testados na matriz: sucesso, entrada-invalida, campo-desconhecido, recurso-inexistente
+- Casos que não se aplicam:
+  - projeto-inexistente: os avisos são da pessoa, não de um projeto
+  - fora-do-projeto: não recebe caminho
+
 ### `pastas.abrir`
 
 - API: `window.mimic.pastas.abrir(entrada)`
@@ -1032,6 +1089,11 @@ gerada (`window.mimic`), e só o quadro principal da janela, servida por `app://
 
 - Dados: `{ projetoId: texto (1 a 128 caracteres), mensagem: texto (2 a 10551296 caracteres) }`
 - Entrega: `window.mimic.aoEvento.linguagem.mensagem(ouvinte)`
+
+### `notificacoes.mudou`
+
+- Dados: `{ naoLidos: inteiro (a partir de 0), buscando: verdadeiro ou falso, erros: lista de { chave: texto, codigo: "sem-gh" | "sem-login" | "sem-acesso" | "limite", login: texto (1 a 39 caracteres) | nulo, perfil: texto (1 a 200 caracteres) | nulo, ate: inteiro (a partir de 0) | nulo } (até 64 itens), linhasDeBase: lista de { login: texto (1 a 39 caracteres), data: inteiro (a partir de 0) } (até 64 itens), grupos: lista de { id: texto (1 a 140 caracteres), tipo: "workspace" | "outros" | "mimic", rotulo: texto (1 a 300 caracteres), avisos: lista de { id: texto, tipo: "pedido-de-review" | "mudancas-pedidas" | "verificacao-falhou" | "resposta" | "aprovacao" | "comentario" | "verificacao-passou" | "mesclada" | "fechada" | "versao" | "agente", contagens: mapa de texto para inteiro (a partir de 1), projeto: texto (1 a 128 caracteres) | nulo, repositorio: texto (3 a 140 caracteres) | nulo, pr: inteiro (a partir de 1) | nulo, versao: texto (1 a 60 caracteres) | nulo, quando: inteiro (a partir de 0), lido: verdadeiro ou falso } (até 1000 itens) } (até 200 itens) }`
+- Entrega: `window.mimic.aoEvento.notificacoes.mudou(ouvinte)`
 
 ### `pastas.progresso`
 

@@ -14,6 +14,7 @@ import { CANAIS_DO_CLAUDE } from './canais-claude';
 import { CANAIS_DAS_CONTAS } from './canais-contas';
 import { CANAIS_DA_ATUALIZACAO } from './canais-atualizacao';
 import { CANAIS_DO_GITHUB } from './canais-github';
+import { CANAIS_DAS_NOTIFICACOES, EVENTOS_DAS_NOTIFICACOES } from './canais-notificacoes';
 import { CANAIS_DA_PESQUISA } from './canais-pesquisa';
 import { CANAIS_DA_LINGUAGEM, EVENTOS_DA_LINGUAGEM } from './canais-linguagem';
 import { CANAIS_DE_PROJETOS, EVENTOS_DE_PROJETOS } from './canais-projetos';
@@ -80,6 +81,8 @@ export const CANAIS = [
   ...CANAIS_DA_ATUALIZACAO,
   // D-281: contas do GitHub (as do `gh`) e a conta de cada projeto, de `canais-github.ts`.
   ...CANAIS_DO_GITHUB,
+  // F-18 (D-316): o sino, de `canais-notificacoes.ts`.
+  ...CANAIS_DAS_NOTIFICACOES,
 ] as const;
 
 export const EVENTOS = [
@@ -93,6 +96,7 @@ export const EVENTOS = [
   ...EVENTOS_DO_CONTEXTO,
   ...EVENTOS_DA_LINGUAGEM,
   ...EVENTOS_DO_KAISER,
+  ...EVENTOS_DAS_NOTIFICACOES,
 ] as const;
 
 /** Todos os canais deste artefato: os de uso normal e, só no artefato de teste, os de teste. */

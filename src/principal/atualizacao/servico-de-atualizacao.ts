@@ -25,6 +25,8 @@ export interface DependenciasDaAtualizacao {
   apagarDownload(arquivo: string): Promise<void>;
   reiniciar(executavel: string): void;
   agendar?: (tarefa: () => void, ms: number) => () => void;
+  /** D-316: cada mudança de estado (o sino avisa a versão nova pelo `nova`). Quem ouve não muda a atualização. */
+  aoMudar?: (estado: EstadoDaAtualizacao) => void;
 }
 
 export interface ServicoDeAtualizacao {
@@ -54,6 +56,11 @@ export function criarServicoDeAtualizacao(deps: DependenciasDaAtualizacao): Serv
 
   const mudar = (parcial: Partial<EstadoDaAtualizacao>) => {
     atual = { ...atual, ...parcial };
+    try {
+      deps.aoMudar?.(atual);
+    } catch {
+      // Quem ouve não muda a atualização.
+    }
   };
   const falhou = (mensagem: string) => mudar({ fase: 'falhou', mensagem });
 

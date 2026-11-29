@@ -1245,6 +1245,105 @@ describe('contrato entre processos, no artefato de teste', () => {
       });
     });
 
+    // F-18 (D-316): o sino. Com MIMIC_TESTE_GH=0 a conta do "Geral" fica com o erro `sem-gh`; o aviso de versão entra pelo
+    // gancho do artefato de teste (a atualização é desligada nele). A interface manda só ids.
+    describe('notificacoes', () => {
+      type Ganchos = { mimicTeste: { avisarVersao(versao: string): void; consultarAvisosAgora(): Promise<void> } };
+      const avisoDeVersao = async (versao: string): Promise<string> => {
+        await mimic.app.evaluate((_electron, v) => (globalThis as unknown as Ganchos).mimicTeste.avisarVersao(v), versao);
+        await vi.waitFor(async () => {
+          const estado = (await chamar('notificacoes', 'estado', {})) as { valor: { grupos: Array<{ avisos: Array<{ versao: string | null }> }> } };
+          expect(estado.valor.grupos.flatMap((g) => g.avisos).some((a) => a.versao === versao)).toBe(true);
+        });
+        const estado = (await chamar('notificacoes', 'estado', {})) as { valor: { grupos: Array<{ avisos: Array<{ id: string; versao: string | null }> }> } };
+        return estado.valor.grupos.flatMap((g) => g.avisos).find((a) => a.versao === versao)!.id;
+      };
+
+      it('notificacoes.estado: sucesso', async () => {
+        await mimic.app.evaluate(() => (globalThis as unknown as Ganchos).mimicTeste.consultarAvisosAgora());
+        const resposta = await chamar('notificacoes', 'estado', {});
+        expect(resposta).toMatchObject({ ok: true, valor: { naoLidos: expect.any(Number), buscando: expect.any(Boolean), linhasDeBase: [], grupos: expect.any(Array) } });
+        expect((resposta as { valor: { erros: Array<{ codigo: string }> } }).valor.erros.map((e) => e.codigo)).toEqual(['sem-gh']);
+        semVazamento(resposta);
+      });
+      it('notificacoes.estado: entrada-invalida', async () => {
+        falhou(await chamar('notificacoes', 'estado', null), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.estado: campo-desconhecido', async () => {
+        falhou(await chamar('notificacoes', 'estado', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      it('notificacoes.marcarLido: sucesso', async () => {
+        const id = await avisoDeVersao('9.9.1');
+        expect(await chamar('notificacoes', 'marcarLido', { avisoId: id })).toEqual({ ok: true, valor: null });
+        const estado = (await chamar('notificacoes', 'estado', {})) as { valor: { grupos: Array<{ avisos: Array<{ id: string; lido: boolean }> }> } };
+        expect(estado.valor.grupos.flatMap((g) => g.avisos).find((a) => a.id === id)?.lido).toBe(true);
+      });
+      it('notificacoes.marcarLido: entrada-invalida', async () => {
+        falhou(await chamar('notificacoes', 'marcarLido', { avisoId: '../x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('notificacoes', 'marcarLido', { avisoId: 'a'.repeat(65) }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('notificacoes', 'marcarLido', {}), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.marcarLido: campo-desconhecido', async () => {
+        const resposta = await chamar('notificacoes', 'marcarLido', { avisoId: 'abc', [SENTINELA]: SENTINELA });
+        falhou(resposta, 'ENTRADA_INVALIDA');
+        semVazamento(resposta);
+      });
+      it('notificacoes.marcarLido: recurso-inexistente', async () => {
+        const resposta = await chamar('notificacoes', 'marcarLido', { avisoId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+
+      it('notificacoes.marcarTodos: sucesso', async () => {
+        await avisoDeVersao('9.9.2');
+        expect(await chamar('notificacoes', 'marcarTodos', {})).toEqual({ ok: true, valor: null });
+        expect(await chamar('notificacoes', 'estado', {})).toMatchObject({ ok: true, valor: { naoLidos: 0 } });
+      });
+      it('notificacoes.marcarTodos: entrada-invalida', async () => {
+        falhou(await chamar('notificacoes', 'marcarTodos', 42), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.marcarTodos: campo-desconhecido', async () => {
+        falhou(await chamar('notificacoes', 'marcarTodos', { [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+
+      it('notificacoes.terminalVisivel: sucesso', async () => {
+        expect(await chamar('notificacoes', 'terminalVisivel', { terminalId: null })).toEqual({ ok: true, valor: null });
+        await comTerminal(async (terminalId) => {
+          expect(await chamar('notificacoes', 'terminalVisivel', { terminalId })).toEqual({ ok: true, valor: null });
+        });
+      });
+      it('notificacoes.terminalVisivel: entrada-invalida', async () => {
+        falhou(await chamar('notificacoes', 'terminalVisivel', { terminalId: '' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('notificacoes', 'terminalVisivel', {}), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.terminalVisivel: campo-desconhecido', async () => {
+        falhou(await chamar('notificacoes', 'terminalVisivel', { terminalId: null, [SENTINELA]: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.terminalVisivel: recurso-inexistente', async () => {
+        const resposta = await chamar('notificacoes', 'terminalVisivel', { terminalId: SENTINELA });
+        falhou(resposta, 'NAO_ENCONTRADO');
+        semVazamento(resposta);
+      });
+
+      it('notificacoes.abrir: sucesso', async () => {
+        const id = await avisoDeVersao('9.9.3');
+        expect(await chamar('notificacoes', 'abrir', { avisoId: id })).toEqual({ ok: true, valor: { tipo: 'configuracoes' } });
+      });
+      it('notificacoes.abrir: entrada-invalida', async () => {
+        falhou(await chamar('notificacoes', 'abrir', { avisoId: 'C:\\x' }), 'ENTRADA_INVALIDA');
+        falhou(await chamar('notificacoes', 'abrir', { avisoId: 7 }), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.abrir: campo-desconhecido', async () => {
+        falhou(await chamar('notificacoes', 'abrir', { avisoId: 'abc', url: SENTINELA }), 'ENTRADA_INVALIDA');
+      });
+      it('notificacoes.abrir: recurso-inexistente', async () => {
+        const resposta = await chamar('notificacoes', 'abrir', { avisoId: SENTINELA });
+        expect(resposta).toEqual({ ok: true, valor: { tipo: 'nao-encontrado' } });
+        semVazamento(resposta);
+      });
+    });
+
     // Fatia 11 (F-16): painel de contexto. Só os casos da matriz (D-158: os critérios CA-16.x, com o servidor de teste do
     // ClickUp e o substituto do `gh`, ficam para a bateria do fim). No artefato de teste nenhum pedido sai para a rede e o
     // `gh` de verdade não roda (D-207). A interface manda só o id do projeto e o texto colado: nunca caminho, endereço,
@@ -2333,6 +2432,8 @@ describe('contrato entre processos, no artefato de teste', () => {
         'aoEvento.fechamento.pedido',
         'aoEvento.fechamento.sessaoEncerrando',
         'aoEvento.git.mudou',
+        // F-18 (D-316): a visão do sino.
+        'aoEvento.notificacoes.mudou',
         // F-17 (R-17.8): o andamento da procura de repositórios ("Procurando repositórios… <n> pastas").
         'aoEvento.pastas.progresso',
         'aoEvento.projetos.mudou',
