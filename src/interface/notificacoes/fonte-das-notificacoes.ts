@@ -6,7 +6,6 @@ import { abrirConfiguracoes } from '../configuracoes/abrir-configuracoes';
 import { estadoDoContexto } from '../contexto/fonte-do-contexto';
 import { abrirPainel } from '../contexto/painel';
 import type { Loja } from '../estado/loja';
-import { pedirFoco } from '../foco/foco-pendente';
 import { estadoDosTerminais } from '../terminal/fonte-dos-terminais';
 
 export const VISAO_VAZIA: VisaoDasNotificacoes = { naoLidos: 0, buscando: false, erros: [], linhasDeBase: [], grupos: [] };
@@ -105,8 +104,7 @@ export async function irAoDestino(loja: Loja, destino: DestinoDoAviso): Promise<
       abrirPainel(loja, destino.projetoId);
       return true;
     case 'configuracoes':
-      abrirConfiguracoes(loja);
-      if (loja.obter().projetos.ativoId !== null) pedirFoco({ regiao: 'editor', elemento: FOCO_DA_ATUALIZACAO });
+      abrirConfiguracoes(loja, FOCO_DA_ATUALIZACAO);
       return true;
     case 'navegador':
       return destino.aberto;

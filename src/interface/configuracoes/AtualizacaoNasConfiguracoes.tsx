@@ -2,6 +2,7 @@
 // e instalar, reiniciar), sobre os mesmos canais da barra de status (D-278).
 import { useEffect, useState } from 'react';
 import type { EstadoDaAtualizacao } from '../../compartilhado/canais-atualizacao';
+import { ATUALIZACAO } from '../../compartilhado/textos';
 import { intervaloDaConsulta } from '../casca/AtualizacaoNaBarra';
 import { descreverAtualizacao, type AcaoDaAtualizacao } from './atualizacao-nas-configuracoes';
 
@@ -36,7 +37,8 @@ export function AtualizacaoNasConfiguracoes({ versaoDoPacote }: { versaoDoPacote
 
   const d = descreverAtualizacao(estado, versaoDoPacote);
   return (
-    <div className="config-mimic__linha" data-parte="atualizacao" data-foco="atualizacao">
+    // F-18: o aviso de versão nova leva o foco a esta linha (focável só por programa, fora da tabulação).
+    <div className="config-mimic__linha" data-parte="atualizacao" data-foco="atualizacao" role="group" aria-label={ATUALIZACAO} tabIndex={-1}>
       <span className="config-mimic__rotulo">Versão instalada</span>
       <span className="config-mimic__texto">
         <span className="config-mimic__nome" data-parte="versao-instalada">

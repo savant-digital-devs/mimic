@@ -1,7 +1,7 @@
 // Os textos de cada aviso do sino (F-18, D-316): o tempo, a contagem do aviso agrupado, o rótulo e o erro da conta. Puro:
 // recebe o instante de agora, para a lista recalcular a cada minuto sem depender do relógio aqui.
 import { PRIORIDADE_DOS_EVENTOS, type AvisoNaLista, type TipoDeEvento, type VisaoDasNotificacoes } from '../../compartilhado/notificacoes';
-import { CONTAGENS_DOS_AVISOS, GITHUB_SEM_GH, githubLimite, githubSemAcesso, githubSemLogin, ROTULOS_DOS_AVISOS, TEMPO_AGORA, TEMPO_ONTEM, tempoHaHoras, tempoHaMinutos } from '../../compartilhado/textos';
+import { CONTAGENS_DOS_AVISOS, GITHUB_SEM_GH, githubLimite, githubSemAcesso, githubSemAcessoSemLogin, githubSemLogin, ROTULOS_DOS_AVISOS, TEMPO_AGORA, TEMPO_ONTEM, tempoHaHoras, tempoHaMinutos } from '../../compartilhado/textos';
 
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
@@ -26,19 +26,22 @@ export function tempoDoAviso(quando: number, agora: number): string {
 }
 
 /**
- * As contagens do aviso agrupado, só com mais de um evento, na ordem da decisão 8, unidas por ", " e " e " no último
- * ("1 aprovação e 3 comentários"). Os tipos sem contagem própria (verificações, mesclada, fechada) não entram.
+ * As contagens do aviso agrupado, só com mais de um evento, da maior contagem para a menor (empate pela ordem da decisão 8),
+ * unidas por ", " e " e " no último ("3 comentários e 1 aprovação", CA-18.6 e CA-18.22). Os tipos sem contagem própria
+ * (verificações, mesclada, fechada) não entram. O rótulo do aviso continua o da decisão 8.
  */
 export function contagemDoAviso(contagens: Partial<Record<TipoDeEvento, number>>): string | null {
   const total = Object.values(contagens).reduce((soma, n) => soma + (n ?? 0), 0);
   if (total <= 1) return null;
-  const partes: string[] = [];
+  const itens: { n: number; texto: string }[] = [];
+  // Na ordem da decisão 8; a ordenação estável por contagem mantém essa ordem nos empates.
   for (const tipo of PRIORIDADE_DOS_EVENTOS) {
     const n = contagens[tipo] ?? 0;
     const formas = (CONTAGENS_DOS_AVISOS as Partial<Record<TipoDeEvento, readonly [string, string]>>)[tipo];
     if (n <= 0 || formas === undefined) continue;
-    partes.push(`${n} ${n === 1 ? formas[0] : formas[1]}`);
+    itens.push({ n, texto: `${n} ${n === 1 ? formas[0] : formas[1]}` });
   }
+  const partes = itens.sort((a, b) => b.n - a.n).map((i) => i.texto);
   if (partes.length === 0) return null;
   if (partes.length === 1) return partes[0]!;
   return `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)!}`;
@@ -65,7 +68,7 @@ export function textoDoErro(erro: VisaoDasNotificacoes['erros'][number]): string
     case 'sem-login':
       return githubSemLogin(erro.perfil);
     case 'sem-acesso':
-      return githubSemAcesso(erro.login ?? erro.perfil ?? '');
+      return erro.login === null ? githubSemAcessoSemLogin(erro.perfil) : githubSemAcesso(erro.login);
     case 'limite':
       return githubLimite(erro.ate === null ? '' : horaDoLimite(erro.ate));
   }

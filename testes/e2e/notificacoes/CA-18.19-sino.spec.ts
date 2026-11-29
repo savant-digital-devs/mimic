@@ -121,6 +121,8 @@ test('CA-18.15: Marcar todos como lidos zera; aviso de versão (gancho avisarVer
     const configuracoes = janela.getByRole('main', { name: 'Configurações' });
     await expect(configuracoes).toBeVisible();
     await expect(configuracoes.locator('[data-parte="atualizacao"]')).toBeVisible();
+    // O foco vai à linha Atualização, como com projeto ativo.
+    await expect(configuracoes.locator('[data-foco="atualizacao"]')).toBeFocused();
     await expect(sino(janela)).toHaveAccessibleName('Notificações, 0 não lidas');
   } finally {
     await mimic.fechar();

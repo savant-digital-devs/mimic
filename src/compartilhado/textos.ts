@@ -940,6 +940,8 @@ export const grupoOutrosRepositorios = (login: string): string => `${GRUPO_OUTRO
 
 // F-18 (D-316, tarefa 7): o sino na barra de título.
 export const NOTIFICACOES = 'Notificações';
+/** A linha da atualização nas Configurações, para onde o aviso de versão nova leva o foco. */
+export const ATUALIZACAO = 'Atualização';
 export const rotuloDoSino = (n: number): string => `${NOTIFICACOES}, ${n} não lidas`;
 /** O selo do sino: até 99, o número; acima, "99+". */
 export const seloDoSino = (n: number): string => (n > 99 ? '99+' : String(n));
@@ -955,6 +957,8 @@ export const GITHUB_SEM_GH = 'GitHub: gh não encontrado';
 export const githubSemLogin = (perfil: string | null): string => (perfil === null ? 'GitHub: sem login na conta padrão' : `GitHub: sem login no perfil ${perfil}`);
 export const ENTRAR = 'Entrar';
 export const githubSemAcesso = (login: string): string => `GitHub: sem acesso (${login})`;
+/** Sem acesso e sem login conhecido da conta: o perfil, ou a conta padrão (como os de sem login). */
+export const githubSemAcessoSemLogin = (perfil: string | null): string => (perfil === null ? 'GitHub: sem acesso na conta padrão' : `GitHub: sem acesso no perfil ${perfil}`);
 export const githubLimite = (hora: string): string => `GitHub: limite de pedidos; volta às ${hora}`;
 export const novaNotificacao = (rotulo: string): string => `Nova notificação: ${rotulo}`;
 export const prNumero = (n: number): string => `PR #${n}`;

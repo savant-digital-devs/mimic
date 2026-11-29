@@ -158,7 +158,11 @@ export function Casca({ caixaDeTeste }: Propriedades) {
   // Aberto sem projeto, o painel recebe o foco no primeiro controle (R-06.9: o foco vai para o que abriu).
   const painelSemProjeto = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (configurandoSemProjeto && ativoId === null) painelSemProjeto.current?.querySelector<HTMLElement>(`[data-foco="${FOCO_DAS_CONFIGURACOES}"]`)?.focus();
+    if (!configurandoSemProjeto || ativoId !== null) return;
+    // O pedido de quem abriu (a linha Atualização, pelo aviso de versão nova); sem ele, o primeiro controle.
+    const pedido = configuracoesSemProjeto.focoPedido();
+    const painel = painelSemProjeto.current;
+    (painel?.querySelector<HTMLElement>(`[data-foco="${pedido}"]`) ?? painel?.querySelector<HTMLElement>(`[data-foco="${FOCO_DAS_CONFIGURACOES}"]`))?.focus();
   }, [configurandoSemProjeto, ativoId]);
 
   // R-06.9: cada projeto lembra a região e o elemento em que o foco estava (a tarefa 12 devolve o foco ao trocar).
