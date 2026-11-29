@@ -160,11 +160,11 @@ export class ServicoDeNotificacoes {
   // ——— Canais ———
 
   marcarLido(avisoId: string): boolean {
-    return this.deps.agente.marcarLido(avisoId) || this.deps.registro.marcarLido(avisoId);
+    return this.deps.agente.marcarLido(avisoId) || (this.iniciado && this.deps.registro.marcarLido(avisoId));
   }
 
   marcarTodos(): void {
-    this.deps.registro.marcarTodos();
+    if (this.iniciado) this.deps.registro.marcarTodos();
     for (const aviso of this.deps.agente.avisos()) this.deps.agente.marcarLido(aviso.id);
   }
 
@@ -190,7 +190,8 @@ export class ServicoDeNotificacoes {
       return { tipo: 'terminal', workspaceId: projeto.workspaceId, projetoId: projeto.id, terminalId: doAgente.terminalId };
     }
     if (this.fechados.has(avisoId)) return { tipo: 'terminal-fechado' };
-    const guardado = this.deps.registro.avisos().find((a) => a.id === avisoId);
+    // Antes de o registro carregar, nada dele vale (e nada dele é gravado).
+    const guardado = this.iniciado ? this.deps.registro.avisos().find((a) => a.id === avisoId) : undefined;
     if (!guardado) return { tipo: 'nao-encontrado' };
     this.deps.registro.marcarLido(avisoId);
     if (guardado.tipo === 'versao') return { tipo: 'configuracoes' };
@@ -288,7 +289,10 @@ export class ServicoDeNotificacoes {
       if (lidos === null) codigo = 'inesperada';
       else {
         const contaChave = this.deps.registro.contaChave(lidos.login);
-        this.contasPorChave.set(contaChave, { conta: chaveDaConta(conta.pasta), login: lidos.login });
+        const daPasta = chaveDaConta(conta.pasta);
+        // Outro login na mesma pasta: a `contaChave` antiga não é mais desta conta (vira desconhecida).
+        for (const [chave, conhecida] of this.contasPorChave) if (conhecida.conta === daPasta && chave !== contaChave) this.contasPorChave.delete(chave);
+        this.contasPorChave.set(contaChave, { conta: daPasta, login: lidos.login });
         for (const [pr, branch] of lidos.branches) this.branchesDasPrs.set(pr.toLowerCase(), branch);
         const aplicada = this.deps.registro.aplicarConsulta(lidos.login, resultado.data, lidos.eventos);
         if (aplicada.linhaDeBase) estado.linhaDeBase = { login: lidos.login, data: resultado.data };
@@ -348,6 +352,10 @@ export class ServicoDeNotificacoes {
     this.contas = contasAConsultar(this.deps.projetos.visao(), this.deps.perfis);
     const chaves = new Set(this.contas.map((c) => c.chave));
     for (const chave of [...this.estados.keys()]) if (!chaves.has(chave)) this.estados.delete(chave);
+    // Conta que saiu de todos os workspaces (ou `ghdir` apontado para outra pasta): os avisos dela passam a ser de conta
+    // desconhecida ("Outros repositórios" sem login, clique só pelo `origin`).
+    const pastas = new Set(this.contas.map((c) => chaveDaConta(c.pasta)));
+    for (const [chave, conhecida] of this.contasPorChave) if (!pastas.has(conhecida.conta)) this.contasPorChave.delete(chave);
     this.agenda.definirContas(this.contas);
     this.emitir();
   }

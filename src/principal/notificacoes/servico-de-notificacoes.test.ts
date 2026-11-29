@@ -59,11 +59,21 @@ function montar(cenario: Cenario, inicial: Notificacoes = NotificacoesPadrao) {
     visao = montarVisao();
     for (const fn of ouvintesDosProjetos) fn(visao);
   };
+  const pastas = { savant: PASTA_SAVANT };
+  const ouvintesDosPerfis: (() => void)[] = [];
   const perfis = {
     lista: () => PERFIS,
-    pastaDaConta: (nome: string | null) => (nome === 'savant' ? PASTA_SAVANT : null),
+    pastaDaConta: (nome: string | null) => (nome === 'savant' ? pastas.savant : null),
     pastaVazia: () => 'C:\\dados\\vazia',
-    aoMudar: () => () => undefined,
+    aoMudar: (fn: () => void) => {
+      ouvintesDosPerfis.push(fn);
+      return () => undefined;
+    },
+  };
+  /** O `ghdir` do perfil savant passa a ser outra pasta (outra conta). */
+  const mudarPastaDoSavant = (pasta: string) => {
+    pastas.savant = pasta;
+    for (const fn of ouvintesDosPerfis) fn();
   };
   const remoto: LeitorDeRemoto = {
     ler: async (raiz): Promise<RemotoDoProjeto> => {
@@ -108,7 +118,7 @@ function montar(cenario: Cenario, inicial: Notificacoes = NotificacoesPadrao) {
     agendar: () => () => undefined,
     aleatorio: () => 0,
   });
-  return { servico, relogio, respostas, consultar, abrirLink, registrar, projetos, mudarProjetos, terminais, agente, cenario };
+  return { servico, relogio, respostas, consultar, abrirLink, registrar, projetos, mudarProjetos, mudarPastaDoSavant, terminais, agente, cenario };
 }
 
 /** O corpo da consulta: PRs "minhas" com um review de outra pessoa cada (ou o que vier em `extra`). */
@@ -243,6 +253,49 @@ describe('ServicoDeNotificacoes', () => {
     expect(await m.servico.abrir(semProjeto.id)).toEqual({ tipo: 'navegador', aberto: true });
     expect(m.abrirLink).toHaveBeenCalledWith('https://github.com/dono/repo/pull/7');
     expect(m.projetos.ativar).toHaveBeenCalledTimes(1);
+  });
+
+  it('conta que sai de todos os workspaces vira desconhecida: Outros repositórios sem login', async () => {
+    const m = montar(CENARIO_BASE());
+    await comLinhaDeBase(m, { [PASTA_SAVANT]: 'ana-savant' });
+    m.respostas.set(PASTA_SAVANT, okCom(T0 + 2 * MIN, corpo('ana-savant', [{ dono: 'org', nome: 'zzz', numero: 3, review: { id: 'R1', estado: 'APPROVED', quando: T0 + MIN } }])));
+    await m.servico.consultarAgora();
+    expect(m.servico.visao().grupos.map((g) => g.rotulo)).toEqual(['Outros repositórios (ana-savant)']);
+
+    m.cenario.workspaces = [['ws2', 'Pessoal', null]];
+    m.cenario.projetos = { p2: ['ws2', 'org/web', 'main'] };
+    m.mudarProjetos();
+    expect(m.servico.visao().grupos.map((g) => g.rotulo)).toEqual(['Outros repositórios']);
+  });
+
+  it('ghdir apontado para outra conta (ou outro login na mesma pasta): o aviso antigo é aberto só pelo origin', async () => {
+    const cenario: Cenario = {
+      workspaces: [
+        ['ws2', 'Pessoal', null],
+        ['ws1', 'Trabalho', 'savant'],
+      ],
+      projetos: { p2: ['ws2', 'org/web', 'main'], p3: ['ws1', 'org/web', 'main'] },
+    };
+    // Outro login na mesma pasta: a `contaChave` antiga deixa de valer para a conta da pasta.
+    const mesmaPasta = montar(structuredClone(cenario));
+    await comLinhaDeBase(mesmaPasta, { [PASTA_SAVANT]: 'ana-savant' });
+    mesmaPasta.respostas.set(PASTA_SAVANT, okCom(T0 + 2 * MIN, corpo('ana-savant', [{ dono: 'org', nome: 'web', numero: 9, review: { id: 'R1', estado: 'APPROVED', quando: T0 + MIN } }])));
+    await mesmaPasta.servico.consultarAgora();
+    const doAna = mesmaPasta.servico.visao().grupos.flatMap((g) => g.avisos)[0]!;
+    expect(await mesmaPasta.servico.abrir(doAna.id)).toEqual({ tipo: 'pr-no-projeto', workspaceId: 'ws1', projetoId: 'p3' });
+    mesmaPasta.respostas.set(PASTA_SAVANT, okCom(T0 + 6 * MIN, corpo('bia', [])));
+    mesmaPasta.relogio.agora = T0 + 6 * MIN;
+    await mesmaPasta.servico.consultarAgora();
+    expect(await mesmaPasta.servico.abrir(doAna.id)).toEqual({ tipo: 'pr-no-projeto', workspaceId: 'ws2', projetoId: 'p2' });
+
+    // O `ghdir` do perfil passa a ser outra pasta: a conta antiga sai, e o aviso dela também é aberto só pelo origin.
+    const outraPasta = montar(structuredClone(cenario));
+    await comLinhaDeBase(outraPasta, { [PASTA_SAVANT]: 'ana-savant' });
+    outraPasta.respostas.set(PASTA_SAVANT, okCom(T0 + 2 * MIN, corpo('ana-savant', [{ dono: 'org', nome: 'web', numero: 9, review: { id: 'R1', estado: 'APPROVED', quando: T0 + MIN } }])));
+    await outraPasta.servico.consultarAgora();
+    const aviso = outraPasta.servico.visao().grupos.flatMap((g) => g.avisos)[0]!;
+    outraPasta.mudarPastaDoSavant('C:\\gh\\outra');
+    expect(await outraPasta.servico.abrir(aviso.id)).toEqual({ tipo: 'pr-no-projeto', workspaceId: 'ws2', projetoId: 'p2' });
   });
 
   it('abrir escolhe primeiro o projeto do workspace da conta do aviso', async () => {
